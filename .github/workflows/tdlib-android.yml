@@ -35,6 +35,12 @@ jobs:
       - name: Build OpenSSL for Android
         working-directory: tdlib-source/example/android
         run: bash ./build-openssl.sh
+      - name: Optimize official TDLib build
+        working-directory: tdlib-source/example/android
+        run: |
+          # Build only the Java source generator in the host build.
+          # The official script's unrestricted build compiles every host target unnecessarily.
+          sed -i 's/cmake --build \./cmake --build . --target tl_generate_java/' build-tdlib.sh
       - name: Build TDLib Java interface for arm64-v8a
         working-directory: tdlib-source/example/android
         run: bash ./build-tdlib.sh "" "" "" "" "" "23" "arm64-v8a"
