@@ -1,0 +1,42 @@
+name: Build TDLib Android (arm64)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-tdlib:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake ninja-build php-cli perl gperf git curl wget unzip zip
+      - name: Checkout official TDLib source
+        uses: actions/checkout@v4
+        with:
+          repository: tdlib/td
+          ref: master
+          path: tdlib-source
+      - name: Check build environment
+        working-directory: tdlib-source/example/android
+        run: bash ./check-environment.sh
+      - name: Download Android SDK and NDK
+        working-directory: tdlib-source/example/android
+        run: bash ./fetch-sdk.sh
+      - name: Build OpenSSL for Android
+        working-directory: tdlib-source/example/android
+        run: bash ./build-openssl.sh
+      - name: Build TDLib Java interface for arm64-v8a
+        working-directory: tdlib-source/example/android
+        run: bash ./build-tdlib.sh "" "" "" "" "" "23" "arm64-v8a"
+      - name: Upload TDLib build
+        uses: actions/upload-artifact@v4
+        with:
+          name: NT-CHAT-TDLib-arm64
+          path: tdlib-source/example/android/tdlib/tdlib.zip
+          if-no-files-found: error
+          retention-days: 7
