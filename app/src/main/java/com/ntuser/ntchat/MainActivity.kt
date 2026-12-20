@@ -568,12 +568,19 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
                                     }
                                 }
                             }
-                            if (message.outgoing && message.sendingStatus != null) {
+                            if (message.outgoing) {
+                                val statusText = message.sendingStatus ?: if (message.isRead) "✓✓" else "✓"
                                 Text(
-                                    message.sendingStatus,
+                                    statusText,
                                     Modifier.align(Alignment.End).padding(top = 4.dp),
-                                    color = if (message.sendingStatus.startsWith("Gagal:")) Color(0xFFFF8A80) else Color(0xFFFFD180),
-                                    fontSize = 10.sp
+                                    color = when {
+                                        statusText.startsWith("Gagal:") -> Color(0xFFFF8A80)
+                                        statusText == "✓✓" -> Color(0xFF65D6FF)
+                                        statusText == "✓" -> Color(0xFFB9C9D8)
+                                        else -> Color(0xFFFFD180)
+                                    },
+                                    fontSize = if (statusText.startsWith("Gagal:") || statusText.startsWith("Menghantar")) 10.sp else 13.sp,
+                                    fontWeight = FontWeight.Bold
                                 )
                             }
                             Text(
