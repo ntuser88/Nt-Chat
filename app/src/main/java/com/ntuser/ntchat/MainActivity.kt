@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
@@ -126,6 +127,7 @@ private fun NtChatApp() {
                         })
                         1 -> SimpleScreen("Contacts", "Kenalan Telegram akan dipaparkan di sini.")
                         2 -> SimpleScreen("Groups", "Group dan channel akan dipaparkan di sini.")
+                        3 -> CallHistoryScreen()
                         else -> SimpleScreen("Settings", "Tetapan aplikasi NT-CHAT.")
                     }
                     Spacer(Modifier.weight(1f))
@@ -133,7 +135,8 @@ private fun NtChatApp() {
                         NavigationBarItem(selectedTab == 0, { selectedTab = 0 }, icon = { Icon(Icons.Default.Chat, null) }, label = { Text("Chats") })
                         NavigationBarItem(selectedTab == 1, { selectedTab = 1 }, icon = { Icon(Icons.Default.Person, null) }, label = { Text("Contacts") })
                         NavigationBarItem(selectedTab == 2, { selectedTab = 2 }, icon = { Icon(Icons.Default.Groups, null) }, label = { Text("Groups") })
-                        NavigationBarItem(selectedTab == 3, { selectedTab = 3 }, icon = { Icon(Icons.Default.Settings, null) }, label = { Text("Settings") })
+                        NavigationBarItem(selectedTab == 3, { selectedTab = 3 }, icon = { Icon(Icons.Default.Call, null) }, label = { Text("Calls") })
+                        NavigationBarItem(selectedTab == 4, { selectedTab = 4 }, icon = { Icon(Icons.Default.Settings, null) }, label = { Text("Settings") })
                     }
                 }
             }
@@ -266,6 +269,45 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
     }
 }
 
+@Composable
+private fun ColumnScope.CallHistoryScreen() {
+    var missedOnly by remember { mutableStateOf(false) }
+    val calls by TdLibEngine.callHistoryState
+    val loading by TdLibEngine.callHistoryLoadingState
+    val error by TdLibEngine.callHistoryErrorState
+    LaunchedEffect(missedOnly) { TdLibEngine.loadCallHistory(missedOnly) }
+    Column(Modifier.fillMaxWidth().weight(1f)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Sejarah panggilan", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = { TdLibEngine.loadCallHistory(missedOnly) }) { Icon(Icons.Default.Refresh, contentDescription = "Muat semula", tint = AccentColor) }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = !missedOnly, onClick = { missedOnly = false }, label = { Text("Semua") })
+            FilterChip(selected = missedOnly, onClick = { missedOnly = true }, label = { Text("Tidak dijawab") })
+        }
+        when {
+            loading && calls.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AccentColor) }
+            error.isNotBlank() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { Text(error, color = Color(0xFFFF8A80), modifier = Modifier.padding(20.dp)) }
+            calls.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { Text(if (missedOnly) "Tiada panggilan tidak dijawab." else "Belum ada sejarah panggilan.", color = MutedText) }
+            else -> LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
+                items(calls, key = { it.chatId.toString() + "_" + it.date.toString() + "_" + it.outgoing.toString() }) { call ->
+                    val time = remember(call.date) { SimpleDateFormat("dd MMM, HH:mm", Locale.getDefault()).format(Date(call.date * 1000L)) }
+                    Row(Modifier.fillMaxWidth().clickable { TdLibEngine.startVoiceCallToChat(call.chatId) }.padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(48.dp).clip(CircleShape).background(PanelColor), contentAlignment = Alignment.Center) { Icon(if (call.missed) Icons.Default.CallEnd else Icons.Default.Call, contentDescription = null, tint = if (call.missed) Color(0xFFFF7777) else Color(0xFF69D99A)) }
+                        Column(Modifier.weight(1f).padding(start = 13.dp)) {
+                            Text(call.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text(when { call.missed && !call.outgoing -> "Panggilan tidak dijawab"; call.missed && call.outgoing -> "Panggilan dibatalkan"; call.outgoing -> "Panggilan keluar"; else -> "Panggilan masuk" }, color = if (call.missed) Color(0xFFFF8A80) else MutedText, fontSize = 12.sp)
+                            Text(time, color = MutedText, fontSize = 11.sp)
+                        }
+                        Text(if (call.durationSeconds > 0) String.format(Locale.getDefault(), "%d:%02d", call.durationSeconds / 60, call.durationSeconds % 60) else if (call.missed) "—" else "0:00", color = MutedText, fontSize = 12.sp)
+                    }
+                    HorizontalDivider(color = PanelColor, thickness = 0.7.dp)
+                }
+            }
+        }
+    }
+}
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
