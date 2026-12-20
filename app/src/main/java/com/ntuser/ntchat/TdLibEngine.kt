@@ -346,8 +346,24 @@ object TdLibEngine {
         return when (val content = message.content) {
             is TdApi.MessagePhoto -> content.photo?.sizes?.maxByOrNull { it.width.toLong() * it.height.toLong() }?.photo
             is TdApi.MessageVideo -> content.video?.video
+            is TdApi.MessageVoiceNote -> content.voiceNote?.voice
             else -> null
         }
+    }
+
+    fun sendVoice(path: String, durationSeconds: Int) {
+        val chatId = activeChatIdState.value ?: return
+        messageErrorState.value = ""
+        val voice = TdApi.InputVoiceNote(TdApi.InputFileLocal(path), durationSeconds.coerceAtLeast(1), ByteArray(0))
+        val content = TdApi.InputMessageVoiceNote(voice, null, null)
+        client?.send(TdApi.SendMessage(chatId, null, null, null, null, content)) { result ->
+            if (result is TdApi.Error) {
+                messageErrorState.value = "Voice message gagal dihantar (${result.code}): ${result.message}"
+            } else if (result is TdApi.Message) {
+                messages[result.id] = result
+                publishMessages()
+            }
+        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
     }
 
     fun sendMedia(path: String, isVideo: Boolean) {
@@ -407,6 +423,7 @@ object TdLibEngine {
                     mediaType = when (message.content) {
                         is TdApi.MessagePhoto -> "photo"
                         is TdApi.MessageVideo -> "video"
+                        is TdApi.MessageVoiceNote -> "voice"
                         else -> null
                     },
                     mediaFileId = mediaFileFor(message)?.id,
