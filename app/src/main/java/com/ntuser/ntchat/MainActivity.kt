@@ -44,6 +44,9 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
 import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.filled.VideocamOff
+import androidx.compose.material.icons.filled.FlipCameraAndroid
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -378,6 +381,15 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
             TdLibEngine.voiceCallErrorState.value = "Kebenaran mikrofon diperlukan untuk panggilan suara."
         }
     }
+    val callVideoPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissions ->
+        if (permissions[Manifest.permission.RECORD_AUDIO] == true && permissions[Manifest.permission.CAMERA] == true) {
+            if (callPermissionAction == "accept") TdLibEngine.acceptVoiceCall()
+            else TdLibEngine.startVoiceCall(isVideo = true)
+        } else {
+            TdLibEngine.voiceCallErrorState.value = "Kebenaran kamera dan mikrofon diperlukan untuk panggilan video."
+        }
+    }
+
     val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
             try {
@@ -430,14 +442,16 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
             }
             IconButton(onClick = {
                 callPermissionAction = "start"
-                if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                    TdLibEngine.startVoiceCall()
-                } else {
-                    callMicrophonePermission.launch(Manifest.permission.RECORD_AUDIO)
-                }
-            }) {
-                Icon(Icons.Default.Call, contentDescription = "Panggilan suara", tint = AccentColor)
-            }
+                if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) TdLibEngine.startVoiceCall()
+                else callMicrophonePermission.launch(Manifest.permission.RECORD_AUDIO)
+            }) { Icon(Icons.Default.Call, contentDescription = "Panggilan suara", tint = AccentColor) }
+            IconButton(onClick = {
+                callPermissionAction = "start_video"
+                val audioGranted = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                val cameraGranted = context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+                if (audioGranted && cameraGranted) TdLibEngine.startVoiceCall(isVideo = true)
+                else callVideoPermission.launch(arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA))
+            }) { Icon(Icons.Default.Videocam, contentDescription = "Panggilan video", tint = AccentColor) }
             IconButton(onClick = {
                 showMessageSearch = !showMessageSearch
                 messageSearchQuery = ""
