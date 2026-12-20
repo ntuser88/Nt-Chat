@@ -16,19 +16,15 @@ class BackgroundUploadService : Service() {
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
+        TdLibEngine.start(applicationContext)
         val manager = getSystemService(Context.POWER_SERVICE) as PowerManager
         wakeLock = manager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "NTCHAT:MediaUpload").apply {
             setReferenceCounted(false)
-            acquire(30 * 60 * 1000L)
+            acquire(6 * 60 * 60 * 1000L)
         }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
-            return START_NOT_STICKY
-        }
         startForeground(NOTIFICATION_ID, buildNotification())
         return START_STICKY
     }
@@ -76,7 +72,6 @@ class BackgroundUploadService : Service() {
     companion object {
         private const val CHANNEL_ID = "ntchat_media_upload"
         private const val NOTIFICATION_ID = 3107
-        private const val ACTION_STOP = "com.ntuser.ntchat.STOP_MEDIA_UPLOAD"
 
         fun start(context: Context) {
             val intent = Intent(context, BackgroundUploadService::class.java)
@@ -85,9 +80,7 @@ class BackgroundUploadService : Service() {
         }
 
         fun stop(context: Context) {
-            val intent = Intent(context, BackgroundUploadService::class.java).apply { action = ACTION_STOP }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent)
-            else context.startService(intent)
+            context.stopService(Intent(context, BackgroundUploadService::class.java))
         }
     }
 }
