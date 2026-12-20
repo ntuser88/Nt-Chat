@@ -52,6 +52,8 @@ object TdLibEngine {
     private val messages = linkedMapOf<Long, TdApi.Message>()
     private val mediaPaths = linkedMapOf<Int, String>()
     private val pendingBackgroundUploads = ConcurrentHashMap.newKeySet<Long>()
+    private val completedBackgroundUploads = ConcurrentHashMap.newKeySet<Long>()
+    private val localOutgoingMedia = ConcurrentHashMap<Long, ConcurrentHashMap<Long, TdApi.Message>>()
     private var appContext: Context? = null
 
     @Synchronized
@@ -122,6 +124,7 @@ object TdLibEngine {
                         }
                         is TdApi.UpdateNewMessage -> {
                             val message = update.message
+                            if (message.isOutgoing && isMediaMessage(message)) rememberLocalOutgoing(message)
                             if (message.chatId == activeChatIdState.value) {
                                 messages[message.id] = message
                                 publishMessages()
@@ -147,8 +150,9 @@ object TdLibEngine {
                             }
                         }
                         is TdApi.UpdateMessageSendSucceeded -> {
-                            finishBackgroundUpload(update.oldMessageId)
                             val message = update.message
+                            if (isMediaMessage(message)) finishBackgroundUpload(update.oldMessageId, true)
+                            removeLocalOutgoing(message.chatId, update.oldMessageId)
                             if (message.chatId == activeChatIdState.value) {
                                 messages.remove(update.oldMessageId)
                                 messages[message.id] = message
@@ -156,8 +160,9 @@ object TdLibEngine {
                             }
                         }
                         is TdApi.UpdateMessageSendFailed -> {
-                            finishBackgroundUpload(update.message.id)
                             val message = update.message
+                            if (isMediaMessage(message)) finishBackgroundUpload(message.id, true)
+                            if (message.isOutgoing && isMediaMessage(message)) rememberLocalOutgoing(message)
                             if (message.chatId == activeChatIdState.value) {
                                 messages[message.id] = message
                                 messageErrorState.value = update.error.message ?: "Mesej gagal dihantar."
@@ -215,6 +220,7 @@ object TdLibEngine {
         activeChatTitleState.value = chat?.title ?: "Perbualan"
         messages.clear()
         mediaPaths.clear()
+        localOutgoingMedia[chatId]?.values?.forEach { messages[it.id] = it }
         messagesState.value = emptyList()
         messagesLoadingState.value = true
         messageErrorState.value = ""
@@ -223,6 +229,9 @@ object TdLibEngine {
             if (result is TdApi.Messages) {
                 synchronized(messages) {
                     result.messages.filterNotNull().forEach { messages[it.id] = it }
+                    localOutgoingMedia[chatId]?.values?.forEach { local ->
+                        if (local.sendingState is TdApi.MessageSendingStatePending || local.sendingState is TdApi.MessageSendingStateFailed) messages[local.id] = local
+                    }
                     publishMessages()
                 }
                 messagesLoadingState.value = false
@@ -358,13 +367,42 @@ object TdLibEngine {
         }
     }
 
+    private fun isMediaMessage(message: TdApi.Message): Boolean {
+        return message.content is TdApi.MessagePhoto ||
+            message.content is TdApi.MessageVideo ||
+            message.content is TdApi.MessageVoiceNote
+    }
+
+    private fun rememberLocalOutgoing(message: TdApi.Message) {
+        val byId = localOutgoingMedia.getOrPut(message.chatId) { ConcurrentHashMap() }
+        byId[message.id] = message
+    }
+
+    private fun removeLocalOutgoing(chatId: Long, messageId: Long) {
+        localOutgoingMedia[chatId]?.remove(messageId)
+    }
+
     private fun startBackgroundUpload() {
         appContext?.let { BackgroundUploadService.start(it) }
     }
 
-    private fun finishBackgroundUpload(messageId: Long) {
+    private fun finishBackgroundUpload(messageId: Long, updateIsTerminal: Boolean = false) {
+        if (updateIsTerminal) completedBackgroundUploads.add(messageId)
         pendingBackgroundUploads.remove(messageId)
         stopBackgroundUploadIfIdle()
+    }
+
+    private fun trackBackgroundUpload(message: TdApi.Message) {
+        if (completedBackgroundUploads.remove(message.id)) {
+            stopBackgroundUploadIfIdle()
+            return
+        }
+        if (message.sendingState is TdApi.MessageSendingStatePending) {
+            pendingBackgroundUploads.add(message.id)
+            rememberLocalOutgoing(message)
+        } else {
+            finishBackgroundUpload(message.id)
+        }
     }
 
     private fun stopBackgroundUploadIfIdle() {
@@ -386,11 +424,10 @@ object TdLibEngine {
         startBackgroundUpload()
         client?.send(TdApi.SendMessage(chatId, null, null, null, null, content)) { result ->
             if (result is TdApi.Error) {
-                messageErrorState.value = "Voice message gagal dihantar (${result.code}): ${result.message}"
+                messageErrorState.value = "Voice message gagal dihantar (\${result.code}): \${result.message}"
                 stopBackgroundUploadIfIdle()
             } else if (result is TdApi.Message) {
-                if (result.sendingState is TdApi.MessageSendingStatePending) pendingBackgroundUploads.add(result.id)
-                else stopBackgroundUploadIfIdle()
+                trackBackgroundUpload(result)
                 messages[result.id] = result
                 publishMessages()
             }
@@ -418,11 +455,10 @@ object TdLibEngine {
         startBackgroundUpload()
         client?.send(TdApi.SendMessage(chatId, null, null, null, null, content)) { result ->
             if (result is TdApi.Error) {
-                messageErrorState.value = "Media gagal dihantar (${result.code}): ${result.message}"
+                messageErrorState.value = "Media gagal dihantar (\${result.code}): \${result.message}"
                 stopBackgroundUploadIfIdle()
             } else if (result is TdApi.Message) {
-                if (result.sendingState is TdApi.MessageSendingStatePending) pendingBackgroundUploads.add(result.id)
-                else stopBackgroundUploadIfIdle()
+                trackBackgroundUpload(result)
                 messages[result.id] = result
                 publishMessages()
             }
