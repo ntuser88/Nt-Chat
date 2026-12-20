@@ -129,7 +129,7 @@ private fun LoginScreen(step: String, error: String) {
 }
 
 @Composable
-private fun ChatsScreen() {
+private fun ColumnScope.ChatsScreen() {
     val chats by TdLibEngine.chatsState
     Column(Modifier.fillMaxWidth().weight(1f)) {
         Row(
