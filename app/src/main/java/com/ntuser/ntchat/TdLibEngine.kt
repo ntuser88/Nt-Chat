@@ -242,6 +242,21 @@ object TdLibEngine {
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
     }
 
+    fun forwardMessage(fromChatId: Long, messageId: Long, toChatId: Long) {
+        messageErrorState.value = ""
+        val request = TdApi.ForwardMessages(toChatId, null, fromChatId, longArrayOf(messageId), null, false, false)
+        client?.send(request) { result ->
+            when (result) {
+                is TdApi.Error -> messageErrorState.value = "Forward gagal (" + result.code + "): " + result.message
+                is TdApi.Messages -> {
+                    if (toChatId == activeChatIdState.value) {
+                        result.messages.filterNotNull().forEach { messages[it.id] = it }
+                        publishMessages()
+                    }
+                }
+            }
+        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+    }
     private fun publishMessages() {
         messagesState.value = messages.values
             .sortedWith(compareBy<TdApi.Message> { it.date }.thenBy { it.id })
