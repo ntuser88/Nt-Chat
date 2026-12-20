@@ -103,72 +103,69 @@ private fun LoginScreen(step: String, error: String) {
             "phone" -> {
                 Text("Nombor telefon", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                 Text("Gunakan format antarabangsa, contohnya +60123456789", Modifier.padding(top = 8.dp, bottom = 16.dp), color = MutedText, fontSize = 13.sp)
-                OutlinedTextField(
-                    value = phone, onValueChange = { phone = it }, modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Nombor telefon") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
-                )
-                Button(onClick = { TdLibEngine.submitPhone(phone) }, Modifier.fillMaxWidth().padding(top = 18.dp)) {
-                    Text("Hantar kod")
-                }
+                OutlinedTextField(value = phone, onValueChange = { phone = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Nombor telefon") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
+                Button(onClick = { TdLibEngine.submitPhone(phone) }, Modifier.fillMaxWidth().padding(top = 18.dp)) { Text("Hantar kod") }
             }
             "code" -> {
                 Text("Kod pengesahan", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                 Text("Masukkan kod yang dihantar oleh Telegram kepada anda.", Modifier.padding(top = 8.dp, bottom = 16.dp), color = MutedText, fontSize = 13.sp)
-                OutlinedTextField(
-                    value = code, onValueChange = { code = it }, modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Kod Telegram") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                )
-                Button(onClick = { TdLibEngine.submitCode(code) }, Modifier.fillMaxWidth().padding(top = 18.dp)) {
-                    Text("Sahkan kod")
-                }
+                OutlinedTextField(value = code, onValueChange = { code = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Kod Telegram") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                Button(onClick = { TdLibEngine.submitCode(code) }, Modifier.fillMaxWidth().padding(top = 18.dp)) { Text("Sahkan kod") }
             }
             "password" -> {
                 Text("Pengesahan 2 langkah", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                 Text("Masukkan kata laluan 2-Step Verification Telegram anda.", Modifier.padding(top = 8.dp, bottom = 16.dp), color = MutedText, fontSize = 13.sp)
-                OutlinedTextField(
-                    value = password, onValueChange = { password = it }, modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Kata laluan") }, singleLine = true,
-                    visualTransformation = PasswordVisualTransformation()
-                )
-                Button(onClick = { TdLibEngine.submitPassword(password) }, Modifier.fillMaxWidth().padding(top = 18.dp)) {
-                    Text("Log masuk")
-                }
+                OutlinedTextField(value = password, onValueChange = { password = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Kata laluan") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+                Button(onClick = { TdLibEngine.submitPassword(password) }, Modifier.fillMaxWidth().padding(top = 18.dp)) { Text("Log masuk") }
             }
             else -> {
                 CircularProgressIndicator(color = AccentColor)
                 Text(TdLibEngine.status, Modifier.padding(top = 14.dp), color = MutedText)
             }
         }
-        if (error.isNotBlank()) {
-            Text(error, Modifier.fillMaxWidth().padding(top = 16.dp), color = Color(0xFFFF8A80), fontSize = 13.sp)
-        }
+        if (error.isNotBlank()) Text(error, Modifier.fillMaxWidth().padding(top = 16.dp), color = Color(0xFFFF8A80), fontSize = 13.sp)
         Text("Sambungan selamat melalui Telegram TDLib", Modifier.padding(top = 30.dp), color = MutedText, fontSize = 11.sp)
     }
 }
 
 @Composable
 private fun ChatsScreen() {
-    val samples = listOf(
-        "Saved Messages" to "Simpan mesej penting di sini",
-        "NT-CHAT" to "Selamat datang ke NT-CHAT!",
-        "Telegram Updates" to "Paparan chat akan disambungkan ke TDLib"
-    )
-    Column(Modifier.fillMaxWidth()) {
-        Text("Messages", Modifier.padding(start = 20.dp, bottom = 12.dp), color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-        LazyColumn {
-            items(samples) { item ->
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(Modifier.size(52.dp).clip(CircleShape).background(PanelColor), contentAlignment = Alignment.Center) {
-                        Text(item.first.take(1), color = AccentColor, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Column(Modifier.weight(1f).padding(start = 13.dp), verticalArrangement = Arrangement.Center) {
-                        Text(item.first, color = Color.White, fontWeight = FontWeight.SemiBold)
-                        Text(item.second, color = MutedText, fontSize = 13.sp)
+    val chats by TdLibEngine.chatsState
+    Column(Modifier.fillMaxWidth().weight(1f)) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Messages", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.weight(1f))
+            Text("${chats.size}", color = MutedText, fontSize = 12.sp)
+        }
+        if (chats.isEmpty()) {
+            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    CircularProgressIndicator(color = AccentColor, modifier = Modifier.size(28.dp), strokeWidth = 2.dp)
+                    Text("Memuatkan perbualan Telegram...", Modifier.padding(top = 14.dp), color = MutedText, fontSize = 13.sp)
+                }
+            }
+        } else {
+            LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
+                items(chats, key = { it.id }) { chat ->
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(Modifier.size(52.dp).clip(CircleShape).background(PanelColor), contentAlignment = Alignment.Center) {
+                            Text(chat.title.trim().take(1).uppercase().ifBlank { "T" }, color = AccentColor, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Column(Modifier.weight(1f).padding(start = 13.dp), verticalArrangement = Arrangement.Center) {
+                            Text(chat.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text(chat.preview, color = MutedText, fontSize = 13.sp, maxLines = 1)
+                        }
+                        if (chat.unreadCount > 0) {
+                            Box(Modifier.padding(start = 8.dp).defaultMinSize(minWidth = 22.dp).clip(CircleShape).background(AccentColor).padding(horizontal = 6.dp, vertical = 3.dp), contentAlignment = Alignment.Center) {
+                                Text(chat.unreadCount.coerceAtMost(999).toString(), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
                     }
                 }
             }
