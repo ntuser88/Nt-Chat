@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import org.drinkless.tdlib.Client
 import org.drinkless.tdlib.TdApi
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 data class TelegramChatRow(
     val id: Long,
@@ -50,6 +51,8 @@ object TdLibEngine {
     private val chats = linkedMapOf<Long, TdApi.Chat>()
     private val messages = linkedMapOf<Long, TdApi.Message>()
     private val mediaPaths = linkedMapOf<Int, String>()
+    private val pendingBackgroundUploads = ConcurrentHashMap.newKeySet<Long>()
+    private var appContext: Context? = null
 
     @Synchronized
     fun start(context: Context): String {
@@ -60,6 +63,7 @@ object TdLibEngine {
         }
         return try {
             val appContext = context.applicationContext
+            this.appContext = appContext
             val databaseDir = File(appContext.filesDir, "tdlib/database")
             val filesDir = File(appContext.filesDir, "tdlib/files")
             databaseDir.mkdirs()
@@ -143,6 +147,7 @@ object TdLibEngine {
                             }
                         }
                         is TdApi.UpdateMessageSendSucceeded -> {
+                            finishBackgroundUpload(update.oldMessageId)
                             val message = update.message
                             if (message.chatId == activeChatIdState.value) {
                                 messages.remove(update.oldMessageId)
@@ -151,6 +156,7 @@ object TdLibEngine {
                             }
                         }
                         is TdApi.UpdateMessageSendFailed -> {
+                            finishBackgroundUpload(update.message.id)
                             val message = update.message
                             if (message.chatId == activeChatIdState.value) {
                                 messages[message.id] = message
@@ -352,6 +358,21 @@ object TdLibEngine {
         }
     }
 
+    private fun startBackgroundUpload() {
+        appContext?.let { BackgroundUploadService.start(it) }
+    }
+
+    private fun finishBackgroundUpload(messageId: Long) {
+        pendingBackgroundUploads.remove(messageId)
+        stopBackgroundUploadIfIdle()
+    }
+
+    private fun stopBackgroundUploadIfIdle() {
+        if (pendingBackgroundUploads.isEmpty()) {
+            appContext?.let { BackgroundUploadService.stop(it) }
+        }
+    }
+
     fun sendVoice(path: String, durationSeconds: Int) {
         val chatId = activeChatIdState.value ?: return
         messageErrorState.value = ""
@@ -362,14 +383,21 @@ object TdLibEngine {
         }
         val voice = TdApi.InputVoiceNote(TdApi.InputFileLocal(audioFile.absolutePath), durationSeconds.coerceAtLeast(1), ByteArray(0))
         val content = TdApi.InputMessageVoiceNote(voice, null, null)
+        startBackgroundUpload()
         client?.send(TdApi.SendMessage(chatId, null, null, null, null, content)) { result ->
             if (result is TdApi.Error) {
                 messageErrorState.value = "Voice message gagal dihantar (${result.code}): ${result.message}"
+                stopBackgroundUploadIfIdle()
             } else if (result is TdApi.Message) {
+                if (result.sendingState is TdApi.MessageSendingStatePending) pendingBackgroundUploads.add(result.id)
+                else stopBackgroundUploadIfIdle()
                 messages[result.id] = result
                 publishMessages()
             }
-        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+        } ?: run {
+            messageErrorState.value = "TDLib belum bersedia."
+            stopBackgroundUploadIfIdle()
+        }
     }
 
     fun sendMedia(path: String, isVideo: Boolean) {
@@ -387,14 +415,21 @@ object TdLibEngine {
                 null, false, null, false
             )
         }
+        startBackgroundUpload()
         client?.send(TdApi.SendMessage(chatId, null, null, null, null, content)) { result ->
             if (result is TdApi.Error) {
                 messageErrorState.value = "Media gagal dihantar (${result.code}): ${result.message}"
+                stopBackgroundUploadIfIdle()
             } else if (result is TdApi.Message) {
+                if (result.sendingState is TdApi.MessageSendingStatePending) pendingBackgroundUploads.add(result.id)
+                else stopBackgroundUploadIfIdle()
                 messages[result.id] = result
                 publishMessages()
             }
-        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+        } ?: run {
+            messageErrorState.value = "TDLib belum bersedia."
+            stopBackgroundUploadIfIdle()
+        }
     }
 
     fun forwardMessage(fromChatId: Long, messageId: Long, toChatId: Long) {
