@@ -273,7 +273,17 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
                 onValueChange = { draft = it },
                 modifier = Modifier.weight(1f),
                 placeholder = { Text("Mesej...", color = MutedText) },
-                maxLines = 4
+                maxLines = 4,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color.White,
+                    unfocusedTextColor = Color.White,
+                    disabledTextColor = Color(0xFFB9C9D8),
+                    cursorColor = AccentColor,
+                    focusedBorderColor = AccentColor,
+                    unfocusedBorderColor = Color(0xFF52647D),
+                    focusedContainerColor = Color(0xFF202F45),
+                    unfocusedContainerColor = Color(0xFF202F45)
+                )
             )
             IconButton(
                 onClick = {
