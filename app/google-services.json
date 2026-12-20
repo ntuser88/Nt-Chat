@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "226818808194",
+    "project_id": "nt-chat-f33c2",
+    "storage_bucket": "nt-chat-f33c2.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:226818808194:android:91e7c95e9e6ba1ac04979b",
+        "android_client_info": {
+          "package_name": "com.ntuser.ntchat"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDTMaCnUwNAL0KuhnNYqqYQLUAPBTDBCyQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
