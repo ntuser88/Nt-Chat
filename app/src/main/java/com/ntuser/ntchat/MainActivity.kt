@@ -197,6 +197,7 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
     val title by TdLibEngine.activeChatTitleState
