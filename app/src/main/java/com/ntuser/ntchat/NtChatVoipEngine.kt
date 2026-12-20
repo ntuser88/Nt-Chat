@@ -18,11 +18,13 @@ class NtChatVoipEngine(
     private val onConnectionChanged: (Boolean) -> Unit
 ) {
     private val native = NTgCalls()
-    private val nativeCallId = 0L
+    private var nativeCallId = 0L
     private var started = false
 
     fun start(call: TdApi.Call, ready: TdApi.CallStateReady) {
         if (started) return
+        if (call.userId <= 0L) throw IllegalArgumentException("ID pengguna panggilan tidak sah.")
+        nativeCallId = call.userId
 
         native.onSignalingData { _, data ->
             onSignalingData(data)
@@ -32,6 +34,7 @@ class NtChatVoipEngine(
         }
 
         native.createP2pCall(nativeCallId)
+        started = true
         val devices = NTgCalls.getMediaDevices()
         val microphone = devices.microphone.firstOrNull()?.metadata
             ?: throw IllegalStateException("Mikrofon tidak ditemui.")
@@ -98,7 +101,6 @@ class NtChatVoipEngine(
             ready.allowP2p,
             null
         )
-        started = true
     }
 
     fun sendSignalingData(data: ByteArray) {
