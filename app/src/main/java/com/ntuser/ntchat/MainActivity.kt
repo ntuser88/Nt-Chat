@@ -263,6 +263,7 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
 @Composable
 private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
     val title by TdLibEngine.activeChatTitleState
+    val chatAction by TdLibEngine.chatActionState
     val messages by TdLibEngine.messagesState
     val loading by TdLibEngine.messagesLoadingState
     val error by TdLibEngine.messageErrorState
@@ -364,7 +365,7 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
             }
             Column(Modifier.weight(1f)) {
                 Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                Text("Telegram", color = MutedText, fontSize = 11.sp)
+                Text(if (chatAction.isNotBlank()) chatAction else "Telegram", color = if (chatAction.isNotBlank()) AccentColor else MutedText, fontSize = 11.sp, maxLines = 1)
             }
             IconButton(onClick = {
                 showMessageSearch = !showMessageSearch
