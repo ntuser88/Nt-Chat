@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -1007,6 +1008,130 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
             callElapsedSeconds / 60,
             callElapsedSeconds % 60
         )
+        if (active.isVideo && active.connected) {
+            Dialog(
+                onDismissRequest = { },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(0.dp),
+                    color = Color.Black
+                ) {
+                    Box(Modifier.fillMaxSize()) {
+                        AndroidView(
+                            factory = { viewContext ->
+                                TextureViewRenderer(viewContext).apply {
+                                    setEnableHardwareScaler(true)
+                                    setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FILL)
+                                    init(JavaVideoCapturerModule.getSharedEGLContext(), null)
+                                    remoteRenderer.value = this
+                                    TdLibEngine.attachRemoteVideoRenderer(this)
+                                }
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                            update = { renderer ->
+                                if (remoteRenderer.value !== renderer) {
+                                    remoteRenderer.value = renderer
+                                    TdLibEngine.attachRemoteVideoRenderer(renderer)
+                                }
+                            }
+                        )
+                        if (!remoteVideoAvailable) {
+                            Box(
+                                Modifier.fillMaxSize().background(Color(0xFF080D16)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("Menunggu video penerima...", color = Color.White, fontSize = 14.sp)
+                            }
+                        }
+                        Column(
+                            modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 22.dp),
+                            verticalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(
+                                Modifier.fillMaxWidth()
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(Color.Black.copy(alpha = 0.48f))
+                                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                            ) {
+                                Text(title.ifBlank { "Pengguna Telegram" }, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                Text("Panggilan video  •  $callDuration", color = Color.White.copy(alpha = 0.82f), fontSize = 13.sp)
+                                if (voiceCallError.isNotBlank()) {
+                                    Text(voiceCallError, color = Color(0xFFFF8A80), fontSize = 12.sp)
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth()
+                                    .clip(RoundedCornerShape(28.dp))
+                                    .background(Color.Black.copy(alpha = 0.58f))
+                                    .padding(horizontal = 5.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    IconButton(
+                                        onClick = {
+                                            voiceMuted = !voiceMuted
+                                            TdLibEngine.setVoiceCallMuted(voiceMuted)
+                                        },
+                                        modifier = Modifier.size(50.dp).clip(CircleShape)
+                                            .background(if (voiceMuted) AccentColor else Color(0xFF354253))
+                                    ) {
+                                        Icon(if (voiceMuted) Icons.Default.MicOff else Icons.Default.Mic, contentDescription = "Mikrofon", tint = Color.White)
+                                    }
+                                    Text(if (voiceMuted) "Mic off" else "Mute", color = Color.White, fontSize = 10.sp)
+                                }
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    IconButton(
+                                        onClick = { speakerEnabled = !speakerEnabled },
+                                        modifier = Modifier.size(50.dp).clip(CircleShape)
+                                            .background(if (speakerEnabled) AccentColor else Color(0xFF354253))
+                                    ) {
+                                        Icon(Icons.Default.VolumeUp, contentDescription = "Speaker", tint = Color.White)
+                                    }
+                                    Text("Speaker", color = Color.White, fontSize = 10.sp)
+                                }
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    IconButton(
+                                        onClick = {
+                                            cameraEnabled = !cameraEnabled
+                                            TdLibEngine.setVoiceCallCameraEnabled(cameraEnabled)
+                                        },
+                                        modifier = Modifier.size(50.dp).clip(CircleShape)
+                                            .background(if (cameraEnabled) Color(0xFF354253) else AccentColor)
+                                    ) {
+                                        Icon(if (cameraEnabled) Icons.Default.Videocam else Icons.Default.VideocamOff, contentDescription = "Kamera", tint = Color.White)
+                                    }
+                                    Text(if (cameraEnabled) "Kamera" else "Kamera off", color = Color.White, fontSize = 10.sp)
+                                }
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    IconButton(
+                                        onClick = { TdLibEngine.switchVoiceCallCamera() },
+                                        modifier = Modifier.size(50.dp).clip(CircleShape).background(Color(0xFF354253))
+                                    ) {
+                                        Icon(Icons.Default.FlipCameraAndroid, contentDescription = "Tukar kamera", tint = Color.White)
+                                    }
+                                    Text("Tukar", color = Color.White, fontSize = 10.sp)
+                                }
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    IconButton(
+                                        onClick = {
+                                            TdLibEngine.endVoiceCall()
+                                            voiceMuted = false
+                                        },
+                                        modifier = Modifier.size(50.dp).clip(CircleShape).background(Color(0xFFD94343))
+                                    ) {
+                                        Icon(Icons.Default.CallEnd, contentDescription = "Tamatkan panggilan", tint = Color.White)
+                                    }
+                                    Text("Tamat", color = Color.White, fontSize = 10.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
         Dialog(onDismissRequest = { }) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
@@ -1206,6 +1331,7 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
     }
     if (voiceCallError.isNotBlank() && voiceCall == null) {
         Text(voiceCallError, Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp), color = Color(0xFFFF8A80), fontSize = 12.sp)
+        }
     }
 }
 
