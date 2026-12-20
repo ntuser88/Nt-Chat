@@ -32,7 +32,16 @@ data class TelegramChatRow(
     val id: Long,
     val title: String,
     val preview: String,
-    val unreadCount: Int
+    val unreadCount: Int,
+    val isPrivate: Boolean = false,
+    val isGroup: Boolean = false,
+    val isChannel: Boolean = false
+)
+
+data class TelegramContactRow(
+    val userId: Long,
+    val name: String,
+    val username: String
 )
 
 data class TelegramMessageRow(
@@ -68,6 +77,9 @@ object TdLibEngine {
     val authStepState = mutableStateOf("phone")
     val errorState = mutableStateOf("")
     val chatsState = mutableStateOf<List<TelegramChatRow>>(emptyList())
+    val contactsState = mutableStateOf<List<TelegramContactRow>>(emptyList())
+    val contactsLoadingState = mutableStateOf(false)
+    val contactsErrorState = mutableStateOf("")
     val activeChatIdState = mutableStateOf<Long?>(null)
     val activeChatTitleState = mutableStateOf("")
     val chatActionState = mutableStateOf("")
@@ -316,6 +328,61 @@ object TdLibEngine {
                 android.util.Log.e("NTCHAT_PUSH", "ProcessPushNotification gagal: ${result.code} ${result.message}")
             }
         }
+    }
+
+
+    fun loadContacts() {
+        contactsLoadingState.value = true
+        contactsErrorState.value = ""
+        client?.send(TdApi.GetContacts()) { result ->
+            if (result is TdApi.Users) {
+                val ids = result.userIds
+                if (ids.isEmpty()) {
+                    contactsState.value = emptyList()
+                    contactsLoadingState.value = false
+                } else {
+                    val rows = ConcurrentHashMap<Long, TelegramContactRow>()
+                    val remaining = java.util.concurrent.atomic.AtomicInteger(ids.size)
+                    ids.forEach { userId ->
+                        client?.send(TdApi.GetUser(userId)) { userResult ->
+                            if (userResult is TdApi.User) {
+                                val name = listOf(userResult.firstName, userResult.lastName)
+                                    .filter { it.isNotBlank() }.joinToString(" ")
+                                    .ifBlank { userResult.username.ifBlank { "Pengguna Telegram" } }
+                                rows[userId] = TelegramContactRow(userId, name, userResult.username)
+                            }
+                            if (remaining.decrementAndGet() == 0) {
+                                contactsState.value = rows.values.sortedBy { it.name.lowercase() }
+                                contactsLoadingState.value = false
+                            }
+                        }
+                    }
+                }
+            } else if (result is TdApi.Error) {
+                contactsLoadingState.value = false
+                contactsErrorState.value = "Gagal memuatkan kenalan (\${result.code}): \${result.message}"
+            }
+        } ?: run {
+            contactsLoadingState.value = false
+            contactsErrorState.value = "TDLib belum bersedia."
+        }
+    }
+
+    fun openPrivateChat(userId: Long, onReady: (Long) -> Unit) {
+        val existing = findPrivateChatIdForUser(userId)
+        if (existing != null) {
+            onReady(existing)
+            return
+        }
+        client?.send(TdApi.CreatePrivateChat(userId, true)) { result ->
+            if (result is TdApi.Chat) {
+                chats[result.id] = result
+                publishChats()
+                onReady(result.id)
+            } else if (result is TdApi.Error) {
+                contactsErrorState.value = "Gagal membuka kenalan: \${result.message}"
+            }
+        } ?: run { contactsErrorState.value = "TDLib belum bersedia." }
     }
 
     private fun loadChats() {
@@ -753,7 +820,11 @@ object TdLibEngine {
                     id = chat.id,
                     title = chat.title.ifBlank { "Telegram" },
                     preview = messagePreview(chat.lastMessage),
-                    unreadCount = chat.unreadCount
+                    unreadCount = chat.unreadCount,
+                    isPrivate = chat.type is TdApi.ChatTypePrivate,
+                    isGroup = chat.type is TdApi.ChatTypeBasicGroup ||
+                        ((chat.type as? TdApi.ChatTypeSupergroup)?.isChannel == false),
+                    isChannel = (chat.type as? TdApi.ChatTypeSupergroup)?.isChannel == true
                 )
             }
     }
