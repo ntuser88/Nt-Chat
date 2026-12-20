@@ -379,14 +379,23 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
                 },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
                 singleLine = true,
-                placeholder = { Text("Cari dalam perbualan...") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                placeholder = { Text("Cari dalam perbualan...", color = MutedText) },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = MutedText) },
                 trailingIcon = {
                     if (messageSearchQuery.isNotEmpty()) IconButton(onClick = {
                         messageSearchQuery = ""
                         TdLibEngine.searchMessages("")
-                    }) { Icon(Icons.Default.Close, contentDescription = "Kosongkan") }
-                }
+                    }) { Icon(Icons.Default.Close, contentDescription = "Kosongkan", tint = MutedText) }
+                },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color.White,
+                    unfocusedTextColor = Color.White,
+                    cursorColor = AccentColor,
+                    focusedBorderColor = AccentColor,
+                    unfocusedBorderColor = Color(0xFF52647D),
+                    focusedContainerColor = Color(0xFF202F45),
+                    unfocusedContainerColor = Color(0xFF202F45)
+                )
             )
         }
         Divider(color = PanelColor)
