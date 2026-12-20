@@ -39,6 +39,18 @@ jobs:
               raise SystemExit("Expected exactly one host build command; refusing to patch.")
           path.write_text(source.replace(old, new, 1))
           print("Patched host build to generate only cross-compilation sources.")
+
+          # Reduce native build memory use and avoid embedding debug symbols.
+          old_type = "-DCMAKE_BUILD_TYPE=RelWithDebInfo"
+          if source.count(old_type) != 1:
+              raise SystemExit("Expected exactly one Android build type; refusing to patch.")
+          source = source.replace(old_type, "-DCMAKE_BUILD_TYPE=Release", 1)
+          old_build = "cmake --build . --target tdjni || exit 1"
+          if source.count(old_build) != 1:
+              raise SystemExit("Expected exactly one Android tdjni build command; refusing to patch.")
+          source = source.replace(old_build, "cmake --build . --target tdjni --parallel 2 || exit 1", 1)
+          path.write_text(source)
+          print("Patched Android build to Release with at most 2 parallel jobs.")
           PY
       - name: Check build environment
         working-directory: tdlib-source/example/android
