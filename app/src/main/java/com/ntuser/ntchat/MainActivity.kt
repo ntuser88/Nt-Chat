@@ -90,6 +90,20 @@ class MainActivity : ComponentActivity() {
         if (intent?.action == IncomingCallNotifier.ACTION_ANSWER) {
             pendingNotificationAnswer = intent.getIntExtra("call_id", -1).takeIf { it >= 0 }
         }
+        if (intent?.action == IncomingCallNotifier.ACTION_SHOW ||
+            intent?.action == IncomingCallNotifier.ACTION_ANSWER
+        ) {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O_MR1) {
+                setShowWhenLocked(true)
+                setTurnScreenOn(true)
+            } else {
+                @Suppress("DEPRECATION")
+                window.addFlags(
+                    android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                        android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+                )
+            }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
