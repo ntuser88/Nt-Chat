@@ -13,12 +13,17 @@ object IncomingCallNotifier {
     private const val CHANNEL_ID = "ntchat_incoming_calls"
     private const val NOTIFICATION_ID = 4201
     const val ACTION_ANSWER = "com.ntuser.ntchat.ACTION_ANSWER_CALL"
+    const val ACTION_SHOW = "com.ntuser.ntchat.ACTION_SHOW_INCOMING_CALL"
     const val ACTION_DECLINE = "com.ntuser.ntchat.ACTION_DECLINE_CALL"
 
     fun show(context: Context, callId: Int, caller: String, isVideo: Boolean) {
         createChannel(context)
         val openIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            action = ACTION_SHOW
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra("call_id", callId)
         }
         val contentPending = PendingIntent.getActivity(
             context, 4201, openIntent,
@@ -62,6 +67,8 @@ object IncomingCallNotifier {
             .setAutoCancel(false)
             .setOnlyAlertOnce(true)
             .setContentIntent(contentPending)
+            // Hidupkan skrin dan paparkan UI panggilan apabila telefon terkunci.
+            .setFullScreenIntent(contentPending, true)
             .addAction(android.R.drawable.sym_action_call, "Jawab", answerPending)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Tolak", declinePending)
             .build()
