@@ -2,11 +2,15 @@ package com.ntuser.ntchat
 
 import android.os.Bundle
 import android.net.Uri
+import android.graphics.BitmapFactory
+import android.widget.MediaController
+import android.widget.VideoView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -32,6 +36,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -40,6 +48,8 @@ import androidx.compose.ui.unit.sp
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private val AppBackground = Color(0xFF0B1220)
 private val PanelColor = Color(0xFF172338)
@@ -219,6 +229,7 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
     var editingMessage by remember { mutableStateOf<TelegramMessageRow?>(null) }
     var editDraft by remember { mutableStateOf("") }
     var deletingMessage by remember { mutableStateOf<TelegramMessageRow?>(null) }
+    var expandedImage by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
     val context = LocalContext.current
     val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
@@ -300,7 +311,47 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
                                     maxLines = 1
                                 )
                             }
-                            Text(message.text, color = Color.White, fontSize = 14.sp)
+                            if (message.mediaType == "photo" || message.mediaType == "video") {
+                                val mediaPath = message.mediaPath
+                                if (mediaPath.isNullOrBlank()) {
+                                    TextButton(onClick = { TdLibEngine.downloadMedia(message.id) }) {
+                                        Text(if (message.mediaType == "photo") "Muat turun gambar" else "Muat turun video", color = Color(0xFF9EDFFF))
+                                    }
+                                } else if (message.mediaType == "photo") {
+                                    val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, mediaPath) {
+                                        value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(mediaPath) }
+                                    }
+                                    if (bitmap != null) {
+                                        Image(
+                                            bitmap = bitmap!!.asImageBitmap(),
+                                            contentDescription = "Gambar Telegram",
+                                            modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp).clip(RoundedCornerShape(10.dp)).clickable { expandedImage = mediaPath },
+                                            contentScale = ContentScale.Crop
+                                        )
+                                    }
+                                } else {
+                                    AndroidView(
+                                        modifier = Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(10.dp)),
+                                        factory = { viewContext ->
+                                            VideoView(viewContext).apply {
+                                                tag = mediaPath
+                                                setMediaController(MediaController(viewContext))
+                                                setVideoPath(mediaPath)
+                                            }
+                                        },
+                                        update = { videoView ->
+                                            if (videoView.tag != mediaPath) {
+                                                videoView.tag = mediaPath
+                                                videoView.setVideoPath(mediaPath)
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                            if (!(message.mediaType == "photo" && message.text == "📷 Foto") &&
+                                !(message.mediaType == "video" && message.text == "🎥 Video")) {
+                                Text(message.text, color = Color.White, fontSize = 14.sp)
+                            }
                             Text(
                                 SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(message.date * 1000L)),
                                 Modifier.align(Alignment.End).padding(top = 4.dp),
@@ -308,6 +359,29 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
                                 fontSize = 10.sp
                             )
                         }
+                    }
+                }
+            }
+        }
+        if (expandedImage != null) {
+            val imagePath = expandedImage!!
+            Dialog(onDismissRequest = { expandedImage = null }) {
+                val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, imagePath) {
+                    value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(imagePath) }
+                }
+                Box(
+                    Modifier.fillMaxWidth().heightIn(max = 620.dp).background(Color.Black, RoundedCornerShape(12.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (bitmap != null) {
+                        Image(
+                            bitmap = bitmap!!.asImageBitmap(),
+                            contentDescription = "Gambar Telegram",
+                            modifier = Modifier.fillMaxWidth().clickable { expandedImage = null },
+                            contentScale = ContentScale.Fit
+                        )
+                    } else {
+                        CircularProgressIndicator(color = AccentColor)
                     }
                 }
             }
