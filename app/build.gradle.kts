@@ -9,7 +9,7 @@ val keystorePassword = providers.environmentVariable("NTCHAT_KEYSTORE_PASSWORD")
 
 android {
     namespace = "com.ntuser.ntchat"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "com.ntuser.ntchat"
         minSdk = 23
