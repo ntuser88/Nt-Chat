@@ -393,16 +393,15 @@ object TdLibEngine {
     }
 
     private fun trackBackgroundUpload(message: TdApi.Message) {
+        // Keep the foreground service alive until TDLib reports a terminal
+        // UpdateMessageSendSucceeded or UpdateMessageSendFailed update.
+        // The SendMessage callback can arrive before TDLib exposes Pending.
         if (completedBackgroundUploads.remove(message.id)) {
             stopBackgroundUploadIfIdle()
             return
         }
-        if (message.sendingState is TdApi.MessageSendingStatePending) {
-            pendingBackgroundUploads.add(message.id)
-            rememberLocalOutgoing(message)
-        } else {
-            finishBackgroundUpload(message.id)
-        }
+        pendingBackgroundUploads.add(message.id)
+        rememberLocalOutgoing(message)
     }
 
     private fun stopBackgroundUploadIfIdle() {
