@@ -3,6 +3,11 @@ package com.ntuser.ntchat
 import org.drinkless.tdlib.TdApi
 import io.github.pytgcalls.ConnectionState
 import io.github.pytgcalls.NTgCalls
+import io.github.pytgcalls.media.StreamDevice
+import io.github.pytgcalls.media.StreamStatus
+import org.webrtc.JavaI420Buffer
+import org.webrtc.TextureViewRenderer
+import org.webrtc.VideoFrame
 import io.github.pytgcalls.media.AudioDescription
 import io.github.pytgcalls.media.MediaDescription
 import io.github.pytgcalls.media.MediaSource
@@ -24,8 +29,12 @@ class NtChatVoipEngine(
     private var microphoneMetadata: String? = null
     private var cameraDevices: List<io.github.pytgcalls.media.DeviceInfo> = emptyList()
     private var activeCameraIndex = 0
+    @Volatile private var remoteVideoRenderer: TextureViewRenderer? = null
+    private var onRemoteVideoStateChanged: ((Boolean) -> Unit)? = null
 
-    fun start(call: TdApi.Call, ready: TdApi.CallStateReady) {
+    fun attachRemoteVideoRenderer(renderer: TextureViewRenderer?) { remoteVideoRenderer = renderer }
+
+    fun start(call: TdApi.Call, ready: TdApi.CallStateReady, onRemoteVideoStateChanged: (Boolean) -> Unit) {
         if (started) return
         if (call.userId <= 0L) throw IllegalArgumentException("ID pengguna panggilan tidak sah.")
         nativeCallId = call.userId
@@ -35,6 +44,32 @@ class NtChatVoipEngine(
         }
         native.onConnectionChange { _, info ->
             onConnectionChanged(info.state == ConnectionState.CONNECTED)
+        }
+        this.onRemoteVideoStateChanged = onRemoteVideoStateChanged
+        native.setRemoteSourceChangeCallback { _, source ->
+            if (source.device == StreamDevice.CAMERA || source.device == StreamDevice.SCREEN) {
+                onRemoteVideoStateChanged(source.state == StreamStatus.ACTIVE)
+            }
+        }
+        native.setFrameCallback { _, streamMode, streamDevice, frameList ->
+            if (streamMode == StreamMode.PLAYBACK && (streamDevice == StreamDevice.CAMERA || streamDevice == StreamDevice.SCREEN)) {
+                val rawFrame = frameList.firstOrNull()
+                val renderer = remoteVideoRenderer
+                if (rawFrame != null && renderer != null) try {
+                    val width = rawFrame.frameData.width
+                    val height = rawFrame.frameData.height
+                    val ySize = width * height
+                    val uvSize = ySize / 4
+                    if (width > 0 && height > 0 && rawFrame.data.size >= ySize + uvSize * 2) {
+                        val buffer = JavaI420Buffer.allocate(width, height)
+                        buffer.dataY.put(rawFrame.data, 0, ySize).flip()
+                        buffer.dataU.put(rawFrame.data, ySize, uvSize).flip()
+                        buffer.dataV.put(rawFrame.data, ySize + uvSize, uvSize).flip()
+                        renderer.onFrame(VideoFrame(buffer, rawFrame.frameData.rotation, System.nanoTime()))
+                        buffer.release()
+                    }
+                } catch (_: Throwable) { }
+            }
         }
 
         native.createP2pCall(nativeCallId)
@@ -58,7 +93,7 @@ class NtChatVoipEngine(
             MediaDescription(
                 AudioDescription(MediaSource.DEVICE, 48000, 2, speaker, true),
                 null,
-                null,
+                if (call.isVideo) VideoDescription(MediaSource.EXTERNAL, "", true, -1, -1, 30) else null,
                 null
             )
         )
@@ -147,6 +182,9 @@ class NtChatVoipEngine(
             started = false
             microphoneMetadata = null
             cameraDevices = emptyList()
+            remoteVideoRenderer = null
+            onRemoteVideoStateChanged?.invoke(false)
+            onRemoteVideoStateChanged = null
         }
     }
 }
