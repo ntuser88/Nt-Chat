@@ -1137,7 +1137,12 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
                                 IconButton(
                                     onClick = {
                                         callPermissionAction = "accept"
-                                        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                                        if (active.isVideo) {
+                                            val audioGranted = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                                            val cameraGranted = context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+                                            if (audioGranted && cameraGranted) TdLibEngine.acceptVoiceCall()
+                                            else callVideoPermission.launch(arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA))
+                                        } else if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                                             TdLibEngine.acceptVoiceCall()
                                         } else {
                                             callMicrophonePermission.launch(Manifest.permission.RECORD_AUDIO)
