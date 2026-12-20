@@ -13,7 +13,16 @@ android {
         versionCode = 1
         versionName = "1.0"
     }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+    val telegramApiId = providers.environmentVariable("TELEGRAM_API_ID").orElse("0").get()
+    val telegramApiHash = providers.environmentVariable("TELEGRAM_API_HASH").orElse("").get()
+    defaultConfig {
+        buildConfigField("int", "TELEGRAM_API_ID", telegramApiId)
+        buildConfigField("String", "TELEGRAM_API_HASH", "\"$telegramApiHash\"")
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
