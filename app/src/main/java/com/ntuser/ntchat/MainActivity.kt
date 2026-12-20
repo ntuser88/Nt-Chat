@@ -98,6 +98,19 @@ private fun NtChatApp() {
     val authError by TdLibEngine.errorState
     var selectedTab by remember { mutableIntStateOf(0) }
     var openChatId by remember { mutableStateOf<Long?>(null) }
+    val incomingCall by TdLibEngine.voiceCallState
+    LaunchedEffect(incomingCall?.id) {
+        val call = incomingCall
+        if (call != null && !call.isOutgoing && authStep == "ready") {
+            val callerChatId = TdLibEngine.findPrivateChatIdForUser(call.userId)
+            if (callerChatId != null && openChatId != callerChatId) {
+                if (openChatId != null) TdLibEngine.closeChat()
+                selectedTab = 0
+                openChatId = callerChatId
+                TdLibEngine.openChat(callerChatId)
+            }
+        }
+    }
     BackHandler(enabled = openChatId != null) {
         TdLibEngine.closeChat()
         openChatId = null
