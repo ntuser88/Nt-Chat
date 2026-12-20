@@ -8,6 +8,15 @@ import org.drinkless.tdlib.TdApi
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
+data class TelegramVoiceCall(
+    val id: Int,
+    val userId: Long,
+    val outgoing: Boolean,
+    val status: String,
+    val connected: Boolean = false,
+    val error: String = ""
+)
+
 data class TelegramChatRow(
     val id: Long,
     val title: String,
@@ -57,6 +66,10 @@ object TdLibEngine {
     val messageActionsState = mutableStateOf<TelegramMessageActions?>(null)
     val searchResultsState = mutableStateOf<List<TelegramMessageRow>>(emptyList())
     val searchLoadingState = mutableStateOf(false)
+    val voiceCallState = mutableStateOf<TelegramVoiceCall?>(null)
+    val voiceCallErrorState = mutableStateOf("")
+    private var activeVoiceCall: TdApi.Call? = null
+    private var voiceEngine: NtChatVoipEngine? = null
     val status: String get() = statusState.value
     private var client: Client? = null
     private val chats = linkedMapOf<Long, TdApi.Chat>()
@@ -127,6 +140,16 @@ object TdLibEngine {
                                 is TdApi.AuthorizationStateClosing -> statusState.value = "TDLib sedang ditutup..."
                                 is TdApi.AuthorizationStateClosed -> statusState.value = "TDLib ditutup"
                                 else -> statusState.value = "TDLib aktif • ${state.javaClass.simpleName}"
+                            }
+                        }
+                        is TdApi.UpdateCall -> handleCallUpdate(update.call)
+                        is TdApi.UpdateNewCallSignalingData -> {
+                            if (activeVoiceCall?.id == update.callId) {
+                                try {
+                                    voiceEngine?.sendSignalingData(update.data)
+                                } catch (error: Throwable) {
+                                    voiceCallErrorState.value = "Isyarat panggilan gagal: ${error.message ?: "ralat"}"
+                                }
                             }
                         }
                         is TdApi.UpdateNewChat -> {
@@ -726,4 +749,137 @@ object TdLibEngine {
     private fun showError(error: TdApi.Error) {
         errorState.value = "Ralat ${error.code}: ${error.message}"
     }
+
+    private fun callProtocol(): TdApi.CallProtocol {
+        val protocol = io.github.pytgcalls.NTgCalls.getProtocol()
+        return TdApi.CallProtocol(
+            protocol.udp_p2p,
+            protocol.udp_reflector,
+            protocol.min_layer,
+            protocol.max_layer,
+            protocol.library_versions.toTypedArray()
+        )
+    }
+
+    fun startVoiceCall() {
+        val chatId = activeChatIdState.value ?: return
+        val chat = chats[chatId]
+        val privateType = chat?.type as? TdApi.ChatTypePrivate
+        val userId = privateType?.userId
+        if (userId == null || userId == 0L) {
+            voiceCallErrorState.value = "Panggilan suara hanya tersedia untuk chat peribadi buat masa ini."
+            return
+        }
+        if (voiceCallState.value != null) {
+            voiceCallErrorState.value = "Panggilan lain masih aktif."
+            return
+        }
+        voiceCallErrorState.value = ""
+        client?.send(TdApi.CreateCall(userId, callProtocol(), false)) { result ->
+            if (result is TdApi.Error) {
+                voiceCallErrorState.value = "Gagal memulakan panggilan (${result.code}): ${result.message}"
+            } else {
+                voiceCallErrorState.value = ""
+            }
+        } ?: run { voiceCallErrorState.value = "TDLib belum bersedia." }
+    }
+
+    fun acceptVoiceCall() {
+        val call = activeVoiceCall ?: return
+        voiceCallErrorState.value = ""
+        client?.send(TdApi.AcceptCall(call.id, callProtocol())) { result ->
+            if (result is TdApi.Error) {
+                voiceCallErrorState.value = "Gagal menjawab panggilan (${result.code}): ${result.message}"
+            }
+        }
+    }
+
+    fun declineVoiceCall() {
+        val call = activeVoiceCall ?: return
+        client?.send(TdApi.DiscardCall(call.id, false, null, 0, false, 0)) { result ->
+            if (result is TdApi.Error) voiceCallErrorState.value = "Gagal menolak panggilan: ${result.message}"
+        }
+    }
+
+    fun endVoiceCall() {
+        val call = activeVoiceCall ?: return
+        voiceEngine?.stop()
+        voiceEngine = null
+        client?.send(TdApi.DiscardCall(call.id, false, null, 0, false, 0)) { result ->
+            if (result is TdApi.Error) voiceCallErrorState.value = "Gagal menamatkan panggilan: ${result.message}"
+        }
+    }
+
+    fun setVoiceCallMuted(muted: Boolean) {
+        try {
+            voiceEngine?.setMuted(muted)
+        } catch (error: Throwable) {
+            voiceCallErrorState.value = "Tidak dapat menukar mikrofon: ${error.message ?: "ralat"}"
+        }
+    }
+
+    private fun handleCallUpdate(call: TdApi.Call) {
+        activeVoiceCall = call
+        when (val state = call.state) {
+            is TdApi.CallStatePending -> {
+                voiceCallState.value = TelegramVoiceCall(
+                    call.id, call.userId, call.isOutgoing,
+                    if (call.isOutgoing) {
+                        if (state.isReceived) "Berdering..." else "Memanggil..."
+                    } else "Panggilan masuk"
+                )
+            }
+            is TdApi.CallStateExchangingKeys -> {
+                voiceCallState.value = TelegramVoiceCall(call.id, call.userId, call.isOutgoing, "Menyediakan sambungan...")
+            }
+            is TdApi.CallStateReady -> {
+                try {
+                    if (voiceEngine == null) {
+                        voiceEngine = NtChatVoipEngine(
+                            onSignalingData = { data ->
+                                client?.send(TdApi.SendCallSignalingData(call.id, data)) { result ->
+                                    if (result is TdApi.Error) voiceCallErrorState.value = "Isyarat keluar gagal: ${result.message}"
+                                }
+                            },
+                            onConnectionChanged = { connected ->
+                                val current = voiceCallState.value
+                                if (current?.id == call.id) {
+                                    voiceCallState.value = current.copy(
+                                        status = if (connected) "Panggilan bersambung" else "Menyambung...",
+                                        connected = connected
+                                    )
+                                }
+                            }
+                        )
+                        voiceEngine?.start(call, state)
+                    }
+                    voiceCallState.value = TelegramVoiceCall(call.id, call.userId, call.isOutgoing, "Menyambung...")
+                } catch (error: Throwable) {
+                    voiceCallErrorState.value = "Enjin audio gagal dimulakan: ${error.message ?: error.javaClass.simpleName}"
+                    voiceCallState.value = TelegramVoiceCall(call.id, call.userId, call.isOutgoing, "Gagal menyambung", error = voiceCallErrorState.value)
+                    voiceEngine?.stop()
+                    voiceEngine = null
+                }
+            }
+            is TdApi.CallStateHangingUp -> {
+                voiceCallState.value = TelegramVoiceCall(call.id, call.userId, call.isOutgoing, "Menamatkan panggilan...")
+            }
+            is TdApi.CallStateDiscarded -> {
+                voiceEngine?.stop()
+                voiceEngine = null
+                activeVoiceCall = null
+                voiceCallState.value = null
+            }
+            is TdApi.CallStateError -> {
+                voiceEngine?.stop()
+                voiceEngine = null
+                activeVoiceCall = null
+                val message = state.error?.message ?: "Panggilan gagal."
+                voiceCallErrorState.value = message
+                voiceCallState.value = null
+            }
+        }
+    }
+
+
 }
