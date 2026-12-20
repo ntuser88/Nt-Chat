@@ -11,6 +11,9 @@ import android.media.MediaRecorder
 import android.Manifest
 import android.widget.MediaController
 import android.widget.VideoView
+import org.webrtc.TextureViewRenderer
+import org.webrtc.RendererCommon
+import io.github.pytgcalls.devices.JavaVideoCapturerModule
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -958,6 +961,8 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
     if (voiceCall != null) {
         val active = voiceCall!!
         var cameraEnabled by remember(active.id) { mutableStateOf(true) }
+        val remoteVideoAvailable by TdLibEngine.remoteVideoAvailableState
+        val remoteRenderer = remember(active.id) { mutableStateOf<TextureViewRenderer?>(null) }
         var speakerEnabled by remember(active.id) { mutableStateOf(false) }
         val audioManager = remember(context) {
             context.getSystemService(android.content.Context.AUDIO_SERVICE) as AudioManager
@@ -977,6 +982,11 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
                 @Suppress("DEPRECATION")
                 audioManager.isSpeakerphoneOn = previousSpeaker
                 audioManager.mode = previousMode
+                remoteRenderer.value?.let { renderer ->
+                    TdLibEngine.attachRemoteVideoRenderer(null)
+                    renderer.release()
+                    remoteRenderer.value = null
+                }
             }
         }
         var callElapsedSeconds by remember(active.id) { mutableIntStateOf(0) }
@@ -1044,6 +1054,29 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
                         fontSize = 14.sp
                     )
                     if (active.connected) {
+                        if (active.isVideo) {
+                            Box(Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(16.dp)).background(Color.Black), contentAlignment = Alignment.Center) {
+                                AndroidView(
+                                    factory = { viewContext ->
+                                        TextureViewRenderer(viewContext).apply {
+                                            setEnableHardwareScaler(true)
+                                            setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FIT)
+                                            init(JavaVideoCapturerModule.getSharedEGLContext(), null)
+                                            remoteRenderer.value = this
+                                            TdLibEngine.attachRemoteVideoRenderer(this)
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth().height(220.dp),
+                                    update = { renderer ->
+                                        if (remoteRenderer.value !== renderer) {
+                                            remoteRenderer.value = renderer
+                                            TdLibEngine.attachRemoteVideoRenderer(renderer)
+                                        }
+                                    }
+                                )
+                                if (!remoteVideoAvailable) Text("Menunggu video penerima...", color = Color.White, fontSize = 13.sp)
+                            }
+                        }
                         Text(
                             callDuration,
                             color = Color.White,
