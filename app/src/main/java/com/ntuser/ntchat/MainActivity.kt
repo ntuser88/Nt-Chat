@@ -1,8 +1,11 @@
 package com.ntuser.ntchat
 
 import android.os.Bundle
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -16,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Person
@@ -24,6 +28,7 @@ import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -215,6 +220,26 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
     var editDraft by remember { mutableStateOf("") }
     var deletingMessage by remember { mutableStateOf<TelegramMessageRow?>(null) }
     val listState = rememberLazyListState()
+    val context = LocalContext.current
+    val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                val mime = context.contentResolver.getType(uri) ?: ""
+                val isVideo = mime.startsWith("video/")
+                if (!mime.startsWith("image/") && !isVideo) {
+                    TdLibEngine.reportMediaError("Pilih fail gambar atau video sahaja.")
+                } else {
+                    val file = java.io.File.createTempFile("ntchat_media_", if (isVideo) ".mp4" else ".jpg", context.cacheDir)
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        file.outputStream().use { output -> input.copyTo(output) }
+                    } ?: throw IllegalStateException("Fail tidak dapat dibaca.")
+                    TdLibEngine.sendMedia(file.absolutePath, isVideo)
+                }
+            } catch (error: Exception) {
+                TdLibEngine.reportMediaError("Gagal membaca media: ${error.message ?: "ralat"}")
+            }
+        }
+    }
 
     LaunchedEffect(messages.size) {
         if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
@@ -430,6 +455,9 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
             Modifier.fillMaxWidth().background(PanelColor).padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            IconButton(onClick = { mediaPicker.launch("*/*") }) {
+                Icon(Icons.Default.AttachFile, contentDescription = "Lampirkan gambar atau video", tint = AccentColor)
+            }
             OutlinedTextField(
                 value = draft,
                 onValueChange = { draft = it },
