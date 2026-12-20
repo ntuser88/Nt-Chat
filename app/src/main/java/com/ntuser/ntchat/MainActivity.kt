@@ -203,6 +203,7 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
     val loading by TdLibEngine.messagesLoadingState
     val error by TdLibEngine.messageErrorState
     var draft by remember { mutableStateOf("") }
+    var replyingTo by remember { mutableStateOf<TelegramMessageRow?>(null) }
     val listState = rememberLazyListState()
 
     LaunchedEffect(messages.size) {
@@ -246,9 +247,18 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
                         Column(
                             Modifier.widthIn(max = 320.dp)
                                 .clip(RoundedCornerShape(16.dp))
+                                .clickable { replyingTo = message }
                                 .background(if (message.outgoing) Color(0xFF145C83) else PanelColor)
                                 .padding(horizontal = 13.dp, vertical = 9.dp)
                         ) {
+                            if (message.replyToMessageId != null) {
+                                Text(
+                                    "↪ ${message.replyPreview ?: "Mesej"}",
+                                    color = Color(0xFF9EDFFF),
+                                    fontSize = 11.sp,
+                                    maxLines = 1
+                                )
+                            }
                             Text(message.text, color = Color.White, fontSize = 14.sp)
                             Text(
                                 SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(message.date * 1000L)),
@@ -263,6 +273,20 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
         }
         if (error.isNotBlank()) {
             Text(error, Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp), color = Color(0xFFFF8A80), fontSize = 12.sp)
+        }
+        if (replyingTo != null) {
+            Row(
+                Modifier.fillMaxWidth().background(Color(0xFF202F45)).padding(horizontal = 14.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Membalas mesej", color = AccentColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(replyingTo?.text ?: "", color = Color.White, fontSize = 12.sp, maxLines = 1)
+                }
+                TextButton(onClick = { replyingTo = null }) {
+                    Text("Batal", color = MutedText)
+                }
+            }
         }
         Row(
             Modifier.fillMaxWidth().background(PanelColor).padding(horizontal = 10.dp, vertical = 8.dp),
@@ -288,8 +312,9 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
             IconButton(
                 onClick = {
                     if (draft.isNotBlank()) {
-                        TdLibEngine.sendText(draft)
+                        TdLibEngine.sendText(draft, replyingTo?.id)
                         draft = ""
+                        replyingTo = null
                     }
                 },
                 enabled = draft.isNotBlank()
