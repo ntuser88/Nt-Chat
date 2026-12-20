@@ -50,6 +50,7 @@ object TdLibEngine {
     val chatsState = mutableStateOf<List<TelegramChatRow>>(emptyList())
     val activeChatIdState = mutableStateOf<Long?>(null)
     val activeChatTitleState = mutableStateOf("")
+    val chatActionState = mutableStateOf("")
     val messagesState = mutableStateOf<List<TelegramMessageRow>>(emptyList())
     val messagesLoadingState = mutableStateOf(false)
     val messageErrorState = mutableStateOf("")
@@ -131,6 +132,19 @@ object TdLibEngine {
                         is TdApi.UpdateNewChat -> {
                             chats[update.chat.id] = update.chat
                             publishChats()
+                        }
+                        is TdApi.UpdateChatAction -> {
+                            if (update.chatId == activeChatIdState.value) {
+                                chatActionState.value = when (update.action) {
+                                    is TdApi.ChatActionTyping -> "Sedang menaip..."
+                                    is TdApi.ChatActionRecordingVoiceNote -> "Sedang merakam suara..."
+                                    is TdApi.ChatActionUploadingVoiceNote -> "Menghantar rakaman suara..."
+                                    is TdApi.ChatActionUploadingPhoto -> "Menghantar gambar..."
+                                    is TdApi.ChatActionUploadingVideo -> "Menghantar video..."
+                                    is TdApi.ChatActionCancel -> ""
+                                    else -> ""
+                                }
+                            }
                         }
                         is TdApi.UpdateNewMessage -> {
                             val message = update.message
@@ -238,6 +252,7 @@ object TdLibEngine {
         val chat = chats[chatId]
         activeChatIdState.value = chatId
         activeChatTitleState.value = chat?.title ?: "Perbualan"
+        chatActionState.value = ""
         messages.clear()
         mediaPaths.clear()
         localOutgoingMedia[chatId]?.values?.forEach { messages[it.id] = it }
@@ -305,6 +320,7 @@ object TdLibEngine {
     fun closeChat() {
         activeChatIdState.value = null
         activeChatTitleState.value = ""
+        chatActionState.value = ""
         messages.clear()
         messagesState.value = emptyList()
         messagesLoadingState.value = false
