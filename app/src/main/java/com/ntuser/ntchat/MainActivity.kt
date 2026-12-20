@@ -957,6 +957,7 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
     }
     if (voiceCall != null) {
         val active = voiceCall!!
+        var cameraEnabled by remember(active.id) { mutableStateOf(true) }
         var speakerEnabled by remember(active.id) { mutableStateOf(false) }
         val audioManager = remember(context) {
             context.getSystemService(android.content.Context.AUDIO_SERVICE) as AudioManager
@@ -1009,9 +1010,11 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        if (!active.outgoing && !active.connected) "PANGGILAN MASUK"
-                        else if (active.connected) "PANGGILAN SUARA"
-                        else "MEMANGGIL",
+                        if (!active.outgoing && !active.connected) {
+                            if (active.isVideo) "PANGGILAN VIDEO MASUK" else "PANGGILAN SUARA MASUK"
+                        } else if (active.connected) {
+                            if (active.isVideo) "PANGGILAN VIDEO" else "PANGGILAN SUARA"
+                        } else if (active.isVideo) "MEMANGGIL VIDEO" else "MEMANGGIL",
                         color = AccentColor,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
