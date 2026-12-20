@@ -20,7 +20,14 @@ data class TelegramMessageRow(
     val outgoing: Boolean,
     val date: Int,
     val replyToMessageId: Long? = null,
-    val replyPreview: String? = null
+    val replyPreview: String? = null,
+    val isText: Boolean = false
+)
+
+data class TelegramMessageActions(
+    val canEdit: Boolean,
+    val canDeleteForAll: Boolean,
+    val canDeleteForSelf: Boolean
 )
 
 object TdLibEngine {
@@ -33,6 +40,7 @@ object TdLibEngine {
     val messagesState = mutableStateOf<List<TelegramMessageRow>>(emptyList())
     val messagesLoadingState = mutableStateOf(false)
     val messageErrorState = mutableStateOf("")
+    val messageActionsState = mutableStateOf<TelegramMessageActions?>(null)
     val status: String get() = statusState.value
     private var client: Client? = null
     private val chats = linkedMapOf<Long, TdApi.Chat>()
@@ -242,6 +250,57 @@ object TdLibEngine {
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
     }
 
+    fun loadMessageActions(chatId: Long, messageId: Long) {
+        messageActionsState.value = null
+        client?.send(TdApi.GetMessageProperties(chatId, messageId)) { result ->
+            if (result is TdApi.MessageProperties) {
+                messageActionsState.value = TelegramMessageActions(
+                    canEdit = result.canBeEdited,
+                    canDeleteForAll = result.canBeDeletedForAllUsers,
+                    canDeleteForSelf = result.canBeDeletedOnlyForSelf
+                )
+            } else if (result is TdApi.Error) {
+                messageErrorState.value = "Tidak dapat semak tindakan mesej: ${result.message}"
+            }
+        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+    }
+
+    fun editText(messageId: Long, text: String) {
+        val chatId = activeChatIdState.value ?: return
+        val value = text.trim()
+        if (value.isEmpty()) {
+            messageErrorState.value = "Mesej tidak boleh kosong."
+            return
+        }
+        val content = TdApi.InputMessageText(
+            TdApi.FormattedText(value, emptyArray()),
+            null,
+            true
+        )
+        client?.send(TdApi.EditMessageText(chatId, messageId, null, content)) { result ->
+            if (result is TdApi.Message) {
+                messages[result.id] = result
+                publishMessages()
+                messageErrorState.value = ""
+            } else if (result is TdApi.Error) {
+                messageErrorState.value = "Edit gagal (${result.code}): ${result.message}"
+            }
+        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+    }
+
+    fun deleteMessage(messageId: Long, revoke: Boolean) {
+        val chatId = activeChatIdState.value ?: return
+        client?.send(TdApi.DeleteMessages(chatId, longArrayOf(messageId), revoke)) { result ->
+            if (result is TdApi.Ok) {
+                messages.remove(messageId)
+                publishMessages()
+                messageErrorState.value = ""
+            } else if (result is TdApi.Error) {
+                messageErrorState.value = "Padam gagal (${result.code}): ${result.message}"
+            }
+        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+    }
+
     fun forwardMessage(fromChatId: Long, messageId: Long, toChatId: Long) {
         messageErrorState.value = ""
         val request = TdApi.ForwardMessages(toChatId, null, fromChatId, longArrayOf(messageId), null, false, false)
@@ -269,7 +328,8 @@ object TdLibEngine {
                     replyToMessageId = (message.replyTo as? TdApi.MessageReplyToMessage)?.messageId,
                     replyPreview = (message.replyTo as? TdApi.MessageReplyToMessage)?.let { reply ->
                         messages[reply.messageId]?.let { messageBody(it) } ?: "Mesej"
-                    }
+                    },
+                    isText = message.content is TdApi.MessageText
                 )
             }
     }
