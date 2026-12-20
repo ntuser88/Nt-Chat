@@ -290,8 +290,22 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
         }
     }
 
-    LaunchedEffect(messages.size) {
-        if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
+    var didInitialScroll by remember(currentChatId) { mutableStateOf(false) }
+
+    LaunchedEffect(currentChatId, loading, messages.size) {
+        if (messages.isNotEmpty() && !loading) {
+            if (!didInitialScroll) {
+                listState.scrollToItem(messages.lastIndex)
+                didInitialScroll = true
+            } else {
+                val layoutInfo = listState.layoutInfo
+                val lastVisibleIndex = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+                val nearBottom = lastVisibleIndex >= layoutInfo.totalItemsCount - 3
+                if (nearBottom) {
+                    listState.animateScrollToItem(messages.lastIndex)
+                }
+            }
+        }
     }
 
     Column(Modifier.fillMaxWidth().weight(1f)) {
