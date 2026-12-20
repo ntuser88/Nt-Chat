@@ -249,6 +249,11 @@ object TdLibEngine {
     }
 
     fun openChat(chatId: Long) {
+        val previousChatId = activeChatIdState.value
+        if (previousChatId != null && previousChatId != chatId) client?.send(TdApi.CloseChat(previousChatId)) { }
+        client?.send(TdApi.OpenChat(chatId)) { result ->
+            if (result is TdApi.Error) messageErrorState.value = "Gagal membuka chat (${result.code}): ${result.message}"
+        }
         val chat = chats[chatId]
         activeChatIdState.value = chatId
         activeChatTitleState.value = chat?.title ?: "Perbualan"
@@ -318,6 +323,8 @@ object TdLibEngine {
     }
 
     fun closeChat() {
+        val closingChatId = activeChatIdState.value
+        if (closingChatId != null) client?.send(TdApi.CloseChat(closingChatId)) { }
         activeChatIdState.value = null
         activeChatTitleState.value = ""
         chatActionState.value = ""
@@ -327,6 +334,11 @@ object TdLibEngine {
         searchResultsState.value = emptyList()
         searchLoadingState.value = false
         messageErrorState.value = ""
+    }
+
+    fun sendTypingAction() {
+        val chatId = activeChatIdState.value ?: return
+        client?.send(TdApi.SendChatAction(chatId, null, null, TdApi.ChatActionTyping())) { }
     }
 
     fun sendText(text: String, replyToMessageId: Long? = null) {
@@ -518,6 +530,13 @@ object TdLibEngine {
         }
         val voice = TdApi.InputVoiceNote(TdApi.InputFileLocal(audioFile.absolutePath), durationSeconds.coerceAtLeast(1), ByteArray(0))
         val content = TdApi.InputMessageVoiceNote(voice, null, null)
+        client?.send(TdApi.SendChatAction(chatId, null, null, TdApi.ChatActionUploadingVoiceNote(0))) { }
+        client?.send(
+            TdApi.SendChatAction(
+                chatId, null, null,
+                if (isVideo) TdApi.ChatActionUploadingVideo(0) else TdApi.ChatActionUploadingPhoto(0)
+            )
+        ) { }
         startBackgroundUpload()
         client?.send(TdApi.SendMessage(chatId, null, null, null, null, content)) { result ->
             if (result is TdApi.Error) {
