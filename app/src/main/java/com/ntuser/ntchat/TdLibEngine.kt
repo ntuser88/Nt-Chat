@@ -24,7 +24,8 @@ data class TelegramVoiceCall(
     val outgoing: Boolean,
     val status: String,
     val connected: Boolean = false,
-    val error: String = ""
+    val error: String = "",
+    val isVideo: Boolean = false
 )
 
 data class TelegramChatRow(
@@ -843,20 +844,20 @@ object TdLibEngine {
         }
     }
 
-    private fun startVoiceCallToUser(userId: Long) {
+    private fun startVoiceCallToUser(userId: Long, isVideo: Boolean = false) {
         if (voiceCallState.value != null) {
             voiceCallErrorState.value = "Panggilan lain masih aktif."
             return
         }
         voiceCallErrorState.value = ""
-        client?.send(TdApi.CreateCall(userId, callProtocol(), false)) { result ->
+        client?.send(TdApi.CreateCall(userId, callProtocol(), isVideo)) { result ->
             if (result is TdApi.Error) {
                 voiceCallErrorState.value = "Gagal memulakan panggilan (${result.code}): ${result.message}"
             }
         } ?: run { voiceCallErrorState.value = "TDLib belum bersedia." }
     }
 
-    fun startVoiceCall() {
+    fun startVoiceCall(isVideo: Boolean = false) {
         val chatId = activeChatIdState.value ?: return
         val chat = chats[chatId]
         val privateType = chat?.type as? TdApi.ChatTypePrivate
@@ -870,7 +871,7 @@ object TdLibEngine {
             return
         }
         voiceCallErrorState.value = ""
-        client?.send(TdApi.CreateCall(userId, callProtocol(), false)) { result ->
+        client?.send(TdApi.CreateCall(userId, callProtocol(), isVideo)) { result ->
             if (result is TdApi.Error) {
                 voiceCallErrorState.value = "Gagal memulakan panggilan (${result.code}): ${result.message}"
             } else {
@@ -905,6 +906,22 @@ object TdLibEngine {
         }
     }
 
+    fun setVoiceCallCameraEnabled(enabled: Boolean) {
+        try {
+            voiceEngine?.setCameraEnabled(enabled)
+        } catch (error: Throwable) {
+            voiceCallErrorState.value = "Kamera: " + (error.message ?: "ralat")
+        }
+    }
+
+    fun switchVoiceCallCamera() {
+        try {
+            voiceEngine?.switchCamera()
+        } catch (error: Throwable) {
+            voiceCallErrorState.value = "Kamera: " + (error.message ?: "ralat")
+        }
+    }
+
     fun setVoiceCallMuted(muted: Boolean) {
         try {
             voiceEngine?.setMuted(muted)
@@ -921,11 +938,12 @@ object TdLibEngine {
                     call.id, call.userId, call.isOutgoing,
                     if (call.isOutgoing) {
                         if (state.isReceived) "Berdering..." else "Memanggil..."
-                    } else "Panggilan masuk"
+                    } else "Panggilan masuk",
+                    isVideo = call.isVideo
                 )
             }
             is TdApi.CallStateExchangingKeys -> {
-                voiceCallState.value = TelegramVoiceCall(call.id, call.userId, call.isOutgoing, "Menyediakan sambungan...")
+                voiceCallState.value = TelegramVoiceCall(call.id, call.userId, call.isOutgoing, "Menyediakan sambungan...", isVideo = call.isVideo)
             }
             is TdApi.CallStateReady -> {
                 try {
@@ -948,7 +966,7 @@ object TdLibEngine {
                         )
                         voiceEngine?.start(call, state)
                     }
-                    voiceCallState.value = TelegramVoiceCall(call.id, call.userId, call.isOutgoing, "Menyambung...")
+                    voiceCallState.value = TelegramVoiceCall(call.id, call.userId, call.isOutgoing, "Menyambung...", isVideo = call.isVideo)
                 } catch (error: Throwable) {
                     voiceCallErrorState.value = "Enjin audio gagal dimulakan: ${error.message ?: error.javaClass.simpleName}"
                     voiceCallState.value = TelegramVoiceCall(call.id, call.userId, call.isOutgoing, "Gagal menyambung", error = voiceCallErrorState.value)
@@ -957,7 +975,7 @@ object TdLibEngine {
                 }
             }
             is TdApi.CallStateHangingUp -> {
-                voiceCallState.value = TelegramVoiceCall(call.id, call.userId, call.isOutgoing, "Menamatkan panggilan...")
+                voiceCallState.value = TelegramVoiceCall(call.id, call.userId, call.isOutgoing, "Menamatkan panggilan...", isVideo = call.isVideo)
             }
             is TdApi.CallStateDiscarded -> {
                 voiceEngine?.stop()
