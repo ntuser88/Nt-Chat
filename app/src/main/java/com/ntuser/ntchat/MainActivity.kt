@@ -37,6 +37,8 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.CallEnd
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -264,6 +266,10 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
 private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
     val title by TdLibEngine.activeChatTitleState
     val chatAction by TdLibEngine.chatActionState
+    val voiceCall by TdLibEngine.voiceCallState
+    val voiceCallError by TdLibEngine.voiceCallErrorState
+    var voiceMuted by remember { mutableStateOf(false) }
+    var callPermissionAction by remember { mutableStateOf("start") }
     val messages by TdLibEngine.messagesState
     val loading by TdLibEngine.messagesLoadingState
     val error by TdLibEngine.messageErrorState
@@ -317,6 +323,14 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
     val microphonePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) startVoiceRecording() else TdLibEngine.reportMediaError("Kebenaran mikrofon diperlukan untuk rakaman suara.")
     }
+    val callMicrophonePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            if (callPermissionAction == "accept") TdLibEngine.acceptVoiceCall()
+            else TdLibEngine.startVoiceCall()
+        } else {
+            TdLibEngine.voiceCallErrorState.value = "Kebenaran mikrofon diperlukan untuk panggilan suara."
+        }
+    }
     val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
             try {
@@ -366,6 +380,16 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 Text(if (chatAction.isNotBlank()) chatAction else "Telegram", color = if (chatAction.isNotBlank()) AccentColor else MutedText, fontSize = 11.sp, maxLines = 1)
+            }
+            IconButton(onClick = {
+                callPermissionAction = "start"
+                if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    TdLibEngine.startVoiceCall()
+                } else {
+                    callMicrophonePermission.launch(Manifest.permission.RECORD_AUDIO)
+                }
+            }) {
+                Icon(Icons.Default.Call, contentDescription = "Panggilan suara", tint = AccentColor)
             }
             IconButton(onClick = {
                 showMessageSearch = !showMessageSearch
@@ -869,6 +893,65 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
                 Icon(Icons.Default.Send, contentDescription = "Hantar", tint = if (draft.isNotBlank()) AccentColor else MutedText)
             }
         }
+    }
+    if (voiceCall != null) {
+        val active = voiceCall!!
+        AlertDialog(
+            onDismissRequest = { },
+            containerColor = PanelColor,
+            title = {
+                Text(
+                    if (!active.outgoing && !active.connected) "Panggilan masuk"
+                    else if (active.connected) "Panggilan suara"
+                    else "Panggilan keluar",
+                    color = Color.White
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Text(active.status, color = AccentColor)
+                    if (voiceCallError.isNotBlank()) {
+                        Text(voiceCallError, color = Color(0xFFFF8A80), fontSize = 12.sp)
+                    }
+                    if (active.connected) {
+                        TextButton(onClick = {
+                            voiceMuted = !voiceMuted
+                            TdLibEngine.setVoiceCallMuted(voiceMuted)
+                        }) {
+                            Text(if (voiceMuted) "Hidupkan mikrofon" else "Senyapkan mikrofon", color = Color.White)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                if (!active.outgoing && !active.connected) {
+                    TextButton(onClick = {
+                        callPermissionAction = "accept"
+                        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                            TdLibEngine.acceptVoiceCall()
+                        } else {
+                            callMicrophonePermission.launch(Manifest.permission.RECORD_AUDIO)
+                        }
+                    }) { Text("Jawab", color = Color(0xFF69E39A)) }
+                } else {
+                    TextButton(onClick = {
+                        TdLibEngine.endVoiceCall()
+                        voiceMuted = false
+                    }) { Text("Tamatkan", color = Color(0xFFFF7777)) }
+                }
+            },
+            dismissButton = {
+                if (!active.outgoing && !active.connected) {
+                    TextButton(onClick = { TdLibEngine.declineVoiceCall() }) {
+                        Text("Tolak", color = Color(0xFFFF7777))
+                    }
+                }
+            }
+        )
+    }
+    if (voiceCallError.isNotBlank() && voiceCall == null) {
+        Text(voiceCallError, Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp), color = Color(0xFFFF8A80), fontSize = 12.sp)
     }
 }
 
