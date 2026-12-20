@@ -3,18 +3,23 @@ package com.ntuser.ntchat
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -26,6 +31,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private val AppBackground = Color(0xFF0B1220)
 private val PanelColor = Color(0xFF172338)
@@ -46,6 +54,11 @@ private fun NtChatApp() {
     val authStep by TdLibEngine.authStepState
     val authError by TdLibEngine.errorState
     var selectedTab by remember { mutableIntStateOf(0) }
+    var openChatId by remember { mutableStateOf<Long?>(null) }
+    BackHandler(enabled = openChatId != null) {
+        TdLibEngine.closeChat()
+        openChatId = null
+    }
     Surface(Modifier.fillMaxSize(), color = AppBackground, contentColor = Color.White) {
         if (authStep != "ready") {
             LoginScreen(authStep, authError)
@@ -65,18 +78,28 @@ private fun NtChatApp() {
                         Text(tdlibStatus, fontSize = 10.sp, color = AccentColor)
                     }
                 }
-                when (selectedTab) {
-                    0 -> ChatsScreen()
-                    1 -> SimpleScreen("Contacts", "Kenalan Telegram akan dipaparkan di sini.")
-                    2 -> SimpleScreen("Groups", "Group dan channel akan dipaparkan di sini.")
-                    else -> SimpleScreen("Settings", "Tetapan aplikasi NT-CHAT.")
-                }
-                Spacer(Modifier.weight(1f))
-                NavigationBar(containerColor = PanelColor) {
-                    NavigationBarItem(selectedTab == 0, { selectedTab = 0 }, icon = { Icon(Icons.Default.Chat, null) }, label = { Text("Chats") })
-                    NavigationBarItem(selectedTab == 1, { selectedTab = 1 }, icon = { Icon(Icons.Default.Person, null) }, label = { Text("Contacts") })
-                    NavigationBarItem(selectedTab == 2, { selectedTab = 2 }, icon = { Icon(Icons.Default.Groups, null) }, label = { Text("Groups") })
-                    NavigationBarItem(selectedTab == 3, { selectedTab = 3 }, icon = { Icon(Icons.Default.Settings, null) }, label = { Text("Settings") })
+                if (openChatId != null) {
+                    ChatScreen(onBack = {
+                        TdLibEngine.closeChat()
+                        openChatId = null
+                    })
+                } else {
+                    when (selectedTab) {
+                        0 -> ChatsScreen(onChatClick = { chat ->
+                            openChatId = chat.id
+                            TdLibEngine.openChat(chat.id)
+                        })
+                        1 -> SimpleScreen("Contacts", "Kenalan Telegram akan dipaparkan di sini.")
+                        2 -> SimpleScreen("Groups", "Group dan channel akan dipaparkan di sini.")
+                        else -> SimpleScreen("Settings", "Tetapan aplikasi NT-CHAT.")
+                    }
+                    Spacer(Modifier.weight(1f))
+                    NavigationBar(containerColor = PanelColor) {
+                        NavigationBarItem(selectedTab == 0, { selectedTab = 0 }, icon = { Icon(Icons.Default.Chat, null) }, label = { Text("Chats") })
+                        NavigationBarItem(selectedTab == 1, { selectedTab = 1 }, icon = { Icon(Icons.Default.Person, null) }, label = { Text("Contacts") })
+                        NavigationBarItem(selectedTab == 2, { selectedTab = 2 }, icon = { Icon(Icons.Default.Groups, null) }, label = { Text("Groups") })
+                        NavigationBarItem(selectedTab == 3, { selectedTab = 3 }, icon = { Icon(Icons.Default.Settings, null) }, label = { Text("Settings") })
+                    }
                 }
             }
         }
@@ -129,7 +152,7 @@ private fun LoginScreen(step: String, error: String) {
 }
 
 @Composable
-private fun ColumnScope.ChatsScreen() {
+private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
     val chats by TdLibEngine.chatsState
     Column(Modifier.fillMaxWidth().weight(1f)) {
         Row(
@@ -151,7 +174,7 @@ private fun ColumnScope.ChatsScreen() {
             LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
                 items(chats, key = { it.id }) { chat ->
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 7.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 7.dp).clip(RoundedCornerShape(14.dp)).clickable { onChatClick(chat) }.padding(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(Modifier.size(52.dp).clip(CircleShape).background(PanelColor), contentAlignment = Alignment.Center) {
@@ -168,6 +191,100 @@ private fun ColumnScope.ChatsScreen() {
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
+    val title by TdLibEngine.activeChatTitleState
+    val messages by TdLibEngine.messagesState
+    val loading by TdLibEngine.messagesLoadingState
+    val error by TdLibEngine.messageErrorState
+    var draft by remember { mutableStateOf("") }
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(messages.size) {
+        if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
+    }
+
+    Column(Modifier.fillMaxWidth().weight(1f)) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Color.White)
+            }
+            Column(Modifier.weight(1f)) {
+                Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text("Telegram", color = MutedText, fontSize = 11.sp)
+            }
+        }
+        Divider(color = PanelColor)
+        if (loading && messages.isEmpty()) {
+            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = AccentColor)
+            }
+        } else if (messages.isEmpty()) {
+            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                Text("Belum ada mesej. Mulakan perbualan di bawah.", color = MutedText, fontSize = 13.sp)
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp),
+                state = listState,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(vertical = 12.dp)
+            ) {
+                items(messages, key = { it.id }) { message ->
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = if (message.outgoing) Arrangement.End else Arrangement.Start
+                    ) {
+                        Column(
+                            Modifier.widthIn(max = 320.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(if (message.outgoing) Color(0xFF145C83) else PanelColor)
+                                .padding(horizontal = 13.dp, vertical = 9.dp)
+                        ) {
+                            Text(message.text, color = Color.White, fontSize = 14.sp)
+                            Text(
+                                SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(message.date * 1000L)),
+                                Modifier.align(Alignment.End).padding(top = 4.dp),
+                                color = Color(0xFFB9C9D8),
+                                fontSize = 10.sp
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (error.isNotBlank()) {
+            Text(error, Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp), color = Color(0xFFFF8A80), fontSize = 12.sp)
+        }
+        Row(
+            Modifier.fillMaxWidth().background(PanelColor).padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedTextField(
+                value = draft,
+                onValueChange = { draft = it },
+                modifier = Modifier.weight(1f),
+                placeholder = { Text("Mesej...", color = MutedText) },
+                maxLines = 4
+            )
+            IconButton(
+                onClick = {
+                    if (draft.isNotBlank()) {
+                        TdLibEngine.sendText(draft)
+                        draft = ""
+                    }
+                },
+                enabled = draft.isNotBlank()
+            ) {
+                Icon(Icons.Default.Send, contentDescription = "Hantar", tint = if (draft.isNotBlank()) AccentColor else MutedText)
             }
         }
     }
