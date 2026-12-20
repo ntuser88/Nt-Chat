@@ -18,7 +18,9 @@ data class TelegramMessageRow(
     val id: Long,
     val text: String,
     val outgoing: Boolean,
-    val date: Int
+    val date: Int,
+    val replyToMessageId: Long? = null,
+    val replyPreview: String? = null
 )
 
 object TdLibEngine {
@@ -216,7 +218,7 @@ object TdLibEngine {
         messageErrorState.value = ""
     }
 
-    fun sendText(text: String) {
+    fun sendText(text: String, replyToMessageId: Long? = null) {
         val chatId = activeChatIdState.value ?: return
         val value = text.trim()
         if (value.isEmpty()) return
@@ -226,7 +228,10 @@ object TdLibEngine {
             null,
             true
         )
-        val request = TdApi.SendMessage(chatId, null, null, null, null, content)
+        val replyTo = replyToMessageId?.let {
+            TdApi.InputMessageReplyToMessage(it, null, 0, "")
+        }
+        val request = TdApi.SendMessage(chatId, null, replyTo, null, null, content)
         client?.send(request) { result ->
             if (result is TdApi.Error) {
                 messageErrorState.value = "Ralat ${result.code}: ${result.message}"
@@ -245,7 +250,11 @@ object TdLibEngine {
                     id = message.id,
                     text = messageBody(message),
                     outgoing = message.isOutgoing,
-                    date = message.date
+                    date = message.date,
+                    replyToMessageId = (message.replyTo as? TdApi.MessageReplyToMessage)?.messageId,
+                    replyPreview = (message.replyTo as? TdApi.MessageReplyToMessage)?.let { reply ->
+                        messages[reply.messageId]?.let { messageBody(it) } ?: "Mesej"
+                    }
                 )
             }
     }
