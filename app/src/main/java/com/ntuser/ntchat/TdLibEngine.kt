@@ -8,6 +8,16 @@ import org.drinkless.tdlib.TdApi
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
+data class TelegramCallHistoryRow(
+    val chatId: Long,
+    val title: String,
+    val outgoing: Boolean,
+    val date: Int,
+    val durationSeconds: Int,
+    val missed: Boolean,
+    val video: Boolean
+)
+
 data class TelegramVoiceCall(
     val id: Int,
     val userId: Long,
@@ -68,6 +78,9 @@ object TdLibEngine {
     val searchLoadingState = mutableStateOf(false)
     val voiceCallState = mutableStateOf<TelegramVoiceCall?>(null)
     val voiceCallErrorState = mutableStateOf("")
+    val callHistoryState = mutableStateOf<List<TelegramCallHistoryRow>>(emptyList())
+    val callHistoryLoadingState = mutableStateOf(false)
+    val callHistoryErrorState = mutableStateOf("")
     private var activeVoiceCall: TdApi.Call? = null
     private var voiceEngine: NtChatVoipEngine? = null
     val status: String get() = statusState.value
@@ -761,6 +774,86 @@ object TdLibEngine {
             protocol.max_layer,
             protocol.library_versions.toTypedArray()
         )
+    }
+
+    fun loadCallHistory(onlyMissed: Boolean = false) {
+        callHistoryLoadingState.value = true
+        callHistoryErrorState.value = ""
+        client?.send(TdApi.SearchCallMessages("", 100, onlyMissed)) { result ->
+            if (result is TdApi.FoundMessages) {
+                val rows = result.messages.filterNotNull().mapNotNull { message ->
+                    val content = message.content as? TdApi.MessageCall ?: return@mapNotNull null
+                    val reason = content.discardReason
+                    val missed = reason is TdApi.CallDiscardReasonMissed ||
+                        reason is TdApi.CallDiscardReasonDeclined
+                    TelegramCallHistoryRow(
+                        chatId = message.chatId,
+                        title = chats[message.chatId]?.title ?: "Memuatkan nama...",
+                        outgoing = message.isOutgoing,
+                        date = message.date,
+                        durationSeconds = content.duration,
+                        missed = missed,
+                        video = content.isVideo
+                    )
+                }
+                callHistoryState.value = rows
+                callHistoryLoadingState.value = false
+                rows.map { it.chatId }.distinct().filter { chats[it] == null }.forEach { chatId ->
+                    client?.send(TdApi.GetChat(chatId)) { chatResult ->
+                        if (chatResult is TdApi.Chat) {
+                            chats[chatId] = chatResult
+                            callHistoryState.value = callHistoryState.value.map { row ->
+                                if (row.chatId == chatId) row.copy(title = chatResult.title.ifBlank { "Telegram" }) else row
+                            }
+                        }
+                    }
+                }
+            } else if (result is TdApi.Error) {
+                callHistoryLoadingState.value = false
+                callHistoryErrorState.value = "Gagal memuatkan sejarah panggilan: ${result.message}"
+            }
+        } ?: run {
+            callHistoryLoadingState.value = false
+            callHistoryErrorState.value = "TDLib belum bersedia."
+        }
+    }
+
+    fun startVoiceCallToChat(chatId: Long) {
+        val existing = chats[chatId]
+        if (existing != null) {
+            val privateType = existing.type as? TdApi.ChatTypePrivate
+            val userId = privateType?.userId
+            if (userId == null || userId == 0L) {
+                voiceCallErrorState.value = "Panggilan suara hanya tersedia untuk chat peribadi."
+                return
+            }
+            startVoiceCallToUser(userId)
+        } else {
+            client?.send(TdApi.GetChat(chatId)) { result ->
+                if (result is TdApi.Chat) {
+                    chats[chatId] = result
+                    val privateType = result.type as? TdApi.ChatTypePrivate
+                    val userId = privateType?.userId
+                    if (userId != null && userId != 0L) startVoiceCallToUser(userId)
+                    else voiceCallErrorState.value = "Panggilan suara hanya tersedia untuk chat peribadi."
+                } else if (result is TdApi.Error) {
+                    voiceCallErrorState.value = "Chat tidak dapat dibuka: ${result.message}"
+                }
+            } ?: run { voiceCallErrorState.value = "TDLib belum bersedia." }
+        }
+    }
+
+    private fun startVoiceCallToUser(userId: Long) {
+        if (voiceCallState.value != null) {
+            voiceCallErrorState.value = "Panggilan lain masih aktif."
+            return
+        }
+        voiceCallErrorState.value = ""
+        client?.send(TdApi.CreateCall(userId, callProtocol(), false)) { result ->
+            if (result is TdApi.Error) {
+                voiceCallErrorState.value = "Gagal memulakan panggilan (${result.code}): ${result.message}"
+            }
+        } ?: run { voiceCallErrorState.value = "TDLib belum bersedia." }
     }
 
     fun startVoiceCall() {
