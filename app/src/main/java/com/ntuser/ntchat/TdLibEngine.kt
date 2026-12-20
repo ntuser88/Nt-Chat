@@ -288,6 +288,12 @@ object TdLibEngine {
         }
     }
 
+    fun findPrivateChatIdForUser(userId: Long): Long? {
+        return chats.values.firstOrNull { chat ->
+            (chat.type as? TdApi.ChatTypePrivate)?.userId == userId
+        }?.id
+    }
+
     fun openChat(chatId: Long) {
         val previousChatId = activeChatIdState.value
         if (previousChatId != null && previousChatId != chatId) client?.send(TdApi.CloseChat(previousChatId)) { }
