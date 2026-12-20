@@ -7,7 +7,7 @@ val telegramApiId = providers.environmentVariable("TELEGRAM_API_ID").orElse("0")
 val telegramApiHash = providers.environmentVariable("TELEGRAM_API_HASH").orElse("").get()
 val keystorePassword = providers.environmentVariable("NTCHAT_KEYSTORE_PASSWORD").orElse("").get()
 val keyAlias = providers.environmentVariable("NTCHAT_KEY_ALIAS").orElse("").get()
-val keyPassword = providers.environmentVariable("NTCHAT_KEY_PASSWORD").orElse("").get()
+val keyPassword = providers.environmentVariable("NTCHAT_KEY_PASSWORD").orElse("").get().ifBlank { keystorePassword }
 
 android {
     namespace = "com.ntuser.ntchat"
