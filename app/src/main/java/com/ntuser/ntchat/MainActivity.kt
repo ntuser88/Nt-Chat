@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -204,6 +205,9 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
     val error by TdLibEngine.messageErrorState
     var draft by remember { mutableStateOf("") }
     var replyingTo by remember { mutableStateOf<TelegramMessageRow?>(null) }
+    var forwardingTo by remember { mutableStateOf<TelegramMessageRow?>(null) }
+    val chatList by TdLibEngine.chatsState
+    val currentChatId by TdLibEngine.activeChatIdState
     val listState = rememberLazyListState()
 
     LaunchedEffect(messages.size) {
@@ -247,7 +251,10 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
                         Column(
                             Modifier.widthIn(max = 320.dp)
                                 .clip(RoundedCornerShape(16.dp))
-                                .clickable { replyingTo = message }
+                                .combinedClickable(
+                                    onClick = { replyingTo = message },
+                                    onLongClick = { forwardingTo = message }
+                                )
                                 .background(if (message.outgoing) Color(0xFF145C83) else PanelColor)
                                 .padding(horizontal = 13.dp, vertical = 9.dp)
                         ) {
@@ -273,6 +280,35 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
         }
         if (error.isNotBlank()) {
             Text(error, Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp), color = Color(0xFFFF8A80), fontSize = 12.sp)
+        }
+        if (forwardingTo != null) {
+            AlertDialog(
+                onDismissRequest = { forwardingTo = null },
+                containerColor = PanelColor,
+                title = { Text("Forward mesej", color = Color.White) },
+                text = {
+                    Column {
+                        Text("Pilih perbualan penerima:", color = MutedText, fontSize = 13.sp)
+                        Spacer(Modifier.height(8.dp))
+                        LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                            items(chatList.filter { it.id != currentChatId }, key = { it.id }) { chat ->
+                                Text(
+                                    chat.title,
+                                    Modifier.fillMaxWidth().clickable {
+                                        val selected = forwardingTo
+                                        val source = currentChatId
+                                        if (selected != null && source != null) TdLibEngine.forwardMessage(source, selected.id, chat.id)
+                                        forwardingTo = null
+                                    }.padding(vertical = 13.dp, horizontal = 6.dp),
+                                    color = Color.White, fontSize = 14.sp
+                                )
+                                Divider(color = Color(0xFF2A3A50))
+                            }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { forwardingTo = null }) { Text("Batal", color = AccentColor) } }
+            )
         }
         if (replyingTo != null) {
             Row(
