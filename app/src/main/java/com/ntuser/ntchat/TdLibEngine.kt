@@ -14,14 +14,27 @@ data class TelegramChatRow(
     val unreadCount: Int
 )
 
+data class TelegramMessageRow(
+    val id: Long,
+    val text: String,
+    val outgoing: Boolean,
+    val date: Int
+)
+
 object TdLibEngine {
     val statusState = mutableStateOf("TDLib belum dimulakan")
     val authStepState = mutableStateOf("phone")
     val errorState = mutableStateOf("")
     val chatsState = mutableStateOf<List<TelegramChatRow>>(emptyList())
+    val activeChatIdState = mutableStateOf<Long?>(null)
+    val activeChatTitleState = mutableStateOf("")
+    val messagesState = mutableStateOf<List<TelegramMessageRow>>(emptyList())
+    val messagesLoadingState = mutableStateOf(false)
+    val messageErrorState = mutableStateOf("")
     val status: String get() = statusState.value
     private var client: Client? = null
     private val chats = linkedMapOf<Long, TdApi.Chat>()
+    private val messages = linkedMapOf<Long, TdApi.Message>()
 
     @Synchronized
     fun start(context: Context): String {
@@ -88,6 +101,41 @@ object TdLibEngine {
                             chats[update.chat.id] = update.chat
                             publishChats()
                         }
+                        is TdApi.UpdateNewMessage -> {
+                            val message = update.message
+                            if (message.chatId == activeChatIdState.value) {
+                                messages[message.id] = message
+                                publishMessages()
+                            }
+                        }
+                        is TdApi.UpdateMessageContent -> {
+                            if (update.chatId == activeChatIdState.value) {
+                                messages[update.messageId]?.content = update.newContent
+                                publishMessages()
+                            }
+                        }
+                        is TdApi.UpdateDeleteMessages -> {
+                            if (update.chatId == activeChatIdState.value) {
+                                update.messageIds.forEach { messages.remove(it) }
+                                publishMessages()
+                            }
+                        }
+                        is TdApi.UpdateMessageSendSucceeded -> {
+                            val message = update.message
+                            if (message.chatId == activeChatIdState.value) {
+                                messages.remove(update.oldMessageId)
+                                messages[message.id] = message
+                                publishMessages()
+                            }
+                        }
+                        is TdApi.UpdateMessageSendFailed -> {
+                            val message = update.message
+                            if (message.chatId == activeChatIdState.value) {
+                                messages[message.id] = message
+                                messageErrorState.value = update.error.message ?: "Mesej gagal dihantar."
+                                publishMessages()
+                            }
+                        }
                         is TdApi.UpdateChatTitle -> {
                             chats[update.chatId]?.title = update.title
                             publishChats()
@@ -130,6 +178,93 @@ object TdLibEngine {
         chatsState.value = emptyList()
         client?.send(TdApi.LoadChats(TdApi.ChatListMain(), 100)) { result ->
             if (result is TdApi.Error && result.code != 404) showError(result)
+        }
+    }
+
+    fun openChat(chatId: Long) {
+        val chat = chats[chatId]
+        activeChatIdState.value = chatId
+        activeChatTitleState.value = chat?.title ?: "Perbualan"
+        messages.clear()
+        messagesState.value = emptyList()
+        messagesLoadingState.value = true
+        messageErrorState.value = ""
+        val request = TdApi.GetChatHistory(chatId, 0L, 0, 50, false)
+        client?.send(request) { result ->
+            if (result is TdApi.Messages) {
+                synchronized(messages) {
+                    result.messages.filterNotNull().forEach { messages[it.id] = it }
+                    publishMessages()
+                }
+                messagesLoadingState.value = false
+            } else if (result is TdApi.Error) {
+                messagesLoadingState.value = false
+                messageErrorState.value = "Ralat ${result.code}: ${result.message}"
+            }
+        } ?: run {
+            messagesLoadingState.value = false
+            messageErrorState.value = "TDLib belum bersedia."
+        }
+    }
+
+    fun closeChat() {
+        activeChatIdState.value = null
+        activeChatTitleState.value = ""
+        messages.clear()
+        messagesState.value = emptyList()
+        messagesLoadingState.value = false
+        messageErrorState.value = ""
+    }
+
+    fun sendText(text: String) {
+        val chatId = activeChatIdState.value ?: return
+        val value = text.trim()
+        if (value.isEmpty()) return
+        messageErrorState.value = ""
+        val content = TdApi.InputMessageText(
+            TdApi.FormattedText(value, emptyArray()),
+            null,
+            true
+        )
+        val request = TdApi.SendMessage(chatId, null, null, null, null, content)
+        client?.send(request) { result ->
+            if (result is TdApi.Error) {
+                messageErrorState.value = "Ralat ${result.code}: ${result.message}"
+            } else if (result is TdApi.Message) {
+                messages[result.id] = result
+                publishMessages()
+            }
+        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+    }
+
+    private fun publishMessages() {
+        messagesState.value = messages.values
+            .sortedWith(compareBy<TdApi.Message> { it.date }.thenBy { it.id })
+            .map { message ->
+                TelegramMessageRow(
+                    id = message.id,
+                    text = messageBody(message),
+                    outgoing = message.isOutgoing,
+                    date = message.date
+                )
+            }
+    }
+
+    private fun messageBody(message: TdApi.Message): String {
+        return when (val content = message.content) {
+            is TdApi.MessageText -> content.text.text
+            is TdApi.MessagePhoto -> content.caption.text.ifBlank { "📷 Foto" }
+            is TdApi.MessageVideo -> content.caption.text.ifBlank { "🎥 Video" }
+            is TdApi.MessageDocument -> content.caption.text.ifBlank { "📎 Fail" }
+            is TdApi.MessageSticker -> "Pelekat"
+            is TdApi.MessageAnimation -> "GIF"
+            is TdApi.MessageAudio -> "Audio"
+            is TdApi.MessageVoiceNote -> "Mesej suara"
+            is TdApi.MessageVideoNote -> "Video bulat"
+            is TdApi.MessageLocation -> "Lokasi"
+            is TdApi.MessageContact -> "Kenalan"
+            is TdApi.MessagePoll -> "Undian"
+            else -> "Mesej"
         }
     }
 
