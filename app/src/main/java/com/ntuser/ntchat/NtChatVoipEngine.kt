@@ -7,6 +7,7 @@ import io.github.pytgcalls.media.AudioDescription
 import io.github.pytgcalls.media.MediaDescription
 import io.github.pytgcalls.media.MediaSource
 import io.github.pytgcalls.media.StreamMode
+import io.github.pytgcalls.media.VideoDescription
 import io.github.pytgcalls.p2p.RTCServer
 
 /**
@@ -20,6 +21,9 @@ class NtChatVoipEngine(
     private val native = NTgCalls()
     private var nativeCallId = 0L
     private var started = false
+    private var microphoneMetadata: String? = null
+    private var cameraDevices: List<io.github.pytgcalls.media.DeviceInfo> = emptyList()
+    private var activeCameraIndex = 0
 
     fun start(call: TdApi.Call, ready: TdApi.CallStateReady) {
         if (started) return
@@ -40,17 +44,14 @@ class NtChatVoipEngine(
             ?: throw IllegalStateException("Mikrofon tidak ditemui.")
         val speaker = devices.speaker.firstOrNull()?.metadata
             ?: throw IllegalStateException("Pembesar suara tidak ditemui.")
+        microphoneMetadata = microphone
+        cameraDevices = if (call.isVideo) devices.camera else emptyList()
+        activeCameraIndex = 0
+        if (call.isVideo && cameraDevices.isEmpty()) {
+            throw IllegalStateException("Kamera tidak ditemui pada peranti ini.")
+        }
 
-        native.setStreamSources(
-            nativeCallId,
-            StreamMode.CAPTURE,
-            MediaDescription(
-                AudioDescription(MediaSource.DEVICE, 48000, 1, microphone, true),
-                null,
-                null,
-                null
-            )
-        )
+        native.setStreamSources(nativeCallId, StreamMode.CAPTURE, captureDescription(call.isVideo))
         native.setStreamSources(
             nativeCallId,
             StreamMode.PLAYBACK,
@@ -103,6 +104,32 @@ class NtChatVoipEngine(
         )
     }
 
+    private fun captureDescription(cameraEnabled: Boolean): MediaDescription {
+        val microphone = microphoneMetadata ?: throw IllegalStateException("Mikrofon belum disediakan.")
+        val camera = if (cameraEnabled) cameraDevices.getOrNull(activeCameraIndex) else null
+        val video = camera?.let { VideoDescription(MediaSource.DEVICE, 640, 480, 24, it.metadata, true) }
+        return MediaDescription(
+            AudioDescription(MediaSource.DEVICE, 48000, 1, microphone, true),
+            null,
+            video,
+            null
+        )
+    }
+
+    fun setCameraEnabled(enabled: Boolean) {
+        if (!started) return
+        if (enabled && cameraDevices.isEmpty()) {
+            cameraDevices = NTgCalls.getMediaDevices().camera
+            if (cameraDevices.isEmpty()) throw IllegalStateException("Kamera tidak ditemui.")
+        }
+        native.setStreamSources(nativeCallId, StreamMode.CAPTURE, captureDescription(enabled))
+    }
+
+    fun switchCamera() {
+        if (!started || cameraDevices.size < 2) return
+        activeCameraIndex = (activeCameraIndex + 1) % cameraDevices.size
+        native.setStreamSources(nativeCallId, StreamMode.CAPTURE, captureDescription(true))
+    }
     fun sendSignalingData(data: ByteArray) {
         if (started) native.sendSignalingData(nativeCallId, data)
     }
@@ -118,6 +145,8 @@ class NtChatVoipEngine(
             native.stop(nativeCallId)
         } finally {
             started = false
+            microphoneMetadata = null
+            cameraDevices = emptyList()
         }
     }
 }
