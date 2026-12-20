@@ -152,6 +152,7 @@ object TdLibEngine {
                                     errorState.value = ""
                                     statusState.value = "Telegram berjaya disambungkan"
                                     loadChats()
+                                    registerSavedPushToken()
                                 }
                                 is TdApi.AuthorizationStateLoggingOut -> statusState.value = "Sedang log keluar..."
                                 is TdApi.AuthorizationStateClosing -> statusState.value = "TDLib sedang ditutup..."
@@ -277,6 +278,43 @@ object TdLibEngine {
             client = null
             statusState.value = "TDLib gagal dimulakan: ${error.message ?: error.javaClass.simpleName}"
             status
+        }
+    }
+
+    fun registerPushToken(token: String) {
+        val cleanToken = token.trim()
+        if (cleanToken.isBlank()) return
+        appContext?.getSharedPreferences("ntchat_push", Context.MODE_PRIVATE)
+            ?.edit()?.putString("fcm_token", cleanToken)?.apply()
+        if (authStepState.value != "ready") return
+        val deviceToken = TdApi.DeviceTokenFirebaseCloudMessaging(cleanToken, false)
+        client?.send(TdApi.RegisterDevice(deviceToken, longArrayOf())) { result ->
+            if (result is TdApi.Error) {
+                android.util.Log.e("NTCHAT_PUSH", "RegisterDevice gagal: ${result.code} ${result.message}")
+            } else {
+                android.util.Log.i("NTCHAT_PUSH", "FCM token berjaya didaftarkan dengan Telegram")
+            }
+        }
+    }
+
+    private fun registerSavedPushToken() {
+        val token = appContext?.getSharedPreferences("ntchat_push", Context.MODE_PRIVATE)
+            ?.getString("fcm_token", null)
+        if (!token.isNullOrBlank()) registerPushToken(token)
+        else com.google.firebase.messaging.FirebaseMessaging.getInstance().token
+            .addOnSuccessListener { registerPushToken(it) }
+            .addOnFailureListener { error ->
+                android.util.Log.e("NTCHAT_PUSH", "Gagal mendapatkan FCM token", error)
+            }
+    }
+
+    fun processPushPayload(context: Context, payload: String) {
+        start(context)
+        val current = client ?: return
+        current.send(TdApi.ProcessPushNotification(payload)) { result ->
+            if (result is TdApi.Error && result.code != 406) {
+                android.util.Log.e("NTCHAT_PUSH", "ProcessPushNotification gagal: ${result.code} ${result.message}")
+            }
         }
     }
 
