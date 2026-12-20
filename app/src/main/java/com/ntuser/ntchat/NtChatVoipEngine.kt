@@ -65,7 +65,7 @@ class NtChatVoipEngine(
                         buffer.dataY.put(rawFrame.data, 0, ySize).flip()
                         buffer.dataU.put(rawFrame.data, ySize, uvSize).flip()
                         buffer.dataV.put(rawFrame.data, ySize + uvSize, uvSize).flip()
-                        renderer.onFrame(VideoFrame(buffer, rawFrame.frame_data.rotation.toInt() % 360, System.nanoTime()))
+                        renderer.onFrame(VideoFrame(buffer, rawFrame.frame_data.rotation % 360, System.nanoTime()))
                         buffer.release()
                     }
                 } catch (_: Throwable) { }
