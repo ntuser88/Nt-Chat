@@ -950,8 +950,17 @@ object TdLibEngine {
                     } else "Panggilan masuk",
                     isVideo = call.isVideo
                 )
+                if (!call.isOutgoing) {
+                    val callerName = chats.values.firstOrNull {
+                        (it.type as? TdApi.ChatTypePrivate)?.userId == call.userId
+                    }?.title ?: "Panggilan Telegram"
+                    appContext?.let {
+                        IncomingCallNotifier.show(it, call.id, callerName, call.isVideo)
+                    }
+                }
             }
             is TdApi.CallStateExchangingKeys -> {
+                IncomingCallNotifier.cancel(appContext)
                 voiceCallState.value = TelegramVoiceCall(call.id, call.userId, call.isOutgoing, "Menyediakan sambungan...", isVideo = call.isVideo)
             }
             is TdApi.CallStateReady -> {
@@ -991,6 +1000,7 @@ object TdLibEngine {
                 voiceCallState.value = TelegramVoiceCall(call.id, call.userId, call.isOutgoing, "Menamatkan panggilan...", isVideo = call.isVideo)
             }
             is TdApi.CallStateDiscarded -> {
+                IncomingCallNotifier.cancel(appContext)
                 voiceEngine?.stop()
                 voiceEngine = null
                 activeVoiceCall = null
@@ -998,6 +1008,7 @@ object TdLibEngine {
                 voiceCallState.value = null
             }
             is TdApi.CallStateError -> {
+                IncomingCallNotifier.cancel(appContext)
                 voiceEngine?.stop()
                 voiceEngine = null
                 activeVoiceCall = null
