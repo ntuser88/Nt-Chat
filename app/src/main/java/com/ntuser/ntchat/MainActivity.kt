@@ -33,7 +33,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         TdLibEngine.start(applicationContext)
-        setContent { MaterialTheme { NtChatApp(tdlibStatus) } }
+        setContent { MaterialTheme { NtChatApp() } }
     }
 }
 
