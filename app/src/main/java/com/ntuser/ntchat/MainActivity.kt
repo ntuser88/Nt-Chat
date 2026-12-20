@@ -49,6 +49,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -422,7 +425,33 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
                                     }
                                 }.padding(12.dp)
                         ) {
-                            Text(result.text, color = Color.White, maxLines = 3)
+                            val highlightedText = buildAnnotatedString {
+                                val query = messageSearchQuery.trim()
+                                if (query.isEmpty()) {
+                                    append(result.text)
+                                } else {
+                                    var startIndex = 0
+                                    while (startIndex < result.text.length) {
+                                        val matchIndex = result.text.indexOf(query, startIndex, ignoreCase = true)
+                                        if (matchIndex < 0) {
+                                            append(result.text.substring(startIndex))
+                                            break
+                                        }
+                                        append(result.text.substring(startIndex, matchIndex))
+                                        withStyle(
+                                            SpanStyle(
+                                                color = Color(0xFF17202A),
+                                                background = Color(0xFFFFD54F),
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        ) {
+                                            append(result.text.substring(matchIndex, matchIndex + query.length))
+                                        }
+                                        startIndex = matchIndex + query.length
+                                    }
+                                }
+                            }
+                            Text(highlightedText, color = Color.White, maxLines = 3)
                             Text(if (result.outgoing) "Anda" else "Mesej diterima", color = MutedText, fontSize = 11.sp)
                         }
                     }
