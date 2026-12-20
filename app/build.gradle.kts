@@ -57,6 +57,6 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.annotation:annotation:1.9.1")
-    implementation("io.github.pytgcalls:ntgcalls:3.0.7")
+    implementation("io.github.pytgcalls:ntgcalls:3.0.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
