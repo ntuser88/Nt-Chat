@@ -399,6 +399,14 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
                                 !(message.mediaType == "video" && message.text == "🎥 Video")) {
                                 Text(message.text, color = Color.White, fontSize = 14.sp)
                             }
+                            if (message.outgoing && message.sendingStatus != null) {
+                                Text(
+                                    message.sendingStatus,
+                                    Modifier.align(Alignment.End).padding(top = 4.dp),
+                                    color = if (message.sendingStatus.startsWith("Gagal:")) Color(0xFFFF8A80) else Color(0xFFFFD180),
+                                    fontSize = 10.sp
+                                )
+                            }
                             Text(
                                 SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(message.date * 1000L)),
                                 Modifier.align(Alignment.End).padding(top = 4.dp),
