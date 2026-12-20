@@ -27,7 +27,8 @@ data class TelegramMessageRow(
     val mediaFileId: Int? = null,
     val mediaPath: String? = null,
     val sendingStatus: String? = null,
-    val reactions: List<TelegramReactionRow> = emptyList()
+    val reactions: List<TelegramReactionRow> = emptyList(),
+    val isRead: Boolean = false
 )
 
 data class TelegramReactionRow(
@@ -194,6 +195,10 @@ object TdLibEngine {
                                 it.positions = update.positions
                             }
                             publishChats()
+                        }
+                        is TdApi.UpdateChatReadOutbox -> {
+                            chats[update.chatId]?.lastReadOutboxMessageId = update.lastReadOutboxMessageId
+                            if (update.chatId == activeChatIdState.value) publishMessages()
                         }
                         is TdApi.UpdateChatPosition -> {
                             chats[update.chatId]?.let { chat ->
@@ -591,7 +596,9 @@ object TdLibEngine {
                         ?.mapNotNull { reaction ->
                             val emoji = (reaction.type as? TdApi.ReactionTypeEmoji)?.emoji
                             if (emoji.isNullOrBlank()) null else TelegramReactionRow(emoji, reaction.totalCount, reaction.isChosen)
-                        } ?: emptyList()
+                        } ?: emptyList(),
+                    isRead = message.isOutgoing &&
+                        message.id <= (chats[message.chatId]?.lastReadOutboxMessageId ?: 0L)
                 )
             }
     }
