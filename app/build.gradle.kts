@@ -3,6 +3,9 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+val telegramApiId = providers.environmentVariable("TELEGRAM_API_ID").orElse("0").get()
+val telegramApiHash = providers.environmentVariable("TELEGRAM_API_HASH").orElse("").get()
+
 android {
     namespace = "com.ntuser.ntchat"
     compileSdk = 35
@@ -17,8 +20,6 @@ android {
         compose = true
         buildConfig = true
     }
-    val telegramApiId = providers.environmentVariable("TELEGRAM_API_ID").orElse("0").get()
-    val telegramApiHash = providers.environmentVariable("TELEGRAM_API_HASH").orElse("").get()
     defaultConfig {
         buildConfigField("int", "TELEGRAM_API_ID", telegramApiId)
         buildConfigField("String", "TELEGRAM_API_HASH", "\"$telegramApiHash\"")
