@@ -21,7 +21,10 @@ data class TelegramMessageRow(
     val date: Int,
     val replyToMessageId: Long? = null,
     val replyPreview: String? = null,
-    val isText: Boolean = false
+    val isText: Boolean = false,
+    val mediaType: String? = null,
+    val mediaFileId: Int? = null,
+    val mediaPath: String? = null
 )
 
 data class TelegramMessageActions(
@@ -45,6 +48,7 @@ object TdLibEngine {
     private var client: Client? = null
     private val chats = linkedMapOf<Long, TdApi.Chat>()
     private val messages = linkedMapOf<Long, TdApi.Message>()
+    private val mediaPaths = linkedMapOf<Int, String>()
 
     @Synchronized
     fun start(context: Context): String {
@@ -116,6 +120,13 @@ object TdLibEngine {
                             if (message.chatId == activeChatIdState.value) {
                                 messages[message.id] = message
                                 publishMessages()
+                            }
+                        }
+                        is TdApi.UpdateFile -> {
+                            val file = update.file
+                            if (file.local != null && file.local.isDownloadingCompleted && file.local.path.isNotBlank()) {
+                                mediaPaths[file.id] = file.local.path
+                                if (messages.values.any { mediaFileFor(it)?.id == file.id }) publishMessages()
                             }
                         }
                         is TdApi.UpdateMessageContent -> {
@@ -196,6 +207,7 @@ object TdLibEngine {
         activeChatIdState.value = chatId
         activeChatTitleState.value = chat?.title ?: "Perbualan"
         messages.clear()
+        mediaPaths.clear()
         messagesState.value = emptyList()
         messagesLoadingState.value = true
         messageErrorState.value = ""
@@ -306,6 +318,38 @@ object TdLibEngine {
         messageErrorState.value = message
     }
 
+    fun downloadMedia(messageId: Long) {
+        val message = messages[messageId] ?: return
+        val file = mediaFileFor(message) ?: run {
+            messageErrorState.value = "Fail media tidak ditemui."
+            return
+        }
+        val local = file.local
+        if (local != null && local.isDownloadingCompleted && local.path.isNotBlank()) {
+            mediaPaths[file.id] = local.path
+            publishMessages()
+            return
+        }
+        messageErrorState.value = "Memuat turun media..."
+        client?.send(TdApi.DownloadFile(file.id, 20, 0L, 0L, false)) { result ->
+            if (result is TdApi.Error) {
+                messageErrorState.value = "Muat turun gagal (${result.code}): ${result.message}"
+            } else if (result is TdApi.File && result.local != null && result.local.isDownloadingCompleted) {
+                mediaPaths[result.id] = result.local.path
+                publishMessages()
+                messageErrorState.value = ""
+            }
+        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+    }
+
+    private fun mediaFileFor(message: TdApi.Message): TdApi.File? {
+        return when (val content = message.content) {
+            is TdApi.MessagePhoto -> content.photo?.sizes?.maxByOrNull { it.width.toLong() * it.height.toLong() }?.photo
+            is TdApi.MessageVideo -> content.video?.video
+            else -> null
+        }
+    }
+
     fun sendMedia(path: String, isVideo: Boolean) {
         val chatId = activeChatIdState.value ?: return
         messageErrorState.value = ""
@@ -359,7 +403,14 @@ object TdLibEngine {
                     replyPreview = (message.replyTo as? TdApi.MessageReplyToMessage)?.let { reply ->
                         messages[reply.messageId]?.let { messageBody(it) } ?: "Mesej"
                     },
-                    isText = message.content is TdApi.MessageText
+                    isText = message.content is TdApi.MessageText,
+                    mediaType = when (message.content) {
+                        is TdApi.MessagePhoto -> "photo"
+                        is TdApi.MessageVideo -> "video"
+                        else -> null
+                    },
+                    mediaFileId = mediaFileFor(message)?.id,
+                    mediaPath = mediaFileFor(message)?.let { mediaPaths[it.id] ?: it.local?.takeIf { local -> local.isDownloadingCompleted }?.path?.takeIf { path -> path.isNotBlank() } }
                 )
             }
     }
