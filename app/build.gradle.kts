@@ -5,6 +5,9 @@ plugins {
 }
 val telegramApiId = providers.environmentVariable("TELEGRAM_API_ID").orElse("0").get()
 val telegramApiHash = providers.environmentVariable("TELEGRAM_API_HASH").orElse("").get()
+val keystorePassword = providers.environmentVariable("NTCHAT_KEYSTORE_PASSWORD").orElse("").get()
+val keyAlias = providers.environmentVariable("NTCHAT_KEY_ALIAS").orElse("").get()
+val keyPassword = providers.environmentVariable("NTCHAT_KEY_PASSWORD").orElse("").get()
 
 android {
     namespace = "com.ntuser.ntchat"
@@ -15,6 +18,23 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0"
+    }
+    signingConfigs {
+        create("ntchat") {
+            storeFile = file("NT-CHAT-release.jks")
+            storePassword = keystorePassword
+            this.keyAlias = keyAlias
+            this.keyPassword = keyPassword
+        }
+    }
+    buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("ntchat")
+        }
+        release {
+            signingConfig = signingConfigs.getByName("ntchat")
+            isMinifyEnabled = false
+        }
     }
     buildFeatures {
         compose = true
