@@ -37,7 +37,7 @@ jobs:
           new = "cmake --build . --target prepare_cross_compiling || exit 1"
           if source.count(old) != 1:
               raise SystemExit("Expected exactly one host build command; refusing to patch.")
-          path.write_text(source.replace(old, new, 1))
+          source = source.replace(old, new, 1)
           print("Patched host build to generate only cross-compilation sources.")
 
           # Reduce native build memory use and avoid embedding debug symbols.
