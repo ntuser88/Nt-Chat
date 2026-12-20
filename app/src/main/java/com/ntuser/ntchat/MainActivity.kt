@@ -273,6 +273,7 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
     val currentChatId by TdLibEngine.activeChatIdState
     val messageActions by TdLibEngine.messageActionsState
     var selectedForActions by remember { mutableStateOf<TelegramMessageRow?>(null) }
+    var reactionTarget by remember { mutableStateOf<TelegramMessageRow?>(null) }
     var editingMessage by remember { mutableStateOf<TelegramMessageRow?>(null) }
     var editDraft by remember { mutableStateOf("") }
     var deletingMessage by remember { mutableStateOf<TelegramMessageRow?>(null) }
@@ -548,6 +549,25 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
                                 !(message.mediaType == "video" && message.text == "🎥 Video")) {
                                 Text(message.text, color = Color.White, fontSize = 14.sp)
                             }
+                            if (message.reactions.isNotEmpty()) {
+                                Row(
+                                    modifier = Modifier.padding(top = 5.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    message.reactions.forEach { reaction ->
+                                        Text(
+                                            "${reaction.emoji} ${reaction.count}",
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(if (reaction.chosen) Color(0xFF236B91) else Color(0xFF26364A))
+                                                .clickable { TdLibEngine.toggleMessageReaction(message.id, reaction.emoji) }
+                                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                                            color = if (reaction.chosen) Color(0xFFFFE082) else Color.White,
+                                            fontSize = 12.sp
+                                        )
+                                    }
+                                }
+                            }
                             if (message.outgoing && message.sendingStatus != null) {
                                 Text(
                                     message.sendingStatus,
@@ -622,6 +642,10 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
                             }) { Text("Edit mesej", color = Color.White) }
                         }
                         TextButton(onClick = {
+                            reactionTarget = selected
+                            selectedForActions = null
+                        }) { Text("😊 Tambah reaction", color = Color.White) }
+                        TextButton(onClick = {
                             forwardingTo = selected
                             selectedForActions = null
                         }) { Text("Forward mesej", color = Color.White) }
@@ -634,6 +658,39 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
                     }
                 },
                 confirmButton = { TextButton(onClick = { selectedForActions = null }) { Text("Batal", color = AccentColor) } }
+            )
+        }
+        if (reactionTarget != null) {
+            val target = reactionTarget!!
+            val reactionOptions = listOf("👍", "❤️", "😂", "😮", "😢", "🔥", "👏", "🎉", "🙏", "💯", "🤔", "🥰")
+            AlertDialog(
+                onDismissRequest = { reactionTarget = null },
+                containerColor = PanelColor,
+                title = { Text("Pilih reaction", color = Color.White) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        reactionOptions.chunked(4).forEach { rowOptions ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceEvenly
+                            ) {
+                                rowOptions.forEach { emoji ->
+                                    TextButton(onClick = {
+                                        TdLibEngine.toggleMessageReaction(target.id, emoji)
+                                        reactionTarget = null
+                                    }) {
+                                        Text(emoji, fontSize = 25.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { reactionTarget = null }) {
+                        Text("Tutup", color = AccentColor)
+                    }
+                }
             )
         }
         if (editingMessage != null) {
