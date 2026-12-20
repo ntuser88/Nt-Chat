@@ -32,12 +32,13 @@ private val MutedText = Color(0xFF91A4BC)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { MaterialTheme { NtChatApp() } }
+        val tdlibStatus = TdLibEngine.start()
+        setContent { MaterialTheme { NtChatApp(tdlibStatus) } }
     }
 }
 
 @Composable
-private fun NtChatApp() {
+private fun NtChatApp(tdlibStatus: String) {
     var selectedTab by remember { mutableIntStateOf(0) }
     Surface(Modifier.fillMaxSize(), color = AppBackground, contentColor = Color.White) {
         Column(Modifier.fillMaxSize()) {
@@ -52,6 +53,7 @@ private fun NtChatApp() {
                 Column(Modifier.padding(start = 12.dp)) {
                     Text("NT-CHAT", fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     Text("Your chat, your connection", fontSize = 12.sp, color = MutedText)
+                    Text(tdlibStatus, fontSize = 10.sp, color = AccentColor)
                 }
             }
             when (selectedTab) {
