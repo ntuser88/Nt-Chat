@@ -79,6 +79,7 @@ object TdLibEngine {
     val searchLoadingState = mutableStateOf(false)
     val voiceCallState = mutableStateOf<TelegramVoiceCall?>(null)
     val voiceCallErrorState = mutableStateOf("")
+    val remoteVideoAvailableState = mutableStateOf(false)
     val callHistoryState = mutableStateOf<List<TelegramCallHistoryRow>>(emptyList())
     val callHistoryLoadingState = mutableStateOf(false)
     val callHistoryErrorState = mutableStateOf("")
@@ -906,6 +907,8 @@ object TdLibEngine {
         }
     }
 
+    fun attachRemoteVideoRenderer(renderer: org.webrtc.TextureViewRenderer?) { voiceEngine?.attachRemoteVideoRenderer(renderer) }
+
     fun setVoiceCallCameraEnabled(enabled: Boolean) {
         try {
             voiceEngine?.setCameraEnabled(enabled)
@@ -964,7 +967,11 @@ object TdLibEngine {
                                 }
                             }
                         )
-                        voiceEngine?.start(call, state)
+                        voiceEngine?.start(call, state) { available ->
+                            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                if (activeVoiceCall?.id == call.id) remoteVideoAvailableState.value = available
+                            }
+                        }
                     }
                     voiceCallState.value = TelegramVoiceCall(call.id, call.userId, call.isOutgoing, "Menyambung...", isVideo = call.isVideo)
                 } catch (error: Throwable) {
@@ -981,12 +988,14 @@ object TdLibEngine {
                 voiceEngine?.stop()
                 voiceEngine = null
                 activeVoiceCall = null
+                remoteVideoAvailableState.value = false
                 voiceCallState.value = null
             }
             is TdApi.CallStateError -> {
                 voiceEngine?.stop()
                 voiceEngine = null
                 activeVoiceCall = null
+                remoteVideoAvailableState.value = false
                 val message = state.error?.message ?: "Panggilan gagal."
                 voiceCallErrorState.value = message
                 voiceCallState.value = null
