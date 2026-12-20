@@ -46,18 +46,18 @@ class NtChatVoipEngine(
             onConnectionChanged(info.state == ConnectionState.CONNECTED)
         }
         this.onRemoteVideoStateChanged = onRemoteVideoStateChanged
-        native.setRemoteSourceChangeCallback { _, source ->
+        native.onRemoteSourceChange { _, source ->
             if (source.device == StreamDevice.CAMERA || source.device == StreamDevice.SCREEN) {
                 onRemoteVideoStateChanged(source.state == StreamStatus.ACTIVE)
             }
         }
-        native.setFrameCallback { _, streamMode, streamDevice, frameList ->
+        native.onFrames { _, streamMode, streamDevice, frameList ->
             if (streamMode == StreamMode.PLAYBACK && (streamDevice == StreamDevice.CAMERA || streamDevice == StreamDevice.SCREEN)) {
                 val rawFrame = frameList.firstOrNull()
                 val renderer = remoteVideoRenderer
                 if (rawFrame != null && renderer != null) try {
-                    val width = rawFrame.frameData.width
-                    val height = rawFrame.frameData.height
+                    val width = rawFrame.frame_data.width
+                    val height = rawFrame.frame_data.height
                     val ySize = width * height
                     val uvSize = ySize / 4
                     if (width > 0 && height > 0 && rawFrame.data.size >= ySize + uvSize * 2) {
@@ -65,7 +65,7 @@ class NtChatVoipEngine(
                         buffer.dataY.put(rawFrame.data, 0, ySize).flip()
                         buffer.dataU.put(rawFrame.data, ySize, uvSize).flip()
                         buffer.dataV.put(rawFrame.data, ySize + uvSize, uvSize).flip()
-                        renderer.onFrame(VideoFrame(buffer, rawFrame.frameData.rotation, System.nanoTime()))
+                        renderer.onFrame(VideoFrame(buffer, 0, System.nanoTime()))
                         buffer.release()
                     }
                 } catch (_: Throwable) { }
@@ -93,7 +93,7 @@ class NtChatVoipEngine(
             MediaDescription(
                 AudioDescription(MediaSource.DEVICE, 48000, 2, speaker, true),
                 null,
-                if (call.isVideo) VideoDescription(MediaSource.EXTERNAL, "", true, -1, -1, 30) else null,
+                if (call.isVideo) VideoDescription(MediaSource.EXTERNAL, -1, -1, 30, "", true) else null,
                 null
             )
         )
