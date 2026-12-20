@@ -1087,6 +1087,23 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
                                 }
                                 Text(if (speakerEnabled) "Speaker on" else "Speaker", color = MutedText, fontSize = 12.sp)
                             }
+                            if (active.isVideo) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    IconButton(onClick = {
+                                        cameraEnabled = !cameraEnabled
+                                        TdLibEngine.setVoiceCallCameraEnabled(cameraEnabled)
+                                    }, modifier = Modifier.size(58.dp).clip(CircleShape).background(if (cameraEnabled) AccentColor else Color(0xFF304158))) {
+                                        Icon(if (cameraEnabled) Icons.Default.Videocam else Icons.Default.VideocamOff, contentDescription = "Kamera", tint = Color.White)
+                                    }
+                                    Text(if (cameraEnabled) "Kamera on" else "Kamera off", color = MutedText, fontSize = 12.sp)
+                                }
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    IconButton(onClick = { TdLibEngine.switchVoiceCallCamera() }, modifier = Modifier.size(58.dp).clip(CircleShape).background(Color(0xFF304158))) {
+                                        Icon(Icons.Default.FlipCameraAndroid, contentDescription = "Tukar kamera", tint = Color.White)
+                                    }
+                                    Text("Tukar", color = MutedText, fontSize = 12.sp)
+                                }
+                            }
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 IconButton(
                                     onClick = {
