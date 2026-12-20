@@ -26,7 +26,14 @@ data class TelegramMessageRow(
     val mediaType: String? = null,
     val mediaFileId: Int? = null,
     val mediaPath: String? = null,
-    val sendingStatus: String? = null
+    val sendingStatus: String? = null,
+    val reactions: List<TelegramReactionRow> = emptyList()
+)
+
+data class TelegramReactionRow(
+    val emoji: String,
+    val count: Int,
+    val chosen: Boolean
 )
 
 data class TelegramMessageActions(
@@ -137,6 +144,12 @@ object TdLibEngine {
                             if (file.local != null && file.local.isDownloadingCompleted && file.local.path.isNotBlank()) {
                                 mediaPaths[file.id] = file.local.path
                                 if (messages.values.any { mediaFileFor(it)?.id == file.id }) publishMessages()
+                            }
+                        }
+                        is TdApi.UpdateMessageInteractionInfo -> {
+                            if (update.chatId == activeChatIdState.value) {
+                                messages[update.messageId]?.interactionInfo = update.interactionInfo
+                                publishMessages()
                             }
                         }
                         is TdApi.UpdateMessageContent -> {
@@ -315,6 +328,29 @@ object TdLibEngine {
             } else if (result is TdApi.Message) {
                 messages[result.id] = result
                 publishMessages()
+            }
+        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+    }
+
+
+    fun toggleMessageReaction(messageId: Long, emoji: String) {
+        val chatId = activeChatIdState.value ?: return
+        val message = messages[messageId]
+        val existing = message?.interactionInfo?.reactions?.reactions
+            ?.filterIsInstance<TdApi.MessageReaction>()
+            ?.firstOrNull {
+                it.isChosen && (it.type as? TdApi.ReactionTypeEmoji)?.emoji == emoji
+            }
+        val request = if (existing != null) {
+            TdApi.RemoveMessageReaction(chatId, messageId, TdApi.ReactionTypeEmoji(emoji))
+        } else {
+            TdApi.AddMessageReaction(chatId, messageId, TdApi.ReactionTypeEmoji(emoji), false, true)
+        }
+        client?.send(request) { result ->
+            if (result is TdApi.Error) {
+                messageErrorState.value = "Reaction gagal (${result.code}): ${result.message}"
+            } else {
+                messageErrorState.value = ""
             }
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
     }
@@ -549,7 +585,13 @@ object TdLibEngine {
                         is TdApi.MessageSendingStatePending -> "Menghantar ke Telegram..."
                         is TdApi.MessageSendingStateFailed -> "Gagal: " + state.error.message
                         else -> null
-                    }
+                    },
+                    reactions = message.interactionInfo?.reactions?.reactions
+                        ?.filterIsInstance<TdApi.MessageReaction>()
+                        ?.mapNotNull { reaction ->
+                            val emoji = (reaction.type as? TdApi.ReactionTypeEmoji)?.emoji
+                            if (emoji.isNullOrBlank()) null else TelegramReactionRow(emoji, reaction.totalCount, reaction.isChosen)
+                        } ?: emptyList()
                 )
             }
     }
