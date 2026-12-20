@@ -32,13 +32,14 @@ private val MutedText = Color(0xFF91A4BC)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val tdlibStatus = TdLibEngine.start()
+        TdLibEngine.start(applicationContext)
         setContent { MaterialTheme { NtChatApp(tdlibStatus) } }
     }
 }
 
 @Composable
-private fun NtChatApp(tdlibStatus: String) {
+private fun NtChatApp() {
+    val tdlibStatus by TdLibEngine.statusState
     var selectedTab by remember { mutableIntStateOf(0) }
     Surface(Modifier.fillMaxSize(), color = AppBackground, contentColor = Color.White) {
         Column(Modifier.fillMaxSize()) {
