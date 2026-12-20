@@ -84,20 +84,45 @@ private val AccentColor = Color(0xFF25A8E0)
 private val MutedText = Color(0xFF91A4BC)
 
 class MainActivity : ComponentActivity() {
+    private var pendingNotificationAnswer by mutableStateOf<Int?>(null)
+
+    private fun readCallAction(intent: android.content.Intent?) {
+        if (intent?.action == IncomingCallNotifier.ACTION_ANSWER) {
+            pendingNotificationAnswer = intent.getIntExtra("call_id", -1).takeIf { it >= 0 }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        readCallAction(intent)
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 4102)
         }
         TdLibEngine.start(applicationContext)
-        setContent { MaterialTheme { NtChatApp() } }
+        setContent {
+            MaterialTheme {
+                NtChatApp(
+                    autoAnswerCallId = pendingNotificationAnswer,
+                    onAutoAnswerHandled = { pendingNotificationAnswer = null }
+                )
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        readCallAction(intent)
     }
 }
 
 @Composable
-private fun NtChatApp() {
+private fun NtChatApp(
+    autoAnswerCallId: Int?,
+    onAutoAnswerHandled: () -> Unit
+) {
     val tdlibStatus by TdLibEngine.statusState
     val authStep by TdLibEngine.authStepState
     val authError by TdLibEngine.errorState
@@ -140,10 +165,14 @@ private fun NtChatApp() {
                     }
                 }
                 if (openChatId != null) {
-                    ChatScreen(onBack = {
-                        TdLibEngine.closeChat()
-                        openChatId = null
-                    })
+                    ChatScreen(
+                        onBack = {
+                            TdLibEngine.closeChat()
+                            openChatId = null
+                        },
+                        autoAnswerCallId = autoAnswerCallId,
+                        onAutoAnswerHandled = onAutoAnswerHandled
+                    )
                 } else {
                     when (selectedTab) {
                         0 -> ChatsScreen(onChatClick = { chat ->
@@ -335,7 +364,11 @@ private fun ColumnScope.CallHistoryScreen() {
 }
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
+private fun ColumnScope.ChatScreen(
+    onBack: () -> Unit,
+    autoAnswerCallId: Int?,
+    onAutoAnswerHandled: () -> Unit
+) {
     val title by TdLibEngine.activeChatTitleState
     val chatAction by TdLibEngine.chatActionState
     val voiceCall by TdLibEngine.voiceCallState
@@ -409,6 +442,32 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
             else TdLibEngine.startVoiceCall(isVideo = true)
         } else {
             TdLibEngine.voiceCallErrorState.value = "Kebenaran kamera dan mikrofon diperlukan untuk panggilan video."
+        }
+    }
+
+    var autoAnsweredCallId by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(autoAnswerCallId, voiceCall?.id) {
+        val active = voiceCall
+        if (autoAnswerCallId != null &&
+            autoAnsweredCallId != autoAnswerCallId &&
+            active != null &&
+            active.id.toInt() == autoAnswerCallId &&
+            !active.outgoing &&
+            !active.connected
+        ) {
+            autoAnsweredCallId = autoAnswerCallId
+            callPermissionAction = "accept"
+            onAutoAnswerHandled()
+            if (active.isVideo) {
+                val audioGranted = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                val cameraGranted = context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+                if (audioGranted && cameraGranted) TdLibEngine.acceptVoiceCall()
+                else callVideoPermission.launch(arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA))
+            } else if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                TdLibEngine.acceptVoiceCall()
+            } else {
+                callMicrophonePermission.launch(Manifest.permission.RECORD_AUDIO)
+            }
         }
     }
 
