@@ -35,6 +35,8 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -176,6 +178,15 @@ private fun LoginScreen(step: String, error: String) {
 @Composable
 private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
     val chats by TdLibEngine.chatsState
+    var searchQuery by remember { mutableStateOf("") }
+    val filteredChats = remember(chats, searchQuery) {
+        val query = searchQuery.trim()
+        if (query.isEmpty()) chats
+        else chats.filter { chat ->
+            chat.title.contains(query, ignoreCase = true) ||
+                chat.preview.contains(query, ignoreCase = true)
+        }
+    }
     Column(Modifier.fillMaxWidth().weight(1f)) {
         Row(
             Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
@@ -185,6 +196,28 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
             Spacer(Modifier.weight(1f))
             Text("${chats.size}", color = MutedText, fontSize = 12.sp)
         }
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            singleLine = true,
+            placeholder = { Text("Cari nama chat atau mesej...", color = MutedText) },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Cari", tint = MutedText) },
+            trailingIcon = {
+                if (searchQuery.isNotEmpty()) {
+                    IconButton(onClick = { searchQuery = "" }) {
+                        Icon(Icons.Default.Close, contentDescription = "Kosongkan carian", tint = MutedText)
+                    }
+                }
+            },
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = Color.White,
+                unfocusedTextColor = Color.White,
+                focusedBorderColor = AccentColor,
+                unfocusedBorderColor = PanelColor,
+                cursorColor = AccentColor
+            )
+        )
         if (chats.isEmpty()) {
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -192,9 +225,13 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
                     Text("Memuatkan perbualan Telegram...", Modifier.padding(top = 14.dp), color = MutedText, fontSize = 13.sp)
                 }
             }
+        } else if (filteredChats.isEmpty()) {
+            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                Text("Tiada chat atau mesej yang sepadan.", color = MutedText, fontSize = 13.sp)
+            }
         } else {
             LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
-                items(chats, key = { it.id }) { chat ->
+                items(filteredChats, key = { it.id }) { chat ->
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 7.dp).clip(RoundedCornerShape(14.dp)).clickable { onChatClick(chat) }.padding(8.dp),
                         verticalAlignment = Alignment.CenterVertically
