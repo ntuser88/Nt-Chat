@@ -445,31 +445,11 @@ private fun ColumnScope.ChatScreen(
         }
     }
 
-    var autoAnsweredCallId by remember { mutableStateOf<Int?>(null) }
-    LaunchedEffect(autoAnswerCallId, voiceCall?.id) {
-        val active = voiceCall
-        if (autoAnswerCallId != null &&
-            autoAnsweredCallId != autoAnswerCallId &&
-            active != null &&
-            active.id.toInt() == autoAnswerCallId &&
-            !active.outgoing &&
-            !active.connected
-        ) {
-            autoAnsweredCallId = autoAnswerCallId
-            callPermissionAction = "accept"
-            onAutoAnswerHandled()
-            if (active.isVideo) {
-                val audioGranted = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-                val cameraGranted = context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-                if (audioGranted && cameraGranted) TdLibEngine.acceptVoiceCall()
-                else callVideoPermission.launch(arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA))
-            } else if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                TdLibEngine.acceptVoiceCall()
-            } else {
-                callMicrophonePermission.launch(Manifest.permission.RECORD_AUDIO)
-            }
-        }
-    }
+    NotificationAutoAnswer(
+        callId = autoAnswerCallId,
+        voiceCall = voiceCall,
+        onHandled = onAutoAnswerHandled
+    )
 
     val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
@@ -1408,6 +1388,56 @@ private fun ColumnScope.ChatScreen(
     }
     if (voiceCallError.isNotBlank() && voiceCall == null) {
         Text(voiceCallError, Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp), color = Color(0xFFFF8A80), fontSize = 12.sp)
+        }
+    }
+}
+
+
+@Composable
+private fun NotificationAutoAnswer(
+    callId: Int?,
+    voiceCall: TdLibEngine.VoiceCallState?,
+    onHandled: () -> Unit
+) {
+    val context = LocalContext.current
+    var handledCallId by remember { mutableStateOf<Int?>(null) }
+    var permissionAction by remember { mutableStateOf("accept") }
+    val microphonePermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) TdLibEngine.acceptVoiceCall()
+        else TdLibEngine.voiceCallErrorState.value = "Kebenaran mikrofon diperlukan untuk panggilan suara."
+    }
+    val videoPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        if (permissions[Manifest.permission.RECORD_AUDIO] == true &&
+            permissions[Manifest.permission.CAMERA] == true
+        ) {
+            TdLibEngine.acceptVoiceCall()
+        } else {
+            TdLibEngine.voiceCallErrorState.value = "Kebenaran kamera dan mikrofon diperlukan untuk panggilan video."
+        }
+    }
+
+    LaunchedEffect(callId, voiceCall?.id) {
+        val active = voiceCall
+        if (callId != null && handledCallId != callId &&
+            active != null && active.id.toInt() == callId &&
+            !active.outgoing && !active.connected
+        ) {
+            handledCallId = callId
+            onHandled()
+            val audioGranted = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+            if (active.isVideo) {
+                val cameraGranted = context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+                if (audioGranted && cameraGranted) TdLibEngine.acceptVoiceCall()
+                else videoPermission.launch(arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA))
+            } else if (audioGranted) {
+                TdLibEngine.acceptVoiceCall()
+            } else {
+                microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
+            }
         }
     }
 }
