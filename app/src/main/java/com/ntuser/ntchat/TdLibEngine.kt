@@ -46,6 +46,8 @@ object TdLibEngine {
     val messagesLoadingState = mutableStateOf(false)
     val messageErrorState = mutableStateOf("")
     val messageActionsState = mutableStateOf<TelegramMessageActions?>(null)
+    val searchResultsState = mutableStateOf<List<TelegramMessageRow>>(emptyList())
+    val searchLoadingState = mutableStateOf(false)
     val status: String get() = statusState.value
     private var client: Client? = null
     private val chats = linkedMapOf<Long, TdApi.Chat>()
@@ -245,12 +247,51 @@ object TdLibEngine {
         }
     }
 
+    fun searchMessages(query: String) {
+        val chatId = activeChatIdState.value ?: return
+        val value = query.trim()
+        if (value.isBlank()) {
+            searchResultsState.value = emptyList()
+            searchLoadingState.value = false
+            return
+        }
+        searchLoadingState.value = true
+        searchResultsState.value = emptyList()
+        val request = TdApi.SearchChatMessages(chatId, null, value, null, 0L, 0, 50, null)
+        client?.send(request) { result ->
+            if (result is TdApi.FoundChatMessages) {
+                synchronized(messages) {
+                    result.messages.filterNotNull().forEach { messages[it.id] = it }
+                    publishMessages()
+                    searchResultsState.value = result.messages.filterNotNull().map { message ->
+                        TelegramMessageRow(
+                            id = message.id,
+                            text = messageBody(message),
+                            outgoing = message.isOutgoing,
+                            date = message.date,
+                            isText = message.content is TdApi.MessageText
+                        )
+                    }
+                }
+                searchLoadingState.value = false
+            } else if (result is TdApi.Error) {
+                searchLoadingState.value = false
+                messageErrorState.value = "Carian gagal (${result.code}): ${result.message}"
+            }
+        } ?: run {
+            searchLoadingState.value = false
+            messageErrorState.value = "TDLib belum bersedia."
+        }
+    }
+
     fun closeChat() {
         activeChatIdState.value = null
         activeChatTitleState.value = ""
         messages.clear()
         messagesState.value = emptyList()
         messagesLoadingState.value = false
+        searchResultsState.value = emptyList()
+        searchLoadingState.value = false
         messageErrorState.value = ""
     }
 
