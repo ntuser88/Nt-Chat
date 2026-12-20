@@ -273,6 +273,10 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
     var editDraft by remember { mutableStateOf("") }
     var deletingMessage by remember { mutableStateOf<TelegramMessageRow?>(null) }
     var expandedImage by remember { mutableStateOf<String?>(null) }
+    var showMessageSearch by remember { mutableStateOf(false) }
+    var messageSearchQuery by remember { mutableStateOf("") }
+    val searchResults by TdLibEngine.searchResultsState
+    val searchLoading by TdLibEngine.searchLoadingState
     val listState = rememberLazyListState()
     val context = LocalContext.current
     var isRecording by remember { mutableStateOf(false) }
@@ -357,9 +361,64 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
                 Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 Text("Telegram", color = MutedText, fontSize = 11.sp)
             }
+            IconButton(onClick = {
+                showMessageSearch = !showMessageSearch
+                messageSearchQuery = ""
+                TdLibEngine.searchMessages("")
+            }) {
+                Icon(Icons.Default.Search, contentDescription = "Cari mesej", tint = AccentColor)
+            }
+        }
+        if (showMessageSearch) {
+            OutlinedTextField(
+                value = messageSearchQuery,
+                onValueChange = { value ->
+                    messageSearchQuery = value
+                    TdLibEngine.searchMessages(value)
+                },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
+                singleLine = true,
+                placeholder = { Text("Cari dalam perbualan...") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (messageSearchQuery.isNotEmpty()) IconButton(onClick = {
+                        messageSearchQuery = ""
+                        TdLibEngine.searchMessages("")
+                    }) { Icon(Icons.Default.Close, contentDescription = "Kosongkan") }
+                }
+            )
         }
         Divider(color = PanelColor)
-        if (loading && messages.isEmpty()) {
+        if (showMessageSearch && messageSearchQuery.isNotBlank()) {
+            when {
+                searchLoading -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = AccentColor)
+                }
+                searchResults.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                    Text("Tiada mesej ditemui.", color = MutedText, fontSize = 13.sp)
+                }
+                else -> LazyColumn(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp)) {
+                    items(searchResults, key = { it.id }) { result ->
+                        Column(
+                            Modifier.fillMaxWidth().padding(vertical = 5.dp)
+                                .clip(RoundedCornerShape(12.dp)).background(PanelColor)
+                                .clickable {
+                                    showMessageSearch = false
+                                    val index = messages.indexOfFirst { it.id == result.id }
+                                    if (index >= 0) {
+                                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+                                            listState.animateScrollToItem(index)
+                                        }
+                                    }
+                                }.padding(12.dp)
+                        ) {
+                            Text(result.text, color = Color.White, maxLines = 3)
+                            Text(if (result.outgoing) "Anda" else "Mesej diterima", color = MutedText, fontSize = 11.sp)
+                        }
+                    }
+                }
+            }
+        } else if (loading && messages.isEmpty()) {
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = AccentColor)
             }
