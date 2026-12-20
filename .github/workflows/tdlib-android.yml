@@ -35,20 +35,6 @@ jobs:
       - name: Build OpenSSL for Android
         working-directory: tdlib-source/example/android
         run: bash ./build-openssl.sh
-      - name: Optimize official TDLib build
-        working-directory: tdlib-source/example/android
-        run: |
-          # Change only the first host-side build command.
-          # Keep the Android NDK build command unchanged.
-          python3 - <<'PY'
-          from pathlib import Path
-          path = Path("build-tdlib.sh")
-          content = path.read_text()
-          old = "cmake --build ."
-          if old not in content:
-              raise SystemExit("Expected host build command was not found")
-          path.write_text(content.replace(old, old + " --target tl_generate_java", 1))
-          PY
       - name: Build TDLib Java interface for arm64-v8a
         working-directory: tdlib-source/example/android
         run: bash ./build-tdlib.sh "" "" "" "" "" "23" "arm64-v8a"
