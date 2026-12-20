@@ -6,7 +6,6 @@ plugins {
 val telegramApiId = providers.environmentVariable("TELEGRAM_API_ID").orElse("0").get()
 val telegramApiHash = providers.environmentVariable("TELEGRAM_API_HASH").orElse("").get()
 val keystorePassword = providers.environmentVariable("NTCHAT_KEYSTORE_PASSWORD").orElse("").get()
-val keyAlias = "ntchat"
 
 android {
     namespace = "com.ntuser.ntchat"
@@ -22,7 +21,7 @@ android {
         create("ntchat") {
             storeFile = file("NT-CHAT-release.jks")
             storePassword = keystorePassword
-            this.keyAlias = keyAlias
+            keyAlias = "ntchat"
             this.keyPassword = keystorePassword
         }
     }
