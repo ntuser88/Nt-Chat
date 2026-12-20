@@ -1519,7 +1519,6 @@ private fun ColumnScope.ContactsScreen(onContactClick: (TelegramContactRow) -> U
                             Text(contact.name, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
                             Text(if (contact.username.isNotBlank()) "@${contact.username}" else "Kenalan Telegram", color = MutedText, fontSize = 12.sp)
                         }
-                        Icon(Icons.Default.ArrowBack, contentDescription = null, tint = MutedText, modifier = Modifier.size(0.dp))
                     }
                     HorizontalDivider(color = PanelColor, thickness = 0.7.dp)
                 }
