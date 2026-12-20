@@ -7,12 +7,21 @@ import org.drinkless.tdlib.Client
 import org.drinkless.tdlib.TdApi
 import java.io.File
 
+data class TelegramChatRow(
+    val id: Long,
+    val title: String,
+    val preview: String,
+    val unreadCount: Int
+)
+
 object TdLibEngine {
     val statusState = mutableStateOf("TDLib belum dimulakan")
     val authStepState = mutableStateOf("phone")
     val errorState = mutableStateOf("")
+    val chatsState = mutableStateOf<List<TelegramChatRow>>(emptyList())
     val status: String get() = statusState.value
     private var client: Client? = null
+    private val chats = linkedMapOf<Long, TdApi.Chat>()
 
     @Synchronized
     fun start(context: Context): String {
@@ -29,48 +38,77 @@ object TdLibEngine {
             filesDir.mkdirs()
             client = Client.create(
                 { update ->
-                    if (update is TdApi.UpdateAuthorizationState) {
-                        when (val state = update.authorizationState) {
-                            is TdApi.AuthorizationStateWaitTdlibParameters -> {
-                                statusState.value = "Mengkonfigurasi TDLib..."
-                                val p = TdApi.SetTdlibParameters()
-                                p.useTestDc = false
-                                p.databaseDirectory = databaseDir.absolutePath
-                                p.filesDirectory = filesDir.absolutePath
-                                p.databaseEncryptionKey = byteArrayOf()
-                                p.useFileDatabase = true
-                                p.useChatInfoDatabase = true
-                                p.useMessageDatabase = true
-                                p.useSecretChats = true
-                                p.apiId = BuildConfig.TELEGRAM_API_ID
-                                p.apiHash = BuildConfig.TELEGRAM_API_HASH
-                                p.systemLanguageCode = "ms"
-                                p.deviceModel = Build.MODEL.ifBlank { "Android" }
-                                p.systemVersion = Build.VERSION.RELEASE ?: "Android"
-                                p.applicationVersion = BuildConfig.VERSION_NAME
-                                client?.send(p) { result -> if (result is TdApi.Error) showError(result) }
+                    when (update) {
+                        is TdApi.UpdateAuthorizationState -> {
+                            when (val state = update.authorizationState) {
+                                is TdApi.AuthorizationStateWaitTdlibParameters -> {
+                                    statusState.value = "Mengkonfigurasi TDLib..."
+                                    val p = TdApi.SetTdlibParameters()
+                                    p.useTestDc = false
+                                    p.databaseDirectory = databaseDir.absolutePath
+                                    p.filesDirectory = filesDir.absolutePath
+                                    p.databaseEncryptionKey = byteArrayOf()
+                                    p.useFileDatabase = true
+                                    p.useChatInfoDatabase = true
+                                    p.useMessageDatabase = true
+                                    p.useSecretChats = true
+                                    p.apiId = BuildConfig.TELEGRAM_API_ID
+                                    p.apiHash = BuildConfig.TELEGRAM_API_HASH
+                                    p.systemLanguageCode = "ms"
+                                    p.deviceModel = Build.MODEL.ifBlank { "Android" }
+                                    p.systemVersion = Build.VERSION.RELEASE ?: "Android"
+                                    p.applicationVersion = BuildConfig.VERSION_NAME
+                                    client?.send(p) { result -> if (result is TdApi.Error) showError(result) }
+                                }
+                                is TdApi.AuthorizationStateWaitPhoneNumber -> {
+                                    authStepState.value = "phone"
+                                    statusState.value = "Menunggu nombor telefon"
+                                }
+                                is TdApi.AuthorizationStateWaitCode -> {
+                                    authStepState.value = "code"
+                                    statusState.value = "Menunggu kod pengesahan"
+                                }
+                                is TdApi.AuthorizationStateWaitPassword -> {
+                                    authStepState.value = "password"
+                                    statusState.value = "Menunggu kata laluan 2-Step Verification"
+                                }
+                                is TdApi.AuthorizationStateReady -> {
+                                    authStepState.value = "ready"
+                                    errorState.value = ""
+                                    statusState.value = "Telegram berjaya disambungkan"
+                                    loadChats()
+                                }
+                                is TdApi.AuthorizationStateLoggingOut -> statusState.value = "Sedang log keluar..."
+                                is TdApi.AuthorizationStateClosing -> statusState.value = "TDLib sedang ditutup..."
+                                is TdApi.AuthorizationStateClosed -> statusState.value = "TDLib ditutup"
+                                else -> statusState.value = "TDLib aktif • ${state.javaClass.simpleName}"
                             }
-                            is TdApi.AuthorizationStateWaitPhoneNumber -> {
-                                authStepState.value = "phone"
-                                statusState.value = "Menunggu nombor telefon"
+                        }
+                        is TdApi.UpdateNewChat -> {
+                            chats[update.chat.id] = update.chat
+                            publishChats()
+                        }
+                        is TdApi.UpdateChatTitle -> {
+                            chats[update.chatId]?.title = update.title
+                            publishChats()
+                        }
+                        is TdApi.UpdateChatLastMessage -> {
+                            chats[update.chatId]?.let {
+                                it.lastMessage = update.lastMessage
+                                it.positions = update.positions
                             }
-                            is TdApi.AuthorizationStateWaitCode -> {
-                                authStepState.value = "code"
-                                statusState.value = "Menunggu kod pengesahan"
+                            publishChats()
+                        }
+                        is TdApi.UpdateChatPosition -> {
+                            chats[update.chatId]?.let { chat ->
+                                val old = chat.positions?.filterNot { it.list is TdApi.ChatListMain } ?: emptyList()
+                                chat.positions = if (update.position.list is TdApi.ChatListMain && update.position.order == 0L) {
+                                    old.toTypedArray()
+                                } else {
+                                    (old + update.position).toTypedArray()
+                                }
                             }
-                            is TdApi.AuthorizationStateWaitPassword -> {
-                                authStepState.value = "password"
-                                statusState.value = "Menunggu kata laluan 2-Step Verification"
-                            }
-                            is TdApi.AuthorizationStateReady -> {
-                                authStepState.value = "ready"
-                                errorState.value = ""
-                                statusState.value = "Telegram berjaya disambungkan"
-                            }
-                            is TdApi.AuthorizationStateLoggingOut -> statusState.value = "Sedang log keluar..."
-                            is TdApi.AuthorizationStateClosing -> statusState.value = "TDLib sedang ditutup..."
-                            is TdApi.AuthorizationStateClosed -> statusState.value = "TDLib ditutup"
-                            else -> statusState.value = "TDLib aktif • ${state.javaClass.simpleName}"
+                            publishChats()
                         }
                     }
                 },
@@ -85,6 +123,51 @@ object TdLibEngine {
             statusState.value = "TDLib gagal dimulakan: ${error.message ?: error.javaClass.simpleName}"
             status
         }
+    }
+
+    private fun loadChats() {
+        chats.clear()
+        chatsState.value = emptyList()
+        client?.send(TdApi.LoadChats(TdApi.ChatListMain(), 100)) { result ->
+            if (result is TdApi.Error && result.code != 404) showError(result)
+        }
+    }
+
+    private fun publishChats() {
+        chatsState.value = chats.values
+            .filter { chat -> chat.positions?.any { it.list is TdApi.ChatListMain && it.order != 0L } == true }
+            .sortedWith(
+                compareByDescending<TdApi.Chat> { chat ->
+                    chat.positions?.filter { it.list is TdApi.ChatListMain }?.maxOfOrNull { it.order } ?: 0L
+                }.thenByDescending { it.id }
+            )
+            .map { chat ->
+                TelegramChatRow(
+                    id = chat.id,
+                    title = chat.title.ifBlank { "Telegram" },
+                    preview = messagePreview(chat.lastMessage),
+                    unreadCount = chat.unreadCount
+                )
+            }
+    }
+
+    private fun messagePreview(message: TdApi.Message?): String {
+        if (message == null) return "Tiada mesej"
+        return when (val content = message.content) {
+            is TdApi.MessageText -> content.text.text.ifBlank { "Mesej" }
+            is TdApi.MessagePhoto -> content.caption.text.ifBlank { "📷 Foto" }
+            is TdApi.MessageVideo -> content.caption.text.ifBlank { "🎥 Video" }
+            is TdApi.MessageDocument -> content.caption.text.ifBlank { "📎 Fail" }
+            is TdApi.MessageSticker -> "Pelekat"
+            is TdApi.MessageAnimation -> "GIF"
+            is TdApi.MessageAudio -> "Audio"
+            is TdApi.MessageVoiceNote -> "Mesej suara"
+            is TdApi.MessageVideoNote -> "Video bulat"
+            is TdApi.MessageLocation -> "Lokasi"
+            is TdApi.MessageContact -> "Kenalan"
+            is TdApi.MessagePoll -> "Undian"
+            else -> "Mesej"
+        }.replace("\n", " ").take(100)
     }
 
     fun submitPhone(phone: String) {
