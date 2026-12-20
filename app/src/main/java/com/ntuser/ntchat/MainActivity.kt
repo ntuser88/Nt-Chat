@@ -5,6 +5,7 @@ import android.os.SystemClock
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.graphics.BitmapFactory
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.Manifest
@@ -898,6 +899,27 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
     }
     if (voiceCall != null) {
         val active = voiceCall!!
+        var speakerEnabled by remember(active.id) { mutableStateOf(false) }
+        val audioManager = remember(context) {
+            context.getSystemService(android.content.Context.AUDIO_SERVICE) as AudioManager
+        }
+        LaunchedEffect(active.id, active.connected, speakerEnabled) {
+            if (active.connected) {
+                audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
+                @Suppress("DEPRECATION")
+                audioManager.isSpeakerphoneOn = speakerEnabled
+            }
+        }
+        DisposableEffect(active.id) {
+            val previousMode = audioManager.mode
+            @Suppress("DEPRECATION")
+            val previousSpeaker = audioManager.isSpeakerphoneOn
+            onDispose {
+                @Suppress("DEPRECATION")
+                audioManager.isSpeakerphoneOn = previousSpeaker
+                audioManager.mode = previousMode
+            }
+        }
         var callElapsedSeconds by remember(active.id) { mutableIntStateOf(0) }
         LaunchedEffect(active.id, active.connected) {
             if (active.connected) {
@@ -944,11 +966,20 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
                         Text(voiceCallError, color = Color(0xFFFF8A80), fontSize = 12.sp)
                     }
                     if (active.connected) {
-                        TextButton(onClick = {
-                            voiceMuted = !voiceMuted
-                            TdLibEngine.setVoiceCallMuted(voiceMuted)
-                        }) {
-                            Text(if (voiceMuted) "Hidupkan mikrofon" else "Senyapkan mikrofon", color = Color.White)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            TextButton(onClick = {
+                                voiceMuted = !voiceMuted
+                                TdLibEngine.setVoiceCallMuted(voiceMuted)
+                            }) {
+                                Text(if (voiceMuted) "Hidupkan mikrofon" else "Senyapkan mikrofon", color = Color.White)
+                            }
+                            TextButton(onClick = { speakerEnabled = !speakerEnabled }) {
+                                Text(if (speakerEnabled) "Tutup speaker" else "Speaker", color = if (speakerEnabled) AccentColor else Color.White)
+                            }
                         }
                     }
                 }
