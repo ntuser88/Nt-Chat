@@ -26,6 +26,20 @@ jobs:
           repository: tdlib/td
           ref: master
           path: tdlib-source
+      - name: Optimize TDLib source generation
+        working-directory: tdlib-source/example/android
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("build-tdlib.sh")
+          source = path.read_text()
+          old = "cmake --build . || exit 1"
+          new = "cmake --build . --target prepare_cross_compiling || exit 1"
+          if source.count(old) != 1:
+              raise SystemExit("Expected exactly one host build command; refusing to patch.")
+          path.write_text(source.replace(old, new, 1))
+          print("Patched host build to generate only cross-compilation sources.")
+          PY
       - name: Check build environment
         working-directory: tdlib-source/example/android
         run: bash ./check-environment.sh
