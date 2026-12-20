@@ -1396,7 +1396,7 @@ private fun ColumnScope.ChatScreen(
 @Composable
 private fun NotificationAutoAnswer(
     callId: Int?,
-    voiceCall: TdLibEngine.VoiceCallState?,
+    voiceCall: TelegramVoiceCall?,
     onHandled: () -> Unit
 ) {
     val context = LocalContext.current
