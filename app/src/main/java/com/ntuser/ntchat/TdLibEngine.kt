@@ -301,6 +301,36 @@ object TdLibEngine {
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
     }
 
+
+    fun reportMediaError(message: String) {
+        messageErrorState.value = message
+    }
+
+    fun sendMedia(path: String, isVideo: Boolean) {
+        val chatId = activeChatIdState.value ?: return
+        messageErrorState.value = ""
+        val inputFile = TdApi.InputFileLocal(path)
+        val content: TdApi.InputMessageContent = if (isVideo) {
+            TdApi.InputMessageVideo(
+                TdApi.InputVideo(inputFile, null, null, 0, IntArray(0), 0, 0, 0, true),
+                null, false, null, false
+            )
+        } else {
+            TdApi.InputMessagePhoto(
+                TdApi.InputPhoto(inputFile, null, null, IntArray(0), 0, 0),
+                null, false, null, false
+            )
+        }
+        client?.send(TdApi.SendMessage(chatId, null, null, null, null, content)) { result ->
+            if (result is TdApi.Error) {
+                messageErrorState.value = "Media gagal dihantar (${result.code}): ${result.message}"
+            } else if (result is TdApi.Message) {
+                messages[result.id] = result
+                publishMessages()
+            }
+        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+    }
+
     fun forwardMessage(fromChatId: Long, messageId: Long, toChatId: Long) {
         messageErrorState.value = ""
         val request = TdApi.ForwardMessages(toChatId, null, fromChatId, longArrayOf(messageId), null, false, false)
