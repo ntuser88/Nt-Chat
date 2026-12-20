@@ -348,8 +348,8 @@ object TdLibEngine {
                             if (userResult is TdApi.User) {
                                 val name = listOf(userResult.firstName, userResult.lastName)
                                     .filter { it.isNotBlank() }.joinToString(" ")
-                                    .ifBlank { userResult.username.ifBlank { "Pengguna Telegram" } }
-                                rows[userId] = TelegramContactRow(userId, name, userResult.username)
+                                    .ifBlank { "Pengguna Telegram" }
+                                rows[userId] = TelegramContactRow(userId, name, "")
                             }
                             if (remaining.decrementAndGet() == 0) {
                                 contactsState.value = rows.values.sortedBy { it.name.lowercase() }
