@@ -531,12 +531,6 @@ object TdLibEngine {
         val voice = TdApi.InputVoiceNote(TdApi.InputFileLocal(audioFile.absolutePath), durationSeconds.coerceAtLeast(1), ByteArray(0))
         val content = TdApi.InputMessageVoiceNote(voice, null, null)
         client?.send(TdApi.SendChatAction(chatId, null, null, TdApi.ChatActionUploadingVoiceNote(0))) { }
-        client?.send(
-            TdApi.SendChatAction(
-                chatId, null, null,
-                if (isVideo) TdApi.ChatActionUploadingVideo(0) else TdApi.ChatActionUploadingPhoto(0)
-            )
-        ) { }
         startBackgroundUpload()
         client?.send(TdApi.SendMessage(chatId, null, null, null, null, content)) { result ->
             if (result is TdApi.Error) {
@@ -568,6 +562,12 @@ object TdLibEngine {
                 null, false, null, false
             )
         }
+        client?.send(
+            TdApi.SendChatAction(
+                chatId, null, null,
+                if (isVideo) TdApi.ChatActionUploadingVideo(0) else TdApi.ChatActionUploadingPhoto(0)
+            )
+        ) { }
         startBackgroundUpload()
         client?.send(TdApi.SendMessage(chatId, null, null, null, null, content)) { result ->
             if (result is TdApi.Error) {
