@@ -1,8 +1,12 @@
 package com.ntuser.ntchat
 
 import android.os.Bundle
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.graphics.BitmapFactory
+import android.media.MediaPlayer
+import android.media.MediaRecorder
+import android.Manifest
 import android.widget.MediaController
 import android.widget.VideoView
 import androidx.activity.ComponentActivity
@@ -27,6 +31,8 @@ import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.*
@@ -232,6 +238,38 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
     var expandedImage by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
     val context = LocalContext.current
+    var isRecording by remember { mutableStateOf(false) }
+    var recordingFile by remember { mutableStateOf<java.io.File?>(null) }
+    var recorder by remember { mutableStateOf<MediaRecorder?>(null) }
+    var recordingStartedAt by remember { mutableLongStateOf(0L) }
+    fun startVoiceRecording() {
+        try {
+            val file = java.io.File.createTempFile("ntchat_voice_", ".m4a", context.cacheDir)
+            val newRecorder = MediaRecorder().apply {
+                setAudioSource(MediaRecorder.AudioSource.MIC)
+                setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+                setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                setAudioEncodingBitRate(64000)
+                setAudioSamplingRate(44100)
+                setOutputFile(file.absolutePath)
+                prepare()
+                start()
+            }
+            recordingFile = file
+            recorder = newRecorder
+            recordingStartedAt = System.currentTimeMillis()
+            isRecording = true
+            TdLibEngine.reportMediaError("")
+        } catch (e: Exception) {
+            recorder?.release()
+            recorder = null
+            isRecording = false
+            TdLibEngine.reportMediaError("Gagal memulakan rakaman: ${e.message}")
+        }
+    }
+    val microphonePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) startVoiceRecording() else TdLibEngine.reportMediaError("Kebenaran mikrofon diperlukan untuk rakaman suara.")
+    }
     val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
             try {
@@ -311,11 +349,18 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
                                     maxLines = 1
                                 )
                             }
-                            if (message.mediaType == "photo" || message.mediaType == "video") {
+                            if (message.mediaType == "photo" || message.mediaType == "video" || message.mediaType == "voice") {
                                 val mediaPath = message.mediaPath
                                 if (mediaPath.isNullOrBlank()) {
                                     TextButton(onClick = { TdLibEngine.downloadMedia(message.id) }) {
-                                        Text(if (message.mediaType == "photo") "Muat turun gambar" else "Muat turun video", color = Color(0xFF9EDFFF))
+                                        Text(
+                                            when (message.mediaType) {
+                                                "photo" -> "Muat turun gambar"
+                                                "video" -> "Muat turun video"
+                                                else -> "Muat turun voice message"
+                                            },
+                                            color = Color(0xFF9EDFFF)
+                                        )
                                     }
                                 } else if (message.mediaType == "photo") {
                                     val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, mediaPath) {
@@ -329,7 +374,7 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
                                             contentScale = ContentScale.Crop
                                         )
                                     }
-                                } else {
+                                } else if (message.mediaType == "video") {
                                     AndroidView(
                                         modifier = Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(10.dp)),
                                         factory = { viewContext ->
@@ -346,6 +391,8 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
                                             }
                                         }
                                     )
+                                } else {
+                                    VoiceNotePlayer(mediaPath)
                                 }
                             }
                             if (!(message.mediaType == "photo" && message.text == "📷 Foto") &&
@@ -532,6 +579,41 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
             IconButton(onClick = { mediaPicker.launch("*/*") }) {
                 Icon(Icons.Default.AttachFile, contentDescription = "Lampirkan gambar atau video", tint = AccentColor)
             }
+            IconButton(
+                onClick = {
+                    if (isRecording) {
+                        try {
+                            recorder?.stop()
+                            recorder?.release()
+                            recorder = null
+                            isRecording = false
+                            val duration = ((System.currentTimeMillis() - recordingStartedAt) / 1000L).toInt().coerceAtLeast(1)
+                            recordingFile?.let { TdLibEngine.sendVoice(it.absolutePath, duration) }
+                            recordingFile = null
+                        } catch (e: Exception) {
+                            recorder?.release()
+                            recorder = null
+                            isRecording = false
+                            TdLibEngine.reportMediaError("Rakaman gagal disimpan: ${e.message}")
+                        }
+                    } else {
+                        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                            startVoiceRecording()
+                        } else {
+                            microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
+                        }
+                    }
+                }
+            ) {
+                Icon(
+                    if (isRecording) Icons.Default.Stop else Icons.Default.Mic,
+                    contentDescription = if (isRecording) "Henti dan hantar rakaman" else "Rakam voice message",
+                    tint = if (isRecording) Color(0xFFFF6B6B) else AccentColor
+                )
+            }
+            if (isRecording) {
+                Text("● REC", color = Color(0xFFFF6B6B), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
             OutlinedTextField(
                 value = draft,
                 onValueChange = { draft = it },
@@ -570,5 +652,47 @@ private fun SimpleScreen(title: String, description: String) {
     Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         Text(description, Modifier.padding(top = 8.dp), color = MutedText)
+    }
+}
+
+
+@Composable
+private fun VoiceNotePlayer(path: String) {
+    var playing by remember(path) { mutableStateOf(false) }
+    var prepared by remember(path) { mutableStateOf(false) }
+    val player = remember(path) { MediaPlayer() }
+    DisposableEffect(path) {
+        onDispose {
+            try { player.release() } catch (_: Exception) { }
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = {
+            try {
+                if (playing) {
+                    player.pause()
+                    playing = false
+                } else if (prepared) {
+                    player.start()
+                    playing = true
+                } else {
+                    player.setDataSource(path)
+                    player.setOnPreparedListener {
+                        prepared = true
+                        it.start()
+                        playing = true
+                    }
+                    player.setOnCompletionListener {
+                        playing = false
+                        it.seekTo(0)
+                    }
+                    player.prepareAsync()
+                }
+            } catch (_: Exception) {
+                playing = false
+            }
+        }) {
+            Text(if (playing) "Ⅱ Jeda suara" else "▶ Mainkan suara", color = Color(0xFF9EDFFF))
+        }
     }
 }
