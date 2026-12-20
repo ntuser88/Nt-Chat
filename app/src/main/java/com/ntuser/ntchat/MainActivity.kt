@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Send
@@ -41,6 +42,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -938,77 +940,155 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
             callElapsedSeconds / 60,
             callElapsedSeconds % 60
         )
-        AlertDialog(
-            onDismissRequest = { },
-            containerColor = PanelColor,
-            title = {
-                Text(
-                    if (!active.outgoing && !active.connected) "Panggilan masuk"
-                    else if (active.connected) "Panggilan suara"
-                    else "Panggilan keluar",
-                    color = Color.White
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                    Text(active.status, color = AccentColor)
+        Dialog(onDismissRequest = { }) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(28.dp),
+                color = PanelColor,
+                tonalElevation = 8.dp
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        if (!active.outgoing && !active.connected) "PANGGILAN MASUK"
+                        else if (active.connected) "PANGGILAN SUARA"
+                        else "MEMANGGIL",
+                        color = AccentColor,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.5.sp
+                    )
+                    Box(
+                        modifier = Modifier.size(104.dp).clip(CircleShape).background(Color(0xFF254563)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            title.trim().take(1).uppercase().ifBlank { "?" },
+                            color = Color.White,
+                            fontSize = 42.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Text(
+                        title.ifBlank { "Pengguna Telegram" },
+                        color = Color.White,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                    Text(
+                        if (active.connected) "Disambungkan" else active.status,
+                        color = if (active.connected) Color(0xFF69E39A) else MutedText,
+                        fontSize = 14.sp
+                    )
                     if (active.connected) {
                         Text(
                             callDuration,
                             color = Color.White,
-                            fontSize = 30.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(top = 4.dp, bottom = 4.dp)
+                            fontSize = 34.sp,
+                            fontWeight = FontWeight.Light,
+                            modifier = Modifier.padding(vertical = 4.dp)
                         )
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                IconButton(
+                                    onClick = {
+                                        voiceMuted = !voiceMuted
+                                        TdLibEngine.setVoiceCallMuted(voiceMuted)
+                                    },
+                                    modifier = Modifier.size(58.dp).clip(CircleShape)
+                                        .background(if (voiceMuted) AccentColor else Color(0xFF304158))
+                                ) {
+                                    Icon(
+                                        if (voiceMuted) Icons.Default.MicOff else Icons.Default.Mic,
+                                        contentDescription = if (voiceMuted) "Hidupkan mikrofon" else "Senyapkan mikrofon",
+                                        tint = Color.White
+                                    )
+                                }
+                                Text(if (voiceMuted) "Mic off" else "Mute", color = MutedText, fontSize = 12.sp)
+                            }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                IconButton(
+                                    onClick = { speakerEnabled = !speakerEnabled },
+                                    modifier = Modifier.size(58.dp).clip(CircleShape)
+                                        .background(if (speakerEnabled) AccentColor else Color(0xFF304158))
+                                ) {
+                                    Icon(
+                                        Icons.Default.VolumeUp,
+                                        contentDescription = if (speakerEnabled) "Tutup speaker" else "Speaker",
+                                        tint = Color.White
+                                    )
+                                }
+                                Text(if (speakerEnabled) "Speaker on" else "Speaker", color = MutedText, fontSize = 12.sp)
+                            }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                IconButton(
+                                    onClick = {
+                                        TdLibEngine.endVoiceCall()
+                                        voiceMuted = false
+                                    },
+                                    modifier = Modifier.size(58.dp).clip(CircleShape)
+                                        .background(Color(0xFFD94343))
+                                ) {
+                                    Icon(Icons.Default.CallEnd, contentDescription = "Tamatkan panggilan", tint = Color.White)
+                                }
+                                Text("Tamat", color = MutedText, fontSize = 12.sp)
+                            }
+                        }
+                    } else if (!active.outgoing) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                IconButton(
+                                    onClick = { TdLibEngine.declineVoiceCall() },
+                                    modifier = Modifier.size(64.dp).clip(CircleShape).background(Color(0xFFD94343))
+                                ) {
+                                    Icon(Icons.Default.CallEnd, contentDescription = "Tolak panggilan", tint = Color.White)
+                                }
+                                Text("Tolak", color = MutedText, fontSize = 12.sp)
+                            }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                IconButton(
+                                    onClick = {
+                                        callPermissionAction = "accept"
+                                        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                                            TdLibEngine.acceptVoiceCall()
+                                        } else {
+                                            callMicrophonePermission.launch(Manifest.permission.RECORD_AUDIO)
+                                        }
+                                    },
+                                    modifier = Modifier.size(64.dp).clip(CircleShape).background(Color(0xFF20A464))
+                                ) {
+                                    Icon(Icons.Default.Call, contentDescription = "Jawab panggilan", tint = Color.White)
+                                }
+                                Text("Jawab", color = MutedText, fontSize = 12.sp)
+                            }
+                        }
+                    } else {
+                        IconButton(
+                            onClick = { TdLibEngine.endVoiceCall() },
+                            modifier = Modifier.padding(top = 18.dp).size(64.dp).clip(CircleShape).background(Color(0xFFD94343))
+                        ) {
+                            Icon(Icons.Default.CallEnd, contentDescription = "Batalkan panggilan", tint = Color.White)
+                        }
+                        Text("Batal", color = MutedText, fontSize = 12.sp)
                     }
                     if (voiceCallError.isNotBlank()) {
                         Text(voiceCallError, color = Color(0xFFFF8A80), fontSize = 12.sp)
                     }
-                    if (active.connected) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            TextButton(onClick = {
-                                voiceMuted = !voiceMuted
-                                TdLibEngine.setVoiceCallMuted(voiceMuted)
-                            }) {
-                                Text(if (voiceMuted) "Hidupkan mikrofon" else "Senyapkan mikrofon", color = Color.White)
-                            }
-                            TextButton(onClick = { speakerEnabled = !speakerEnabled }) {
-                                Text(if (speakerEnabled) "Tutup speaker" else "Speaker", color = if (speakerEnabled) AccentColor else Color.White)
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                if (!active.outgoing && !active.connected) {
-                    TextButton(onClick = {
-                        callPermissionAction = "accept"
-                        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                            TdLibEngine.acceptVoiceCall()
-                        } else {
-                            callMicrophonePermission.launch(Manifest.permission.RECORD_AUDIO)
-                        }
-                    }) { Text("Jawab", color = Color(0xFF69E39A)) }
-                } else {
-                    TextButton(onClick = {
-                        TdLibEngine.endVoiceCall()
-                        voiceMuted = false
-                    }) { Text("Tamatkan", color = Color(0xFFFF7777)) }
-                }
-            },
-            dismissButton = {
-                if (!active.outgoing && !active.connected) {
-                    TextButton(onClick = { TdLibEngine.declineVoiceCall() }) {
-                        Text("Tolak", color = Color(0xFFFF7777))
-                    }
                 }
             }
-        )
+        }
     }
     if (voiceCallError.isNotBlank() && voiceCall == null) {
         Text(voiceCallError, Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp), color = Color(0xFFFF8A80), fontSize = 12.sp)
