@@ -1491,7 +1491,16 @@ private fun ColumnScope.ContactsScreen(onContactClick: (TelegramContactRow) -> U
             value = query, onValueChange = { query = it },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
             singleLine = true, placeholder = { Text("Cari kenalan...", color = MutedText) },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = MutedText) }
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = MutedText) },
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = Color.White,
+                unfocusedTextColor = Color.White,
+                cursorColor = AccentColor,
+                focusedBorderColor = AccentColor,
+                unfocusedBorderColor = Color(0xFF52647D),
+                focusedContainerColor = Color(0xFF202F45),
+                unfocusedContainerColor = Color(0xFF202F45)
+            )
         )
         when {
             loading && contacts.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
