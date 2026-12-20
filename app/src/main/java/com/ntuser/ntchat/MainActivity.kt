@@ -101,7 +101,7 @@ private fun NtChatApp() {
     val incomingCall by TdLibEngine.voiceCallState
     LaunchedEffect(incomingCall?.id) {
         val call = incomingCall
-        if (call != null && !call.isOutgoing && authStep == "ready") {
+        if (call != null && !call.outgoing && authStep == "ready") {
             val callerChatId = TdLibEngine.findPrivateChatIdForUser(call.userId)
             if (callerChatId != null && openChatId != callerChatId) {
                 if (openChatId != null) TdLibEngine.closeChat()
