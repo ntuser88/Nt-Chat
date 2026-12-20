@@ -155,6 +155,9 @@ private fun NtChatApp(
             }
         }
     }
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == 1 && authStep == "ready") TdLibEngine.loadContacts()
+    }
     BackHandler(enabled = openChatId != null) {
         TdLibEngine.closeChat()
         openChatId = null
@@ -193,8 +196,18 @@ private fun NtChatApp(
                             openChatId = chat.id
                             TdLibEngine.openChat(chat.id)
                         })
-                        1 -> SimpleScreen("Contacts", "Kenalan Telegram akan dipaparkan di sini.")
-                        2 -> SimpleScreen("Groups", "Group dan channel akan dipaparkan di sini.")
+                        1 -> ContactsScreen(
+                            onContactClick = { contact ->
+                                TdLibEngine.openPrivateChat(contact.userId) { chatId ->
+                                    openChatId = chatId
+                                    TdLibEngine.openChat(chatId)
+                                }
+                            }
+                        )
+                        2 -> GroupsScreen(onChatClick = { chat ->
+                            openChatId = chat.id
+                            TdLibEngine.openChat(chat.id)
+                        })
                         3 -> CallHistoryScreen()
                         else -> SimpleScreen("Settings", "Tetapan aplikasi NT-CHAT.")
                     }
@@ -1457,6 +1470,114 @@ private fun NotificationAutoAnswer(
 }
 
 @Composable
+@Composable
+private fun ColumnScope.ContactsScreen(onContactClick: (TelegramContactRow) -> Unit) {
+    val contacts by TdLibEngine.contactsState
+    val loading by TdLibEngine.contactsLoadingState
+    val error by TdLibEngine.contactsErrorState
+    var query by remember { mutableStateOf("") }
+    val filtered = remember(contacts, query) {
+        if (query.isBlank()) contacts
+        else contacts.filter { it.name.contains(query, true) || it.username.contains(query, true) }
+    }
+    Column(Modifier.fillMaxWidth().weight(1f)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Kenalan Telegram", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = { TdLibEngine.loadContacts() }) {
+                Icon(Icons.Default.Refresh, contentDescription = "Muat semula kenalan", tint = AccentColor)
+            }
+        }
+        OutlinedTextField(
+            value = query, onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            singleLine = true, placeholder = { Text("Cari kenalan...", color = MutedText) },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = MutedText) }
+        )
+        when {
+            loading && contacts.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = AccentColor)
+            }
+            error.isNotBlank() && contacts.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                Text(error, color = Color(0xFFFF8A80), modifier = Modifier.padding(20.dp))
+            }
+            contacts.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                Text("Tiada kenalan Telegram ditemui.", color = MutedText)
+            }
+            filtered.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                Text("Tiada kenalan sepadan.", color = MutedText)
+            }
+            else -> LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
+                items(filtered, key = { it.userId }) { contact ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onContactClick(contact) }.padding(horizontal = 18.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(Modifier.size(46.dp).clip(CircleShape).background(PanelColor), contentAlignment = Alignment.Center) {
+                            Text(contact.name.take(1).uppercase(), color = AccentColor, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Column(Modifier.weight(1f).padding(start = 13.dp)) {
+                            Text(contact.name, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text(if (contact.username.isNotBlank()) "@${contact.username}" else "Kenalan Telegram", color = MutedText, fontSize = 12.sp)
+                        }
+                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MutedText)
+                    }
+                    HorizontalDivider(color = PanelColor, thickness = 0.7.dp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.GroupsScreen(onChatClick: (TelegramChatRow) -> Unit) {
+    val chats by TdLibEngine.chatsState
+    var query by remember { mutableStateOf("") }
+    val groups = remember(chats, query) {
+        chats.filter { it.isGroup || it.isChannel }
+            .filter { query.isBlank() || it.title.contains(query, true) }
+    }
+    Column(Modifier.fillMaxWidth().weight(1f)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Groups & Channels", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.weight(1f))
+            Text("${groups.size}", color = MutedText, fontSize = 12.sp)
+        }
+        OutlinedTextField(
+            value = query, onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            singleLine = true, placeholder = { Text("Cari group atau channel...", color = MutedText) },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = MutedText) }
+        )
+        if (groups.isEmpty()) {
+            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                Text("Tiada group atau channel ditemui dalam senarai chat.", color = MutedText, modifier = Modifier.padding(24.dp))
+            }
+        } else {
+            LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
+                items(groups, key = { it.id }) { chat ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onChatClick(chat) }.padding(horizontal = 18.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(Modifier.size(46.dp).clip(CircleShape).background(PanelColor), contentAlignment = Alignment.Center) {
+                            Icon(if (chat.isChannel) Icons.Default.Campaign else Icons.Default.Groups, contentDescription = null, tint = AccentColor)
+                        }
+                        Column(Modifier.weight(1f).padding(start = 13.dp)) {
+                            Text(chat.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text(if (chat.isChannel) "Channel" else "Group", color = MutedText, fontSize = 12.sp)
+                        }
+                        if (chat.unreadCount > 0) {
+                            Text(chat.unreadCount.coerceAtMost(999).toString(), color = AccentColor, fontSize = 12.sp)
+                        }
+                    }
+                    HorizontalDivider(color = PanelColor, thickness = 0.7.dp)
+                }
+            }
+        }
+    }
+}
+
 private fun SimpleScreen(title: String, description: String) {
     Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
