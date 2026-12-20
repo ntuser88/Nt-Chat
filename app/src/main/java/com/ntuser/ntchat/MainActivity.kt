@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Groups
@@ -21,6 +22,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -40,37 +43,108 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun NtChatApp() {
     val tdlibStatus by TdLibEngine.statusState
+    val authStep by TdLibEngine.authStepState
+    val authError by TdLibEngine.errorState
     var selectedTab by remember { mutableIntStateOf(0) }
     Surface(Modifier.fillMaxSize(), color = AppBackground, contentColor = Color.White) {
-        Column(Modifier.fillMaxSize()) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 22.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    Modifier.size(44.dp).clip(RoundedCornerShape(15.dp)).background(AccentColor),
-                    contentAlignment = Alignment.Center
-                ) { Icon(Icons.Default.Chat, contentDescription = null, tint = Color.White) }
-                Column(Modifier.padding(start = 12.dp)) {
-                    Text("NT-CHAT", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    Text("Your chat, your connection", fontSize = 12.sp, color = MutedText)
-                    Text(tdlibStatus, fontSize = 10.sp, color = AccentColor)
+        if (authStep != "ready") {
+            LoginScreen(authStep, authError)
+        } else {
+            Column(Modifier.fillMaxSize()) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 22.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        Modifier.size(44.dp).clip(RoundedCornerShape(15.dp)).background(AccentColor),
+                        contentAlignment = Alignment.Center
+                    ) { Icon(Icons.Default.Chat, contentDescription = null, tint = Color.White) }
+                    Column(Modifier.padding(start = 12.dp)) {
+                        Text("NT-CHAT", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        Text("Your chat, your connection", fontSize = 12.sp, color = MutedText)
+                        Text(tdlibStatus, fontSize = 10.sp, color = AccentColor)
+                    }
+                }
+                when (selectedTab) {
+                    0 -> ChatsScreen()
+                    1 -> SimpleScreen("Contacts", "Kenalan Telegram akan dipaparkan di sini.")
+                    2 -> SimpleScreen("Groups", "Group dan channel akan dipaparkan di sini.")
+                    else -> SimpleScreen("Settings", "Tetapan aplikasi NT-CHAT.")
+                }
+                Spacer(Modifier.weight(1f))
+                NavigationBar(containerColor = PanelColor) {
+                    NavigationBarItem(selectedTab == 0, { selectedTab = 0 }, icon = { Icon(Icons.Default.Chat, null) }, label = { Text("Chats") })
+                    NavigationBarItem(selectedTab == 1, { selectedTab = 1 }, icon = { Icon(Icons.Default.Person, null) }, label = { Text("Contacts") })
+                    NavigationBarItem(selectedTab == 2, { selectedTab = 2 }, icon = { Icon(Icons.Default.Groups, null) }, label = { Text("Groups") })
+                    NavigationBarItem(selectedTab == 3, { selectedTab = 3 }, icon = { Icon(Icons.Default.Settings, null) }, label = { Text("Settings") })
                 }
             }
-            when (selectedTab) {
-                0 -> ChatsScreen()
-                1 -> SimpleScreen("Contacts", "Kenalan Telegram akan dipaparkan di sini.")
-                2 -> SimpleScreen("Groups", "Group dan channel akan dipaparkan di sini.")
-                else -> SimpleScreen("Settings", "Tetapan aplikasi NT-CHAT.")
+        }
+    }
+}
+
+@Composable
+private fun LoginScreen(step: String, error: String) {
+    var phone by remember { mutableStateOf("+60") }
+    var code by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 26.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Box(
+            Modifier.size(68.dp).clip(RoundedCornerShape(22.dp)).background(AccentColor),
+            contentAlignment = Alignment.Center
+        ) { Icon(Icons.Default.Chat, contentDescription = null, tint = Color.White, modifier = Modifier.size(34.dp)) }
+        Text("NT-CHAT", Modifier.padding(top = 18.dp), fontSize = 27.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        Text("Log masuk ke akaun Telegram anda", Modifier.padding(top = 6.dp, bottom = 28.dp), color = MutedText)
+        when (step) {
+            "phone" -> {
+                Text("Nombor telefon", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                Text("Gunakan format antarabangsa, contohnya +60123456789", Modifier.padding(top = 8.dp, bottom = 16.dp), color = MutedText, fontSize = 13.sp)
+                OutlinedTextField(
+                    value = phone, onValueChange = { phone = it }, modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Nombor telefon") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
+                )
+                Button(onClick = { TdLibEngine.submitPhone(phone) }, Modifier.fillMaxWidth().padding(top = 18.dp)) {
+                    Text("Hantar kod")
+                }
             }
-            Spacer(Modifier.weight(1f))
-            NavigationBar(containerColor = PanelColor) {
-                NavigationBarItem(selectedTab == 0, { selectedTab = 0 }, icon = { Icon(Icons.Default.Chat, null) }, label = { Text("Chats") })
-                NavigationBarItem(selectedTab == 1, { selectedTab = 1 }, icon = { Icon(Icons.Default.Person, null) }, label = { Text("Contacts") })
-                NavigationBarItem(selectedTab == 2, { selectedTab = 2 }, icon = { Icon(Icons.Default.Groups, null) }, label = { Text("Groups") })
-                NavigationBarItem(selectedTab == 3, { selectedTab = 3 }, icon = { Icon(Icons.Default.Settings, null) }, label = { Text("Settings") })
+            "code" -> {
+                Text("Kod pengesahan", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                Text("Masukkan kod yang dihantar oleh Telegram kepada anda.", Modifier.padding(top = 8.dp, bottom = 16.dp), color = MutedText, fontSize = 13.sp)
+                OutlinedTextField(
+                    value = code, onValueChange = { code = it }, modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Kod Telegram") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                )
+                Button(onClick = { TdLibEngine.submitCode(code) }, Modifier.fillMaxWidth().padding(top = 18.dp)) {
+                    Text("Sahkan kod")
+                }
+            }
+            "password" -> {
+                Text("Pengesahan 2 langkah", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                Text("Masukkan kata laluan 2-Step Verification Telegram anda.", Modifier.padding(top = 8.dp, bottom = 16.dp), color = MutedText, fontSize = 13.sp)
+                OutlinedTextField(
+                    value = password, onValueChange = { password = it }, modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Kata laluan") }, singleLine = true,
+                    visualTransformation = PasswordVisualTransformation()
+                )
+                Button(onClick = { TdLibEngine.submitPassword(password) }, Modifier.fillMaxWidth().padding(top = 18.dp)) {
+                    Text("Log masuk")
+                }
+            }
+            else -> {
+                CircularProgressIndicator(color = AccentColor)
+                Text(TdLibEngine.status, Modifier.padding(top = 14.dp), color = MutedText)
             }
         }
+        if (error.isNotBlank()) {
+            Text(error, Modifier.fillMaxWidth().padding(top = 16.dp), color = Color(0xFFFF8A80), fontSize = 13.sp)
+        }
+        Text("Sambungan selamat melalui Telegram TDLib", Modifier.padding(top = 30.dp), color = MutedText, fontSize = 11.sp)
     }
 }
 
