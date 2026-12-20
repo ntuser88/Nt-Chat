@@ -24,7 +24,8 @@ data class TelegramMessageRow(
     val isText: Boolean = false,
     val mediaType: String? = null,
     val mediaFileId: Int? = null,
-    val mediaPath: String? = null
+    val mediaPath: String? = null,
+    val sendingStatus: String? = null
 )
 
 data class TelegramMessageActions(
@@ -354,7 +355,12 @@ object TdLibEngine {
     fun sendVoice(path: String, durationSeconds: Int) {
         val chatId = activeChatIdState.value ?: return
         messageErrorState.value = ""
-        val voice = TdApi.InputVoiceNote(TdApi.InputFileLocal(path), durationSeconds.coerceAtLeast(1), ByteArray(0))
+        val audioFile = File(path)
+        if (!audioFile.isFile || audioFile.length() <= 0L) {
+            messageErrorState.value = "Fail rakaman tidak sah atau kosong."
+            return
+        }
+        val voice = TdApi.InputVoiceNote(TdApi.InputFileLocal(audioFile.absolutePath), durationSeconds.coerceAtLeast(1), ByteArray(0))
         val content = TdApi.InputMessageVoiceNote(voice, null, null)
         client?.send(TdApi.SendMessage(chatId, null, null, null, null, content)) { result ->
             if (result is TdApi.Error) {
@@ -427,7 +433,12 @@ object TdLibEngine {
                         else -> null
                     },
                     mediaFileId = mediaFileFor(message)?.id,
-                    mediaPath = mediaFileFor(message)?.let { mediaPaths[it.id] ?: it.local?.takeIf { local -> local.isDownloadingCompleted }?.path?.takeIf { path -> path.isNotBlank() } }
+                    mediaPath = mediaFileFor(message)?.let { mediaPaths[it.id] ?: it.local?.takeIf { local -> local.isDownloadingCompleted }?.path?.takeIf { path -> path.isNotBlank() } },
+                    sendingStatus = when (val state = message.sendingState) {
+                        is TdApi.MessageSendingStatePending -> "Menghantar ke Telegram..."
+                        is TdApi.MessageSendingStateFailed -> "Gagal: " + state.error.message
+                        else -> null
+                    }
                 )
             }
     }
