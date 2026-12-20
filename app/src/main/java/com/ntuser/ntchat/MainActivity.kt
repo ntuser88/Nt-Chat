@@ -1,6 +1,7 @@
 package com.ntuser.ntchat
 
 import android.os.Bundle
+import android.os.SystemClock
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.graphics.BitmapFactory
@@ -64,6 +65,7 @@ import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 private val AppBackground = Color(0xFF0B1220)
 private val PanelColor = Color(0xFF172338)
@@ -896,6 +898,24 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
     }
     if (voiceCall != null) {
         val active = voiceCall!!
+        var callElapsedSeconds by remember(active.id) { mutableIntStateOf(0) }
+        LaunchedEffect(active.id, active.connected) {
+            if (active.connected) {
+                val connectedAt = SystemClock.elapsedRealtime()
+                while (true) {
+                    callElapsedSeconds = ((SystemClock.elapsedRealtime() - connectedAt) / 1000L).toInt()
+                    delay(1000)
+                }
+            } else {
+                callElapsedSeconds = 0
+            }
+        }
+        val callDuration = String.format(
+            Locale.getDefault(),
+            "%02d:%02d",
+            callElapsedSeconds / 60,
+            callElapsedSeconds % 60
+        )
         AlertDialog(
             onDismissRequest = { },
             containerColor = PanelColor,
@@ -911,6 +931,15 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                     Text(active.status, color = AccentColor)
+                    if (active.connected) {
+                        Text(
+                            callDuration,
+                            color = Color.White,
+                            fontSize = 30.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(top = 4.dp, bottom = 4.dp)
+                        )
+                    }
                     if (voiceCallError.isNotBlank()) {
                         Text(voiceCallError, color = Color(0xFFFF8A80), fontSize = 12.sp)
                     }
