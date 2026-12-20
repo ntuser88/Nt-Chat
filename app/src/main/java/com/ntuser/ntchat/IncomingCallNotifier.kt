@@ -24,15 +24,20 @@ object IncomingCallNotifier {
             context, 4201, openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val answerIntent = Intent(context, IncomingCallActionReceiver::class.java).apply {
+        // Jawab dari notifikasi mesti membuka Activity dahulu supaya TDLib,
+        // paparan panggilan dan kebenaran mikrofon tersedia sebelum menerima panggilan.
+        val answerIntent = Intent(context, MainActivity::class.java).apply {
             action = ACTION_ANSWER
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra("call_id", callId)
         }
         val declineIntent = Intent(context, IncomingCallActionReceiver::class.java).apply {
             action = ACTION_DECLINE
             putExtra("call_id", callId)
         }
-        val answerPending = PendingIntent.getBroadcast(
+        val answerPending = PendingIntent.getActivity(
             context, 4202, answerIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -89,13 +94,8 @@ object IncomingCallNotifier {
 class IncomingCallActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         when (intent?.action) {
-            IncomingCallNotifier.ACTION_ANSWER -> {
-                TdLibEngine.acceptVoiceCall()
-                val open = Intent(context, MainActivity::class.java).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                }
-                context.startActivity(open)
-            }
+            // Jawab kini menggunakan PendingIntent Activity supaya UI dibuka dahulu.
+            // Receiver ini hanya mengendalikan tindakan Tolak.
             IncomingCallNotifier.ACTION_DECLINE -> TdLibEngine.declineVoiceCall()
         }
         IncomingCallNotifier.cancel(context)
