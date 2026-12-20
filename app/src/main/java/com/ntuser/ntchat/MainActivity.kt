@@ -1470,7 +1470,6 @@ private fun NotificationAutoAnswer(
 }
 
 @Composable
-@Composable
 private fun ColumnScope.ContactsScreen(onContactClick: (TelegramContactRow) -> Unit) {
     val contacts by TdLibEngine.contactsState
     val loading by TdLibEngine.contactsLoadingState
@@ -1520,7 +1519,7 @@ private fun ColumnScope.ContactsScreen(onContactClick: (TelegramContactRow) -> U
                             Text(contact.name, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
                             Text(if (contact.username.isNotBlank()) "@${contact.username}" else "Kenalan Telegram", color = MutedText, fontSize = 12.sp)
                         }
-                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MutedText)
+                        Icon(Icons.Default.ArrowBack, contentDescription = null, tint = MutedText, modifier = Modifier.size(0.dp))
                     }
                     HorizontalDivider(color = PanelColor, thickness = 0.7.dp)
                 }
@@ -1561,7 +1560,7 @@ private fun ColumnScope.GroupsScreen(onChatClick: (TelegramChatRow) -> Unit) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(Modifier.size(46.dp).clip(CircleShape).background(PanelColor), contentAlignment = Alignment.Center) {
-                            Icon(if (chat.isChannel) Icons.Default.Campaign else Icons.Default.Groups, contentDescription = null, tint = AccentColor)
+                            Icon(if (chat.isChannel) Icons.Default.Chat else Icons.Default.Groups, contentDescription = null, tint = AccentColor)
                         }
                         Column(Modifier.weight(1f).padding(start = 13.dp)) {
                             Text(chat.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
@@ -1578,6 +1577,7 @@ private fun ColumnScope.GroupsScreen(onChatClick: (TelegramChatRow) -> Unit) {
     }
 }
 
+@Composable
 private fun SimpleScreen(title: String, description: String) {
     Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
