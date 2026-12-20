@@ -838,7 +838,10 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
             }
             OutlinedTextField(
                 value = draft,
-                onValueChange = { draft = it },
+                onValueChange = {
+                    draft = it
+                    if (it.isNotBlank()) TdLibEngine.sendTypingAction()
+                },
                 modifier = Modifier.weight(1f),
                 placeholder = { Text("Mesej...", color = MutedText) },
                 maxLines = 4,
