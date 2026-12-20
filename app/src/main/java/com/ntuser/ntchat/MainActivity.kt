@@ -209,6 +209,11 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
     var forwardingTo by remember { mutableStateOf<TelegramMessageRow?>(null) }
     val chatList by TdLibEngine.chatsState
     val currentChatId by TdLibEngine.activeChatIdState
+    val messageActions by TdLibEngine.messageActionsState
+    var selectedForActions by remember { mutableStateOf<TelegramMessageRow?>(null) }
+    var editingMessage by remember { mutableStateOf<TelegramMessageRow?>(null) }
+    var editDraft by remember { mutableStateOf("") }
+    var deletingMessage by remember { mutableStateOf<TelegramMessageRow?>(null) }
     val listState = rememberLazyListState()
 
     LaunchedEffect(messages.size) {
@@ -254,7 +259,10 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
                                 .clip(RoundedCornerShape(16.dp))
                                 .combinedClickable(
                                     onClick = { replyingTo = message },
-                                    onLongClick = { forwardingTo = message }
+                                    onLongClick = {
+                                        selectedForActions = message
+                                        currentChatId?.let { TdLibEngine.loadMessageActions(it, message.id) }
+                                    }
                                 )
                                 .background(if (message.outgoing) Color(0xFF145C83) else PanelColor)
                                 .padding(horizontal = 13.dp, vertical = 9.dp)
@@ -281,6 +289,99 @@ private fun ColumnScope.ChatScreen(onBack: () -> Unit) {
         }
         if (error.isNotBlank()) {
             Text(error, Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp), color = Color(0xFFFF8A80), fontSize = 12.sp)
+        }
+        if (selectedForActions != null && messageActions == null) {
+            AlertDialog(
+                onDismissRequest = { selectedForActions = null },
+                containerColor = PanelColor,
+                title = { Text("Tindakan mesej", color = Color.White) },
+                text = { Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(color = AccentColor, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Text(" Menyemak pilihan...", color = MutedText, fontSize = 13.sp)
+                } },
+                confirmButton = { TextButton(onClick = { selectedForActions = null }) { Text("Tutup", color = AccentColor) } }
+            )
+        }
+        if (selectedForActions != null && messageActions != null) {
+            val selected = selectedForActions!!
+            val available = messageActions!!
+            AlertDialog(
+                onDismissRequest = { selectedForActions = null },
+                containerColor = PanelColor,
+                title = { Text("Tindakan mesej", color = Color.White) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (available.canEdit && selected.isText) {
+                            TextButton(onClick = {
+                                editingMessage = selected
+                                editDraft = selected.text
+                                selectedForActions = null
+                            }) { Text("Edit mesej", color = Color.White) }
+                        }
+                        TextButton(onClick = {
+                            forwardingTo = selected
+                            selectedForActions = null
+                        }) { Text("Forward mesej", color = Color.White) }
+                        if (available.canDeleteForAll || available.canDeleteForSelf) {
+                            TextButton(onClick = {
+                                deletingMessage = selected
+                                selectedForActions = null
+                            }) { Text("Padam mesej", color = Color(0xFFFF8A80)) }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { selectedForActions = null }) { Text("Batal", color = AccentColor) } }
+            )
+        }
+        if (editingMessage != null) {
+            AlertDialog(
+                onDismissRequest = { editingMessage = null },
+                containerColor = PanelColor,
+                title = { Text("Edit mesej", color = Color.White) },
+                text = {
+                    OutlinedTextField(
+                        value = editDraft,
+                        onValueChange = { editDraft = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                            cursorColor = AccentColor,
+                            focusedBorderColor = AccentColor,
+                            unfocusedBorderColor = MutedText
+                        )
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        editingMessage?.let { TdLibEngine.editText(it.id, editDraft) }
+                        editingMessage = null
+                    }) { Text("Simpan", color = AccentColor) }
+                },
+                dismissButton = { TextButton(onClick = { editingMessage = null }) { Text("Batal", color = MutedText) } }
+            )
+        }
+        if (deletingMessage != null) {
+            val canDeleteForAll = messageActions?.canDeleteForAll == true
+            AlertDialog(
+                onDismissRequest = { deletingMessage = null },
+                containerColor = PanelColor,
+                title = { Text("Padam mesej?", color = Color.White) },
+                text = {
+                    Text(
+                        if (canDeleteForAll) "Mesej ini akan dipadam untuk semua ahli perbualan."
+                        else "Mesej ini akan dipadam untuk anda sahaja.",
+                        color = MutedText
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        deletingMessage?.let { TdLibEngine.deleteMessage(it.id, canDeleteForAll) }
+                        deletingMessage = null
+                    }) { Text("Padam", color = Color(0xFFFF8A80)) }
+                },
+                dismissButton = { TextButton(onClick = { deletingMessage = null }) { Text("Batal", color = MutedText) } }
+            )
         }
         if (forwardingTo != null) {
             AlertDialog(
