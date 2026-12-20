@@ -90,6 +90,8 @@ object TdLibEngine {
         return try {
             val appContext = context.applicationContext
             this.appContext = appContext
+            // Initialize WebRTC's Android application context before NTgCalls enumerates media devices.
+            org.webrtc.ContextUtils.initialize(appContext)
             val databaseDir = File(appContext.filesDir, "tdlib/database")
             val filesDir = File(appContext.filesDir, "tdlib/files")
             databaseDir.mkdirs()
