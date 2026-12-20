@@ -2,6 +2,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("com.google.gms.google-services")
 }
 val telegramApiId = providers.environmentVariable("TELEGRAM_API_ID").orElse("0").get()
 val telegramApiHash = providers.environmentVariable("TELEGRAM_API_HASH").orElse("").get()
@@ -58,5 +59,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.annotation:annotation:1.9.1")
     implementation("io.github.pytgcalls:ntgcalls:3.0.0")
+    implementation(platform("com.google.firebase:firebase-bom:35.3.0"))
+    implementation("com.google.firebase:firebase-messaging")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
