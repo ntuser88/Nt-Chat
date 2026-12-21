@@ -61,6 +61,7 @@ import androidx.compose.material.icons.filled.VideocamOff
 import androidx.compose.material.icons.filled.FlipCameraAndroid
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
@@ -2274,6 +2275,7 @@ private fun ColumnScope.SettingsScreen() {
     val latestCategories by rememberUpdatedState(categories)
     val latestFolders by rememberUpdatedState(folders)
     val dragThreshold = with(androidx.compose.ui.platform.LocalDensity.current) { 44.dp.toPx() }
+    val hapticFeedback = androidx.compose.ui.platform.LocalHapticFeedback.current
 
     fun moveCategory(item: String, direction: Int) {
         val current = latestCategories
@@ -2405,12 +2407,17 @@ private fun ColumnScope.SettingsScreen() {
                 Text("Belum ada folder.", color = MutedText, fontSize = 13.sp)
             } else {
                 folders.forEach { folder ->
+                    key(folder) {
                     Row(
                         Modifier.fillMaxWidth().background(Color(0xFF202F45), RoundedCornerShape(12.dp))
                             .pointerInput(folder) {
                                 var dragDistance = 0f
                                 detectDragGesturesAfterLongPress(
-                                    onDragStart = { sortingSection = "folders"; dragDistance = 0f },
+                                    onDragStart = {
+                                        sortingSection = "folders"
+                                        dragDistance = 0f
+                                        hapticFeedback.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                    },
                                     onDragEnd = { },
                                     onDragCancel = { },
                                     onDrag = { change, amount ->
@@ -2447,6 +2454,7 @@ private fun ColumnScope.SettingsScreen() {
                             prefs.edit().putString("assignments", updated.entries.joinToString("\n") { "${it.key}|${it.value}" }).apply()
                             message = "Folder '$folder' dipadam."
                         }) { Text("Padam", color = Color(0xFFFF8A80)) }
+                    }
                     }
                 }
             }
