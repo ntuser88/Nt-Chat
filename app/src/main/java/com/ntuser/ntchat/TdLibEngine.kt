@@ -368,6 +368,26 @@ object TdLibEngine {
         }
     }
 
+    fun addContact(phoneNumber: String, firstName: String, lastName: String, onResult: (Boolean, String) -> Unit) {
+        val cleanPhone = phoneNumber.trim().replace(" ", "").replace("-", "")
+        val cleanFirstName = firstName.trim()
+        if (cleanPhone.isBlank() || cleanFirstName.isBlank()) {
+            onResult(false, "Nama dan nombor telefon perlu diisi.")
+            return
+        }
+        val contact = TdApi.Contact(cleanPhone, cleanFirstName, lastName.trim(), "", 0L)
+        client?.send(TdApi.AddContact(contact, false)) { result ->
+            if (result is TdApi.Ok) {
+                contactsErrorState.value = ""
+                loadContacts()
+                onResult(true, "Kenalan berjaya ditambah.")
+            } else if (result is TdApi.Error) {
+                val message = "Gagal tambah kenalan (${result.code}): ${result.message}"
+                contactsErrorState.value = message
+                onResult(false, message)
+            }
+        } ?: onResult(false, "TDLib belum bersedia.")
+    }
     fun openPrivateChat(userId: Long, onReady: (Long) -> Unit) {
         val existing = findPrivateChatIdForUser(userId)
         if (existing != null) {
