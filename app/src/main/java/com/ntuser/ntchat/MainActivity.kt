@@ -2528,7 +2528,7 @@ private fun ColumnScope.SettingsScreen() {
                                 } else {
                                     passkeyScope.launch {
                                         try {
-                                            val request = CreatePublicKeyCredentialRequest(requestJson)
+                                            val request = CreatePublicKeyCredentialRequest(requestJson, null, false, null, null, false)
                                             val response = credentialManager.createCredential(passkeyContext, request) as? CreatePublicKeyCredentialResponse
                                                 ?: throw IllegalStateException("Respons passkey tidak sah.")
                                             val responseJson = JSONObject(response.registrationResponseJson)
