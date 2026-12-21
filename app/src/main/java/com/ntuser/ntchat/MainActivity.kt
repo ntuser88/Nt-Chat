@@ -415,6 +415,9 @@ private fun ColumnScope.ChatScreen(
     val availableContacts by TdLibEngine.contactsState
     val contactsLoading by TdLibEngine.contactsLoadingState
     var showAddMembers by remember { mutableStateOf(false) }
+    var memberToRemove by remember { mutableStateOf<TelegramContactRow?>(null) }
+    var removeMemberBusy by remember { mutableStateOf(false) }
+    var removeMemberMessage by remember { mutableStateOf("") }
     val selectedMemberIds = remember { mutableStateListOf<Long>() }
     var addMembersBusy by remember { mutableStateOf(false) }
     var addMembersMessage by remember { mutableStateOf("") }
@@ -578,7 +581,14 @@ private fun ColumnScope.ChatScreen(
                             Text("Ahli: ${groupInfo?.memberCount ?: 0}", color = AccentColor, fontWeight = FontWeight.SemiBold)
                             if (groupInfo?.members?.isNotEmpty() == true) {
                                 Text("Senarai ahli", color = Color.White, fontWeight = FontWeight.SemiBold)
-                                LazyColumn(Modifier.heightIn(max = 190.dp)) { items(groupInfo!!.members, key = { it.userId }) { member -> Text(member.name, color = Color(0xFFE3EAF4), modifier = Modifier.padding(vertical = 5.dp)) } }
+                                LazyColumn(Modifier.heightIn(max = 190.dp)) {
+                                    items(groupInfo!!.members, key = { it.userId }) { member ->
+                                        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Text(member.name, color = Color(0xFFE3EAF4), modifier = Modifier.weight(1f), fontSize = 13.sp)
+                                            TextButton(onClick = { memberToRemove = member; removeMemberMessage = "" }) { Text("Buang", color = Color(0xFFFF8A80), fontSize = 12.sp) }
+                                        }
+                                    }
+                                }
                             }
                             if (!groupInfo?.error.isNullOrBlank()) Text(groupInfo!!.error, color = MutedText, fontSize = 11.sp)
                         }
@@ -600,6 +610,27 @@ private fun ColumnScope.ChatScreen(
                 },
                 confirmButton = { TextButton(enabled = !renameBusy && renameDraft.isNotBlank() && renameDraft.trim() != (groupInfo?.title ?: currentChat.title), onClick = { renameBusy = true; TdLibEngine.renameGroup(currentChat.id, renameDraft) { _, msg -> renameBusy = false; renameMessage = msg; renameDraft = renameDraft.trim() } }) { Text(if (renameBusy) "Menyimpan..." else "Simpan nama", color = AccentColor) } },
                 dismissButton = { TextButton(onClick = { showGroupInfo = false }) { Text("Tutup", color = MutedText) } },
+                containerColor = PanelColor
+            )
+        }
+        if (memberToRemove != null && currentChat != null) {
+            AlertDialog(
+                onDismissRequest = { if (!removeMemberBusy) memberToRemove = null },
+                title = { Text("Buang ahli group?", color = Color.White) },
+                text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Anda pasti mahu mengeluarkan " + (memberToRemove?.name ?: "ahli ini") + " daripada group?", color = Color(0xFFE3EAF4))
+                    if (removeMemberMessage.isNotBlank()) Text(removeMemberMessage, color = if (removeMemberMessage.startsWith("Ahli berjaya")) Color(0xFF75D69A) else Color(0xFFFF8A80), fontSize = 12.sp)
+                } },
+                confirmButton = { TextButton(enabled = !removeMemberBusy, onClick = {
+                    val target = memberToRemove ?: return@TextButton
+                    removeMemberBusy = true
+                    TdLibEngine.removeGroupMember(currentChat.id, target.userId) { success, message ->
+                        removeMemberBusy = false
+                        removeMemberMessage = message
+                        if (success) { memberToRemove = null; TdLibEngine.loadGroupInfo(currentChat.id) }
+                    }
+                }) { Text(if (removeMemberBusy) "Membuang..." else "Ya, buang", color = Color(0xFFFF8A80)) } },
+                dismissButton = { TextButton(enabled = !removeMemberBusy, onClick = { memberToRemove = null }) { Text("Batal", color = MutedText) } },
                 containerColor = PanelColor
             )
         }
