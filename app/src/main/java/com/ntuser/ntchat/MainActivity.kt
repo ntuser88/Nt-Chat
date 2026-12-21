@@ -412,6 +412,12 @@ private fun ColumnScope.ChatScreen(
     val currentChat = chatList.firstOrNull { it.id == currentChatId }
     val isGroupChat = currentChat?.isGroup == true || currentChat?.isChannel == true
     val groupInfo by TdLibEngine.groupInfoState
+    val availableContacts by TdLibEngine.contactsState
+    val contactsLoading by TdLibEngine.contactsLoadingState
+    var showAddMembers by remember { mutableStateOf(false) }
+    val selectedMemberIds = remember { mutableStateListOf<Long>() }
+    var addMembersBusy by remember { mutableStateOf(false) }
+    var addMembersMessage by remember { mutableStateOf("") }
     var showGroupInfo by remember { mutableStateOf(false) }
     var renameDraft by remember { mutableStateOf("") }
     var renameBusy by remember { mutableStateOf(false) }
@@ -577,6 +583,16 @@ private fun ColumnScope.ChatScreen(
                             if (!groupInfo?.error.isNullOrBlank()) Text(groupInfo!!.error, color = MutedText, fontSize = 11.sp)
                         }
                         HorizontalDivider(color = PanelColor)
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Senarai ahli", color = AccentColor, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.weight(1f))
+                            TextButton(onClick = {
+                                selectedMemberIds.clear()
+                                addMembersMessage = ""
+                                showAddMembers = true
+                                if (availableContacts.isEmpty()) TdLibEngine.loadContacts()
+                            }) { Text("+ Tambah ahli", color = AccentColor) }
+                        }
                         Text("Tukar nama group", color = AccentColor, fontWeight = FontWeight.SemiBold)
                         OutlinedTextField(value = renameDraft, onValueChange = { renameDraft = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Nama baharu", color = MutedText) }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = Color(0xFF52647D), focusedContainerColor = Color(0xFF202F45), unfocusedContainerColor = Color(0xFF202F45)))
                         if (renameMessage.isNotBlank()) Text(renameMessage, color = if (renameMessage.startsWith("Nama group berjaya")) Color(0xFF75D69A) else Color(0xFFFF8A80), fontSize = 12.sp)
@@ -584,6 +600,53 @@ private fun ColumnScope.ChatScreen(
                 },
                 confirmButton = { TextButton(enabled = !renameBusy && renameDraft.isNotBlank() && renameDraft.trim() != (groupInfo?.title ?: currentChat.title), onClick = { renameBusy = true; TdLibEngine.renameGroup(currentChat.id, renameDraft) { _, msg -> renameBusy = false; renameMessage = msg; renameDraft = renameDraft.trim() } }) { Text(if (renameBusy) "Menyimpan..." else "Simpan nama", color = AccentColor) } },
                 dismissButton = { TextButton(onClick = { showGroupInfo = false }) { Text("Tutup", color = MutedText) } },
+                containerColor = PanelColor
+            )
+        }
+        if (showAddMembers && currentChat != null) {
+            AlertDialog(
+                onDismissRequest = { if (!addMembersBusy) showAddMembers = false },
+                title = { Text("Tambah Ahli Group", color = Color.White) },
+                text = {
+                    Column(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Pilih kenalan untuk ditambah ke group.", color = MutedText, fontSize = 12.sp)
+                        if (contactsLoading && availableContacts.isEmpty()) {
+                            Box(Modifier.fillMaxWidth().height(100.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AccentColor) }
+                        } else if (availableContacts.isEmpty()) {
+                            Text("Tiada kenalan tersedia. Tambah kenalan dahulu.", color = MutedText)
+                        } else {
+                            LazyColumn(Modifier.weight(1f, fill = false)) {
+                                items(availableContacts.filter { member -> groupInfo?.members?.none { it.userId == member.userId } != false }, key = { it.userId }) { contact ->
+                                    Row(Modifier.fillMaxWidth().clickable {
+                                        if (selectedMemberIds.contains(contact.userId)) selectedMemberIds.remove(contact.userId)
+                                        else selectedMemberIds.add(contact.userId)
+                                    }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Checkbox(checked = selectedMemberIds.contains(contact.userId), onCheckedChange = { checked ->
+                                            if (checked) selectedMemberIds.add(contact.userId) else selectedMemberIds.remove(contact.userId)
+                                        }, colors = CheckboxDefaults.colors(checkedColor = AccentColor))
+                                        Text(contact.name, color = Color.White, modifier = Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                        }
+                        Text("${selectedMemberIds.size} dipilih", color = AccentColor, fontSize = 11.sp)
+                        if (addMembersMessage.isNotBlank()) Text(addMembersMessage, color = if (addMembersMessage.startsWith("Ahli berjaya")) Color(0xFF75D69A) else Color(0xFFFF8A80), fontSize = 12.sp)
+                    }
+                },
+                confirmButton = {
+                    TextButton(enabled = !addMembersBusy && selectedMemberIds.isNotEmpty(), onClick = {
+                        addMembersBusy = true
+                        TdLibEngine.addGroupMembers(currentChat.id, selectedMemberIds.toLongArray()) { success, message ->
+                            addMembersBusy = false
+                            addMembersMessage = message
+                            if (success) {
+                                showAddMembers = false
+                                TdLibEngine.loadGroupInfo(currentChat.id)
+                            }
+                        }
+                    }) { Text(if (addMembersBusy) "Menambah..." else "Tambah", color = AccentColor) }
+                },
+                dismissButton = { TextButton(enabled = !addMembersBusy, onClick = { showAddMembers = false }) { Text("Batal", color = MutedText) } },
                 containerColor = PanelColor
             )
         }
