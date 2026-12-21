@@ -273,9 +273,12 @@ private fun LoginScreen(step: String, error: String) {
 }
 
 @Composable
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
     val chats by TdLibEngine.chatsState
     var searchQuery by remember { mutableStateOf("") }
+    var selectedChatForMute by remember { mutableStateOf<TelegramChatRow?>(null) }
+    val chatListAction by TdLibEngine.chatListActionState
     val filteredChats = remember(chats, searchQuery) {
         val query = searchQuery.trim()
         if (query.isEmpty()) chats
@@ -315,6 +318,9 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
                 cursorColor = AccentColor
             )
         )
+        if (chatListAction.isNotBlank()) {
+            Text(chatListAction, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), color = if (chatListAction.startsWith("Gagal")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
+        }
         if (chats.isEmpty()) {
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -330,14 +336,17 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
             LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
                 items(filteredChats, key = { it.id }) { chat ->
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 7.dp).clip(RoundedCornerShape(14.dp)).clickable { onChatClick(chat) }.padding(8.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 7.dp).clip(RoundedCornerShape(14.dp)).combinedClickable(onClick = { onChatClick(chat) }, onLongClick = { selectedChatForMute = chat }).padding(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(Modifier.size(52.dp).clip(CircleShape).background(PanelColor), contentAlignment = Alignment.Center) {
                             Text(chat.title.trim().take(1).uppercase().ifBlank { "T" }, color = AccentColor, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         }
                         Column(Modifier.weight(1f).padding(start = 13.dp), verticalArrangement = Arrangement.Center) {
-                            Text(chat.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(chat.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                if (chat.isMuted) Text("  🔕", fontSize = 12.sp)
+                            }
                             Text(chat.preview, color = MutedText, fontSize = 13.sp, maxLines = 1)
                         }
                         if (chat.unreadCount > 0) {
@@ -349,6 +358,43 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
                 }
             }
         }
+    }
+    selectedChatForMute?.let { selectedChat ->
+        AlertDialog(
+            onDismissRequest = { selectedChatForMute = null },
+            title = { Text("Notifikasi chat") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(selectedChat.title, color = MutedText, fontSize = 13.sp)
+                    Text("Pilih tempoh untuk senyapkan notifikasi.")
+                    TextButton(onClick = {
+                        TdLibEngine.setChatMute(selectedChat.id, 60 * 60)
+                        selectedChatForMute = null
+                    }, modifier = Modifier.fillMaxWidth()) { Text("1 jam") }
+                    TextButton(onClick = {
+                        TdLibEngine.setChatMute(selectedChat.id, 8 * 60 * 60)
+                        selectedChatForMute = null
+                    }, modifier = Modifier.fillMaxWidth()) { Text("8 jam") }
+                    TextButton(onClick = {
+                        TdLibEngine.setChatMute(selectedChat.id, 2 * 24 * 60 * 60)
+                        selectedChatForMute = null
+                    }, modifier = Modifier.fillMaxWidth()) { Text("2 hari") }
+                    TextButton(onClick = {
+                        TdLibEngine.setChatMute(selectedChat.id, 366 * 24 * 60 * 60)
+                        selectedChatForMute = null
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Selamanya") }
+                    if (selectedChat.isMuted) {
+                        TextButton(onClick = {
+                            TdLibEngine.setChatMute(selectedChat.id, 0)
+                            selectedChatForMute = null
+                        }, modifier = Modifier.fillMaxWidth()) { Text("Bunyikan notifikasi") }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { selectedChatForMute = null }) { Text("Tutup") }
+            }
+        )
     }
 }
 
