@@ -1652,8 +1652,19 @@ private fun ColumnScope.GroupsScreen(onChatClick: (TelegramChatRow) -> Unit) {
                     OutlinedTextField(
                         value = groupTitle, onValueChange = { groupTitle = it },
                         modifier = Modifier.fillMaxWidth(), singleLine = true,
-                        label = { Text("Nama kumpulan") },
-                        placeholder = { Text("Contoh: Keluarga") }
+                        label = { Text("Nama kumpulan", color = Color(0xFFB8C7DA)) },
+                        placeholder = { Text("Contoh: Keluarga", color = Color(0xFF9EADC2)) },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                            cursorColor = AccentColor,
+                            focusedLabelColor = AccentColor,
+                            unfocusedLabelColor = Color(0xFFB8C7DA),
+                            focusedBorderColor = AccentColor,
+                            unfocusedBorderColor = Color(0xFF52647D),
+                            focusedContainerColor = Color(0xFF202F45),
+                            unfocusedContainerColor = Color(0xFF202F45)
+                        )
                     )
                     Text("Pilih ahli (pilihan)", color = AccentColor, fontWeight = FontWeight.SemiBold)
                     when {
