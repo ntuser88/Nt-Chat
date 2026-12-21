@@ -10,6 +10,8 @@ import java.util.concurrent.ConcurrentHashMap
 
 data class TelegramAccountInfo(val name: String, val phoneNumber: String, val username: String, val bio: String, val profilePhotoPath: String = "", val profilePhotoId: Long = 0L)
 
+data class TelegramSessionRow(val id: Long, val isCurrent: Boolean, val applicationName: String, val applicationVersion: String, val deviceModel: String, val platform: String, val systemVersion: String, val ipAddress: String, val location: String, val lastActiveDate: Int)
+
 data class TelegramCallHistoryRow(
     val chatId: Long,
     val title: String,
@@ -1341,6 +1343,52 @@ object TdLibEngine {
     val lastSeenPrivacyState = mutableStateOf("Contacts")
     val lastSeenPrivacyLoadingState = mutableStateOf(false)
     val lastSeenPrivacyMessageState = mutableStateOf("")
+    val activeSessionsState = mutableStateOf<List<TelegramSessionRow>>(emptyList())
+    val activeSessionsLoadingState = mutableStateOf(false)
+    val activeSessionsMessageState = mutableStateOf("")
+
+    fun loadActiveSessions() {
+        activeSessionsLoadingState.value = true
+        activeSessionsMessageState.value = ""
+        client?.send(TdApi.GetActiveSessions()) { result ->
+            activeSessionsLoadingState.value = false
+            if (result is TdApi.Sessions) {
+                activeSessionsState.value = result.sessions.orEmpty().map { session ->
+                    TelegramSessionRow(session.id, session.isCurrent, session.applicationName.orEmpty(), session.applicationVersion.orEmpty(), session.deviceModel.orEmpty(), session.platform.orEmpty(), session.systemVersion.orEmpty(), session.ipAddress.orEmpty(), session.location.orEmpty(), session.lastActiveDate)
+                }
+                if (activeSessionsState.value.isEmpty()) activeSessionsMessageState.value = "Tiada sesi aktif ditemui."
+            } else {
+                val error = result as? TdApi.Error
+                activeSessionsMessageState.value = if (error != null) "Gagal (${error.code}): ${error.message}" else "Tidak dapat memuatkan sesi aktif."
+            }
+        } ?: run {
+            activeSessionsLoadingState.value = false
+            activeSessionsMessageState.value = "TDLib belum bersedia."
+        }
+    }
+
+    fun terminateActiveSession(sessionId: Long) {
+        val session = activeSessionsState.value.firstOrNull { it.id == sessionId }
+        if (session == null || session.isCurrent) {
+            activeSessionsMessageState.value = "Sesi peranti ini tidak boleh ditamatkan dari sini."
+            return
+        }
+        activeSessionsLoadingState.value = true
+        activeSessionsMessageState.value = "Menamatkan sesi..."
+        client?.send(TdApi.TerminateSession(sessionId)) { result ->
+            if (result is TdApi.Ok) {
+                activeSessionsMessageState.value = "Sesi berjaya ditamatkan."
+                loadActiveSessions()
+            } else {
+                activeSessionsLoadingState.value = false
+                val error = result as? TdApi.Error
+                activeSessionsMessageState.value = if (error != null) "Gagal (${error.code}): ${error.message}" else "Gagal menamatkan sesi."
+            }
+        } ?: run {
+            activeSessionsLoadingState.value = false
+            activeSessionsMessageState.value = "TDLib belum bersedia."
+        }
+    }
 
     fun updateAccountName(fullName: String) {
         val parts = fullName.trim().split(Regex("\\s+"), limit = 2)
