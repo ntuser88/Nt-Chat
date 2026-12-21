@@ -2268,139 +2268,166 @@ private fun ColumnScope.GroupsScreen(onChatClick: (TelegramChatRow) -> Unit) {
 private fun ColumnScope.SettingsScreen() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("ntchat_folders", android.content.Context.MODE_PRIVATE) }
-    val defaults = listOf("Semua", "Peribadi", "Kumpulan", "Saluran")
-    fun cKey(s: String) = "C:$s"
-    fun fKey(s: String) = "F:$s"
-    fun initial(): List<String> {
-        val names = prefs.getStringSet("names", emptySet<String>()).orEmpty()
-        val known = defaults.map(::cKey) + names.map(::fKey)
-        val saved = prefs.getString("display_order", null)?.split("|")?.filter { it in known }?.distinct()
-        if (!saved.isNullOrEmpty()) return saved + known.filterNot(saved::contains)
-        val cats = prefs.getString("category_order", null)?.split("|")?.filter { it in defaults }
-            ?.let { it + defaults.filterNot(it::contains) } ?: defaults
-        val fs = prefs.getString("folder_order", null)?.split("|")?.filter { it.isNotBlank() }
-            ?.let { it + names.filterNot(it::contains) } ?: names.toList()
-        return cats.map(::cKey) + fs.map(::fKey)
-    }
-    var order by remember { mutableStateOf(initial()) }
-    var dragging by remember { mutableStateOf<String?>(null) }
-    var newName by remember { mutableStateOf("") }
-    var message by remember { mutableStateOf("") }
-    val latest by rememberUpdatedState(order)
-    val threshold = with(androidx.compose.ui.platform.LocalDensity.current) { 42.dp.toPx() }
-    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-    val folders = order.filter { it.startsWith("F:") }.map { it.drop(2) }
-    fun saveOrder(value: List<String>) {
-        order = value
-        prefs.edit()
-            .putString("display_order", value.joinToString("|"))
-            .putString("category_order", value.filter { it.startsWith("C:") }.map { it.drop(2) }.joinToString("|"))
-            .putString("folder_order", value.filter { it.startsWith("F:") }.map { it.drop(2) }.joinToString("|"))
-            .apply()
-    }
-    fun move(item: String, direction: Int) {
-        val current = latest
-        val from = current.indexOf(item)
-        val to = (from + direction).coerceIn(0, current.lastIndex)
-        if (from >= 0 && from != to) saveOrder(current.toMutableList().also { val v = it.removeAt(from); it.add(to, v) })
-    }
-    fun vibrate() {
-        try {
-            val v = context.getSystemService(android.content.Context.VIBRATOR_SERVICE) as? android.os.Vibrator
-            v?.let { if (android.os.Build.VERSION.SDK_INT >= 26) it.vibrate(android.os.VibrationEffect.createOneShot(45, android.os.VibrationEffect.DEFAULT_AMPLITUDE)) else @Suppress("DEPRECATION") it.vibrate(45) }
-        } catch (_: Exception) { }
-        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-    }
-    @Composable
-    fun group(title: String, items: List<Pair<String, String>>) {
-        Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(title, color = AccentColor, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            items.forEachIndexed { i, p ->
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(p.first, color = Color.White, fontWeight = FontWeight.Medium, fontSize = 14.sp)
-                    Text(p.second, color = MutedText, fontSize = 12.sp)
-                }
-                if (i != items.lastIndex) HorizontalDivider(color = Color(0xFF293A52), thickness = 0.7.dp)
-            }
-        }
-    }
+    var selectedTopic by remember { mutableStateOf<String?>(null) }
+    BackHandler(enabled = selectedTopic != null) { selectedTopic = null }
+
+    val topics = listOf(
+        "Account" to listOf("Number" to "Nombor telefon akaun Telegram", "Username" to "Nama pengguna Telegram", "Bio" to "Maklumat ringkas profil"),
+        "Chat Settings" to listOf("Wallpaper" to "Ubah latar belakang perbualan", "Night Mode" to "Tetapan paparan gelap", "Animations" to "Kesan animasi dalam aplikasi"),
+        "Privacy & Security" to listOf("Last Seen" to "Kawal siapa boleh melihat status terakhir", "Devices" to "Semak sesi dan peranti yang aktif", "Passkeys" to "Urus kaedah log masuk menggunakan passkey"),
+        "Notifications" to listOf("Sounds" to "Bunyi mesej dan notifikasi", "Calls" to "Tetapan notifikasi panggilan", "Badges" to "Lencana bilangan mesej belum dibaca"),
+        "Data and Storage" to listOf("Media download settings" to "Kawal muat turun automatik foto, video dan fail"),
+        "Folders & Filters" to listOf("Manage folders and filters" to "Susun penapis dan folder chat dalam satu senarai"),
+        "Devices" to listOf("Manage connected devices" to "Urus peranti dan sesi yang disambungkan"),
+        "Power Saving" to listOf("Reduce power usage on low charge" to "Kurangkan penggunaan kuasa apabila bateri rendah"),
+        "Language" to listOf("App language" to "Pilih bahasa paparan NT-CHAT")
+    )
+
     Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Tetapan", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        group("Account", listOf("Number" to "Nombor telefon akaun Telegram", "Username" to "Nama pengguna Telegram", "Bio" to "Maklumat ringkas profil"))
-        group("Chat Settings", listOf("Wallpaper" to "Ubah latar belakang perbualan", "Night Mode" to "Tetapan paparan gelap", "Animations" to "Kesan animasi dalam aplikasi"))
-        group("Privacy & Security", listOf("Last Seen" to "Kawal siapa boleh melihat status terakhir", "Devices" to "Semak sesi dan peranti yang aktif", "Passkeys" to "Urus kaedah log masuk menggunakan passkey"))
-        group("Notifications", listOf("Sounds" to "Bunyi mesej dan notifikasi", "Calls" to "Tetapan notifikasi panggilan", "Badges" to "Lencana bilangan mesej belum dibaca"))
-        group("Data and Storage", listOf("Media download settings" to "Kawal muat turun automatik foto, video dan fail"))
-        Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Folders & Filters", color = AccentColor, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            Text("Seret penapis dan folder dalam satu senarai untuk menyusun semuanya, termasuk merentas jenis.", color = MutedText, fontSize = 12.sp)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(value = newName, onValueChange = { newName = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text("Nama folder") }, placeholder = { Text("Contoh: Keluarga") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = Color(0xFF52647D)))
-                TextButton(onClick = {
-                    val name = newName.trim()
-                    if (name.isBlank()) message = "Masukkan nama folder dahulu."
-                    else if (folders.any { it.equals(name, true) }) message = "Nama folder sudah digunakan."
-                    else {
-                        saveOrder(order + fKey(name))
-                        prefs.edit().putStringSet("names", folders.toSet() + name).apply()
-                        newName = ""; message = "Folder berjaya ditambah."
-                    }
-                }) { Text("+ Tambah", color = AccentColor) }
+        if (selectedTopic == null) {
+            Text("Tetapan", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            topics.forEach { topic ->
+                Row(
+                    Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp))
+                        .clickable { selectedTopic = topic.first }
+                        .padding(horizontal = 16.dp, vertical = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(topic.first, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Icon(Icons.Default.ArrowBack, contentDescription = null, tint = MutedText, modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = 180f })
+                }
             }
-            if (message.isNotBlank()) Text(message, color = AccentColor, fontSize = 12.sp)
-            Text("Susunan semasa", color = Color.White, fontWeight = FontWeight.SemiBold)
-            order.forEachIndexed { index, item ->
-                val isFolder = item.startsWith("F:")
-                val label = item.drop(2)
-                val active = dragging == item
-                val scale by androidx.compose.animation.core.animateFloatAsState(if (active) 1.035f else 1f, label = "reorderScale")
-                key(item) {
-                    Row(
-                        Modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }
-                            .shadow(if (active) 14.dp else 0.dp, RoundedCornerShape(12.dp))
-                            .background(if (active) Color(0xFF075B83) else Color(0xFF202F45), RoundedCornerShape(12.dp))
-                            .then(if (active) Modifier.border(2.dp, AccentColor, RoundedCornerShape(12.dp)) else Modifier)
-                            .pointerInput(item) {
-                                var distance = 0f
-                                detectDragGesturesAfterLongPress(
-                                    onDragStart = { dragging = item; distance = 0f; vibrate() },
-                                    onDragEnd = { dragging = null },
-                                    onDragCancel = { dragging = null },
-                                    onDrag = { change, delta ->
-                                        change.consume(); distance += delta.y
-                                        while (distance >= threshold) { move(item, 1); distance -= threshold }
-                                        while (distance <= -threshold) { move(item, -1); distance += threshold }
-                                    }
-                                )
-                            }.padding(horizontal = 12.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("⠿", color = AccentColor, fontSize = 23.sp)
-                        Text(label, color = Color.White, modifier = Modifier.weight(1f).padding(start = 10.dp))
-                        Text(if (isFolder) "Folder" else "Penapis", color = MutedText, fontSize = 10.sp)
-                        TextButton(enabled = index > 0, onClick = { move(item, -1) }) { Text("↑") }
-                        TextButton(enabled = index < order.lastIndex, onClick = { move(item, 1) }) { Text("↓") }
-                        if (isFolder) TextButton(onClick = {
-                            saveOrder(order.filterNot { it == item })
-                            prefs.edit().putStringSet("names", folders.filterNot { it == label }.toSet()).apply()
-                            val updated = prefs.getString("assignments", "").orEmpty().split("\n").mapNotNull { line ->
-                                val p = line.split("|", limit = 2)
-                                if (p.size == 2 && p[1] != label) p[0].toLongOrNull()?.let { it to p[1] } else null
-                            }.toMap()
-                            prefs.edit().putString("assignments", updated.entries.joinToString("\n") { "${it.key}|${it.value}" }).apply()
-                            message = "Folder '$label' dipadam."
-                        }) { Text("Padam", color = Color(0xFFFF8A80)) }
+        } else {
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = { selectedTopic = null }) {
+                    Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = AccentColor)
+                }
+                Text(selectedTopic.orEmpty(), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            }
+            if (selectedTopic == "Folders & Filters") {
+                val defaults = listOf("Semua", "Peribadi", "Kumpulan", "Saluran")
+                fun cKey(s: String) = "C:$s"
+                fun fKey(s: String) = "F:$s"
+                fun initial(): List<String> {
+                    val names = prefs.getStringSet("names", emptySet<String>()).orEmpty()
+                    val known = defaults.map(::cKey) + names.map(::fKey)
+                    val saved = prefs.getString("display_order", null)?.split("|")?.filter { it in known }?.distinct()
+                    if (!saved.isNullOrEmpty()) return saved + known.filterNot(saved::contains)
+                    val cats = prefs.getString("category_order", null)?.split("|")?.filter { it in defaults }
+                        ?.let { it + defaults.filterNot(it::contains) } ?: defaults
+                    val fs = prefs.getString("folder_order", null)?.split("|")?.filter { it.isNotBlank() }
+                        ?.let { it + names.filterNot(it::contains) } ?: names.toList()
+                    return cats.map(::cKey) + fs.map(::fKey)
+                }
+                var order by remember { mutableStateOf(initial()) }
+                var dragging by remember { mutableStateOf<String?>(null) }
+                var newName by remember { mutableStateOf("") }
+                var message by remember { mutableStateOf("") }
+                val latest by rememberUpdatedState(order)
+                val threshold = with(androidx.compose.ui.platform.LocalDensity.current) { 42.dp.toPx() }
+                val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+                val folders = order.filter { it.startsWith("F:") }.map { it.drop(2) }
+                fun saveOrder(value: List<String>) {
+                    order = value
+                    prefs.edit()
+                        .putString("display_order", value.joinToString("|"))
+                        .putString("category_order", value.filter { it.startsWith("C:") }.map { it.drop(2) }.joinToString("|"))
+                        .putString("folder_order", value.filter { it.startsWith("F:") }.map { it.drop(2) }.joinToString("|"))
+                        .apply()
+                }
+                fun move(item: String, direction: Int) {
+                    val current = latest
+                    val from = current.indexOf(item)
+                    val to = (from + direction).coerceIn(0, current.lastIndex)
+                    if (from >= 0 && from != to) saveOrder(current.toMutableList().also { val v = it.removeAt(from); it.add(to, v) })
+                }
+                fun vibrate() {
+                    try {
+                        val v = context.getSystemService(android.content.Context.VIBRATOR_SERVICE) as? android.os.Vibrator
+                        v?.let { if (android.os.Build.VERSION.SDK_INT >= 26) it.vibrate(android.os.VibrationEffect.createOneShot(45, android.os.VibrationEffect.DEFAULT_AMPLITUDE)) else @Suppress("DEPRECATION") it.vibrate(45) }
+                    } catch (_: Exception) { }
+                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                }
+                Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Seret penapis dan folder dalam satu senarai untuk menyusun semuanya, termasuk merentas jenis.", color = MutedText, fontSize = 12.sp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(value = newName, onValueChange = { newName = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text("Nama folder") }, placeholder = { Text("Contoh: Keluarga") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = Color(0xFF52647D)))
+                        TextButton(onClick = {
+                            val name = newName.trim()
+                            if (name.isBlank()) message = "Masukkan nama folder dahulu."
+                            else if (folders.any { it.equals(name, true) }) message = "Nama folder sudah digunakan."
+                            else {
+                                saveOrder(order + fKey(name))
+                                prefs.edit().putStringSet("names", folders.toSet() + name).apply()
+                                newName = ""; message = "Folder berjaya ditambah."
+                            }
+                        }) { Text("+ Tambah", color = AccentColor) }
+                    }
+                    if (message.isNotBlank()) Text(message, color = AccentColor, fontSize = 12.sp)
+                    Text("Susunan semasa", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    order.forEachIndexed { index, item ->
+                        val isFolder = item.startsWith("F:")
+                        val label = item.drop(2)
+                        val active = dragging == item
+                        val scale by androidx.compose.animation.core.animateFloatAsState(if (active) 1.035f else 1f, label = "reorderScale")
+                        key(item) {
+                            Row(
+                                Modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }
+                                    .shadow(if (active) 14.dp else 0.dp, RoundedCornerShape(12.dp))
+                                    .background(if (active) Color(0xFF075B83) else Color(0xFF202F45), RoundedCornerShape(12.dp))
+                                    .then(if (active) Modifier.border(2.dp, AccentColor, RoundedCornerShape(12.dp)) else Modifier)
+                                    .pointerInput(item) {
+                                        var distance = 0f
+                                        detectDragGesturesAfterLongPress(
+                                            onDragStart = { dragging = item; distance = 0f; vibrate() },
+                                            onDragEnd = { dragging = null },
+                                            onDragCancel = { dragging = null },
+                                            onDrag = { change, delta ->
+                                                change.consume(); distance += delta.y
+                                                while (distance >= threshold) { move(item, 1); distance -= threshold }
+                                                while (distance <= -threshold) { move(item, -1); distance += threshold }
+                                            }
+                                        )
+                                    }.padding(horizontal = 12.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("⠿", color = AccentColor, fontSize = 23.sp)
+                                Text(label, color = Color.White, modifier = Modifier.weight(1f).padding(start = 10.dp))
+                                Text(if (isFolder) "Folder" else "Penapis", color = MutedText, fontSize = 10.sp)
+                                TextButton(enabled = index > 0, onClick = { move(item, -1) }) { Text("↑") }
+                                TextButton(enabled = index < order.lastIndex, onClick = { move(item, 1) }) { Text("↓") }
+                                if (isFolder) TextButton(onClick = {
+                                    saveOrder(order.filterNot { it == item })
+                                    prefs.edit().putStringSet("names", folders.filterNot { it == label }.toSet()).apply()
+                                    val updated = prefs.getString("assignments", "").orEmpty().split("\\n").mapNotNull { line ->
+                                        val p = line.split("|", limit = 2)
+                                        if (p.size == 2 && p[1] != label) p[0].toLongOrNull()?.let { it to p[1] } else null
+                                    }.toMap()
+                                    prefs.edit().putString("assignments", updated.entries.joinToString("\\n") { "${it.key}|${it.value}" }).apply()
+                                    message = "Folder '$label' dipadam."
+                                }) { Text("Padam", color = Color(0xFFFF8A80)) }
+                            }
+                        }
+                    }
+                }
+            } else {
+                val entries = topics.firstOrNull { it.first == selectedTopic }?.second.orEmpty()
+                Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    entries.forEachIndexed { index, entry ->
+                        Column(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+                            Text(entry.first, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                            Text(entry.second, color = MutedText, fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp))
+                        }
+                        if (index != entries.lastIndex) HorizontalDivider(color = Color(0xFF293A52), thickness = 0.7.dp)
                     }
                 }
             }
         }
-        group("Devices", listOf("Manage connected devices" to "Urus peranti dan sesi yang disambungkan"))
-        group("Power Saving", listOf("Reduce power usage on low charge" to "Kurangkan penggunaan kuasa apabila bateri rendah"))
-        group("Language", listOf("App language" to "Pilih bahasa paparan NT-CHAT"))
-        Spacer(Modifier.height(12.dp))
     }
 }
-
 @Composable
 private fun VoiceNotePlayer(path: String) {
     var playing by remember(path) { mutableStateOf(false) }
