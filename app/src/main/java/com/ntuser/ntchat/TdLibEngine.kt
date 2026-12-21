@@ -1280,6 +1280,9 @@ object TdLibEngine {
     }
 
     val accountActionState = mutableStateOf("")
+    val lastSeenPrivacyState = mutableStateOf("Contacts")
+    val lastSeenPrivacyLoadingState = mutableStateOf(false)
+    val lastSeenPrivacyMessageState = mutableStateOf("")
 
     fun updateAccountName(fullName: String) {
         val parts = fullName.trim().split(Regex("\\s+"), limit = 2)
@@ -1340,6 +1343,47 @@ object TdLibEngine {
             if (result is TdApi.Ok) { accountActionState.value = "Gambar profil berjaya dibuang."; loadAccountInfo() }
             else accountActionState.value = (result as? TdApi.Error)?.let { "Gagal membuang gambar: ${it.message}" } ?: "Gagal membuang gambar profil."
         } ?: run { accountActionState.value = "TDLib belum bersedia." }
+    }
+
+    fun loadLastSeenPrivacy() {
+        lastSeenPrivacyLoadingState.value = true
+        lastSeenPrivacyMessageState.value = ""
+        client?.send(TdApi.GetUserPrivacySettingRules(TdApi.UserPrivacySettingShowStatus())) { result ->
+            lastSeenPrivacyLoadingState.value = false
+            if (result is TdApi.UserPrivacySettingRules) {
+                val rules = result.rules.orEmpty()
+                lastSeenPrivacyState.value = when {
+                    rules.any { it is TdApi.UserPrivacySettingRuleAllowAll } -> "Everyone"
+                    rules.any { it is TdApi.UserPrivacySettingRuleAllowContacts } -> "Contacts"
+                    else -> "Nobody"
+                }
+            } else {
+                lastSeenPrivacyMessageState.value = (result as? TdApi.Error)?.message ?: "Tetapan privasi tidak dapat dimuatkan."
+            }
+        } ?: run {
+            lastSeenPrivacyLoadingState.value = false
+            lastSeenPrivacyMessageState.value = "TDLib belum bersedia."
+        }
+    }
+
+    fun updateLastSeenPrivacy(value: String) {
+        if (value !in listOf("Everyone", "Contacts", "Nobody")) return
+        lastSeenPrivacyMessageState.value = "Menyimpan tetapan..."
+        val rules = when (value) {
+            "Everyone" -> arrayOf<TdApi.UserPrivacySettingRule>(TdApi.UserPrivacySettingRuleAllowAll())
+            "Contacts" -> arrayOf<TdApi.UserPrivacySettingRule>(TdApi.UserPrivacySettingRuleAllowContacts(), TdApi.UserPrivacySettingRuleRestrictAll())
+            else -> arrayOf<TdApi.UserPrivacySettingRule>(TdApi.UserPrivacySettingRuleRestrictAll())
+        }
+        client?.send(TdApi.SetUserPrivacySettingRules(TdApi.UserPrivacySettingShowStatus(), TdApi.UserPrivacySettingRules(rules))) { result ->
+            if (result is TdApi.Ok) {
+                lastSeenPrivacyState.value = value
+                lastSeenPrivacyMessageState.value = "Tetapan Last Seen & Online berjaya disimpan."
+                loadLastSeenPrivacy()
+            } else {
+                val err = result as? TdApi.Error
+                lastSeenPrivacyMessageState.value = if (err != null) "Gagal (" + err.code + "): " + err.message else "Gagal menyimpan tetapan."
+            }
+        } ?: run { lastSeenPrivacyMessageState.value = "TDLib belum bersedia." }
     }
 
     fun loadAccountInfo() {
