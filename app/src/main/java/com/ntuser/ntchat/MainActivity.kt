@@ -53,6 +53,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
@@ -2281,6 +2282,8 @@ private fun ColumnScope.SettingsScreen() {
         }
     }
     var selectedTopic by remember { mutableStateOf<String?>(null) }
+    var profileMenuExpanded by remember { mutableStateOf(false) }
+    var profileEditMode by remember { mutableStateOf(false) }
     BackHandler(enabled = selectedTopic != null) { selectedTopic = null }
     LaunchedEffect(selectedTopic) { if (selectedTopic == "Account") TdLibEngine.loadAccountInfo() }
 
@@ -2318,7 +2321,35 @@ private fun ColumnScope.SettingsScreen() {
                 IconButton(onClick = { selectedTopic = null }) {
                     Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = AccentColor)
                 }
-                Text(selectedTopic.orEmpty(), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(selectedTopic.orEmpty(), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                if (selectedTopic == "Account") {
+                    Box {
+                        IconButton(onClick = { profileMenuExpanded = true }) {
+                            Icon(Icons.Default.MoreVert, contentDescription = "Menu profil", tint = AccentColor)
+                        }
+                        DropdownMenu(expanded = profileMenuExpanded, onDismissRequest = { profileMenuExpanded = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Edit Profile") },
+                                onClick = { profileMenuExpanded = false; profileEditMode = true }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Tukar gambar profil") },
+                                onClick = { profileMenuExpanded = false; profilePhotoPicker.launch("image/*") }
+                            )
+                            val currentProfile = TdLibEngine.accountInfoState.value
+                            if (currentProfile?.profilePhotoId != 0L) {
+                                DropdownMenuItem(
+                                    text = { Text("Padam gambar profil") },
+                                    onClick = { profileMenuExpanded = false; TdLibEngine.deleteAccountProfilePhoto() }
+                                )
+                            }
+                            DropdownMenuItem(
+                                text = { Text("Muat semula profil") },
+                                onClick = { profileMenuExpanded = false; TdLibEngine.loadAccountInfo() }
+                            )
+                        }
+                    }
+                }
             }
             if (selectedTopic == "Folders & Filters") {
                 val defaults = listOf("Semua", "Peribadi", "Kumpulan", "Saluran")
@@ -2431,7 +2462,7 @@ private fun ColumnScope.SettingsScreen() {
                 val loading by TdLibEngine.accountInfoLoadingState
                 val error by TdLibEngine.accountInfoErrorState
                 val actionMessage by TdLibEngine.accountActionState
-                var editMode by remember { mutableStateOf(false) }
+                val editMode = profileEditMode
                 var editName by remember(account?.name) { mutableStateOf(account?.name.orEmpty()) }
                 var editUsername by remember(account?.username) { mutableStateOf(account?.username.orEmpty()) }
                 var editBio by remember(account?.bio) { mutableStateOf(account?.bio.orEmpty()) }
@@ -2449,10 +2480,6 @@ private fun ColumnScope.SettingsScreen() {
                                     if (profileBitmap != null) Image(bitmap = profileBitmap, contentDescription = "Gambar profil", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                     else Icon(Icons.Default.Person, contentDescription = null, tint = AccentColor, modifier = Modifier.size(48.dp))
                                 }
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    TextButton(onClick = { profilePhotoPicker.launch("image/*") }) { Text("Tukar gambar", color = AccentColor) }
-                                    if (account!!.profilePhotoId != 0L) TextButton(onClick = { TdLibEngine.deleteAccountProfilePhoto() }) { Text("Buang", color = Color(0xFFFF8A80)) }
-                                }
                                 Text(account!!.name.ifBlank { "Nama belum ditetapkan" }, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
                                 Text(account!!.username.takeIf { it.isNotBlank() }?.let { "@$it" } ?: "Username belum ditetapkan", color = AccentColor, fontSize = 14.sp)
                             }
@@ -2466,14 +2493,6 @@ private fun ColumnScope.SettingsScreen() {
                                 Text("BIO", color = MutedText, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 Text(account!!.bio.ifBlank { "Tiada bio" }, color = Color.White, fontSize = 14.sp)
                             }
-                            Button(onClick = {
-                                editName = account!!.name
-                                editUsername = account!!.username
-                                editBio = account!!.bio
-                                editMode = true
-                            }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = AccentColor)) {
-                                Text("Edit Profile", color = Color.White)
-                            }
                         } else {
                             Text("Edit Profile", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                             Text("Nama", color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -2485,12 +2504,12 @@ private fun ColumnScope.SettingsScreen() {
                             OutlinedTextField(value = editBio, onValueChange = { editBio = it.take(70) }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 3, label = { Text("Bio (maksimum 70 aksara)") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = Color(0xFF52647D)))
                             Text("${editBio.length}/70", color = MutedText, fontSize = 10.sp)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                OutlinedButton(onClick = { editMode = false }, modifier = Modifier.weight(1f)) { Text("Batal", color = MutedText) }
+                                OutlinedButton(onClick = { profileEditMode = false }, modifier = Modifier.weight(1f)) { Text("Batal", color = MutedText) }
                                 Button(onClick = {
                                     TdLibEngine.updateAccountName(editName)
                                     TdLibEngine.updateAccountUsername(editUsername)
                                     TdLibEngine.updateAccountBio(editBio)
-                                    editMode = false
+                                    profileEditMode = false
                                 }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = AccentColor)) { Text("Simpan", color = Color.White) }
                             }
                         }
