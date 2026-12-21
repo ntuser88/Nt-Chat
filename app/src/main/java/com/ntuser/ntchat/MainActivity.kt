@@ -405,6 +405,7 @@ private fun ColumnScope.ChatScreen(
     var voiceMuted by remember { mutableStateOf(false) }
     var callPermissionAction by remember { mutableStateOf("start") }
     val messages by TdLibEngine.messagesState
+    val pinnedMessageId by TdLibEngine.pinnedMessageIdState
     val loading by TdLibEngine.messagesLoadingState
     val error by TdLibEngine.messageErrorState
     var draft by remember { mutableStateOf("") }
@@ -835,6 +836,37 @@ private fun ColumnScope.ChatScreen(
                     unfocusedContainerColor = Color(0xFF202F45)
                 )
             )
+        }
+        val pinnedMessage = messages.firstOrNull { it.id == pinnedMessageId }
+        if (pinnedMessageId != null && pinnedMessage != null) {
+            Row(
+                Modifier.fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xFF1B2D43))
+                    .clickable {
+                        val index = messages.indexOfFirst { it.id == pinnedMessageId }
+                        if (index >= 0) {
+                            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+                                listState.animateScrollToItem(index)
+                            }
+                        }
+                    }
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("📌", fontSize = 18.sp)
+                Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                    Text("Mesej dipinkan", color = Color(0xFFFFD166), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        pinnedMessage.text.ifBlank { "Mesej" }.replace("\n", " "),
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        maxLines = 1
+                    )
+                }
+                Icon(Icons.Default.ArrowBack, contentDescription = "Pergi ke mesej dipinkan", tint = AccentColor, modifier = Modifier.size(18.dp))
+            }
         }
         Divider(color = PanelColor)
         if (showMessageSearch && messageSearchQuery.isNotBlank()) {
