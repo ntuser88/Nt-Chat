@@ -101,15 +101,11 @@ import kotlinx.coroutines.delay
 
 private suspend fun createTelegramPasskey(activity: Activity, requestJson: String): String {
     if (Build.VERSION.SDK_INT < 28) throw IllegalStateException("Passkey memerlukan Android 9 atau lebih baharu.")
-    val options = JSONObject(requestJson)
+    val response = JSONObject(requestJson)
+    val options = response.optJSONObject("publicKey")
+        ?: throw IllegalStateException("Maklumat publicKey tiada dalam respons Telegram.")
     val user = options.optJSONObject("user")
-        ?: run {
-            val rootKeys = options.keys().asSequence().toList().sorted().joinToString(", ")
-            val nestedKeys = options.keys().asSequence()
-                .mapNotNull { key -> options.optJSONObject(key)?.let { nested -> "$key: " + nested.keys().asSequence().toList().sorted().joinToString(", ") } }
-                .joinToString(" | ")
-            throw IllegalStateException("Format passkey Telegram tidak dijangka. Medan utama: ${rootKeys.ifBlank { "(kosong)" }}. Medan bersarang: ${nestedKeys.ifBlank { "(tiada)" }}")
-        }
+        ?: throw IllegalStateException("Maklumat pengguna passkey tiada dalam publicKey Telegram.")
     if (user.optString("name").isBlank()) {
         val displayName = user.optString("displayName").trim()
         val userId = user.optString("id").trim()
@@ -125,7 +121,6 @@ private suspend fun createTelegramPasskey(activity: Activity, requestJson: Strin
     return (result as? androidx.credentials.CreatePublicKeyCredentialResponse)?.registrationResponseJson
         ?: throw IllegalStateException("Android tidak memulangkan data pendaftaran passkey.")
 }
-
 private val AppBackground = Color(0xFF0B1220)
 private val PanelColor = Color(0xFF172338)
 private val AccentColor = Color(0xFF25A8E0)
