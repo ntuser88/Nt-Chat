@@ -28,6 +28,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -60,6 +61,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -282,6 +284,7 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
     var selectedChatForMute by remember { mutableStateOf<TelegramChatRow?>(null) }
     var showingArchived by remember { mutableStateOf(false) }
     var selectedCategory by remember { mutableStateOf("Semua") }
+    val categories = listOf("Semua", "Peribadi", "Kumpulan", "Saluran")
     val archivedChats by TdLibEngine.archivedChatsState
     val visibleChats = if (showingArchived) archivedChats else chats
     val chatListAction by TdLibEngine.chatListActionState
@@ -367,7 +370,26 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
                 Text("Tiada chat atau mesej yang sepadan.", color = MutedText, fontSize = 13.sp)
             }
         } else {
-            LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
+            LazyColumn(
+                Modifier.fillMaxWidth().weight(1f).pointerInput(selectedCategory, showingArchived) {
+                    if (!showingArchived) {
+                        var dragDistance = 0f
+                        detectHorizontalDragGestures(
+                            onHorizontalDrag = { _, amount -> dragDistance += amount },
+                            onDragEnd = {
+                                val currentIndex = categories.indexOf(selectedCategory).coerceAtLeast(0)
+                                if (dragDistance < -70f && currentIndex < categories.lastIndex) {
+                                    selectedCategory = categories[currentIndex + 1]
+                                } else if (dragDistance > 70f && currentIndex > 0) {
+                                    selectedCategory = categories[currentIndex - 1]
+                                }
+                                dragDistance = 0f
+                            },
+                            onDragCancel = { dragDistance = 0f }
+                        )
+                    }
+                }
+            ) {
                 items(filteredChats, key = { it.id }) { chat ->
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 7.dp).clip(RoundedCornerShape(14.dp)).combinedClickable(onClick = { onChatClick(chat) }, onLongClick = { selectedChatForMute = chat }).padding(8.dp),
