@@ -3,16 +3,7 @@ package com.ntuser.ntchat
 import android.os.Bundle
 import android.app.Activity
 import android.os.Build
-import android.os.CancellationSignal
-import android.os.OutcomeReceiver
-import android.credentials.CreateCredentialException
-import android.credentials.CreateCredentialRequest
-import android.credentials.CreateCredentialResponse
-import android.credentials.CredentialManager
 import org.json.JSONObject
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 import android.util.Base64
 import android.content.Intent
 import android.content.ClipData
@@ -109,50 +100,16 @@ import kotlinx.coroutines.delay
 
 
 private suspend fun createTelegramPasskey(activity: Activity, requestJson: String): String {
-    if (Build.VERSION.SDK_INT < 34) throw IllegalStateException("Passkey memerlukan Android 14 atau lebih baharu.")
-    val manager = activity.getSystemService(CredentialManager::class.java)
-        ?: throw IllegalStateException("Pengurus passkey Android tidak tersedia.")
-    val user = try { JSONObject(requestJson).optJSONObject("user") } catch (_: Exception) { null }
-    fun credentialData(withDisplayInfo: Boolean): Bundle = Bundle().apply {
-        putString("androidx.credentials.BUNDLE_KEY_SUBTYPE", "androidx.credentials.BUNDLE_VALUE_SUBTYPE_CREATE_PUBLIC_KEY_CREDENTIAL_REQUEST")
-        putString("androidx.credentials.BUNDLE_KEY_REQUEST_JSON", requestJson)
-        putBoolean("androidx.credentials.BUNDLE_KEY_IS_AUTO_SELECT_ALLOWED", false)
-        if (withDisplayInfo) {
-            putBoolean("androidx.credentials.BUNDLE_KEY_PREFER_IMMEDIATELY_AVAILABLE_CREDENTIALS", false)
-            putBundle("androidx.credentials.BUNDLE_KEY_REQUEST_DISPLAY_INFO", Bundle().apply {
-                putCharSequence("androidx.credentials.BUNDLE_KEY_USER_ID", user?.optString("name").orEmpty())
-                user?.optString("displayName")?.takeIf { it.isNotBlank() }?.let {
-                    putCharSequence("androidx.credentials.BUNDLE_KEY_USER_DISPLAY_NAME", it)
-                }
-            })
-        }
-    }
-    val request = CreateCredentialRequest.Builder(
-        "androidx.credentials.TYPE_PUBLIC_KEY_CREDENTIAL",
-        credentialData(true),
-        credentialData(false)
-    ).setIsSystemProviderRequired(false)
-        .setAlwaysSendAppInfoToProvider(true)
-        .build()
-    return suspendCancellableCoroutine { continuation ->
-        val cancellation = CancellationSignal()
-        continuation.invokeOnCancellation { cancellation.cancel() }
-        manager.createCredential(
-            activity, request, cancellation, activity.mainExecutor,
-            object : OutcomeReceiver<CreateCredentialResponse, CreateCredentialException> {
-                override fun onResult(result: CreateCredentialResponse) {
-                    val json = result.data.getString("androidx.credentials.BUNDLE_KEY_REGISTRATION_RESPONSE_JSON")
-                    if (json.isNullOrBlank()) continuation.resumeWithException(IllegalStateException("Android tidak memulangkan data pendaftaran passkey."))
-                    else continuation.resume(json)
-                }
-                override fun onError(error: CreateCredentialException) {
-                    continuation.resumeWithException(error)
-                }
-            }
-        )
-    }
+    if (Build.VERSION.SDK_INT < 28) throw IllegalStateException("Passkey memerlukan Android 9 atau lebih baharu.")
+    val manager = androidx.credentials.CredentialManager.create(activity)
+    val request = androidx.credentials.CreatePublicKeyCredentialRequest(
+        requestJson = requestJson,
+        preferImmediatelyAvailableCredentials = false
+    )
+    val result = manager.createCredential(activity, request)
+    return (result as? androidx.credentials.CreatePublicKeyCredentialResponse)?.registrationResponseJson
+        ?: throw IllegalStateException("Android tidak memulangkan data pendaftaran passkey.")
 }
-
 
 private val AppBackground = Color(0xFF0B1220)
 private val PanelColor = Color(0xFF172338)
