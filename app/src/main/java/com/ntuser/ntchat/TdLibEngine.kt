@@ -8,6 +8,8 @@ import org.drinkless.tdlib.TdApi
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
+data class TelegramAccountInfo(val name: String, val phoneNumber: String, val username: String, val bio: String)
+
 data class TelegramCallHistoryRow(
     val chatId: Long,
     val title: String,
@@ -86,6 +88,9 @@ data class TelegramMessageActions(
 
 object TdLibEngine {
     val statusState = mutableStateOf("TDLib belum dimulakan")
+    val accountInfoState = mutableStateOf<TelegramAccountInfo?>(null)
+    val accountInfoLoadingState = mutableStateOf(false)
+    val accountInfoErrorState = mutableStateOf("")
     val authStepState = mutableStateOf("phone")
     val errorState = mutableStateOf("")
     val chatsState = mutableStateOf<List<TelegramChatRow>>(emptyList())
@@ -1272,6 +1277,33 @@ object TdLibEngine {
             is TdApi.MessagePoll -> "Undian"
             else -> "Mesej"
         }.replace("\n", " ").take(100)
+    }
+
+    fun loadAccountInfo() {
+        accountInfoLoadingState.value = true
+        accountInfoErrorState.value = ""
+        client?.send(TdApi.GetMe()) { result ->
+            if (result is TdApi.User) {
+                val name = listOf(result.firstName, result.lastName).filter { it.isNotBlank() }.joinToString(" ")
+                val username = result.username.orEmpty()
+                val phone = result.phoneNumber.orEmpty()
+                client?.send(TdApi.GetUserFullInfo(result.id)) { full ->
+                    val bio = (full as? TdApi.UserFullInfo)?.bio?.text.orEmpty()
+                    accountInfoState.value = TelegramAccountInfo(name, phone, username, bio)
+                    accountInfoLoadingState.value = false
+                    if (full is TdApi.Error) accountInfoErrorState.value = full.message
+                } ?: run {
+                    accountInfoState.value = TelegramAccountInfo(name, phone, username, "")
+                    accountInfoLoadingState.value = false
+                }
+            } else {
+                accountInfoLoadingState.value = false
+                accountInfoErrorState.value = (result as? TdApi.Error)?.message ?: "Maklumat akaun tidak dapat dimuatkan."
+            }
+        } ?: run {
+            accountInfoLoadingState.value = false
+            accountInfoErrorState.value = "TDLib belum bersedia."
+        }
     }
 
     fun submitPhone(phone: String) {
