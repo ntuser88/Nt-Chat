@@ -287,9 +287,11 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
     var selectedCategory by remember { mutableStateOf("Semua") }
     val categories = listOf("Semua", "Peribadi", "Kumpulan", "Saluran")
     val folderPrefs = LocalContext.current.getSharedPreferences("ntchat_folders", android.content.Context.MODE_PRIVATE)
-    var folders by remember { mutableStateOf(folderPrefs.getStringSet("names", emptySet())?.toList()?.sorted() ?: emptyList()) }
+    var folders by remember {
+        mutableStateOf<List<String>>(folderPrefs.getStringSet("names", emptySet<String>())?.toList()?.sorted() ?: emptyList<String>())
+    }
     var chatFolders by remember {
-        mutableStateOf(folderPrefs.getString("assignments", "").orEmpty().split("\n").mapNotNull { line ->
+        mutableStateOf<Map<Long, String>>(folderPrefs.getString("assignments", "").orEmpty().split("\n").mapNotNull { line ->
             val parts = line.split("|", limit = 2)
             if (parts.size == 2) parts[0].toLongOrNull()?.let { it to parts[1] } else null
         }.toMap())
