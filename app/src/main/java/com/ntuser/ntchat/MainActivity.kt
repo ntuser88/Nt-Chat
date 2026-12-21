@@ -2285,7 +2285,7 @@ private fun ColumnScope.SettingsScreen() {
     var profileMenuExpanded by remember { mutableStateOf(false) }
     var profileEditMode by remember { mutableStateOf(false) }
     BackHandler(enabled = selectedTopic != null) { selectedTopic = null }
-    LaunchedEffect(selectedTopic) { if (selectedTopic == "Account") TdLibEngine.loadAccountInfo() }
+    LaunchedEffect(selectedTopic) { if (selectedTopic == "Account") TdLibEngine.loadAccountInfo(); if (selectedTopic == "Privacy & Security") TdLibEngine.loadLastSeenPrivacy() }
 
     val topics = listOf(
         "Account" to listOf("Number" to "Nombor telefon akaun Telegram", "Username" to "Nama pengguna Telegram", "Bio" to "Maklumat ringkas profil"),
@@ -2456,6 +2456,33 @@ private fun ColumnScope.SettingsScreen() {
                             }
                         }
                     }
+                }
+            } else if (selectedTopic == "Privacy & Security") {
+                val privacy by TdLibEngine.lastSeenPrivacyState
+                val privacyLoading by TdLibEngine.lastSeenPrivacyLoadingState
+                val privacyMessage by TdLibEngine.lastSeenPrivacyMessageState
+                var selectedPrivacy by remember(privacy) { mutableStateOf(privacy) }
+                Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Text("Last Seen & Online", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("Pilih siapa yang boleh melihat masa terakhir anda aktif dan status dalam talian.", color = MutedText, fontSize = 13.sp)
+                    listOf("Everyone" to "Semua orang", "Contacts" to "Kenalan saya", "Nobody" to "Tiada siapa").forEach { option ->
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .background(if (selectedPrivacy == option.first) Color(0xFF173B55) else Color(0xFF202F45), RoundedCornerShape(12.dp))
+                                .clickable { selectedPrivacy = option.first }
+                                .padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(option.second, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                Text(option.first, color = MutedText, fontSize = 11.sp)
+                            }
+                            if (selectedPrivacy == option.first) Icon(Icons.Default.Check, contentDescription = "Dipilih", tint = AccentColor)
+                        }
+                    }
+                    Button(onClick = { TdLibEngine.updateLastSeenPrivacy(selectedPrivacy) }, enabled = !privacyLoading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = AccentColor)) { Text(if (privacyLoading) "Memuatkan..." else "Simpan tetapan", color = Color.White) }
+                    if (privacyMessage.isNotBlank()) Text(privacyMessage, color = if (privacyMessage.startsWith("Gagal")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
+                    Text("Nota: Tetapan ini mengubah peraturan asas dan akan menggantikan pengecualian khusus yang sedia ada.", color = MutedText, fontSize = 11.sp)
                 }
             } else if (selectedTopic == "Account") {
                 val account by TdLibEngine.accountInfoState
