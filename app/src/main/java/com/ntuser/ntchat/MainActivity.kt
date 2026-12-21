@@ -2521,7 +2521,7 @@ private fun ColumnScope.SettingsScreen() {
                             if (activity == null) {
                                 deviceActionMessage = "Aktiviti Android tidak tersedia."
                             } else {
-                                com.google.android.gms.mlkit.vision.codescanner.GmsBarcodeScanning.getClient(activity)
+                                com.google.android.gms.code.scanner.GmsBarcodeScanning.getClient(activity)
                                     .startScan()
                                     .addOnSuccessListener { barcode ->
                                         val value = barcode.rawValue.orEmpty().trim()
