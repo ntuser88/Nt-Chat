@@ -37,7 +37,8 @@ data class TelegramChatRow(
     val isGroup: Boolean = false,
     val isChannel: Boolean = false,
     val isMuted: Boolean = false,
-    val isArchived: Boolean = false
+    val isArchived: Boolean = false,
+    val isMarkedAsUnread: Boolean = false
 )
 
 data class TelegramContactRow(
@@ -275,6 +276,10 @@ object TdLibEngine {
                         }
                         is TdApi.UpdateChatNotificationSettings -> {
                             chats[update.chatId]?.notificationSettings = update.notificationSettings
+                            publishChats()
+                        }
+                        is TdApi.UpdateChatIsMarkedAsUnread -> {
+                            chats[update.chatId]?.isMarkedAsUnread = update.isMarkedAsUnread
                             publishChats()
                         }
                         is TdApi.UpdateChatTitle -> {
@@ -872,6 +877,21 @@ object TdLibEngine {
         }
     }
 
+    fun setChatMarkedAsUnread(chatId: Long, marked: Boolean) {
+        chatListActionState.value = if (marked) "Menandakan chat belum dibaca..." else "Menandakan chat sudah dibaca..."
+        client?.send(TdApi.ToggleChatIsMarkedAsUnread(chatId, marked)) { result ->
+            if (result is TdApi.Ok) {
+                client?.send(TdApi.GetChat(chatId)) { updated ->
+                    if (updated is TdApi.Chat) chats[chatId] = updated
+                    publishChats()
+                    chatListActionState.value = if (marked) "Chat ditandakan belum dibaca." else "Tanda belum dibaca dibuang."
+                }
+            } else if (result is TdApi.Error) {
+                chatListActionState.value = "Gagal mengubah tanda belum dibaca (${result.code}): ${result.message}"
+            }
+        } ?: run { chatListActionState.value = "Gagal: TDLib belum bersedia." }
+    }
+
     fun setChatMute(chatId: Long, muteForSeconds: Int) {
         val chat = chats[chatId] ?: run {
             chatListActionState.value = "Gagal: chat tidak ditemui."
@@ -1208,7 +1228,8 @@ object TdLibEngine {
                             ((chat.type as? TdApi.ChatTypeSupergroup)?.isChannel == false),
                         isChannel = (chat.type as? TdApi.ChatTypeSupergroup)?.isChannel == true,
                         isMuted = chat.notificationSettings?.muteFor?.let { it > 0 } == true,
-                        isArchived = archived
+                        isArchived = archived,
+                        isMarkedAsUnread = chat.isMarkedAsUnread
                     )
                 }
         }
