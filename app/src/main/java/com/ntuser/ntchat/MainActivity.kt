@@ -318,7 +318,27 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
         }
         if (!showingArchived) {
             Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 2.dp),
+                Modifier.fillMaxWidth()
+                    .pointerInput(selectedCategory) {
+                        var dragDistance = 0f
+                        detectHorizontalDragGestures(
+                            onHorizontalDrag = { change, amount ->
+                                change.consume()
+                                dragDistance += amount
+                            },
+                            onDragEnd = {
+                                val currentIndex = categories.indexOf(selectedCategory).coerceAtLeast(0)
+                                if (dragDistance < -70f) {
+                                    selectedCategory = categories[(currentIndex + 1) % categories.size]
+                                } else if (dragDistance > 70f) {
+                                    selectedCategory = categories[(currentIndex - 1 + categories.size) % categories.size]
+                                }
+                                dragDistance = 0f
+                            },
+                            onDragCancel = { dragDistance = 0f }
+                        )
+                    }
+                    .padding(horizontal = 12.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 listOf("Semua", "Peribadi", "Kumpulan", "Saluran").forEach { category ->
@@ -372,26 +392,7 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
                 Text("Tiada chat atau mesej yang sepadan.", color = MutedText, fontSize = 13.sp)
             }
         } else {
-            LazyColumn(
-                Modifier.fillMaxWidth().weight(1f).pointerInput(selectedCategory, showingArchived) {
-                    if (!showingArchived) {
-                        var dragDistance = 0f
-                        detectHorizontalDragGestures(
-                            onHorizontalDrag = { _, amount -> dragDistance += amount },
-                            onDragEnd = {
-                                val currentIndex = categories.indexOf(selectedCategory).coerceAtLeast(0)
-                                if (dragDistance < -70f) {
-                                    selectedCategory = categories[(currentIndex + 1) % categories.size]
-                                } else if (dragDistance > 70f) {
-                                    selectedCategory = categories[(currentIndex - 1 + categories.size) % categories.size]
-                                }
-                                dragDistance = 0f
-                            },
-                            onDragCancel = { dragDistance = 0f }
-                        )
-                    }
-                }
-            ) {
+            LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
                 items(filteredChats, key = { it.id }) { chat ->
                     var swipeOffset by remember(chat.id) { mutableFloatStateOf(0f) }
                     Row(
