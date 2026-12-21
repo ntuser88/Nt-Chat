@@ -474,6 +474,14 @@ object TdLibEngine {
         }
     }
 
+    fun exportGroupInviteLink(chatId: Long, onResult: (Boolean, String) -> Unit) {
+        client?.send(TdApi.ExportChatInviteLink(chatId)) { result ->
+            if (result is TdApi.ChatInviteLink) onResult(true, result.inviteLink)
+            else if (result is TdApi.Error) onResult(false, "Gagal jana pautan jemputan (" + result.code + "): " + result.message)
+            else onResult(false, "Respons Telegram tidak dijangka.")
+        } ?: onResult(false, "TDLib belum bersedia.")
+    }
+
     fun addGroupMembers(chatId: Long, userIds: LongArray, onResult: (Boolean, String) -> Unit) {
         if (userIds.isEmpty()) {
             onResult(false, "Pilih sekurang-kurangnya seorang ahli.")
