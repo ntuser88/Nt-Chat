@@ -2433,11 +2433,11 @@ private fun ColumnScope.SettingsScreen() {
                         TextButton(onClick = {
                             folders = folders.filterNot { it == folder }
                             prefs.edit().putStringSet("names", folders.toSet()).putString("folder_order", folders.joinToString("|")).apply()
-                            val updated = prefs.getString("assignments", "").orEmpty().split("\\n").mapNotNull { line ->
+                            val updated = prefs.getString("assignments", "").orEmpty().split("\n").mapNotNull { line ->
                                 val parts = line.split("|", limit = 2)
                                 if (parts.size == 2 && parts[1] != folder) parts[0].toLongOrNull()?.let { it to parts[1] } else null
                             }.toMap()
-                            prefs.edit().putString("assignments", updated.entries.joinToString("\\n") { "${it.key}|${it.value}" }).apply()
+                            prefs.edit().putString("assignments", updated.entries.joinToString("\n") { "${it.key}|${it.value}" }).apply()
                             message = "Folder '$folder' dipadam."
                         }) { Text("Padam", color = Color(0xFFFF8A80)) }
                     }
