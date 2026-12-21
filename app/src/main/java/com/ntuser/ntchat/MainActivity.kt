@@ -279,13 +279,22 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
     var searchQuery by remember { mutableStateOf("") }
     var selectedChatForMute by remember { mutableStateOf<TelegramChatRow?>(null) }
     var showingArchived by remember { mutableStateOf(false) }
+    var selectedCategory by remember { mutableStateOf("Semua") }
     val archivedChats by TdLibEngine.archivedChatsState
     val visibleChats = if (showingArchived) archivedChats else chats
     val chatListAction by TdLibEngine.chatListActionState
-    val filteredChats = remember(visibleChats, searchQuery) {
+    val categoryChats = remember(visibleChats, selectedCategory) {
+        when (selectedCategory) {
+            "Peribadi" -> visibleChats.filter { it.isPrivate }
+            "Kumpulan" -> visibleChats.filter { it.isGroup }
+            "Saluran" -> visibleChats.filter { it.isChannel }
+            else -> visibleChats
+        }
+    }
+    val filteredChats = remember(categoryChats, searchQuery) {
         val query = searchQuery.trim()
-        if (query.isEmpty()) visibleChats
-        else visibleChats.filter { chat ->
+        if (query.isEmpty()) categoryChats
+        else categoryChats.filter { chat ->
             chat.title.contains(query, ignoreCase = true) ||
                 chat.preview.contains(query, ignoreCase = true)
         }
@@ -297,8 +306,27 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
         ) {
             Text(if (showingArchived) "Arkib" else "Messages", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = { showingArchived = !showingArchived; searchQuery = "" }) { Text(if (showingArchived) "Kembali" else "Arkib (${archivedChats.size})", color = AccentColor) }
+            TextButton(onClick = { showingArchived = !showingArchived; searchQuery = ""; selectedCategory = "Semua" }) { Text(if (showingArchived) "Kembali" else "Arkib (${archivedChats.size})", color = AccentColor) }
             Text("${visibleChats.size}", color = MutedText, fontSize = 12.sp)
+        }
+        if (!showingArchived) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                listOf("Semua", "Peribadi", "Kumpulan", "Saluran").forEach { category ->
+                    FilterChip(
+                        selected = selectedCategory == category,
+                        onClick = { selectedCategory = category },
+                        label = { Text(category) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = AccentColor,
+                            selectedLabelColor = Color.White,
+                            labelColor = MutedText
+                        )
+                    )
+                }
+            }
         }
         OutlinedTextField(
             value = searchQuery,
