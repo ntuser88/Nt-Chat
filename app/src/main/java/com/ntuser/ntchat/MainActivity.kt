@@ -2285,6 +2285,7 @@ private fun ColumnScope.SettingsScreen() {
     var selectedTopic by remember { mutableStateOf<String?>(null) }
     var profileMenuExpanded by remember { mutableStateOf(false) }
     var profileEditMode by remember { mutableStateOf(false) }
+    var phoneChangeMode by remember { mutableStateOf(false) }
     BackHandler(enabled = selectedTopic != null) { selectedTopic = null }
     LaunchedEffect(selectedTopic) { if (selectedTopic == "Account") TdLibEngine.loadAccountInfo(); if (selectedTopic == "Privacy & Security") TdLibEngine.loadLastSeenPrivacy() }
 
@@ -2344,6 +2345,10 @@ private fun ColumnScope.SettingsScreen() {
                                     onClick = { profileMenuExpanded = false; TdLibEngine.deleteAccountProfilePhoto() }
                                 )
                             }
+                            DropdownMenuItem(
+                                text = { Text("Tukar nombor telefon") },
+                                onClick = { profileMenuExpanded = false; phoneChangeMode = true; TdLibEngine.resetPhoneChange() }
+                            )
                             DropdownMenuItem(
                                 text = { Text("Muat semula profil") },
                                 onClick = { profileMenuExpanded = false; TdLibEngine.loadAccountInfo() }
@@ -2516,6 +2521,54 @@ private fun ColumnScope.SettingsScreen() {
                                 Text("NOMBOR TELEFON", color = MutedText, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 Text(account!!.phoneNumber.ifBlank { "Tidak dipaparkan" }, color = Color.White, fontSize = 15.sp)
                                 Text("Tukar nombor telefon akan menggunakan kod pengesahan Telegram.", color = MutedText, fontSize = 11.sp)
+                                if (phoneChangeMode) {
+                                    val changeStep by TdLibEngine.phoneChangeStepState
+                                    val changeLoading by TdLibEngine.phoneChangeLoadingState
+                                    val changeMessage by TdLibEngine.phoneChangeMessageState
+                                    var newPhone by remember { mutableStateOf("") }
+                                    var verificationCode by remember { mutableStateOf("") }
+                                    Column(
+                                        Modifier.fillMaxWidth().padding(top = 10.dp).background(Color(0xFF202F45), RoundedCornerShape(12.dp)).padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Text("Tukar nombor telefon", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                        if (changeStep == "idle") {
+                                            OutlinedTextField(
+                                                value = newPhone,
+                                                onValueChange = { newPhone = it },
+                                                modifier = Modifier.fillMaxWidth(),
+                                                singleLine = true,
+                                                label = { Text("Nombor baharu") },
+                                                placeholder = { Text("+60123456789") },
+                                                colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = Color(0xFF52647D))
+                                            )
+                                            Button(
+                                                onClick = { TdLibEngine.requestPhoneNumberChange(newPhone) },
+                                                enabled = !changeLoading,
+                                                modifier = Modifier.fillMaxWidth(),
+                                                colors = ButtonDefaults.buttonColors(containerColor = AccentColor)
+                                            ) { Text(if (changeLoading) "Meminta kod..." else "Hantar kod pengesahan", color = Color.White) }
+                                        } else {
+                                            Text("Masukkan kod yang dihantar Telegram ke nombor baharu.", color = MutedText, fontSize = 12.sp)
+                                            OutlinedTextField(
+                                                value = verificationCode,
+                                                onValueChange = { verificationCode = it.filter(Char::isDigit).take(8) },
+                                                modifier = Modifier.fillMaxWidth(),
+                                                singleLine = true,
+                                                label = { Text("Kod pengesahan") },
+                                                colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = Color(0xFF52647D))
+                                            )
+                                            Button(
+                                                onClick = { TdLibEngine.confirmPhoneNumberChange(verificationCode) },
+                                                enabled = !changeLoading,
+                                                modifier = Modifier.fillMaxWidth(),
+                                                colors = ButtonDefaults.buttonColors(containerColor = AccentColor)
+                                            ) { Text(if (changeLoading) "Mengesahkan..." else "Sahkan nombor baharu", color = Color.White) }
+                                        }
+                                        if (changeMessage.isNotBlank()) Text(changeMessage, color = if (changeMessage.startsWith("Telegram tidak") || changeMessage.startsWith("Kod tidak") || changeMessage.startsWith("Gagal") || changeMessage.startsWith("Masukkan")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
+                                        TextButton(onClick = { phoneChangeMode = false; TdLibEngine.resetPhoneChange() }) { Text("Tutup", color = MutedText) }
+                                    }
+                                }
                             }
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text("BIO", color = MutedText, fontSize = 10.sp, fontWeight = FontWeight.Bold)
