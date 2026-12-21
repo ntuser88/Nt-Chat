@@ -378,10 +378,10 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
                             onHorizontalDrag = { _, amount -> dragDistance += amount },
                             onDragEnd = {
                                 val currentIndex = categories.indexOf(selectedCategory).coerceAtLeast(0)
-                                if (dragDistance < -70f && currentIndex < categories.lastIndex) {
-                                    selectedCategory = categories[currentIndex + 1]
-                                } else if (dragDistance > 70f && currentIndex > 0) {
-                                    selectedCategory = categories[currentIndex - 1]
+                                if (dragDistance < -70f) {
+                                    selectedCategory = categories[(currentIndex + 1) % categories.size]
+                                } else if (dragDistance > 70f) {
+                                    selectedCategory = categories[(currentIndex - 1 + categories.size) % categories.size]
                                 }
                                 dragDistance = 0f
                             },
