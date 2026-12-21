@@ -1285,7 +1285,7 @@ object TdLibEngine {
         client?.send(TdApi.GetMe()) { result ->
             if (result is TdApi.User) {
                 val name = listOf(result.firstName, result.lastName).filter { it.isNotBlank() }.joinToString(" ")
-                val username = result.username.orEmpty()
+                val username = result.usernames?.activeUsernames?.firstOrNull().orEmpty()
                 val phone = result.phoneNumber.orEmpty()
                 client?.send(TdApi.GetUserFullInfo(result.id)) { full ->
                     val bio = (full as? TdApi.UserFullInfo)?.bio?.text.orEmpty()
