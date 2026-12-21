@@ -370,7 +370,7 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
                     FilterChip(
                         selected = selectedFolder == folder,
                         onClick = { selectedFolder = if (selectedFolder == folder) "" else folder },
-                        label = { Text(folder) },
+                        label = { Text(folder, maxLines = 1, softWrap = false) },
                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AccentColor, selectedLabelColor = Color.White, labelColor = MutedText)
                     )
                 }
