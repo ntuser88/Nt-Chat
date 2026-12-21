@@ -32,6 +32,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import kotlin.math.roundToInt
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -2273,6 +2274,7 @@ private fun ColumnScope.SettingsScreen() {
     val latestCategories by rememberUpdatedState(categories)
     val latestFolders by rememberUpdatedState(folders)
     val dragThreshold = with(androidx.compose.ui.platform.LocalDensity.current) { 44.dp.toPx() }
+
     fun moveCategory(item: String, direction: Int) {
         val current = latestCategories
         val from = current.indexOf(item)
@@ -2291,103 +2293,170 @@ private fun ColumnScope.SettingsScreen() {
             prefs.edit().putString("folder_order", folders.joinToString("|")).apply()
         }
     }
-    Column(Modifier.fillMaxWidth().weight(1f).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Tetapan", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        Text("Susun penapis", color = Color.White, fontWeight = FontWeight.SemiBold)
-        Text("Tekan lama dan seret item untuk susun. Anak panah juga boleh digunakan.", color = MutedText, fontSize = 12.sp)
-        categories.forEachIndexed { index, item ->
-            Row(
-                Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(10.dp))
-                    .pointerInput(item) {
-                        var dragDistance = 0f
-                        detectDragGesturesAfterLongPress(
-                            onDragStart = { sortingSection = "filters"; dragDistance = 0f },
-                            onDragEnd = { },
-                            onDragCancel = { },
-                            onDrag = { change, amount ->
-                                change.consume()
-                                dragDistance += amount.y
-                                if (dragDistance >= dragThreshold) { moveCategory(item, 1); dragDistance -= dragThreshold }
-                                else if (dragDistance <= -dragThreshold) { moveCategory(item, -1); dragDistance += dragThreshold }
-                            }
-                        )
-                    }
-                    .padding(horizontal = 12.dp, vertical = 5.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(item, color = Color.White, modifier = Modifier.weight(1f))
-                if (sortingSection == "filters") {
-                    TextButton(enabled = index > 0, onClick = { categories = categories.toMutableList().also { val v = it.removeAt(index); it.add(index - 1, v) }; prefs.edit().putString("category_order", categories.joinToString("|")).apply() }) { Text("↑") }
-                    TextButton(enabled = index < categories.lastIndex, onClick = { categories = categories.toMutableList().also { val v = it.removeAt(index); it.add(index + 1, v) }; prefs.edit().putString("category_order", categories.joinToString("|")).apply() }) { Text("↓") }
+
+    @Composable
+    fun settingGroup(title: String, items: List<Pair<String, String>>) {
+        Column(
+            Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(title, color = AccentColor, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            items.forEachIndexed { index, item ->
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(item.first, color = Color.White, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                    Text(item.second, color = MutedText, fontSize = 12.sp)
                 }
+                if (index != items.lastIndex) HorizontalDivider(color = Color(0xFF293A52), thickness = 0.7.dp)
             }
         }
-        Text("Pengurusan folder chat", color = AccentColor, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-        Text("Cipta folder untuk menyusun perbualan. Tekan lama pada chat untuk memasukkannya ke folder.", color = MutedText, fontSize = 13.sp)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = newName, onValueChange = { newName = it }, modifier = Modifier.weight(1f),
-                singleLine = true, label = { Text("Nama folder") }, placeholder = { Text("Contoh: Keluarga") },
-                colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = PanelColor)
-            )
-            TextButton(onClick = {
-                val name = newName.trim()
-                if (name.isBlank()) message = "Masukkan nama folder dahulu."
-                else if (folders.any { it.equals(name, ignoreCase = true) }) message = "Nama folder sudah digunakan."
-                else {
-                    folders = folders + name
-                    prefs.edit().putStringSet("names", folders.toSet()).putString("folder_order", folders.joinToString("|")).apply()
-                    newName = ""; message = "Folder berjaya ditambah."
-                }
-            }) { Text("+ Tambah", color = AccentColor) }
-        }
-        if (message.isNotBlank()) Text(message, color = AccentColor, fontSize = 12.sp)
-        Text("Folder sedia ada (${folders.size})", color = Color.White, fontWeight = FontWeight.SemiBold)
-        Text("Tekan lama dan seret folder untuk susun semula.", color = MutedText, fontSize = 12.sp)
-        if (folders.isEmpty()) Text("Belum ada folder.", color = MutedText, fontSize = 13.sp)
-        else LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
-            items(folders, key = { it }) { folder ->
+    }
+
+    Column(
+        Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Text("Tetapan", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+
+        settingGroup("Account", listOf(
+            "Number" to "Nombor telefon akaun Telegram",
+            "Username" to "Nama pengguna Telegram",
+            "Bio" to "Maklumat ringkas profil"
+        ))
+        settingGroup("Chat Settings", listOf(
+            "Wallpaper" to "Ubah latar belakang perbualan",
+            "Night Mode" to "Tetapan paparan gelap",
+            "Animations" to "Kesan animasi dalam aplikasi"
+        ))
+        settingGroup("Privacy & Security", listOf(
+            "Last Seen" to "Kawal siapa boleh melihat status terakhir",
+            "Devices" to "Semak sesi dan peranti yang aktif",
+            "Passkeys" to "Urus kaedah log masuk menggunakan passkey"
+        ))
+        settingGroup("Notifications", listOf(
+            "Sounds" to "Bunyi mesej dan notifikasi",
+            "Calls" to "Tetapan notifikasi panggilan",
+            "Badges" to "Lencana bilangan mesej belum dibaca"
+        ))
+        settingGroup("Data and Storage", listOf(
+            "Media download settings" to "Kawal muat turun automatik foto, video dan fail"
+        ))
+
+        Column(
+            Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("Chat Folders", color = AccentColor, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text("Sort chats into folders", color = MutedText, fontSize = 12.sp)
+            Text("Susun penapis", color = Color.White, fontWeight = FontWeight.SemiBold)
+            Text("Tekan lama dan seret item untuk susun. Anak panah juga boleh digunakan.", color = MutedText, fontSize = 12.sp)
+            categories.forEachIndexed { index, item ->
                 Row(
-                    Modifier.fillMaxWidth().padding(vertical = 5.dp).background(PanelColor, RoundedCornerShape(12.dp))
-                        .pointerInput(folder) {
+                    Modifier.fillMaxWidth().background(Color(0xFF202F45), RoundedCornerShape(10.dp))
+                        .pointerInput(item) {
                             var dragDistance = 0f
                             detectDragGesturesAfterLongPress(
-                                onDragStart = { sortingSection = "folders"; dragDistance = 0f },
+                                onDragStart = { sortingSection = "filters"; dragDistance = 0f },
                                 onDragEnd = { },
                                 onDragCancel = { },
                                 onDrag = { change, amount ->
                                     change.consume()
                                     dragDistance += amount.y
-                                    if (dragDistance >= dragThreshold) { moveFolder(folder, 1); dragDistance -= dragThreshold }
-                                    else if (dragDistance <= -dragThreshold) { moveFolder(folder, -1); dragDistance += dragThreshold }
+                                    if (dragDistance >= dragThreshold) { moveCategory(item, 1); dragDistance -= dragThreshold }
+                                    else if (dragDistance <= -dragThreshold) { moveCategory(item, -1); dragDistance += dragThreshold }
                                 }
                             )
                         }
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                        .padding(horizontal = 12.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(folder, color = Color.White, modifier = Modifier.weight(1f))
-                    if (sortingSection == "folders") {
-                        val index = folders.indexOf(folder)
-                        TextButton(enabled = index > 0, onClick = { folders = folders.toMutableList().also { val v = it.removeAt(index); it.add(index - 1, v) }; prefs.edit().putString("folder_order", folders.joinToString("|")).apply() }) { Text("↑") }
-                        TextButton(enabled = index < folders.lastIndex, onClick = { folders = folders.toMutableList().also { val v = it.removeAt(index); it.add(index + 1, v) }; prefs.edit().putString("folder_order", folders.joinToString("|")).apply() }) { Text("↓") }
+                    Text(item, color = Color.White, modifier = Modifier.weight(1f))
+                    if (sortingSection == "filters") {
+                        TextButton(enabled = index > 0, onClick = { moveCategory(item, -1) }) { Text("↑") }
+                        TextButton(enabled = index < categories.lastIndex, onClick = { moveCategory(item, 1) }) { Text("↓") }
                     }
-                    TextButton(onClick = {
-                        folders = folders.filterNot { it == folder }
+                }
+            }
+
+            HorizontalDivider(color = Color(0xFF293A52))
+            Text("Pengurusan folder chat", color = Color.White, fontWeight = FontWeight.SemiBold)
+            Text("Cipta folder untuk menyusun perbualan. Tekan lama pada chat untuk memasukkannya ke folder.", color = MutedText, fontSize = 12.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = newName, onValueChange = { newName = it }, modifier = Modifier.weight(1f),
+                    singleLine = true, label = { Text("Nama folder") }, placeholder = { Text("Contoh: Keluarga") },
+                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = Color(0xFF52647D))
+                )
+                TextButton(onClick = {
+                    val name = newName.trim()
+                    if (name.isBlank()) message = "Masukkan nama folder dahulu."
+                    else if (folders.any { it.equals(name, ignoreCase = true) }) message = "Nama folder sudah digunakan."
+                    else {
+                        folders = folders + name
                         prefs.edit().putStringSet("names", folders.toSet()).putString("folder_order", folders.joinToString("|")).apply()
-                        val updated = prefs.getString("assignments", "").orEmpty().split("\n").mapNotNull { line ->
-                            val parts = line.split("|", limit = 2)
-                            if (parts.size == 2 && parts[1] != folder) parts[0].toLongOrNull()?.let { it to parts[1] } else null
-                        }.toMap()
-                        prefs.edit().putString("assignments", updated.entries.joinToString("\n") { "${it.key}|${it.value}" }).apply()
-                        message = "Folder '$folder' dipadam."
-                    }) { Text("Padam", color = Color(0xFFFF8A80)) }
+                        newName = ""
+                        message = "Folder berjaya ditambah."
+                    }
+                }) { Text("+ Tambah", color = AccentColor) }
+            }
+            if (message.isNotBlank()) Text(message, color = AccentColor, fontSize = 12.sp)
+            Text("Folder sedia ada (${folders.size})", color = Color.White, fontWeight = FontWeight.SemiBold)
+            Text("Tekan lama dan seret folder untuk susun semula.", color = MutedText, fontSize = 12.sp)
+            if (folders.isEmpty()) {
+                Text("Belum ada folder.", color = MutedText, fontSize = 13.sp)
+            } else {
+                folders.forEach { folder ->
+                    Row(
+                        Modifier.fillMaxWidth().background(Color(0xFF202F45), RoundedCornerShape(12.dp))
+                            .pointerInput(folder) {
+                                var dragDistance = 0f
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = { sortingSection = "folders"; dragDistance = 0f },
+                                    onDragEnd = { },
+                                    onDragCancel = { },
+                                    onDrag = { change, amount ->
+                                        change.consume()
+                                        dragDistance += amount.y
+                                        if (dragDistance >= dragThreshold) { moveFolder(folder, 1); dragDistance -= dragThreshold }
+                                        else if (dragDistance <= -dragThreshold) { moveFolder(folder, -1); dragDistance += dragThreshold }
+                                    }
+                                )
+                            }
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(folder, color = Color.White, modifier = Modifier.weight(1f))
+                        if (sortingSection == "folders") {
+                            val index = folders.indexOf(folder)
+                            TextButton(enabled = index > 0, onClick = { moveFolder(folder, -1) }) { Text("↑") }
+                            TextButton(enabled = index < folders.lastIndex, onClick = { moveFolder(folder, 1) }) { Text("↓") }
+                        }
+                        TextButton(onClick = {
+                            folders = folders.filterNot { it == folder }
+                            prefs.edit().putStringSet("names", folders.toSet()).putString("folder_order", folders.joinToString("|")).apply()
+                            val updated = prefs.getString("assignments", "").orEmpty().split("\\n").mapNotNull { line ->
+                                val parts = line.split("|", limit = 2)
+                                if (parts.size == 2 && parts[1] != folder) parts[0].toLongOrNull()?.let { it to parts[1] } else null
+                            }.toMap()
+                            prefs.edit().putString("assignments", updated.entries.joinToString("\\n") { "${it.key}|${it.value}" }).apply()
+                            message = "Folder '$folder' dipadam."
+                        }) { Text("Padam", color = Color(0xFFFF8A80)) }
+                    }
                 }
             }
         }
+
+        settingGroup("Devices", listOf(
+            "Manage connected devices" to "Urus peranti dan sesi yang disambungkan"
+        ))
+        settingGroup("Power Saving", listOf(
+            "Reduce power usage on low charge" to "Kurangkan penggunaan kuasa apabila bateri rendah"
+        ))
+        settingGroup("Language", listOf(
+            "App language" to "Pilih bahasa paparan NT-CHAT"
+        ))
+        Spacer(Modifier.height(12.dp))
     }
 }
-
 
 @Composable
 private fun VoiceNotePlayer(path: String) {
