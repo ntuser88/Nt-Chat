@@ -2287,7 +2287,7 @@ private fun ColumnScope.SettingsScreen() {
     var profileEditMode by remember { mutableStateOf(false) }
     var phoneChangeMode by remember { mutableStateOf(false) }
     BackHandler(enabled = selectedTopic != null) { selectedTopic = null }
-    LaunchedEffect(selectedTopic) { if (selectedTopic == "Account") TdLibEngine.loadAccountInfo(); if (selectedTopic == "Privacy & Security") TdLibEngine.loadLastSeenPrivacy() }
+    LaunchedEffect(selectedTopic) { if (selectedTopic == "Account") TdLibEngine.loadAccountInfo(); if (selectedTopic == "Privacy & Security") TdLibEngine.loadLastSeenPrivacy(); if (selectedTopic == "Devices") TdLibEngine.loadActiveSessions() }
 
     val topics = listOf(
         "Account" to listOf("Number" to "Nombor telefon akaun Telegram", "Username" to "Nama pengguna Telegram", "Bio" to "Maklumat ringkas profil"),
@@ -2489,6 +2489,58 @@ private fun ColumnScope.SettingsScreen() {
                     Button(onClick = { TdLibEngine.updateLastSeenPrivacy(selectedPrivacy) }, enabled = !privacyLoading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = AccentColor)) { Text(if (privacyLoading) "Memuatkan..." else "Simpan tetapan", color = Color.White) }
                     if (privacyMessage.isNotBlank()) Text(privacyMessage, color = if (privacyMessage.startsWith("Gagal")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
                     Text("Nota: Tetapan ini mengubah peraturan asas dan akan menggantikan pengecualian khusus yang sedia ada.", color = MutedText, fontSize = 11.sp)
+                }
+            } else if (selectedTopic == "Devices") {
+                val sessions by TdLibEngine.activeSessionsState
+                val loadingSessions by TdLibEngine.activeSessionsLoadingState
+                val sessionsMessage by TdLibEngine.activeSessionsMessageState
+                var sessionToClose by remember { mutableStateOf<TelegramSessionRow?>(null) }
+                Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Peranti yang disambungkan", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text("Semak semua sesi Telegram yang sedang log masuk ke akaun anda.", color = MutedText, fontSize = 12.sp)
+                        }
+                        IconButton(onClick = { TdLibEngine.loadActiveSessions() }, enabled = !loadingSessions) {
+                            Icon(Icons.Default.Refresh, contentDescription = "Muat semula", tint = AccentColor)
+                        }
+                    }
+                    if (loadingSessions && sessions.isEmpty()) {
+                        Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AccentColor) }
+                    }
+                    sessions.forEach { session ->
+                        Column(Modifier.fillMaxWidth().background(Color(0xFF202F45), RoundedCornerShape(12.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(session.deviceModel.ifBlank { session.applicationName.ifBlank { "Peranti tidak diketahui" } }, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                if (session.isCurrent) Text("PERANTI INI", color = AccentColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Text(listOf(session.applicationName, session.applicationVersion).filter { it.isNotBlank() }.joinToString(" · "), color = Color(0xFFB8C8DA), fontSize = 12.sp)
+                            Text(listOf(session.platform, session.systemVersion).filter { it.isNotBlank() }.joinToString(" "), color = MutedText, fontSize = 12.sp)
+                            if (session.location.isNotBlank()) Text("Lokasi: ${session.location}", color = MutedText, fontSize = 12.sp)
+                            if (session.ipAddress.isNotBlank()) Text("IP: ${session.ipAddress}", color = MutedText, fontSize = 11.sp)
+                            if (session.lastActiveDate > 0) Text("Aktif terakhir: ${SimpleDateFormat("dd/MM/yyyy, HH:mm", java.util.Locale.getDefault()).format(Date(session.lastActiveDate.toLong() * 1000L))}", color = MutedText, fontSize = 11.sp)
+                            if (!session.isCurrent) {
+                                TextButton(onClick = { sessionToClose = session }, enabled = !loadingSessions) { Text("Tamatkan sesi", color = Color(0xFFFF8A80)) }
+                            }
+                        }
+                    }
+                    if (sessionsMessage.isNotBlank()) Text(sessionsMessage, color = if (sessionsMessage.startsWith("Gagal") || sessionsMessage.startsWith("Tidak dapat")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
+                    if (sessions.isNotEmpty()) Text("Jika anda tidak mengenali sesuatu sesi, tamatkan sesi tersebut untuk log keluar dari peranti berkenaan.", color = MutedText, fontSize = 11.sp)
+                }
+                if (sessionToClose != null) {
+                    AlertDialog(
+                        onDismissRequest = { sessionToClose = null },
+                        title = { Text("Tamatkan sesi ini?") },
+                        text = { Text("Peranti ini akan dilog keluar daripada akaun Telegram anda.") },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                val id = sessionToClose?.id
+                                sessionToClose = null
+                                if (id != null) TdLibEngine.terminateActiveSession(id)
+                            }) { Text("Tamatkan", color = Color(0xFFFF8A80)) }
+                        },
+                        dismissButton = { TextButton(onClick = { sessionToClose = null }) { Text("Batal") } }
+                    )
                 }
             } else if (selectedTopic == "Account") {
                 val account by TdLibEngine.accountInfoState
