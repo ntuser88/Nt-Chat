@@ -156,7 +156,7 @@ private fun NtChatApp(
         }
     }
     LaunchedEffect(selectedTab) {
-        if (selectedTab == 1 && authStep == "ready") TdLibEngine.loadContacts()
+        if ((selectedTab == 1 || selectedTab == 2) && authStep == "ready") TdLibEngine.loadContacts()
     }
     BackHandler(enabled = openChatId != null) {
         TdLibEngine.closeChat()
@@ -1580,7 +1580,14 @@ private fun ColumnScope.ContactsScreen(onContactClick: (TelegramContactRow) -> U
 @Composable
 private fun ColumnScope.GroupsScreen(onChatClick: (TelegramChatRow) -> Unit) {
     val chats by TdLibEngine.chatsState
+    val contacts by TdLibEngine.contactsState
+    val contactsLoading by TdLibEngine.contactsLoadingState
     var query by remember { mutableStateOf("") }
+    var showCreateDialog by remember { mutableStateOf(false) }
+    var groupTitle by remember { mutableStateOf("") }
+    val selectedUserIds = remember { mutableStateListOf<Long>() }
+    var creating by remember { mutableStateOf(false) }
+    var createMessage by remember { mutableStateOf("") }
     val groups = remember(chats, query) {
         chats.filter { it.isGroup || it.isChannel }
             .filter { query.isBlank() || it.title.contains(query, true) }
@@ -1589,13 +1596,27 @@ private fun ColumnScope.GroupsScreen(onChatClick: (TelegramChatRow) -> Unit) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Groups & Channels", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.weight(1f))
+            TextButton(onClick = {
+                groupTitle = ""
+                selectedUserIds.clear()
+                createMessage = ""
+                showCreateDialog = true
+                if (contacts.isEmpty()) TdLibEngine.loadContacts()
+            }) { Text("＋ Cipta Group", color = AccentColor) }
             Text("${groups.size}", color = MutedText, fontSize = 12.sp)
         }
         OutlinedTextField(
             value = query, onValueChange = { query = it },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
             singleLine = true, placeholder = { Text("Cari group atau channel...", color = MutedText) },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = MutedText) }
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = MutedText) },
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                cursorColor = AccentColor, focusedBorderColor = AccentColor,
+                unfocusedBorderColor = Color(0xFF52647D),
+                focusedContainerColor = Color(0xFF202F45),
+                unfocusedContainerColor = Color(0xFF202F45)
+            )
         )
         if (groups.isEmpty()) {
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -1615,14 +1636,75 @@ private fun ColumnScope.GroupsScreen(onChatClick: (TelegramChatRow) -> Unit) {
                             Text(chat.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
                             Text(if (chat.isChannel) "Channel" else "Group", color = MutedText, fontSize = 12.sp)
                         }
-                        if (chat.unreadCount > 0) {
-                            Text(chat.unreadCount.coerceAtMost(999).toString(), color = AccentColor, fontSize = 12.sp)
-                        }
+                        if (chat.unreadCount > 0) Text(chat.unreadCount.coerceAtMost(999).toString(), color = AccentColor, fontSize = 12.sp)
                     }
                     HorizontalDivider(color = PanelColor, thickness = 0.7.dp)
                 }
             }
         }
+    }
+    if (showCreateDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!creating) showCreateDialog = false },
+            title = { Text("Cipta Group Telegram", color = Color.White) },
+            text = {
+                Column(Modifier.heightIn(max = 460.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = groupTitle, onValueChange = { groupTitle = it },
+                        modifier = Modifier.fillMaxWidth(), singleLine = true,
+                        label = { Text("Nama kumpulan") },
+                        placeholder = { Text("Contoh: Keluarga") }
+                    )
+                    Text("Pilih ahli (pilihan)", color = AccentColor, fontWeight = FontWeight.SemiBold)
+                    when {
+                        contactsLoading && contacts.isEmpty() -> Box(Modifier.fillMaxWidth().height(90.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = AccentColor)
+                        }
+                        contacts.isEmpty() -> Text("Tiada kenalan tersedia. Tambah kenalan dahulu.", color = MutedText, fontSize = 12.sp)
+                        else -> LazyColumn(Modifier.weight(1f, fill = false)) {
+                            items(contacts, key = { it.userId }) { contact ->
+                                Row(
+                                    Modifier.fillMaxWidth().clickable {
+                                        if (selectedUserIds.contains(contact.userId)) selectedUserIds.remove(contact.userId)
+                                        else if (selectedUserIds.size < 20) selectedUserIds.add(contact.userId)
+                                    }.padding(vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Checkbox(
+                                        checked = selectedUserIds.contains(contact.userId),
+                                        onCheckedChange = { checked ->
+                                            if (checked && selectedUserIds.size < 20) selectedUserIds.add(contact.userId)
+                                            else if (!checked) selectedUserIds.remove(contact.userId)
+                                        },
+                                        colors = CheckboxDefaults.colors(checkedColor = AccentColor)
+                                    )
+                                    Text(contact.name, color = Color.White, modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
+                        Text("${selectedUserIds.size}/20 ahli dipilih", color = MutedText, fontSize = 11.sp)
+                    }
+                    if (createMessage.isNotBlank()) Text(createMessage, color = if (createMessage.startsWith("Kumpulan berjaya") || createMessage.startsWith("Kumpulan dicipta")) Color(0xFF75D69A) else Color(0xFFFF8A80), fontSize = 12.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !creating && groupTitle.isNotBlank(), onClick = {
+                    creating = true
+                    createMessage = ""
+                    TdLibEngine.createGroup(groupTitle, selectedUserIds.toLongArray()) { success, message ->
+                        creating = false
+                        createMessage = message
+                        if (success) showCreateDialog = false
+                    }
+                }) { Text(if (creating) "Mencipta..." else "Cipta", color = AccentColor) }
+            },
+            dismissButton = {
+                TextButton(enabled = !creating, onClick = { showCreateDialog = false }) {
+                    Text("Batal", color = MutedText)
+                }
+            },
+            containerColor = PanelColor, titleContentColor = Color.White, textContentColor = Color.White
+        )
     }
 }
 
