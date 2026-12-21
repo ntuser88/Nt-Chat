@@ -36,7 +36,8 @@ data class TelegramChatRow(
     val isPrivate: Boolean = false,
     val isGroup: Boolean = false,
     val isChannel: Boolean = false,
-    val isMuted: Boolean = false
+    val isMuted: Boolean = false,
+    val isArchived: Boolean = false
 )
 
 data class TelegramContactRow(
@@ -86,6 +87,7 @@ object TdLibEngine {
     val authStepState = mutableStateOf("phone")
     val errorState = mutableStateOf("")
     val chatsState = mutableStateOf<List<TelegramChatRow>>(emptyList())
+    val archivedChatsState = mutableStateOf<List<TelegramChatRow>>(emptyList())
     val chatListActionState = mutableStateOf("")
     val contactsState = mutableStateOf<List<TelegramContactRow>>(emptyList())
     val contactsLoadingState = mutableStateOf(false)
@@ -180,6 +182,9 @@ object TdLibEngine {
                                     errorState.value = ""
                                     statusState.value = "Telegram berjaya disambungkan"
                                     loadChats()
+                                    client?.send(TdApi.LoadChats(TdApi.ChatListArchive(), 100)) { result ->
+                                        if (result is TdApi.Error && result.code != 404) showError(result)
+                                    }
                                     registerSavedPushToken()
                                 }
                                 is TdApi.AuthorizationStateLoggingOut -> statusState.value = "Sedang log keluar..."
@@ -289,12 +294,12 @@ object TdLibEngine {
                         }
                         is TdApi.UpdateChatPosition -> {
                             chats[update.chatId]?.let { chat ->
-                                val old = chat.positions?.filterNot { it.list is TdApi.ChatListMain } ?: emptyList()
-                                chat.positions = if (update.position.list is TdApi.ChatListMain && update.position.order == 0L) {
-                                    old.toTypedArray()
-                                } else {
-                                    (old + update.position).toTypedArray()
-                                }
+                                val old = chat.positions?.filterNot { position ->
+                                    (update.position.list is TdApi.ChatListMain && position.list is TdApi.ChatListMain) ||
+                                    (update.position.list is TdApi.ChatListArchive && position.list is TdApi.ChatListArchive)
+                                } ?: emptyList()
+                                chat.positions = if (update.position.order == 0L) old.toTypedArray()
+                                    else (old + update.position).toTypedArray()
                             }
                             publishChats()
                         }
@@ -628,9 +633,29 @@ object TdLibEngine {
     private fun loadChats() {
         chats.clear()
         chatsState.value = emptyList()
+        archivedChatsState.value = emptyList()
         client?.send(TdApi.LoadChats(TdApi.ChatListMain(), 100)) { result ->
             if (result is TdApi.Error && result.code != 404) showError(result)
         }
+        client?.send(TdApi.LoadChats(TdApi.ChatListArchive(), 100)) { result ->
+            if (result is TdApi.Error && result.code != 404) showError(result)
+        }
+    }
+
+    fun archiveChat(chatId: Long, archived: Boolean) {
+        chatListActionState.value = if (archived) "Mengarkibkan chat..." else "Mengeluarkan chat daripada arkib..."
+        val targetList: TdApi.ChatList = if (archived) TdApi.ChatListArchive() else TdApi.ChatListMain()
+        client?.send(TdApi.AddChatToList(chatId, targetList)) { result ->
+            if (result is TdApi.Ok) {
+                client?.send(TdApi.GetChat(chatId)) { updated ->
+                    if (updated is TdApi.Chat) chats[chatId] = updated
+                    publishChats()
+                    chatListActionState.value = if (archived) "Chat berjaya diarkibkan." else "Chat dikembalikan ke senarai utama."
+                }
+            } else if (result is TdApi.Error) {
+                chatListActionState.value = "Gagal mengarkibkan chat (${result.code}): ${result.message}"
+            }
+        } ?: run { chatListActionState.value = "Gagal: TDLib belum bersedia." }
     }
 
     fun findPrivateChatIdForUser(userId: Long): Long? {
@@ -1163,26 +1188,32 @@ object TdLibEngine {
     }
 
     private fun publishChats() {
-        chatsState.value = chats.values
-            .filter { chat -> chat.positions?.any { it.list is TdApi.ChatListMain && it.order != 0L } == true }
-            .sortedWith(
-                compareByDescending<TdApi.Chat> { chat ->
-                    chat.positions?.filter { it.list is TdApi.ChatListMain }?.maxOfOrNull { it.order } ?: 0L
-                }.thenByDescending { it.id }
-            )
-            .map { chat ->
-                TelegramChatRow(
-                    id = chat.id,
-                    title = chat.title.ifBlank { "Telegram" },
-                    preview = messagePreview(chat.lastMessage),
-                    unreadCount = chat.unreadCount,
-                    isPrivate = chat.type is TdApi.ChatTypePrivate,
-                    isGroup = chat.type is TdApi.ChatTypeBasicGroup ||
-                        ((chat.type as? TdApi.ChatTypeSupergroup)?.isChannel == false),
-                    isChannel = (chat.type as? TdApi.ChatTypeSupergroup)?.isChannel == true,
-                    isMuted = chat.notificationSettings?.muteFor?.let { it > 0 } == true
+        fun rowsFor(archived: Boolean): List<TelegramChatRow> {
+            val list: TdApi.ChatList = if (archived) TdApi.ChatListArchive() else TdApi.ChatListMain()
+            return chats.values
+                .filter { chat -> chat.positions?.any { it.list.javaClass == list.javaClass && it.order != 0L } == true }
+                .sortedWith(
+                    compareByDescending<TdApi.Chat> { chat ->
+                        chat.positions?.filter { it.list.javaClass == list.javaClass }?.maxOfOrNull { it.order } ?: 0L
+                    }.thenByDescending { it.id }
                 )
-            }
+                .map { chat ->
+                    TelegramChatRow(
+                        id = chat.id,
+                        title = chat.title.ifBlank { "Telegram" },
+                        preview = messagePreview(chat.lastMessage),
+                        unreadCount = chat.unreadCount,
+                        isPrivate = chat.type is TdApi.ChatTypePrivate,
+                        isGroup = chat.type is TdApi.ChatTypeBasicGroup ||
+                            ((chat.type as? TdApi.ChatTypeSupergroup)?.isChannel == false),
+                        isChannel = (chat.type as? TdApi.ChatTypeSupergroup)?.isChannel == true,
+                        isMuted = chat.notificationSettings?.muteFor?.let { it > 0 } == true,
+                        isArchived = archived
+                    )
+                }
+        }
+        chatsState.value = rowsFor(false)
+        archivedChatsState.value = rowsFor(true)
     }
 
     private fun messagePreview(message: TdApi.Message?): String {
