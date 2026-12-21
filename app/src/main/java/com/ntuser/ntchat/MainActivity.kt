@@ -2268,6 +2268,18 @@ private fun ColumnScope.GroupsScreen(onChatClick: (TelegramChatRow) -> Unit) {
 private fun ColumnScope.SettingsScreen() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("ntchat_folders", android.content.Context.MODE_PRIVATE) }
+    val profilePhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                val file = java.io.File.createTempFile("ntchat_profile_", ".jpg", context.cacheDir)
+                context.contentResolver.openInputStream(uri)?.use { input -> file.outputStream().use { output -> input.copyTo(output) } }
+                    ?: throw IllegalStateException("Fail gambar tidak dapat dibaca.")
+                TdLibEngine.setAccountProfilePhoto(file.absolutePath)
+            } catch (error: Exception) {
+                TdLibEngine.accountActionState.value = "Gagal membaca gambar: ${error.message}"
+            }
+        }
+    }
     var selectedTopic by remember { mutableStateOf<String?>(null) }
     BackHandler(enabled = selectedTopic != null) { selectedTopic = null }
     LaunchedEffect(selectedTopic) { if (selectedTopic == "Account") TdLibEngine.loadAccountInfo() }
@@ -2430,8 +2442,16 @@ private fun ColumnScope.SettingsScreen() {
                     if (account != null) {
                         if (!editMode) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                                Box(Modifier.size(76.dp).clip(CircleShape).background(Color(0xFF263B55)), contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Default.Person, contentDescription = null, tint = AccentColor, modifier = Modifier.size(42.dp))
+                                val profileBitmap = remember(account!!.profilePhotoPath) {
+                                    if (account!!.profilePhotoPath.isNotBlank()) BitmapFactory.decodeFile(account!!.profilePhotoPath)?.asImageBitmap() else null
+                                }
+                                Box(Modifier.size(96.dp).clip(CircleShape).background(Color(0xFF263B55)), contentAlignment = Alignment.Center) {
+                                    if (profileBitmap != null) Image(bitmap = profileBitmap, contentDescription = "Gambar profil", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                    else Icon(Icons.Default.Person, contentDescription = null, tint = AccentColor, modifier = Modifier.size(48.dp))
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    TextButton(onClick = { profilePhotoPicker.launch("image/*") }) { Text("Tukar gambar", color = AccentColor) }
+                                    if (account!!.profilePhotoId != 0L) TextButton(onClick = { TdLibEngine.deleteAccountProfilePhoto() }) { Text("Buang", color = Color(0xFFFF8A80)) }
                                 }
                                 Text(account!!.name.ifBlank { "Nama belum ditetapkan" }, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
                                 Text(account!!.username.takeIf { it.isNotBlank() }?.let { "@$it" } ?: "Username belum ditetapkan", color = AccentColor, fontSize = 14.sp)
