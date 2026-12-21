@@ -8,7 +8,7 @@ import org.drinkless.tdlib.TdApi
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
-data class TelegramAccountInfo(val name: String, val phoneNumber: String, val username: String, val bio: String)
+data class TelegramAccountInfo(val name: String, val phoneNumber: String, val username: String, val bio: String, val profilePhotoPath: String = "", val profilePhotoId: Long = 0L)
 
 data class TelegramCallHistoryRow(
     val chatId: Long,
@@ -1323,6 +1323,25 @@ object TdLibEngine {
         } ?: run { accountActionState.value = "TDLib belum bersedia." }
     }
 
+    fun setAccountProfilePhoto(path: String) {
+        if (path.isBlank() || !File(path).exists()) { accountActionState.value = "Fail gambar tidak ditemui."; return }
+        accountActionState.value = "Memuat naik gambar profil..."
+        client?.send(TdApi.SetProfilePhoto(TdApi.InputChatPhotoStatic(TdApi.InputFileLocal(path)), false)) { result ->
+            if (result is TdApi.Ok) { accountActionState.value = "Gambar profil berjaya dikemaskini."; loadAccountInfo() }
+            else accountActionState.value = (result as? TdApi.Error)?.let { "Gagal memuat naik gambar: ${it.message}" } ?: "Gagal mengemaskini gambar profil."
+        } ?: run { accountActionState.value = "TDLib belum bersedia." }
+    }
+
+    fun deleteAccountProfilePhoto() {
+        val photoId = accountInfoState.value?.profilePhotoId ?: 0L
+        if (photoId == 0L) { accountActionState.value = "Tiada gambar profil untuk dibuang."; return }
+        accountActionState.value = "Membuang gambar profil..."
+        client?.send(TdApi.DeleteProfilePhoto(photoId)) { result ->
+            if (result is TdApi.Ok) { accountActionState.value = "Gambar profil berjaya dibuang."; loadAccountInfo() }
+            else accountActionState.value = (result as? TdApi.Error)?.let { "Gagal membuang gambar: ${it.message}" } ?: "Gagal membuang gambar profil."
+        } ?: run { accountActionState.value = "TDLib belum bersedia." }
+    }
+
     fun loadAccountInfo() {
         accountInfoLoadingState.value = true
         accountInfoErrorState.value = ""
@@ -1331,14 +1350,24 @@ object TdLibEngine {
                 val name = listOf(result.firstName, result.lastName).filter { it.isNotBlank() }.joinToString(" ")
                 val username = result.usernames?.activeUsernames?.firstOrNull().orEmpty()
                 val phone = result.phoneNumber.orEmpty()
-                client?.send(TdApi.GetUserFullInfo(result.id)) { full ->
-                    val bio = (full as? TdApi.UserFullInfo)?.bio?.text.orEmpty()
-                    accountInfoState.value = TelegramAccountInfo(name, phone, username, bio)
+                val photo = result.profilePhoto
+                fun publishAccount(bio: String, photoPath: String = photo?.big?.local?.path.orEmpty()) {
+                    accountInfoState.value = TelegramAccountInfo(name, phone, username, bio, photoPath, photo?.id ?: 0L)
                     accountInfoLoadingState.value = false
-                    if (full is TdApi.Error) accountInfoErrorState.value = full.message
-                } ?: run {
-                    accountInfoState.value = TelegramAccountInfo(name, phone, username, "")
-                    accountInfoLoadingState.value = false
+                }
+                if (photo != null && !photo.big.local.isDownloadingCompleted) {
+                    client?.send(TdApi.DownloadFile(photo.big.id, 32, 0, 0, true)) { downloaded ->
+                        val path = (downloaded as? TdApi.File)?.local?.path.orEmpty()
+                        client?.send(TdApi.GetUserFullInfo(result.id)) { full ->
+                            publishAccount((full as? TdApi.UserFullInfo)?.bio?.text.orEmpty(), path)
+                            if (full is TdApi.Error) accountInfoErrorState.value = full.message
+                        } ?: publishAccount("")
+                    }
+                } else {
+                    client?.send(TdApi.GetUserFullInfo(result.id)) { full ->
+                        publishAccount((full as? TdApi.UserFullInfo)?.bio?.text.orEmpty())
+                        if (full is TdApi.Error) accountInfoErrorState.value = full.message
+                    } ?: publishAccount("")
                 }
             } else {
                 accountInfoLoadingState.value = false
