@@ -418,6 +418,9 @@ private fun ColumnScope.ChatScreen(
     var memberToRemove by remember { mutableStateOf<TelegramContactRow?>(null) }
     var removeMemberBusy by remember { mutableStateOf(false) }
     var removeMemberMessage by remember { mutableStateOf("") }
+    var adminMemberTarget by remember { mutableStateOf<TelegramContactRow?>(null) }
+    var adminActionBusy by remember { mutableStateOf(false) }
+    var adminActionMessage by remember { mutableStateOf("") }
     val selectedMemberIds = remember { mutableStateListOf<Long>() }
     var addMembersBusy by remember { mutableStateOf(false) }
     var addMembersMessage by remember { mutableStateOf("") }
@@ -584,8 +587,17 @@ private fun ColumnScope.ChatScreen(
                                 LazyColumn(Modifier.heightIn(max = 190.dp)) {
                                     items(groupInfo!!.members, key = { it.userId }) { member ->
                                         Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            Text(member.name, color = Color(0xFFE3EAF4), modifier = Modifier.weight(1f), fontSize = 13.sp)
-                                            TextButton(onClick = { memberToRemove = member; removeMemberMessage = "" }) { Text("Buang", color = Color(0xFFFF8A80), fontSize = 12.sp) }
+                                            Column(Modifier.weight(1f)) {
+                                                Text(member.name, color = Color(0xFFE3EAF4), fontSize = 13.sp)
+                                                if (member.isOwner) Text("Pemilik", color = AccentColor, fontSize = 10.sp)
+                                                else if (member.isAdmin) Text("Admin", color = AccentColor, fontSize = 10.sp)
+                                            }
+                                            if (!member.isOwner && (!member.isAdmin || member.canBeEdited)) {
+                                                TextButton(onClick = { adminMemberTarget = member; adminActionMessage = "" }) {
+                                                    Text(if (member.isAdmin) "Tarik admin" else "Jadikan admin", color = if (member.isAdmin) Color(0xFFFFC36B) else AccentColor, fontSize = 11.sp)
+                                                }
+                                            }
+                                            if (!member.isOwner) TextButton(onClick = { memberToRemove = member; removeMemberMessage = "" }) { Text("Buang", color = Color(0xFFFF8A80), fontSize = 12.sp) }
                                         }
                                     }
                                 }
@@ -610,6 +622,35 @@ private fun ColumnScope.ChatScreen(
                 },
                 confirmButton = { TextButton(enabled = !renameBusy && renameDraft.isNotBlank() && renameDraft.trim() != (groupInfo?.title ?: currentChat.title), onClick = { renameBusy = true; TdLibEngine.renameGroup(currentChat.id, renameDraft) { _, msg -> renameBusy = false; renameMessage = msg; renameDraft = renameDraft.trim() } }) { Text(if (renameBusy) "Menyimpan..." else "Simpan nama", color = AccentColor) } },
                 dismissButton = { TextButton(onClick = { showGroupInfo = false }) { Text("Tutup", color = MutedText) } },
+                containerColor = PanelColor
+            )
+        }
+        if (adminMemberTarget != null && currentChat != null) {
+            val target = adminMemberTarget!!
+            val promote = !target.isAdmin
+            AlertDialog(
+                onDismissRequest = { if (!adminActionBusy) adminMemberTarget = null },
+                title = { Text(if (promote) "Jadikan Admin?" else "Tarik Hak Admin?", color = Color.White) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(if (promote) "Jadikan " + target.name + " sebagai admin? Admin baharu hanya diberi hak menjemput ahli." else "Tarik hak admin " + target.name + " dan jadikan ahli biasa?", color = Color(0xFFE3EAF4))
+                        if (adminActionMessage.isNotBlank()) Text(adminActionMessage, color = if (adminActionMessage.contains("berjaya", true)) Color(0xFF75D69A) else Color(0xFFFF8A80), fontSize = 12.sp)
+                    }
+                },
+                confirmButton = {
+                    TextButton(enabled = !adminActionBusy, onClick = {
+                        adminActionBusy = true
+                        TdLibEngine.setGroupMemberAdmin(currentChat.id, target.userId, promote) { success, message ->
+                            adminActionBusy = false
+                            adminActionMessage = message
+                            if (success) {
+                                adminMemberTarget = null
+                                TdLibEngine.loadGroupInfo(currentChat.id)
+                            }
+                        }
+                    }) { Text(if (adminActionBusy) "Mengemaskini..." else "Ya, teruskan", color = AccentColor) }
+                },
+                dismissButton = { TextButton(enabled = !adminActionBusy, onClick = { adminMemberTarget = null }) { Text("Batal", color = MutedText) } },
                 containerColor = PanelColor
             )
         }
