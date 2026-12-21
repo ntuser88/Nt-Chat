@@ -2528,9 +2528,10 @@ private fun ColumnScope.SettingsScreen() {
                                 } else {
                                     passkeyScope.launch {
                                         try {
-                                            val creationOptions = JSONObject(requestJson)
+                                            val responseOptions = JSONObject(requestJson)
+                                            val creationOptions = responseOptions.optJSONObject("publicKey") ?: responseOptions
                                             val userOptions = creationOptions.optJSONObject("user")
-                                                ?: throw IllegalStateException("Maklumat pengguna passkey tidak lengkap.")
+                                                ?: throw IllegalStateException("Maklumat pengguna passkey tiada dalam publicKey.")
                                             val currentAccount = TdLibEngine.accountInfoState.value
                                             val fallbackName = currentAccount?.username?.takeIf { it.isNotBlank() }
                                                 ?: currentAccount?.name?.takeIf { it.isNotBlank() }
