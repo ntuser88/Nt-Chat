@@ -882,39 +882,44 @@ private fun ColumnScope.ChatScreen(
                 onDismissRequest = { showPinnedMessages = false },
                 title = { Text("Mesej dipinkan", color = Color.White, fontWeight = FontWeight.Bold) },
                 text = {
-                    Column(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
                         when {
                             pinnedMessagesLoading -> Box(Modifier.fillMaxWidth().height(100.dp), contentAlignment = Alignment.Center) {
                                 CircularProgressIndicator(color = AccentColor)
                             }
                             pinnedMessages.isEmpty() -> Text("Tiada mesej dipinkan.", color = MutedText)
-                            else -> pinnedMessages.forEach { pinned ->
-                                Column(
-                                    Modifier.fillMaxWidth()
-                                        .clip(RoundedCornerShape(9.dp))
-                                        .background(Color(0xFF1B2D43))
-                                        .clickable {
-                                            showPinnedMessages = false
-                                            if (showMessageSearch) {
-                                                showMessageSearch = false
-                                                messageSearchQuery = ""
-                                                TdLibEngine.searchMessages("")
+                            else -> LazyColumn(
+                                Modifier.fillMaxWidth().heightIn(max = 420.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                items(pinnedMessages, key = { it.id }) { pinned ->
+                                    Column(
+                                        Modifier.fillMaxWidth()
+                                            .clip(RoundedCornerShape(9.dp))
+                                            .background(Color(0xFF1B2D43))
+                                            .clickable {
+                                                showPinnedMessages = false
+                                                if (showMessageSearch) {
+                                                    showMessageSearch = false
+                                                    messageSearchQuery = ""
+                                                    TdLibEngine.searchMessages("")
+                                                }
+                                                pendingPinnedScroll = pinned.id
                                             }
-                                            pendingPinnedScroll = pinned.id
-                                        }
-                                        .padding(10.dp)
-                                ) {
-                                    Text(
-                                        pinned.text.ifBlank { "Mesej" }.replace("\n", " "),
-                                        color = Color.White,
-                                        maxLines = 3,
-                                        fontSize = 13.sp
-                                    )
-                                    Text(
-                                        SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()).format(Date(pinned.date * 1000L)),
-                                        color = MutedText,
-                                        fontSize = 10.sp
-                                    )
+                                            .padding(10.dp)
+                                    ) {
+                                        Text(
+                                            pinned.text.ifBlank { "Mesej" }.replace("\n", " "),
+                                            color = Color.White,
+                                            maxLines = 3,
+                                            fontSize = 13.sp
+                                        )
+                                        Text(
+                                            SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()).format(Date(pinned.date * 1000L)),
+                                            color = MutedText,
+                                            fontSize = 10.sp
+                                        )
+                                    }
                                 }
                             }
                         }
