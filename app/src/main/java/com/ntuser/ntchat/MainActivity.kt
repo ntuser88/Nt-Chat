@@ -434,6 +434,11 @@ private fun ColumnScope.ChatScreen(
     var groupInviteLink by remember { mutableStateOf("") }
     var inviteLinkBusy by remember { mutableStateOf(false) }
     var inviteLinkMessage by remember { mutableStateOf("") }
+    val groupInviteLinks by TdLibEngine.groupInviteLinksState
+    val groupInviteLinksError by TdLibEngine.groupInviteLinksErrorState
+    var inviteLinkToRevoke by remember { mutableStateOf<TelegramInviteLinkRow?>(null) }
+    var revokeInviteBusy by remember { mutableStateOf(false) }
+    var revokeInviteMessage by remember { mutableStateOf("") }
     val messageActions by TdLibEngine.messageActionsState
     var selectedForActions by remember { mutableStateOf<TelegramMessageRow?>(null) }
     var reactionTarget by remember { mutableStateOf<TelegramMessageRow?>(null) }
@@ -552,7 +557,13 @@ private fun ColumnScope.ChatScreen(
                 renameDraft = title
                 renameMessage = ""
                 showGroupInfo = true
-                currentChatId?.let { TdLibEngine.loadGroupInfo(it) }
+                groupInviteLink = ""
+                inviteLinkMessage = ""
+                revokeInviteMessage = ""
+                currentChatId?.let {
+                    TdLibEngine.loadGroupInfo(it)
+                    TdLibEngine.loadGroupInviteLinks(it)
+                }
             }.padding(vertical = 4.dp)) {
                 Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 Text(if (chatAction.isNotBlank()) chatAction else if (isGroupChat) "Maklumat group" else "Telegram", color = if (isGroupChat || chatAction.isNotBlank()) AccentColor else MutedText, fontSize = 11.sp, maxLines = 1)
@@ -646,10 +657,30 @@ private fun ColumnScope.ChatScreen(
                             inviteLinkMessage = ""
                             TdLibEngine.exportGroupInviteLink(currentChat.id) { success, value ->
                                 inviteLinkBusy = false
-                                if (success) { groupInviteLink = value; inviteLinkMessage = "Pautan jemputan berjaya dijana." }
+                                if (success) { groupInviteLink = value; inviteLinkMessage = "Pautan jemputan berjaya dijana."; TdLibEngine.loadGroupInviteLinks(currentChat.id) }
                                 else inviteLinkMessage = value
                             }
                         }) { Text(if (inviteLinkBusy) "Menjana pautan..." else if (groupInviteLink.isBlank()) "＋ Jana pautan jemputan" else "↻ Jana pautan baharu", color = AccentColor) }
+                        Text("Senarai pautan aktif", color = AccentColor, fontWeight = FontWeight.SemiBold)
+                        if (groupInviteLinksError.isNotBlank()) Text(groupInviteLinksError, color = Color(0xFFFF8A80), fontSize = 11.sp)
+                        if (groupInviteLinks.isEmpty() && groupInviteLinksError.isBlank()) Text("Belum ada pautan aktif atau pautan tidak dapat dipaparkan.", color = MutedText, fontSize = 12.sp)
+                        groupInviteLinks.forEach { invite ->
+                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color(0xFF18283D)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(if (invite.name.isNotBlank()) invite.name else if (invite.isPrimary) "Pautan utama" else "Pautan jemputan", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                Text(invite.inviteLink, color = Color(0xFFB8DFFF), fontSize = 11.sp)
+                                Text("Ahli melalui pautan: ${invite.memberCount}" + if (invite.memberLimit > 0) " • Had: ${invite.memberLimit}" else " • Tiada had", color = MutedText, fontSize = 10.sp)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    TextButton(onClick = {
+                                        val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                        clipboard.setPrimaryClip(ClipData.newPlainText("Pautan jemputan group", invite.inviteLink))
+                                        inviteLinkMessage = "Pautan berjaya disalin."
+                                    }) { Text("Salin", color = AccentColor) }
+                                    TextButton(onClick = { inviteLinkToRevoke = invite }) { Text("Batalkan", color = Color(0xFFFF8A80)) }
+                                }
+                            }
+                        }
+                        if (revokeInviteMessage.isNotBlank()) Text(revokeInviteMessage, color = if (revokeInviteMessage.contains("berjaya", true)) Color(0xFF75D69A) else Color(0xFFFF8A80), fontSize = 11.sp)
+                        TextButton(onClick = { TdLibEngine.loadGroupInviteLinks(currentChat.id) }) { Text("Muat semula senarai pautan", color = AccentColor) }
                         Text("Tukar nama group", color = AccentColor, fontWeight = FontWeight.SemiBold)
                         OutlinedTextField(value = renameDraft, onValueChange = { renameDraft = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Nama baharu", color = MutedText) }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = Color(0xFF52647D), focusedContainerColor = Color(0xFF202F45), unfocusedContainerColor = Color(0xFF202F45)))
                         if (renameMessage.isNotBlank()) Text(renameMessage, color = if (renameMessage.startsWith("Nama group berjaya")) Color(0xFF75D69A) else Color(0xFFFF8A80), fontSize = 12.sp)
@@ -657,6 +688,26 @@ private fun ColumnScope.ChatScreen(
                 },
                 confirmButton = { TextButton(enabled = !renameBusy && renameDraft.isNotBlank() && renameDraft.trim() != (groupInfo?.title ?: currentChat.title), onClick = { renameBusy = true; TdLibEngine.renameGroup(currentChat.id, renameDraft) { _, msg -> renameBusy = false; renameMessage = msg; renameDraft = renameDraft.trim() } }) { Text(if (renameBusy) "Menyimpan..." else "Simpan nama", color = AccentColor) } },
                 dismissButton = { TextButton(onClick = { showGroupInfo = false }) { Text("Tutup", color = MutedText) } },
+                containerColor = PanelColor
+            )
+        }
+        if (inviteLinkToRevoke != null && currentChat != null) {
+            val targetLink = inviteLinkToRevoke!!
+            AlertDialog(
+                onDismissRequest = { if (!revokeInviteBusy) inviteLinkToRevoke = null },
+                title = { Text("Batalkan pautan jemputan?", color = Color.White) },
+                text = { Text("Pautan ini tidak lagi boleh digunakan untuk menyertai group. Tindakan ini tidak boleh diundur.", color = Color(0xFFE3EAF4)) },
+                confirmButton = {
+                    TextButton(enabled = !revokeInviteBusy, onClick = {
+                        revokeInviteBusy = true
+                        TdLibEngine.revokeGroupInviteLink(currentChat.id, targetLink.inviteLink) { success, message ->
+                            revokeInviteBusy = false
+                            revokeInviteMessage = message
+                            if (success) inviteLinkToRevoke = null
+                        }
+                    }) { Text(if (revokeInviteBusy) "Membatalkan..." else "Ya, batalkan", color = Color(0xFFFF8A80)) }
+                },
+                dismissButton = { TextButton(enabled = !revokeInviteBusy, onClick = { inviteLinkToRevoke = null }) { Text("Kembali", color = MutedText) } },
                 containerColor = PanelColor
             )
         }
