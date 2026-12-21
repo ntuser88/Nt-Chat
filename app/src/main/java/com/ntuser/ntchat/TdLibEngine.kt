@@ -495,6 +495,16 @@ object TdLibEngine {
         } ?: onResult(false, "TDLib belum bersedia.")
     }
 
+    fun removeGroupMember(chatId: Long, userId: Long, onResult: (Boolean, String) -> Unit) {
+        val chat = chats[chatId]
+        if (chat?.type !is TdApi.ChatTypeSupergroup && chat?.type !is TdApi.ChatTypeBasicGroup) { onResult(false, "Jenis chat ini tidak menyokong tindakan tersebut."); return }
+        client?.send(TdApi.SetChatMemberStatus(chatId, TdApi.MessageSenderUser(userId), TdApi.ChatMemberStatusLeft())) { result ->
+            if (result is TdApi.Ok) { loadGroupInfo(chatId); onResult(true, "Ahli berjaya dikeluarkan daripada group.") }
+            else if (result is TdApi.Error) onResult(false, "Gagal buang ahli (" + result.code + "): " + result.message)
+            else onResult(false, "Respons Telegram tidak dijangka: " + result.javaClass.simpleName)
+        } ?: onResult(false, "TDLib belum bersedia.")
+    }
+
     fun renameGroup(chatId: Long, newTitle: String, onResult: (Boolean, String) -> Unit) {
         val clean = newTitle.trim()
         if (clean.isBlank() || clean.length > 128) { onResult(false, "Nama group mesti 1 hingga 128 aksara."); return }
