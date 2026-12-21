@@ -375,8 +375,8 @@ object TdLibEngine {
             onResult(false, "Nama dan nombor telefon perlu diisi.")
             return
         }
-        val contact = TdApi.Contact(cleanPhone, cleanFirstName, lastName.trim(), "", 0L)
-        client?.send(TdApi.AddContact(contact, false)) { result ->
+        val contact = TdApi.ImportedContact(cleanPhone, cleanFirstName, lastName.trim(), 0L)
+        client?.send(TdApi.AddContact(0L, contact, false)) { result ->
             if (result is TdApi.Ok) {
                 contactsErrorState.value = ""
                 loadContacts()
