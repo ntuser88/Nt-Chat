@@ -10,7 +10,6 @@ import java.util.concurrent.ConcurrentHashMap
 
 data class TelegramAccountInfo(val name: String, val phoneNumber: String, val username: String, val bio: String, val profilePhotoPath: String = "", val profilePhotoId: Long = 0L)
 
-data class TelegramPasskeyRow(val id: String, val name: String, val additionDate: Int, val lastUsageDate: Int)
 
 data class TelegramSessionRow(val id: Long, val isCurrent: Boolean, val applicationName: String, val applicationVersion: String, val deviceModel: String, val platform: String, val systemVersion: String, val ipAddress: String, val location: String, val lastActiveDate: Int)
 
@@ -1346,9 +1345,6 @@ object TdLibEngine {
     val lastSeenPrivacyLoadingState = mutableStateOf(false)
     val lastSeenPrivacyMessageState = mutableStateOf("")
     val activeSessionsState = mutableStateOf<List<TelegramSessionRow>>(emptyList())
-    val loginPasskeysState = mutableStateOf<List<TelegramPasskeyRow>>(emptyList())
-    val loginPasskeysLoadingState = mutableStateOf(false)
-    val loginPasskeysMessageState = mutableStateOf("")
     val activeSessionsLoadingState = mutableStateOf(false)
     val activeSessionsMessageState = mutableStateOf("")
 
@@ -1395,70 +1391,25 @@ object TdLibEngine {
         }
     }
 
-    fun loadLoginPasskeys() {
-        loginPasskeysLoadingState.value = true
-        loginPasskeysMessageState.value = ""
-        client?.send(TdApi.GetLoginPasskeys()) { result ->
-            loginPasskeysLoadingState.value = false
-            if (result is TdApi.Passkeys) {
-                loginPasskeysState.value = result.passkeys.orEmpty().map { passkey ->
-                    TelegramPasskeyRow(passkey.id, passkey.name.orEmpty(), passkey.additionDate, passkey.lastUsageDate)
-                }
-                if (loginPasskeysState.value.isEmpty()) loginPasskeysMessageState.value = "Belum ada passkey didaftarkan."
-            } else {
-                val error = result as? TdApi.Error
-                loginPasskeysMessageState.value = if (error != null) "Gagal (${error.code}): ${error.message}" else "Tidak dapat memuatkan passkey."
-            }
-        } ?: run {
-            loginPasskeysLoadingState.value = false
-            loginPasskeysMessageState.value = "TDLib belum bersedia."
+    fun confirmQrCodeAuthentication(link: String) {
+        if (!link.startsWith("tg://login") && !link.startsWith("https://t.me/login")) {
+            activeSessionsMessageState.value = "Pautan QR Telegram tidak sah."
+            return
         }
-    }
-
-    fun getLoginPasskeyCreationParameters(onResult: (String?, String?) -> Unit) {
-        client?.send(TdApi.GetPasskeyParameters()) { result ->
-            if (result is TdApi.Text) {
-                onResult(result.text, null)
+        activeSessionsLoadingState.value = true
+        activeSessionsMessageState.value = "Mengesahkan peranti baharu..."
+        client?.send(TdApi.ConfirmQrCodeAuthentication(link)) { result ->
+            if (result is TdApi.Session) {
+                activeSessionsMessageState.value = "Peranti baharu berjaya disambungkan."
+                loadActiveSessions()
             } else {
+                activeSessionsLoadingState.value = false
                 val error = result as? TdApi.Error
-                onResult(null, if (error != null) "Gagal mendapatkan maklumat passkey (${error.code}): ${error.message}" else "Tidak dapat menyediakan passkey.")
-            }
-        } ?: onResult(null, "TDLib belum bersedia.")
-    }
-
-    fun addLoginPasskey(clientData: String, attestationObject: ByteArray) {
-        loginPasskeysLoadingState.value = true
-        loginPasskeysMessageState.value = "Mendaftarkan passkey..."
-        client?.send(TdApi.AddLoginPasskey(clientData, attestationObject)) { result ->
-            if (result is TdApi.Passkey) {
-                loginPasskeysMessageState.value = "Passkey berjaya didaftarkan."
-                loadLoginPasskeys()
-            } else {
-                loginPasskeysLoadingState.value = false
-                val error = result as? TdApi.Error
-                loginPasskeysMessageState.value = if (error != null) "Gagal mendaftar passkey (${error.code}): ${error.message}" else "Gagal mendaftar passkey."
+                activeSessionsMessageState.value = if (error != null) "Gagal menambah peranti (${error.code}): ${error.message}" else "Gagal mengesahkan peranti baharu."
             }
         } ?: run {
-            loginPasskeysLoadingState.value = false
-            loginPasskeysMessageState.value = "TDLib belum bersedia."
-        }
-    }
-
-    fun removeLoginPasskey(passkeyId: String) {
-        loginPasskeysLoadingState.value = true
-        loginPasskeysMessageState.value = "Membuang passkey..."
-        client?.send(TdApi.RemoveLoginPasskey(passkeyId)) { result ->
-            if (result is TdApi.Ok) {
-                loginPasskeysMessageState.value = "Passkey berjaya dibuang."
-                loadLoginPasskeys()
-            } else {
-                loginPasskeysLoadingState.value = false
-                val error = result as? TdApi.Error
-                loginPasskeysMessageState.value = if (error != null) "Gagal (${error.code}): ${error.message}" else "Gagal membuang passkey."
-            }
-        } ?: run {
-            loginPasskeysLoadingState.value = false
-            loginPasskeysMessageState.value = "TDLib belum bersedia."
+            activeSessionsLoadingState.value = false
+            activeSessionsMessageState.value = "TDLib belum bersedia."
         }
     }
 
