@@ -1280,6 +1280,64 @@ object TdLibEngine {
     }
 
     val accountActionState = mutableStateOf("")
+    val phoneChangeLoadingState = mutableStateOf(false)
+    val phoneChangeStepState = mutableStateOf("idle")
+    val phoneChangeMessageState = mutableStateOf("")
+    val phoneChangeNumberState = mutableStateOf("")
+
+    fun resetPhoneChange() {
+        phoneChangeLoadingState.value = false
+        phoneChangeStepState.value = "idle"
+        phoneChangeMessageState.value = ""
+        phoneChangeNumberState.value = ""
+    }
+
+    fun requestPhoneNumberChange(phone: String) {
+        val number = phone.trim().replace(" ", "").replace("-", "").replace("(", "").replace(")", "")
+        if (!number.startsWith("+") || number.count { it.isDigit() } < 8) {
+            phoneChangeMessageState.value = "Masukkan nombor lengkap dengan kod negara, contoh +60123456789."
+            return
+        }
+        phoneChangeLoadingState.value = true
+        phoneChangeMessageState.value = "Meminta kod pengesahan Telegram..."
+        client?.send(TdApi.SendPhoneNumberCode(number, null, TdApi.PhoneNumberCodeTypeChange())) { result ->
+            phoneChangeLoadingState.value = false
+            if (result is TdApi.AuthenticationCodeInfo) {
+                phoneChangeNumberState.value = number
+                phoneChangeStepState.value = "code"
+                phoneChangeMessageState.value = "Kod pengesahan telah diminta untuk nombor baharu."
+            } else {
+                val error = result as? TdApi.Error
+                phoneChangeMessageState.value = if (error != null) "Telegram tidak membenarkan permintaan ini (" + error.code + "): " + error.message else "Gagal meminta kod pengesahan."
+            }
+        } ?: run {
+            phoneChangeLoadingState.value = false
+            phoneChangeMessageState.value = "TDLib belum bersedia."
+        }
+    }
+
+    fun confirmPhoneNumberChange(code: String) {
+        if (code.isBlank()) {
+            phoneChangeMessageState.value = "Masukkan kod pengesahan."
+            return
+        }
+        phoneChangeLoadingState.value = true
+        phoneChangeMessageState.value = "Mengesahkan nombor baharu..."
+        client?.send(TdApi.CheckPhoneNumberCode(code.trim())) { result ->
+            phoneChangeLoadingState.value = false
+            if (result is TdApi.Ok) {
+                phoneChangeStepState.value = "idle"
+                phoneChangeMessageState.value = "Nombor telefon berjaya ditukar."
+                loadAccountInfo()
+            } else {
+                val error = result as? TdApi.Error
+                phoneChangeMessageState.value = if (error != null) "Kod tidak berjaya disahkan (" + error.code + "): " + error.message else "Gagal mengesahkan nombor telefon."
+            }
+        } ?: run {
+            phoneChangeLoadingState.value = false
+            phoneChangeMessageState.value = "TDLib belum bersedia."
+        }
+    }
     val lastSeenPrivacyState = mutableStateOf("Contacts")
     val lastSeenPrivacyLoadingState = mutableStateOf(false)
     val lastSeenPrivacyMessageState = mutableStateOf("")
