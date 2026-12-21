@@ -1279,6 +1279,50 @@ object TdLibEngine {
         }.replace("\n", " ").take(100)
     }
 
+    val accountActionState = mutableStateOf("")
+
+    fun updateAccountName(fullName: String) {
+        val parts = fullName.trim().split(Regex("\\s+"), limit = 2)
+        val first = parts.firstOrNull().orEmpty()
+        val last = parts.getOrNull(1).orEmpty()
+        if (first.isBlank()) { accountActionState.value = "Nama pertama tidak boleh kosong."; return }
+        if (first.length > 64 || last.length > 64) { accountActionState.value = "Nama maksimum 64 aksara."; return }
+        accountActionState.value = "Mengemaskini nama..."
+        client?.send(TdApi.SetName(first, last)) { result ->
+            if (result is TdApi.Ok) {
+                accountActionState.value = "Nama berjaya dikemaskini."
+                loadAccountInfo()
+            } else accountActionState.value = (result as? TdApi.Error)?.let { "Gagal (${it.code}): ${it.message}" } ?: "Gagal mengemaskini nama."
+        } ?: run { accountActionState.value = "TDLib belum bersedia." }
+    }
+
+    fun updateAccountBio(bio: String) {
+        val value = bio.trim().replace("\\n", " ")
+        if (value.length > 70) { accountActionState.value = "Bio melebihi had 70 aksara."; return }
+        accountActionState.value = "Mengemaskini bio..."
+        client?.send(TdApi.SetBio(value)) { result ->
+            if (result is TdApi.Ok) {
+                accountActionState.value = "Bio berjaya dikemaskini."
+                loadAccountInfo()
+            } else accountActionState.value = (result as? TdApi.Error)?.let { "Gagal (${it.code}): ${it.message}" } ?: "Gagal mengemaskini bio."
+        } ?: run { accountActionState.value = "TDLib belum bersedia." }
+    }
+
+    fun updateAccountUsername(username: String) {
+        val value = username.trim().removePrefix("@")
+        if (value.isNotEmpty() && !Regex("^[A-Za-z][A-Za-z0-9_]{4,31}$").matches(value)) {
+            accountActionState.value = "Username mesti 5–32 aksara, bermula huruf dan hanya huruf, nombor atau garis bawah."
+            return
+        }
+        accountActionState.value = "Menyimpan username..."
+        client?.send(TdApi.SetUsername(value)) { result ->
+            if (result is TdApi.Ok) {
+                accountActionState.value = "Username berjaya dikemaskini."
+                loadAccountInfo()
+            } else accountActionState.value = (result as? TdApi.Error)?.let { "Username tidak dapat digunakan: ${it.message}" } ?: "Gagal mengemaskini username."
+        } ?: run { accountActionState.value = "TDLib belum bersedia." }
+    }
+
     fun loadAccountInfo() {
         accountInfoLoadingState.value = true
         accountInfoErrorState.value = ""
