@@ -302,7 +302,6 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
         }
     }
     val categories = displayOrder.filter { it.startsWith("C:") }.map { it.drop(2) }
-    val categories = remember { folderPrefs.getString("category_order", null)?.split("|")?.filter { it in categoryDefaults }?.let { it + categoryDefaults.filterNot(it::contains) } ?: categoryDefaults }
     val folders = displayOrder.filter { it.startsWith("F:") }.map { it.drop(2) }
     var chatFolders by remember {
         mutableStateOf<Map<Long, String>>(folderPrefs.getString("assignments", "").orEmpty().split("\n").mapNotNull { line ->
