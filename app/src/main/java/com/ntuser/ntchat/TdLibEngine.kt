@@ -63,7 +63,8 @@ data class TelegramMessageRow(
     val mediaPath: String? = null,
     val sendingStatus: String? = null,
     val reactions: List<TelegramReactionRow> = emptyList(),
-    val isRead: Boolean = false
+    val isRead: Boolean = false,
+    val isPinned: Boolean = false
 )
 
 data class TelegramReactionRow(
@@ -75,7 +76,8 @@ data class TelegramReactionRow(
 data class TelegramMessageActions(
     val canEdit: Boolean,
     val canDeleteForAll: Boolean,
-    val canDeleteForSelf: Boolean
+    val canDeleteForSelf: Boolean,
+    val canPin: Boolean
 )
 
 object TdLibEngine {
@@ -775,10 +777,25 @@ object TdLibEngine {
                 messageActionsState.value = TelegramMessageActions(
                     canEdit = result.canBeEdited,
                     canDeleteForAll = result.canBeDeletedForAllUsers,
-                    canDeleteForSelf = result.canBeDeletedOnlyForSelf
+                    canDeleteForSelf = result.canBeDeletedOnlyForSelf,
+                    canPin = result.canBePinned
                 )
             } else if (result is TdApi.Error) {
                 messageErrorState.value = "Tidak dapat semak tindakan mesej: ${result.message}"
+            }
+        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+    }
+
+    fun setMessagePinned(chatId: Long, messageId: Long, pinned: Boolean) {
+        val request = if (pinned) TdApi.PinChatMessage(chatId, messageId, false, false)
+            else TdApi.UnpinChatMessage(chatId, messageId)
+        client?.send(request) { result ->
+            if (result is TdApi.Ok) {
+                messages[messageId]?.let { it.isPinned = pinned }
+                publishMessages()
+                messageErrorState.value = if (pinned) "Mesej berjaya dipinkan." else "Pin mesej berjaya dibuang."
+            } else if (result is TdApi.Error) {
+                messageErrorState.value = (if (pinned) "Pin gagal" else "Nyahpin gagal") + " (${result.code}): ${result.message}"
             }
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
     }
@@ -1013,7 +1030,8 @@ object TdLibEngine {
                             if (emoji.isNullOrBlank()) null else TelegramReactionRow(emoji, reaction.totalCount, reaction.isChosen)
                         } ?: emptyList(),
                     isRead = message.isOutgoing &&
-                        message.id <= (chats[message.chatId]?.lastReadOutboxMessageId ?: 0L)
+                        message.id <= (chats[message.chatId]?.lastReadOutboxMessageId ?: 0L),
+                    isPinned = message.isPinned
                 )
             }
     }
