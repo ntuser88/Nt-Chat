@@ -391,7 +391,29 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
                 Text("Tiada chat atau mesej yang sepadan.", color = MutedText, fontSize = 13.sp)
             }
         } else {
-            LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
+            LazyColumn(
+                Modifier.fillMaxWidth().weight(1f).then(
+                    if (!showingArchived) Modifier.pointerInput(selectedCategory) {
+                        var dragDistance = 0f
+                        detectHorizontalDragGestures(
+                            onHorizontalDrag = { change, amount ->
+                                change.consume()
+                                dragDistance += amount
+                            },
+                            onDragEnd = {
+                                val currentIndex = categories.indexOf(selectedCategory).coerceAtLeast(0)
+                                if (dragDistance < -70f) {
+                                    selectedCategory = categories[(currentIndex + 1) % categories.size]
+                                } else if (dragDistance > 70f) {
+                                    selectedCategory = categories[(currentIndex - 1 + categories.size) % categories.size]
+                                }
+                                dragDistance = 0f
+                            },
+                            onDragCancel = { dragDistance = 0f }
+                        )
+                    } else Modifier
+                )
+            ) {
                 items(filteredChats, key = { it.id }) { chat ->
                     Row(
                         Modifier
