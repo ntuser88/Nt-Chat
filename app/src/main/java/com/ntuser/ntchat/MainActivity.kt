@@ -2416,15 +2416,22 @@ private fun ColumnScope.SettingsScreen() {
                                     onDrag = { change, amount ->
                                         change.consume()
                                         dragDistance += amount.y
-                                        if (dragDistance >= dragThreshold) { moveFolder(folder, 1); dragDistance -= dragThreshold }
-                                        else if (dragDistance <= -dragThreshold) { moveFolder(folder, -1); dragDistance += dragThreshold }
+                                        while (dragDistance >= dragThreshold) {
+                                            moveFolder(folder, 1)
+                                            dragDistance -= dragThreshold
+                                        }
+                                        while (dragDistance <= -dragThreshold) {
+                                            moveFolder(folder, -1)
+                                            dragDistance += dragThreshold
+                                        }
                                     }
                                 )
                             }
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(folder, color = Color.White, modifier = Modifier.weight(1f))
+                        Text("⠿", color = AccentColor, fontSize = 23.sp)
+                        Text(folder, color = Color.White, modifier = Modifier.weight(1f).padding(start = 10.dp))
                         if (sortingSection == "folders") {
                             val index = folders.indexOf(folder)
                             TextButton(enabled = index > 0, onClick = { moveFolder(folder, -1) }) { Text("↑") }
