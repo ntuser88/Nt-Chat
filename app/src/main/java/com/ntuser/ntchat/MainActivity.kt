@@ -410,6 +410,13 @@ private fun ColumnScope.ChatScreen(
     var forwardingTo by remember { mutableStateOf<TelegramMessageRow?>(null) }
     val chatList by TdLibEngine.chatsState
     val currentChatId by TdLibEngine.activeChatIdState
+    val currentChat = chatList.firstOrNull { it.id == currentChatId }
+    val isGroupChat = currentChat?.isGroup == true || currentChat?.isChannel == true
+    val groupInfo by TdLibEngine.groupInfoState
+    var showGroupInfo by remember { mutableStateOf(false) }
+    var renameDraft by remember { mutableStateOf("") }
+    var renameBusy by remember { mutableStateOf(false) }
+    var renameMessage by remember { mutableStateOf("") }
     val messageActions by TdLibEngine.messageActionsState
     var selectedForActions by remember { mutableStateOf<TelegramMessageRow?>(null) }
     var reactionTarget by remember { mutableStateOf<TelegramMessageRow?>(null) }
@@ -524,9 +531,14 @@ private fun ColumnScope.ChatScreen(
             IconButton(onClick = onBack) {
                 Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Color.White)
             }
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable(enabled = isGroupChat) {
+                renameDraft = title
+                renameMessage = ""
+                showGroupInfo = true
+                currentChatId?.let { TdLibEngine.loadGroupInfo(it) }
+            }.padding(vertical = 4.dp)) {
                 Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                Text(if (chatAction.isNotBlank()) chatAction else "Telegram", color = if (chatAction.isNotBlank()) AccentColor else MutedText, fontSize = 11.sp, maxLines = 1)
+                Text(if (chatAction.isNotBlank()) chatAction else if (isGroupChat) "Maklumat group" else "Telegram", color = if (isGroupChat || chatAction.isNotBlank()) AccentColor else MutedText, fontSize = 11.sp, maxLines = 1)
             }
             IconButton(onClick = {
                 callPermissionAction = "start"
@@ -547,6 +559,34 @@ private fun ColumnScope.ChatScreen(
             }) {
                 Icon(Icons.Default.Search, contentDescription = "Cari mesej", tint = AccentColor)
             }
+        }
+        if (showGroupInfo && currentChat != null) {
+            AlertDialog(
+                onDismissRequest = { if (!renameBusy) showGroupInfo = false },
+                title = { Text("Group Info", color = Color.White) },
+                text = {
+                    Column(Modifier.heightIn(max = 480.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(groupInfo?.title ?: currentChat.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        if (groupInfo?.description?.isNotBlank() == true) Text(groupInfo!!.description, color = MutedText, fontSize = 13.sp)
+                        if (groupInfo?.loading == true) CircularProgressIndicator(color = AccentColor)
+                        else {
+                            Text("Ahli: ${groupInfo?.memberCount ?: 0}", color = AccentColor, fontWeight = FontWeight.SemiBold)
+                            if (groupInfo?.members?.isNotEmpty() == true) {
+                                Text("Senarai ahli", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                LazyColumn(Modifier.heightIn(max = 190.dp)) { items(groupInfo!!.members, key = { it.userId }) { member -> Text(member.name, color = Color(0xFFE3EAF4), modifier = Modifier.padding(vertical = 5.dp)) } }
+                            }
+                            if (!groupInfo?.error.isNullOrBlank()) Text(groupInfo!!.error, color = MutedText, fontSize = 11.sp)
+                        }
+                        HorizontalDivider(color = PanelColor)
+                        Text("Tukar nama group", color = AccentColor, fontWeight = FontWeight.SemiBold)
+                        OutlinedTextField(value = renameDraft, onValueChange = { renameDraft = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Nama baharu", color = MutedText) }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = Color(0xFF52647D), focusedContainerColor = Color(0xFF202F45), unfocusedContainerColor = Color(0xFF202F45)))
+                        if (renameMessage.isNotBlank()) Text(renameMessage, color = if (renameMessage.startsWith("Nama group berjaya")) Color(0xFF75D69A) else Color(0xFFFF8A80), fontSize = 12.sp)
+                    }
+                },
+                confirmButton = { TextButton(enabled = !renameBusy && renameDraft.isNotBlank() && renameDraft.trim() != (groupInfo?.title ?: currentChat.title), onClick = { renameBusy = true; TdLibEngine.renameGroup(currentChat.id, renameDraft) { _, msg -> renameBusy = false; renameMessage = msg; renameDraft = renameDraft.trim() } }) { Text(if (renameBusy) "Menyimpan..." else "Simpan nama", color = AccentColor) } },
+                dismissButton = { TextButton(onClick = { showGroupInfo = false }) { Text("Tutup", color = MutedText) } },
+                containerColor = PanelColor
+            )
         }
         if (showMessageSearch) {
             OutlinedTextField(
@@ -1588,11 +1628,6 @@ private fun ColumnScope.GroupsScreen(onChatClick: (TelegramChatRow) -> Unit) {
     val selectedUserIds = remember { mutableStateListOf<Long>() }
     var creating by remember { mutableStateOf(false) }
     var createMessage by remember { mutableStateOf("") }
-    var infoChat by remember { mutableStateOf<TelegramChatRow?>(null) }
-    var renameDraft by remember { mutableStateOf("") }
-    var renameBusy by remember { mutableStateOf(false) }
-    var renameMessage by remember { mutableStateOf("") }
-    val groupInfo by TdLibEngine.groupInfoState
     val groups = remember(chats, query) {
         chats.filter { it.isGroup || it.isChannel }
             .filter { query.isBlank() || it.title.contains(query, true) }
@@ -1631,7 +1666,7 @@ private fun ColumnScope.GroupsScreen(onChatClick: (TelegramChatRow) -> Unit) {
             LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
                 items(groups, key = { it.id }) { chat ->
                     Row(
-                        Modifier.fillMaxWidth().clickable { infoChat = chat; renameDraft = chat.title; renameMessage = ""; TdLibEngine.loadGroupInfo(chat.id) }.padding(horizontal = 18.dp, vertical = 10.dp),
+                        Modifier.fillMaxWidth().clickable { onChatClick(chat) }.padding(horizontal = 18.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(Modifier.size(46.dp).clip(CircleShape).background(PanelColor), contentAlignment = Alignment.Center) {
@@ -1641,52 +1676,12 @@ private fun ColumnScope.GroupsScreen(onChatClick: (TelegramChatRow) -> Unit) {
                             Text(chat.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
                             Text(if (chat.isChannel) "Channel" else "Group", color = MutedText, fontSize = 12.sp)
                         }
-                        Text("Lihat info", color = AccentColor, fontSize = 11.sp)
                         if (chat.unreadCount > 0) Text(chat.unreadCount.coerceAtMost(999).toString(), color = AccentColor, fontSize = 12.sp)
                     }
                     HorizontalDivider(color = PanelColor, thickness = 0.7.dp)
                 }
             }
         }
-    }
-    if (infoChat != null) {
-        AlertDialog(
-            onDismissRequest = { if (!renameBusy) infoChat = null },
-            title = { Text("Group Info", color = Color.White) },
-            text = {
-                Column(Modifier.heightIn(max = 480.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(groupInfo?.title ?: infoChat!!.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                    if (groupInfo?.description?.isNotBlank() == true) Text(groupInfo!!.description, color = MutedText, fontSize = 13.sp)
-                    if (groupInfo?.loading == true) CircularProgressIndicator(color = AccentColor)
-                    else {
-                        Text("Ahli: ${groupInfo?.memberCount ?: 0}", color = AccentColor, fontWeight = FontWeight.SemiBold)
-                        if (groupInfo?.members?.isNotEmpty() == true) {
-                            Text("Senarai ahli", color = Color.White, fontWeight = FontWeight.SemiBold)
-                            LazyColumn(Modifier.heightIn(max = 190.dp)) { items(groupInfo!!.members, key = { it.userId }) { member -> Text(member.name, color = Color(0xFFE3EAF4), modifier = Modifier.padding(vertical = 5.dp)) } }
-                        }
-                        if (!groupInfo?.error.isNullOrBlank()) Text(groupInfo!!.error, color = MutedText, fontSize = 11.sp)
-                    }
-                    HorizontalDivider(color = PanelColor)
-                    Text("Tukar nama group", color = AccentColor, fontWeight = FontWeight.SemiBold)
-                    OutlinedTextField(value = renameDraft, onValueChange = { renameDraft = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Nama baharu", color = MutedText) }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = Color(0xFF52647D), focusedContainerColor = Color(0xFF202F45), unfocusedContainerColor = Color(0xFF202F45)))
-                    if (renameMessage.isNotBlank()) Text(renameMessage, color = if (renameMessage.startsWith("Nama group berjaya")) Color(0xFF75D69A) else Color(0xFFFF8A80), fontSize = 12.sp)
-                }
-            },
-            confirmButton = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = {
-                        val selected = infoChat
-                        if (selected != null) {
-                            infoChat = null
-                            onChatClick(selected)
-                        }
-                    }) { Text("Buka Chat", color = AccentColor) }
-                    TextButton(enabled = !renameBusy && renameDraft.isNotBlank() && renameDraft.trim() != (groupInfo?.title ?: infoChat!!.title), onClick = { renameBusy = true; TdLibEngine.renameGroup(infoChat!!.id, renameDraft) { _, msg -> renameBusy = false; renameMessage = msg; renameDraft = renameDraft.trim() } }) { Text(if (renameBusy) "Menyimpan..." else "Simpan nama", color = AccentColor) }
-                }
-            },
-            dismissButton = { TextButton(onClick = { infoChat = null }) { Text("Tutup", color = MutedText) } },
-            containerColor = PanelColor
-        )
     }
     if (showCreateDialog) {
         AlertDialog(
