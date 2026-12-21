@@ -68,6 +68,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -292,10 +293,17 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
     var selectedCategory by remember { mutableStateOf("Semua") }
     val folderPrefs = LocalContext.current.getSharedPreferences("ntchat_folders", android.content.Context.MODE_PRIVATE)
     val categoryDefaults = listOf("Semua", "Peribadi", "Kumpulan", "Saluran")
-    val categories = remember { folderPrefs.getString("category_order", null)?.split("|")?.filter { it in categoryDefaults }?.let { it + categoryDefaults.filterNot(it::contains) } ?: categoryDefaults }
-    var folders by remember {
-        mutableStateOf<List<String>>(folderPrefs.getString("folder_order", null)?.split("|")?.filter { it.isNotBlank() }?.let { saved -> saved + (folderPrefs.getStringSet("names", emptySet<String>())?.toList().orEmpty().filterNot(saved::contains)) } ?: folderPrefs.getStringSet("names", emptySet<String>())?.toList().orEmpty())
+    val displayOrder = remember {
+        val saved = folderPrefs.getString("display_order", null)?.split("|")?.filter { it.startsWith("C:") || it.startsWith("F:") }
+        if (!saved.isNullOrEmpty()) saved else {
+            val cats = folderPrefs.getString("category_order", null)?.split("|")?.filter { it in categoryDefaults }?.let { it + categoryDefaults.filterNot(it::contains) } ?: categoryDefaults
+            val fs = folderPrefs.getString("folder_order", null)?.split("|")?.filter { it.isNotBlank() }?.let { it + folderPrefs.getStringSet("names", emptySet<String>()).orEmpty().filterNot(it::contains) } ?: folderPrefs.getStringSet("names", emptySet<String>())?.toList().orEmpty()
+            cats.map { "C:$it" } + fs.map { "F:$it" }
+        }
     }
+    val categories = displayOrder.filter { it.startsWith("C:") }.map { it.drop(2) }
+    val categories = remember { folderPrefs.getString("category_order", null)?.split("|")?.filter { it in categoryDefaults }?.let { it + categoryDefaults.filterNot(it::contains) } ?: categoryDefaults }
+    val folders = displayOrder.filter { it.startsWith("F:") }.map { it.drop(2) }
     var chatFolders by remember {
         mutableStateOf<Map<Long, String>>(folderPrefs.getString("assignments", "").orEmpty().split("\n").mapNotNull { line ->
             val parts = line.split("|", limit = 2)
@@ -347,21 +355,14 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    categories.forEach { category ->
-                        FilterChip(
-                            selected = selectedCategory == category && selectedFolder.isBlank(),
-                            onClick = { selectedCategory = category; selectedFolder = "" },
-                            label = { Text(category, maxLines = 1) },
-                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AccentColor, selectedLabelColor = Color.White, labelColor = MutedText)
-                        )
-                    }
-                    folders.forEach { folder ->
-                        FilterChip(
-                            selected = selectedFolder == folder,
-                            onClick = { selectedFolder = if (selectedFolder == folder) "" else folder },
-                            label = { Text(folder, maxLines = 1, softWrap = false) },
-                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AccentColor, selectedLabelColor = Color.White, labelColor = MutedText)
-                        )
+                    displayOrder.forEach { item ->
+                        if (item.startsWith("C:")) {
+                            val category = item.drop(2)
+                            FilterChip(selected = selectedCategory == category && selectedFolder.isBlank(), onClick = { selectedCategory = category; selectedFolder = "" }, label = { Text(category, maxLines = 1) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AccentColor, selectedLabelColor = Color.White, labelColor = MutedText))
+                        } else if (item.startsWith("F:")) {
+                            val folder = item.drop(2)
+                            FilterChip(selected = selectedFolder == folder, onClick = { selectedFolder = if (selectedFolder == folder) "" else folder }, label = { Text(folder, maxLines = 1, softWrap = false) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AccentColor, selectedLabelColor = Color.White, labelColor = MutedText))
+                        }
                     }
                 }
             }
@@ -2268,221 +2269,135 @@ private fun ColumnScope.GroupsScreen(onChatClick: (TelegramChatRow) -> Unit) {
 private fun ColumnScope.SettingsScreen() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("ntchat_folders", android.content.Context.MODE_PRIVATE) }
-    val categoryDefaults = listOf("Semua", "Peribadi", "Kumpulan", "Saluran")
-    var categories by remember { mutableStateOf(prefs.getString("category_order", null)?.split("|")?.filter { it in categoryDefaults }?.let { it + categoryDefaults.filterNot(it::contains) } ?: categoryDefaults) }
-    var folders by remember { mutableStateOf<List<String>>(prefs.getString("folder_order", null)?.split("|")?.filter { it.isNotBlank() }?.let { saved -> saved + (prefs.getStringSet("names", emptySet<String>())?.toList().orEmpty().filterNot(saved::contains)) } ?: prefs.getStringSet("names", emptySet<String>())?.toList().orEmpty()) }
-    var sortingSection by remember { mutableStateOf("") }
-    var draggingFolder by remember { mutableStateOf<String?>(null) }
+    val defaults = listOf("Semua", "Peribadi", "Kumpulan", "Saluran")
+    fun cKey(s: String) = "C:$s"
+    fun fKey(s: String) = "F:$s"
+    fun initial(): List<String> {
+        val names = prefs.getStringSet("names", emptySet<String>()).orEmpty()
+        val known = defaults.map(::cKey) + names.map(::fKey)
+        val saved = prefs.getString("display_order", null)?.split("|")?.filter { it in known }?.distinct()
+        if (!saved.isNullOrEmpty()) return saved + known.filterNot(saved::contains)
+        val cats = prefs.getString("category_order", null)?.split("|")?.filter { it in defaults }
+            ?.let { it + defaults.filterNot(it::contains) } ?: defaults
+        val fs = prefs.getString("folder_order", null)?.split("|")?.filter { it.isNotBlank() }
+            ?.let { it + names.filterNot(it::contains) } ?: names.toList()
+        return cats.map(::cKey) + fs.map(::fKey)
+    }
+    var order by remember { mutableStateOf(initial()) }
+    var dragging by remember { mutableStateOf<String?>(null) }
     var newName by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
-    val latestCategories by rememberUpdatedState(categories)
-    val latestFolders by rememberUpdatedState(folders)
-    val dragThreshold = with(androidx.compose.ui.platform.LocalDensity.current) { 44.dp.toPx() }
-    val hapticFeedback = androidx.compose.ui.platform.LocalHapticFeedback.current
-
-    fun moveCategory(item: String, direction: Int) {
-        val current = latestCategories
+    val latest by rememberUpdatedState(order)
+    val threshold = with(androidx.compose.ui.platform.LocalDensity.current) { 42.dp.toPx() }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val folders = order.filter { it.startsWith("F:") }.map { it.drop(2) }
+    fun saveOrder(value: List<String>) {
+        order = value
+        prefs.edit()
+            .putString("display_order", value.joinToString("|"))
+            .putString("category_order", value.filter { it.startsWith("C:") }.map { it.drop(2) }.joinToString("|"))
+            .putString("folder_order", value.filter { it.startsWith("F:") }.map { it.drop(2) }.joinToString("|"))
+            .apply()
+    }
+    fun move(item: String, direction: Int) {
+        val current = latest
         val from = current.indexOf(item)
         val to = (from + direction).coerceIn(0, current.lastIndex)
-        if (from >= 0 && from != to) {
-            categories = current.toMutableList().also { val value = it.removeAt(from); it.add(to, value) }
-            prefs.edit().putString("category_order", categories.joinToString("|")).apply()
-        }
+        if (from >= 0 && from != to) saveOrder(current.toMutableList().also { val v = it.removeAt(from); it.add(to, v) })
     }
-    fun moveFolder(item: String, direction: Int) {
-        val current = latestFolders
-        val from = current.indexOf(item)
-        val to = (from + direction).coerceIn(0, current.lastIndex)
-        if (from >= 0 && from != to) {
-            folders = current.toMutableList().also { val value = it.removeAt(from); it.add(to, value) }
-            prefs.edit().putString("folder_order", folders.joinToString("|")).apply()
-        }
+    fun vibrate() {
+        try {
+            val v = context.getSystemService(android.content.Context.VIBRATOR_SERVICE) as? android.os.Vibrator
+            v?.let { if (android.os.Build.VERSION.SDK_INT >= 26) it.vibrate(android.os.VibrationEffect.createOneShot(45, android.os.VibrationEffect.DEFAULT_AMPLITUDE)) else @Suppress("DEPRECATION") it.vibrate(45) }
+        } catch (_: Exception) { }
+        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
     }
-
     @Composable
-    fun settingGroup(title: String, items: List<Pair<String, String>>) {
-        Column(
-            Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
+    fun group(title: String, items: List<Pair<String, String>>) {
+        Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(title, color = AccentColor, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            items.forEachIndexed { index, item ->
+            items.forEachIndexed { i, p ->
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(item.first, color = Color.White, fontWeight = FontWeight.Medium, fontSize = 14.sp)
-                    Text(item.second, color = MutedText, fontSize = 12.sp)
+                    Text(p.first, color = Color.White, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                    Text(p.second, color = MutedText, fontSize = 12.sp)
                 }
-                if (index != items.lastIndex) HorizontalDivider(color = Color(0xFF293A52), thickness = 0.7.dp)
+                if (i != items.lastIndex) HorizontalDivider(color = Color(0xFF293A52), thickness = 0.7.dp)
             }
         }
     }
-
-    Column(
-        Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
+    Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Tetapan", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-
-        settingGroup("Account", listOf(
-            "Number" to "Nombor telefon akaun Telegram",
-            "Username" to "Nama pengguna Telegram",
-            "Bio" to "Maklumat ringkas profil"
-        ))
-        settingGroup("Chat Settings", listOf(
-            "Wallpaper" to "Ubah latar belakang perbualan",
-            "Night Mode" to "Tetapan paparan gelap",
-            "Animations" to "Kesan animasi dalam aplikasi"
-        ))
-        settingGroup("Privacy & Security", listOf(
-            "Last Seen" to "Kawal siapa boleh melihat status terakhir",
-            "Devices" to "Semak sesi dan peranti yang aktif",
-            "Passkeys" to "Urus kaedah log masuk menggunakan passkey"
-        ))
-        settingGroup("Notifications", listOf(
-            "Sounds" to "Bunyi mesej dan notifikasi",
-            "Calls" to "Tetapan notifikasi panggilan",
-            "Badges" to "Lencana bilangan mesej belum dibaca"
-        ))
-        settingGroup("Data and Storage", listOf(
-            "Media download settings" to "Kawal muat turun automatik foto, video dan fail"
-        ))
-
-        Column(
-            Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text("Chat Folders", color = AccentColor, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            Text("Sort chats into folders", color = MutedText, fontSize = 12.sp)
-            Text("Susun penapis", color = Color.White, fontWeight = FontWeight.SemiBold)
-            Text("Tekan lama dan seret item untuk susun. Anak panah juga boleh digunakan.", color = MutedText, fontSize = 12.sp)
-            categories.forEachIndexed { index, item ->
-                Row(
-                    Modifier.fillMaxWidth().background(Color(0xFF202F45), RoundedCornerShape(10.dp))
-                        .pointerInput(item) {
-                            var dragDistance = 0f
-                            detectDragGesturesAfterLongPress(
-                                onDragStart = { sortingSection = "filters"; dragDistance = 0f },
-                                onDragEnd = { },
-                                onDragCancel = { },
-                                onDrag = { change, amount ->
-                                    change.consume()
-                                    dragDistance += amount.y
-                                    if (dragDistance >= dragThreshold) { moveCategory(item, 1); dragDistance -= dragThreshold }
-                                    else if (dragDistance <= -dragThreshold) { moveCategory(item, -1); dragDistance += dragThreshold }
-                                }
-                            )
-                        }
-                        .padding(horizontal = 12.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(item, color = Color.White, modifier = Modifier.weight(1f))
-                    if (sortingSection == "filters") {
-                        TextButton(enabled = index > 0, onClick = { moveCategory(item, -1) }) { Text("↑") }
-                        TextButton(enabled = index < categories.lastIndex, onClick = { moveCategory(item, 1) }) { Text("↓") }
-                    }
-                }
-            }
-
-            HorizontalDivider(color = Color(0xFF293A52))
-            Text("Pengurusan folder chat", color = Color.White, fontWeight = FontWeight.SemiBold)
-            Text("Cipta folder untuk menyusun perbualan. Tekan lama pada chat untuk memasukkannya ke folder.", color = MutedText, fontSize = 12.sp)
+        group("Account", listOf("Number" to "Nombor telefon akaun Telegram", "Username" to "Nama pengguna Telegram", "Bio" to "Maklumat ringkas profil"))
+        group("Chat Settings", listOf("Wallpaper" to "Ubah latar belakang perbualan", "Night Mode" to "Tetapan paparan gelap", "Animations" to "Kesan animasi dalam aplikasi"))
+        group("Privacy & Security", listOf("Last Seen" to "Kawal siapa boleh melihat status terakhir", "Devices" to "Semak sesi dan peranti yang aktif", "Passkeys" to "Urus kaedah log masuk menggunakan passkey"))
+        group("Notifications", listOf("Sounds" to "Bunyi mesej dan notifikasi", "Calls" to "Tetapan notifikasi panggilan", "Badges" to "Lencana bilangan mesej belum dibaca"))
+        group("Data and Storage", listOf("Media download settings" to "Kawal muat turun automatik foto, video dan fail"))
+        Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Folders & Filters", color = AccentColor, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text("Seret penapis dan folder dalam satu senarai untuk menyusun semuanya, termasuk merentas jenis.", color = MutedText, fontSize = 12.sp)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = newName, onValueChange = { newName = it }, modifier = Modifier.weight(1f),
-                    singleLine = true, label = { Text("Nama folder") }, placeholder = { Text("Contoh: Keluarga") },
-                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = Color(0xFF52647D))
-                )
+                OutlinedTextField(value = newName, onValueChange = { newName = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text("Nama folder") }, placeholder = { Text("Contoh: Keluarga") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = Color(0xFF52647D)))
                 TextButton(onClick = {
                     val name = newName.trim()
                     if (name.isBlank()) message = "Masukkan nama folder dahulu."
-                    else if (folders.any { it.equals(name, ignoreCase = true) }) message = "Nama folder sudah digunakan."
+                    else if (folders.any { it.equals(name, true) }) message = "Nama folder sudah digunakan."
                     else {
-                        folders = folders + name
-                        prefs.edit().putStringSet("names", folders.toSet()).putString("folder_order", folders.joinToString("|")).apply()
-                        newName = ""
-                        message = "Folder berjaya ditambah."
+                        saveOrder(order + fKey(name))
+                        prefs.edit().putStringSet("names", folders.toSet() + name).apply()
+                        newName = ""; message = "Folder berjaya ditambah."
                     }
                 }) { Text("+ Tambah", color = AccentColor) }
             }
             if (message.isNotBlank()) Text(message, color = AccentColor, fontSize = 12.sp)
-            Text("Folder sedia ada (${folders.size})", color = Color.White, fontWeight = FontWeight.SemiBold)
-            Text("Tekan lama dan seret folder untuk susun semula.", color = MutedText, fontSize = 12.sp)
-            if (folders.isEmpty()) {
-                Text("Belum ada folder.", color = MutedText, fontSize = 13.sp)
-            } else {
-                folders.forEach { folder ->
-                    key(folder) {
+            Text("Susunan semasa", color = Color.White, fontWeight = FontWeight.SemiBold)
+            order.forEachIndexed { index, item ->
+                val isFolder = item.startsWith("F:")
+                val label = item.drop(2)
+                val active = dragging == item
+                val scale by androidx.compose.animation.core.animateFloatAsState(if (active) 1.035f else 1f, label = "reorderScale")
+                key(item) {
                     Row(
-                        Modifier.fillMaxWidth()
-                            .shadow(if (draggingFolder == folder) 14.dp else 0.dp, RoundedCornerShape(12.dp))
-                            .background(if (draggingFolder == folder) Color(0xFF075B83) else Color(0xFF202F45), RoundedCornerShape(12.dp))
-                            .then(if (draggingFolder == folder) Modifier.border(2.dp, AccentColor, RoundedCornerShape(12.dp)) else Modifier)
-                            .pointerInput(folder) {
-                                var dragDistance = 0f
+                        Modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }
+                            .shadow(if (active) 14.dp else 0.dp, RoundedCornerShape(12.dp))
+                            .background(if (active) Color(0xFF075B83) else Color(0xFF202F45), RoundedCornerShape(12.dp))
+                            .then(if (active) Modifier.border(2.dp, AccentColor, RoundedCornerShape(12.dp)) else Modifier)
+                            .pointerInput(item) {
+                                var distance = 0f
                                 detectDragGesturesAfterLongPress(
-                                    onDragStart = {
-                                        sortingSection = "folders"
-                                        draggingFolder = folder
-                                        dragDistance = 0f
-                                        try {
-                                            val vibrator = context.getSystemService(android.content.Context.VIBRATOR_SERVICE) as? android.os.Vibrator
-                                            vibrator?.let {
-                                                if (android.os.Build.VERSION.SDK_INT >= 26) it.vibrate(android.os.VibrationEffect.createOneShot(45, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
-                                                else @Suppress("DEPRECATION") it.vibrate(45)
-                                            }
-                                        } catch (_: Exception) { }
-                                        hapticFeedback.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                                    },
-                                    onDragEnd = { draggingFolder = null },
-                                    onDragCancel = { draggingFolder = null },
-                                    onDrag = { change, amount ->
-                                        change.consume()
-                                        dragDistance += amount.y
-                                        while (dragDistance >= dragThreshold) {
-                                            moveFolder(folder, 1)
-                                            dragDistance -= dragThreshold
-                                        }
-                                        while (dragDistance <= -dragThreshold) {
-                                            moveFolder(folder, -1)
-                                            dragDistance += dragThreshold
-                                        }
+                                    onDragStart = { dragging = item; distance = 0f; vibrate() },
+                                    onDragEnd = { dragging = null },
+                                    onDragCancel = { dragging = null },
+                                    onDrag = { change, delta ->
+                                        change.consume(); distance += delta.y
+                                        while (distance >= threshold) { move(item, 1); distance -= threshold }
+                                        while (distance <= -threshold) { move(item, -1); distance += threshold }
                                     }
                                 )
-                            }
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                            }.padding(horizontal = 12.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text("⠿", color = AccentColor, fontSize = 23.sp)
-                        Text(folder, color = Color.White, modifier = Modifier.weight(1f).padding(start = 10.dp))
-                        if (sortingSection == "folders") {
-                            val index = folders.indexOf(folder)
-                            TextButton(enabled = index > 0, onClick = { moveFolder(folder, -1) }) { Text("↑") }
-                            TextButton(enabled = index < folders.lastIndex, onClick = { moveFolder(folder, 1) }) { Text("↓") }
-                        }
-                        TextButton(onClick = {
-                            folders = folders.filterNot { it == folder }
-                            prefs.edit().putStringSet("names", folders.toSet()).putString("folder_order", folders.joinToString("|")).apply()
+                        Text(label, color = Color.White, modifier = Modifier.weight(1f).padding(start = 10.dp))
+                        Text(if (isFolder) "Folder" else "Penapis", color = MutedText, fontSize = 10.sp)
+                        TextButton(enabled = index > 0, onClick = { move(item, -1) }) { Text("↑") }
+                        TextButton(enabled = index < order.lastIndex, onClick = { move(item, 1) }) { Text("↓") }
+                        if (isFolder) TextButton(onClick = {
+                            saveOrder(order.filterNot { it == item })
+                            prefs.edit().putStringSet("names", folders.filterNot { it == label }.toSet()).apply()
                             val updated = prefs.getString("assignments", "").orEmpty().split("\n").mapNotNull { line ->
-                                val parts = line.split("|", limit = 2)
-                                if (parts.size == 2 && parts[1] != folder) parts[0].toLongOrNull()?.let { it to parts[1] } else null
+                                val p = line.split("|", limit = 2)
+                                if (p.size == 2 && p[1] != label) p[0].toLongOrNull()?.let { it to p[1] } else null
                             }.toMap()
                             prefs.edit().putString("assignments", updated.entries.joinToString("\n") { "${it.key}|${it.value}" }).apply()
-                            message = "Folder '$folder' dipadam."
+                            message = "Folder '$label' dipadam."
                         }) { Text("Padam", color = Color(0xFFFF8A80)) }
-                    }
                     }
                 }
             }
         }
-
-        settingGroup("Devices", listOf(
-            "Manage connected devices" to "Urus peranti dan sesi yang disambungkan"
-        ))
-        settingGroup("Power Saving", listOf(
-            "Reduce power usage on low charge" to "Kurangkan penggunaan kuasa apabila bateri rendah"
-        ))
-        settingGroup("Language", listOf(
-            "App language" to "Pilih bahasa paparan NT-CHAT"
-        ))
+        group("Devices", listOf("Manage connected devices" to "Urus peranti dan sesi yang disambungkan"))
+        group("Power Saving", listOf("Reduce power usage on low charge" to "Kurangkan penggunaan kuasa apabila bateri rendah"))
+        group("Language", listOf("App language" to "Pilih bahasa paparan NT-CHAT"))
         Spacer(Modifier.height(12.dp))
     }
 }
