@@ -925,6 +925,9 @@ private fun ColumnScope.ChatScreen(
                                 .background(if (message.outgoing) Color(0xFF145C83) else PanelColor)
                                 .padding(horizontal = 13.dp, vertical = 9.dp)
                         ) {
+                            if (message.isPinned) {
+                                Text("📌 Mesej dipinkan", color = Color(0xFFFFD166), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                            }
                             if (message.replyToMessageId != null) {
                                 Text(
                                     "↪ ${message.replyPreview ?: "Mesej"}",
@@ -1075,6 +1078,12 @@ private fun ColumnScope.ChatScreen(
                 title = { Text("Tindakan mesej", color = Color.White) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (available.canPin) {
+                            TextButton(onClick = {
+                                currentChatId?.let { TdLibEngine.setMessagePinned(it, selected.id, !selected.isPinned) }
+                                selectedForActions = null
+                            }) { Text(if (selected.isPinned) "📌 Nyahpin mesej" else "📌 Pin mesej", color = Color.White) }
+                        }
                         if (available.canEdit && selected.isText) {
                             TextButton(onClick = {
                                 editingMessage = selected
