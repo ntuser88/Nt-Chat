@@ -1,6 +1,11 @@
 package com.ntuser.ntchat
 
 import android.os.Bundle
+import androidx.credentials.CredentialManager
+import androidx.credentials.CreatePublicKeyCredentialRequest
+import androidx.credentials.CreatePublicKeyCredentialResponse
+import org.json.JSONObject
+import android.util.Base64
 import android.content.Intent
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -2497,6 +2502,10 @@ private fun ColumnScope.SettingsScreen() {
                 val loadingPasskeys by TdLibEngine.loginPasskeysLoadingState
                 val passkeysMessage by TdLibEngine.loginPasskeysMessageState
                 var passkeyToRemove by remember { mutableStateOf<TelegramPasskeyRow?>(null) }
+                var creatingPasskey by remember { mutableStateOf(false) }
+                val passkeyScope = rememberCoroutineScope()
+                val passkeyContext = LocalContext.current
+                val credentialManager = remember(passkeyContext) { CredentialManager.create(passkeyContext) }
                 Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -2507,8 +2516,49 @@ private fun ColumnScope.SettingsScreen() {
                             Icon(Icons.Default.Refresh, contentDescription = "Muat semula", tint = AccentColor)
                         }
                     }
-                    if (loadingPasskeys && passkeys.isEmpty()) {
-                        Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AccentColor) }
+                    Button(
+                        onClick = {
+                            if (creatingPasskey || loadingPasskeys) return@Button
+                            creatingPasskey = true
+                            TdLibEngine.loginPasskeysMessageState.value = "Menyediakan pendaftaran passkey..."
+                            TdLibEngine.getLoginPasskeyCreationParameters { requestJson, errorMessage ->
+                                if (requestJson == null) {
+                                    creatingPasskey = false
+                                    TdLibEngine.loginPasskeysMessageState.value = errorMessage ?: "Tidak dapat menyediakan passkey."
+                                } else {
+                                    passkeyScope.launch {
+                                        try {
+                                            val request = CreatePublicKeyCredentialRequest(requestJson)
+                                            val response = credentialManager.createCredential(passkeyContext, request) as? CreatePublicKeyCredentialResponse
+                                                ?: throw IllegalStateException("Respons passkey tidak sah.")
+                                            val responseJson = JSONObject(response.registrationResponseJson)
+                                            val credentialResponse = responseJson.getJSONObject("response")
+                                            val clientDataEncoded = credentialResponse.getString("clientDataJSON")
+                                            val attestationEncoded = credentialResponse.getString("attestationObject")
+                                            val clientData = String(Base64.decode(clientDataEncoded, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING), Charsets.UTF_8)
+                                            val attestationObject = Base64.decode(attestationEncoded, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+                                            creatingPasskey = false
+                                            TdLibEngine.addLoginPasskey(clientData, attestationObject)
+                                        } catch (error: Exception) {
+                                            creatingPasskey = false
+                                            TdLibEngine.loginPasskeysMessageState.value = when (error) {
+                                                is androidx.credentials.exceptions.CreateCredentialException -> "Pendaftaran dibatalkan atau tidak berjaya: ${error.message ?: error::class.java.simpleName}"
+                                                else -> "Gagal menyediakan passkey: ${error.message ?: error::class.java.simpleName}"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        enabled = !creatingPasskey && !loadingPasskeys,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = AccentColor)
+                    ) {
+                        Text(if (creatingPasskey) "Menyediakan passkey..." else "＋ Buat passkey baharu", color = Color.White)
+                    }
+                    Text("Pengesahan skrin kunci, cap jari atau PIN peranti akan diminta oleh Android.", color = MutedText, fontSize = 11.sp)
+                    if ((loadingPasskeys && passkeys.isEmpty()) || creatingPasskey) {
+                        Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AccentColor) }
                     }
                     passkeys.forEach { passkey ->
                         Column(Modifier.fillMaxWidth().background(Color(0xFF202F45), RoundedCornerShape(12.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
