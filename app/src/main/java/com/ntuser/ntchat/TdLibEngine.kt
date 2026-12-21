@@ -388,6 +388,43 @@ object TdLibEngine {
             }
         } ?: onResult(false, "TDLib belum bersedia.")
     }
+    fun createGroup(title: String, userIds: LongArray, onResult: (Boolean, String) -> Unit) {
+        val cleanTitle = title.trim()
+        if (cleanTitle.isBlank()) {
+            onResult(false, "Nama kumpulan perlu diisi.")
+            return
+        }
+        if (cleanTitle.length > 128) {
+            onResult(false, "Nama kumpulan maksimum 128 aksara.")
+            return
+        }
+        client?.send(TdApi.CreateNewSupergroupChat(cleanTitle, false, false, "", null, 0, false)) { result ->
+            if (result is TdApi.Chat) {
+                chats[result.id] = result
+                publishChats()
+                if (userIds.isEmpty()) {
+                    onResult(true, "Kumpulan berjaya dicipta.")
+                } else {
+                    client?.send(TdApi.AddChatMembers(result.id, userIds)) { addResult ->
+                        if (addResult is TdApi.Error) {
+                            onResult(true, "Kumpulan dicipta, tetapi ahli gagal ditambah: ${addResult.message}")
+                        } else {
+                            onResult(true, "Kumpulan berjaya dicipta bersama ahli terpilih.")
+                        }
+                        client?.send(TdApi.GetChat(result.id)) { updated ->
+                            if (updated is TdApi.Chat) {
+                                chats[updated.id] = updated
+                                publishChats()
+                            }
+                        }
+                    } ?: onResult(true, "Kumpulan dicipta, tetapi TDLib tidak tersedia untuk menambah ahli.")
+                }
+            } else if (result is TdApi.Error) {
+                onResult(false, "Gagal mencipta kumpulan (${result.code}): ${result.message}")
+            }
+        } ?: onResult(false, "TDLib belum bersedia.")
+    }
+
     fun openPrivateChat(userId: Long, onReady: (Long) -> Unit) {
         val existing = findPrivateChatIdForUser(userId)
         if (existing != null) {
