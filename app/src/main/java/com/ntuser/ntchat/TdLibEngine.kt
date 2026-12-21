@@ -466,13 +466,31 @@ object TdLibEngine {
     }
 
     fun addGroupMembers(chatId: Long, userIds: LongArray, onResult: (Boolean, String) -> Unit) {
-        if (userIds.isEmpty()) { onResult(false, "Pilih sekurang-kurangnya seorang ahli."); return }
+        if (userIds.isEmpty()) {
+            onResult(false, "Pilih sekurang-kurangnya seorang ahli.")
+            return
+        }
+        val chat = chats[chatId]
+        if (chat?.type !is TdApi.ChatTypeSupergroup && chat?.type !is TdApi.ChatTypeBasicGroup) {
+            onResult(false, "Jenis chat ini tidak menyokong penambahan ahli.")
+            return
+        }
         client?.send(TdApi.AddChatMembers(chatId, userIds)) { result ->
-            if (result is TdApi.Ok) {
-                loadGroupInfo(chatId)
-                onResult(true, "Ahli berjaya ditambah.")
-            } else if (result is TdApi.Error) {
-                onResult(false, "Gagal menambah ahli: ${result.message}")
+            when (result) {
+                is TdApi.FailedToAddMembers -> {
+                    val failed = result.failedToAddMembers?.size ?: 0
+                    val added = userIds.size - failed
+                    loadGroupInfo(chatId)
+                    if (failed == 0) {
+                        onResult(true, "Berjaya menambah $added ahli.")
+                    } else if (added > 0) {
+                        onResult(true, "$added ahli berjaya ditambah. $failed ahli tidak dapat ditambah kerana tetapan privasi atau had Telegram.")
+                    } else {
+                        onResult(false, "Telegram tidak membenarkan ahli dipilih ditambah. Semak tetapan privasi atau hak admin group.")
+                    }
+                }
+                is TdApi.Error -> onResult(false, "Gagal menambah ahli (" + result.code + "): " + result.message)
+                else -> onResult(false, "Respons Telegram tidak dijangka: " + result.javaClass.simpleName)
             }
         } ?: onResult(false, "TDLib belum bersedia.")
     }
