@@ -278,11 +278,14 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
     val chats by TdLibEngine.chatsState
     var searchQuery by remember { mutableStateOf("") }
     var selectedChatForMute by remember { mutableStateOf<TelegramChatRow?>(null) }
+    var showingArchived by remember { mutableStateOf(false) }
+    val archivedChats by TdLibEngine.archivedChatsState
+    val visibleChats = if (showingArchived) archivedChats else chats
     val chatListAction by TdLibEngine.chatListActionState
-    val filteredChats = remember(chats, searchQuery) {
+    val filteredChats = remember(visibleChats, searchQuery) {
         val query = searchQuery.trim()
-        if (query.isEmpty()) chats
-        else chats.filter { chat ->
+        if (query.isEmpty()) visibleChats
+        else visibleChats.filter { chat ->
             chat.title.contains(query, ignoreCase = true) ||
                 chat.preview.contains(query, ignoreCase = true)
         }
@@ -292,9 +295,10 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
             Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Messages", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+            Text(if (showingArchived) "Arkib" else "Messages", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.weight(1f))
-            Text("${chats.size}", color = MutedText, fontSize = 12.sp)
+            TextButton(onClick = { showingArchived = !showingArchived; searchQuery = "" }) { Text(if (showingArchived) "Kembali" else "Arkib (${archivedChats.size})", color = AccentColor) }
+            Text("${visibleChats.size}", color = MutedText, fontSize = 12.sp)
         }
         OutlinedTextField(
             value = searchQuery,
@@ -321,11 +325,11 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
         if (chatListAction.isNotBlank()) {
             Text(chatListAction, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), color = if (chatListAction.startsWith("Gagal")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
         }
-        if (chats.isEmpty()) {
+        if (visibleChats.isEmpty()) {
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     CircularProgressIndicator(color = AccentColor, modifier = Modifier.size(28.dp), strokeWidth = 2.dp)
-                    Text("Memuatkan perbualan Telegram...", Modifier.padding(top = 14.dp), color = MutedText, fontSize = 13.sp)
+                    Text(if (showingArchived) "Tiada chat dalam arkib." else "Memuatkan perbualan Telegram...", Modifier.padding(top = 14.dp), color = MutedText, fontSize = 13.sp)
                 }
             }
         } else if (filteredChats.isEmpty()) {
@@ -346,6 +350,7 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(chat.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                 if (chat.isMuted) Text("  🔕", fontSize = 12.sp)
+                                if (chat.isArchived) Text("  📦", fontSize = 12.sp)
                             }
                             Text(chat.preview, color = MutedText, fontSize = 13.sp, maxLines = 1)
                         }
@@ -366,7 +371,13 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(selectedChat.title, color = MutedText, fontSize = 13.sp)
-                    Text("Pilih tempoh untuk senyapkan notifikasi.")
+                    Text("Pilih tindakan untuk chat ini.")
+                    TextButton(onClick = {
+                        TdLibEngine.archiveChat(selectedChat.id, !selectedChat.isArchived)
+                        selectedChatForMute = null
+                    }, modifier = Modifier.fillMaxWidth()) { Text(if (selectedChat.isArchived) "Keluarkan daripada arkib" else "Arkibkan chat") }
+                    HorizontalDivider(color = PanelColor)
+                    Text("Senyapkan notifikasi:")
                     TextButton(onClick = {
                         TdLibEngine.setChatMute(selectedChat.id, 60 * 60)
                         selectedChatForMute = null
