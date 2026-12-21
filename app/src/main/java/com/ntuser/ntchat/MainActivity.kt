@@ -99,28 +99,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 
 
-private suspend fun createTelegramPasskey(activity: Activity, requestJson: String): String {
-    if (Build.VERSION.SDK_INT < 28) throw IllegalStateException("Passkey memerlukan Android 9 atau lebih baharu.")
-    val response = JSONObject(requestJson)
-    val options = response.optJSONObject("publicKey")
-        ?: throw IllegalStateException("Maklumat publicKey tiada dalam respons Telegram.")
-    val user = options.optJSONObject("user")
-        ?: throw IllegalStateException("Maklumat pengguna passkey tiada dalam publicKey Telegram.")
-    if (user.optString("name").isBlank()) {
-        val displayName = user.optString("displayName").trim()
-        val userId = user.optString("id").trim()
-        user.put("name", displayName.ifBlank { userId.ifBlank { "Nt-Chat User" } })
-    }
-    val normalizedRequestJson = options.toString()
-    val manager = androidx.credentials.CredentialManager.create(activity)
-    val request = androidx.credentials.CreatePublicKeyCredentialRequest(
-        requestJson = normalizedRequestJson,
-        preferImmediatelyAvailableCredentials = false
-    )
-    val result = manager.createCredential(activity, request)
-    return (result as? androidx.credentials.CreatePublicKeyCredentialResponse)?.registrationResponseJson
-        ?: throw IllegalStateException("Android tidak memulangkan data pendaftaran passkey.")
-}
 private val AppBackground = Color(0xFF0B1220)
 private val PanelColor = Color(0xFF172338)
 private val AccentColor = Color(0xFF25A8E0)
@@ -2316,12 +2294,12 @@ private fun ColumnScope.SettingsScreen() {
     var profileEditMode by remember { mutableStateOf(false) }
     var phoneChangeMode by remember { mutableStateOf(false) }
     BackHandler(enabled = selectedTopic != null) { if (selectedSubtopic != null) selectedSubtopic = null else selectedTopic = null }
-    LaunchedEffect(activeTopic) { if (activeTopic == "Account") TdLibEngine.loadAccountInfo(); if (activeTopic == "Last Seen") TdLibEngine.loadLastSeenPrivacy(); if (activeTopic == "Devices") TdLibEngine.loadActiveSessions(); if (activeTopic == "Passkeys") TdLibEngine.loadLoginPasskeys() }
+    LaunchedEffect(activeTopic) { if (activeTopic == "Account") TdLibEngine.loadAccountInfo(); if (activeTopic == "Last Seen") TdLibEngine.loadLastSeenPrivacy(); if (activeTopic == "Devices") TdLibEngine.loadActiveSessions() }
 
     val topics = listOf(
         "Account" to listOf("Number" to "Nombor telefon akaun Telegram", "Username" to "Nama pengguna Telegram", "Bio" to "Maklumat ringkas profil"),
         "Chat Settings" to listOf("Wallpaper" to "Ubah latar belakang perbualan", "Night Mode" to "Tetapan paparan gelap", "Animations" to "Kesan animasi dalam aplikasi"),
-        "Privacy & Security" to listOf("Last Seen" to "Kawal siapa boleh melihat status terakhir", "Devices" to "Semak sesi dan peranti yang aktif", "Passkeys" to "Urus kaedah log masuk menggunakan passkey"),
+        "Privacy & Security" to listOf("Last Seen" to "Kawal siapa boleh melihat status terakhir", "Devices" to "Semak sesi dan peranti yang aktif"),
         "Notifications" to listOf("Sounds" to "Bunyi mesej dan notifikasi", "Calls" to "Tetapan notifikasi panggilan", "Badges" to "Lencana bilangan mesej belum dibaca"),
         "Data and Storage" to listOf("Media download settings" to "Kawal muat turun automatik foto, video dan fail"),
         "Folders & Filters" to listOf("Manage folders and filters" to "Susun penapis dan folder chat dalam satu senarai"),
@@ -2519,94 +2497,10 @@ private fun ColumnScope.SettingsScreen() {
                     if (privacyMessage.isNotBlank()) Text(privacyMessage, color = if (privacyMessage.startsWith("Gagal")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
                     Text("Nota: Tetapan ini mengubah peraturan asas dan akan menggantikan pengecualian khusus yang sedia ada.", color = MutedText, fontSize = 11.sp)
                 }
-            } else if (activeTopic == "Passkeys") {
-                val passkeys by TdLibEngine.loginPasskeysState
-                val loadingPasskeys by TdLibEngine.loginPasskeysLoadingState
-                val passkeysMessage by TdLibEngine.loginPasskeysMessageState
-                var passkeyToRemove by remember { mutableStateOf<TelegramPasskeyRow?>(null) }
-                var creatingPasskey by remember { mutableStateOf(false) }
-                val passkeyScope = rememberCoroutineScope()
-                val passkeyContext = LocalContext.current
-                Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Passkey akaun", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                            Text("Kunci keselamatan yang boleh digunakan untuk log masuk ke Telegram.", color = MutedText, fontSize = 12.sp)
-                        }
-                        IconButton(onClick = { TdLibEngine.loadLoginPasskeys() }, enabled = !loadingPasskeys) {
-                            Icon(Icons.Default.Refresh, contentDescription = "Muat semula", tint = AccentColor)
-                        }
-                    }
-                    Button(
-                        onClick = {
-                            if (creatingPasskey || loadingPasskeys) return@Button
-                            creatingPasskey = true
-                            TdLibEngine.loginPasskeysMessageState.value = "Menyediakan pendaftaran passkey..."
-                            TdLibEngine.getLoginPasskeyCreationParameters { requestJson, errorMessage ->
-                                if (requestJson == null) {
-                                    creatingPasskey = false
-                                    TdLibEngine.loginPasskeysMessageState.value = errorMessage ?: "Tidak dapat menyediakan passkey."
-                                } else {
-                                    passkeyScope.launch {
-                                        try {
-                                            val activity = passkeyContext as? Activity
-                                                ?: throw IllegalStateException("Aktiviti Android tidak tersedia.")
-                                            val responseJson = JSONObject(createTelegramPasskey(activity, requestJson))
-                                            val credentialResponse = responseJson.getJSONObject("response")
-                                            val clientDataEncoded = credentialResponse.getString("clientDataJSON")
-                                            val attestationEncoded = credentialResponse.getString("attestationObject")
-                                            val clientData = String(Base64.decode(clientDataEncoded, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING), Charsets.UTF_8)
-                                            val attestationObject = Base64.decode(attestationEncoded, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
-                                            creatingPasskey = false
-                                            TdLibEngine.addLoginPasskey(clientData, attestationObject)
-                                        } catch (error: Exception) {
-                                            creatingPasskey = false
-                                            TdLibEngine.loginPasskeysMessageState.value = when (error) {
-                                                is androidx.credentials.exceptions.CreateCredentialException -> "Pendaftaran dibatalkan atau tidak berjaya: ${error.message ?: error::class.java.simpleName}"
-                                                else -> "Gagal menyediakan passkey: ${error.message ?: error::class.java.simpleName}"
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        },
-                        enabled = !creatingPasskey && !loadingPasskeys,
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = AccentColor)
-                    ) {
-                        Text(if (creatingPasskey) "Menyediakan passkey..." else "＋ Buat passkey baharu", color = Color.White)
-                    }
-                    Text("Pengesahan skrin kunci, cap jari atau PIN peranti akan diminta oleh Android.", color = MutedText, fontSize = 11.sp)
-                    if ((loadingPasskeys && passkeys.isEmpty()) || creatingPasskey) {
-                        Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AccentColor) }
-                    }
-                    passkeys.forEach { passkey ->
-                        Column(Modifier.fillMaxWidth().background(Color(0xFF202F45), RoundedCornerShape(12.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text(passkey.name.ifBlank { "Passkey tanpa nama" }, color = Color.White, fontWeight = FontWeight.SemiBold)
-                            if (passkey.additionDate > 0) Text("Ditambah: ${SimpleDateFormat("dd/MM/yyyy, HH:mm", java.util.Locale.getDefault()).format(Date(passkey.additionDate.toLong() * 1000L))}", color = MutedText, fontSize = 11.sp)
-                            if (passkey.lastUsageDate > 0) Text("Digunakan terakhir: ${SimpleDateFormat("dd/MM/yyyy, HH:mm", java.util.Locale.getDefault()).format(Date(passkey.lastUsageDate.toLong() * 1000L))}", color = MutedText, fontSize = 11.sp)
-                            TextButton(onClick = { passkeyToRemove = passkey }, enabled = !loadingPasskeys) { Text("Buang passkey", color = Color(0xFFFF8A80)) }
-                        }
-                    }
-                    if (passkeysMessage.isNotBlank()) Text(passkeysMessage, color = if (passkeysMessage.startsWith("Gagal") || passkeysMessage.startsWith("Tidak dapat")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
-                    Text("Membuang passkey akan menghalangnya daripada digunakan untuk log masuk ke akaun Telegram ini.", color = MutedText, fontSize = 11.sp)
-                }
-                if (passkeyToRemove != null) {
-                    AlertDialog(
-                        onDismissRequest = { passkeyToRemove = null },
-                        title = { Text("Buang passkey?") },
-                        text = { Text("Passkey ini tidak lagi boleh digunakan untuk log masuk ke akaun Telegram anda.") },
-                        confirmButton = {
-                            TextButton(onClick = {
-                                val id = passkeyToRemove?.id
-                                passkeyToRemove = null
-                                if (id != null) TdLibEngine.removeLoginPasskey(id)
-                            }) { Text("Buang", color = Color(0xFFFF8A80)) }
-                        },
-                        dismissButton = { TextButton(onClick = { passkeyToRemove = null }) { Text("Batal") } }
-                    )
-                }
             } else if (activeTopic == "Devices") {
+                var scannedQrLink by remember { mutableStateOf<String?>(null) }
+                var deviceActionMessage by remember { mutableStateOf("") }
+                val deviceActivity = LocalContext.current as? Activity
                 val sessions by TdLibEngine.activeSessionsState
                 val loadingSessions by TdLibEngine.activeSessionsLoadingState
                 val sessionsMessage by TdLibEngine.activeSessionsMessageState
@@ -2620,6 +2514,38 @@ private fun ColumnScope.SettingsScreen() {
                         IconButton(onClick = { TdLibEngine.loadActiveSessions() }, enabled = !loadingSessions) {
                             Icon(Icons.Default.Refresh, contentDescription = "Muat semula", tint = AccentColor)
                         }
+                    }
+                    Button(
+                        onClick = {
+                            val activity = deviceActivity
+                            if (activity == null) {
+                                deviceActionMessage = "Aktiviti Android tidak tersedia."
+                            } else {
+                                com.google.android.gms.mlkit.vision.codescanner.GmsBarcodeScanning.getClient(activity)
+                                    .startScan()
+                                    .addOnSuccessListener { barcode ->
+                                        val value = barcode.rawValue.orEmpty().trim()
+                                        if (value.startsWith("tg://login") || value.startsWith("https://t.me/login")) {
+                                            scannedQrLink = value
+                                        } else {
+                                            deviceActionMessage = "Kod QR ini bukan pautan log masuk Telegram."
+                                        }
+                                    }
+                                    .addOnCanceledListener {
+                                        deviceActionMessage = "Imbasan QR dibatalkan."
+                                    }
+                                    .addOnFailureListener { error ->
+                                        deviceActionMessage = "Tidak dapat mengimbas QR: ${error.message ?: "ralat tidak diketahui"}"
+                                    }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = AccentColor)
+                    ) {
+                        Text("＋ Tambah Peranti", color = Color.White)
+                    }
+                    if (deviceActionMessage.isNotBlank()) {
+                        Text(deviceActionMessage, color = if (deviceActionMessage.startsWith("Tidak") || deviceActionMessage.startsWith("Kod")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
                     }
                     if (loadingSessions && sessions.isEmpty()) {
                         Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AccentColor) }
@@ -2642,6 +2568,21 @@ private fun ColumnScope.SettingsScreen() {
                     }
                     if (sessionsMessage.isNotBlank()) Text(sessionsMessage, color = if (sessionsMessage.startsWith("Gagal") || sessionsMessage.startsWith("Tidak dapat")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
                     if (sessions.isNotEmpty()) Text("Jika anda tidak mengenali sesuatu sesi, tamatkan sesi tersebut untuk log keluar dari peranti berkenaan.", color = MutedText, fontSize = 11.sp)
+                }
+                if (scannedQrLink != null) {
+                    AlertDialog(
+                        onDismissRequest = { scannedQrLink = null },
+                        title = { Text("Tambah peranti baharu?") },
+                        text = { Text("Pautan QR Telegram dikesan. Jika anda meneruskan, peranti yang memaparkan kod ini akan dibenarkan log masuk ke akaun Telegram anda.") },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                val link = scannedQrLink
+                                scannedQrLink = null
+                                if (link != null) TdLibEngine.confirmQrCodeAuthentication(link)
+                            }) { Text("Benarkan", color = AccentColor) }
+                        },
+                        dismissButton = { TextButton(onClick = { scannedQrLink = null }) { Text("Batal") } }
+                    )
                 }
                 if (sessionToClose != null) {
                     AlertDialog(
