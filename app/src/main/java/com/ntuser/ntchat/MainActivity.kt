@@ -2287,7 +2287,7 @@ private fun ColumnScope.SettingsScreen() {
     var profileEditMode by remember { mutableStateOf(false) }
     var phoneChangeMode by remember { mutableStateOf(false) }
     BackHandler(enabled = selectedTopic != null) { selectedTopic = null }
-    LaunchedEffect(selectedTopic) { if (selectedTopic == "Account") TdLibEngine.loadAccountInfo(); if (selectedTopic == "Privacy & Security") TdLibEngine.loadLastSeenPrivacy(); if (selectedTopic == "Devices") TdLibEngine.loadActiveSessions() }
+    LaunchedEffect(selectedTopic) { if (selectedTopic == "Account") TdLibEngine.loadAccountInfo(); if (selectedTopic == "Privacy & Security") TdLibEngine.loadLastSeenPrivacy(); if (selectedTopic == "Devices") TdLibEngine.loadActiveSessions(); if (selectedTopic == "Passkeys") TdLibEngine.loadLoginPasskeys() }
 
     val topics = listOf(
         "Account" to listOf("Number" to "Nombor telefon akaun Telegram", "Username" to "Nama pengguna Telegram", "Bio" to "Maklumat ringkas profil"),
@@ -2489,6 +2489,50 @@ private fun ColumnScope.SettingsScreen() {
                     Button(onClick = { TdLibEngine.updateLastSeenPrivacy(selectedPrivacy) }, enabled = !privacyLoading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = AccentColor)) { Text(if (privacyLoading) "Memuatkan..." else "Simpan tetapan", color = Color.White) }
                     if (privacyMessage.isNotBlank()) Text(privacyMessage, color = if (privacyMessage.startsWith("Gagal")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
                     Text("Nota: Tetapan ini mengubah peraturan asas dan akan menggantikan pengecualian khusus yang sedia ada.", color = MutedText, fontSize = 11.sp)
+                }
+            } else if (selectedTopic == "Passkeys") {
+                val passkeys by TdLibEngine.loginPasskeysState
+                val loadingPasskeys by TdLibEngine.loginPasskeysLoadingState
+                val passkeysMessage by TdLibEngine.loginPasskeysMessageState
+                var passkeyToRemove by remember { mutableStateOf<TelegramPasskeyRow?>(null) }
+                Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Passkey akaun", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text("Kunci keselamatan yang boleh digunakan untuk log masuk ke Telegram.", color = MutedText, fontSize = 12.sp)
+                        }
+                        IconButton(onClick = { TdLibEngine.loadLoginPasskeys() }, enabled = !loadingPasskeys) {
+                            Icon(Icons.Default.Refresh, contentDescription = "Muat semula", tint = AccentColor)
+                        }
+                    }
+                    if (loadingPasskeys && passkeys.isEmpty()) {
+                        Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AccentColor) }
+                    }
+                    passkeys.forEach { passkey ->
+                        Column(Modifier.fillMaxWidth().background(Color(0xFF202F45), RoundedCornerShape(12.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text(passkey.name.ifBlank { "Passkey tanpa nama" }, color = Color.White, fontWeight = FontWeight.SemiBold)
+                            if (passkey.additionDate > 0) Text("Ditambah: ${SimpleDateFormat("dd/MM/yyyy, HH:mm", java.util.Locale.getDefault()).format(Date(passkey.additionDate.toLong() * 1000L))}", color = MutedText, fontSize = 11.sp)
+                            if (passkey.lastUsageDate > 0) Text("Digunakan terakhir: ${SimpleDateFormat("dd/MM/yyyy, HH:mm", java.util.Locale.getDefault()).format(Date(passkey.lastUsageDate.toLong() * 1000L))}", color = MutedText, fontSize = 11.sp)
+                            TextButton(onClick = { passkeyToRemove = passkey }, enabled = !loadingPasskeys) { Text("Buang passkey", color = Color(0xFFFF8A80)) }
+                        }
+                    }
+                    if (passkeysMessage.isNotBlank()) Text(passkeysMessage, color = if (passkeysMessage.startsWith("Gagal") || passkeysMessage.startsWith("Tidak dapat")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
+                    Text("Membuang passkey akan menghalangnya daripada digunakan untuk log masuk ke akaun Telegram ini.", color = MutedText, fontSize = 11.sp)
+                }
+                if (passkeyToRemove != null) {
+                    AlertDialog(
+                        onDismissRequest = { passkeyToRemove = null },
+                        title = { Text("Buang passkey?") },
+                        text = { Text("Passkey ini tidak lagi boleh digunakan untuk log masuk ke akaun Telegram anda.") },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                val id = passkeyToRemove?.id
+                                passkeyToRemove = null
+                                if (id != null) TdLibEngine.removeLoginPasskey(id)
+                            }) { Text("Buang", color = Color(0xFFFF8A80)) }
+                        },
+                        dismissButton = { TextButton(onClick = { passkeyToRemove = null }) { Text("Batal") } }
+                    )
                 }
             } else if (selectedTopic == "Devices") {
                 val sessions by TdLibEngine.activeSessionsState
