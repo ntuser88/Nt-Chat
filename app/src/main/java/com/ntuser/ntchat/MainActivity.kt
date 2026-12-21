@@ -2270,6 +2270,7 @@ private fun ColumnScope.SettingsScreen() {
     var categories by remember { mutableStateOf(prefs.getString("category_order", null)?.split("|")?.filter { it in categoryDefaults }?.let { it + categoryDefaults.filterNot(it::contains) } ?: categoryDefaults) }
     var folders by remember { mutableStateOf<List<String>>(prefs.getString("folder_order", null)?.split("|")?.filter { it.isNotBlank() }?.let { saved -> saved + (prefs.getStringSet("names", emptySet<String>())?.toList().orEmpty().filterNot(saved::contains)) } ?: prefs.getStringSet("names", emptySet<String>())?.toList().orEmpty()) }
     var sortingSection by remember { mutableStateOf("") }
+    var draggingFolder by remember { mutableStateOf<String?>(null) }
     var newName by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
     val latestCategories by rememberUpdatedState(categories)
@@ -2409,17 +2410,28 @@ private fun ColumnScope.SettingsScreen() {
                 folders.forEach { folder ->
                     key(folder) {
                     Row(
-                        Modifier.fillMaxWidth().background(Color(0xFF202F45), RoundedCornerShape(12.dp))
+                        Modifier.fillMaxWidth()
+                            .shadow(if (draggingFolder == folder) 14.dp else 0.dp, RoundedCornerShape(12.dp))
+                            .background(if (draggingFolder == folder) Color(0xFF075B83) else Color(0xFF202F45), RoundedCornerShape(12.dp))
+                            .then(if (draggingFolder == folder) Modifier.border(2.dp, AccentColor, RoundedCornerShape(12.dp)) else Modifier)
                             .pointerInput(folder) {
                                 var dragDistance = 0f
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = {
                                         sortingSection = "folders"
+                                        draggingFolder = folder
                                         dragDistance = 0f
+                                        try {
+                                            val vibrator = context.getSystemService(android.content.Context.VIBRATOR_SERVICE) as? android.os.Vibrator
+                                            vibrator?.let {
+                                                if (android.os.Build.VERSION.SDK_INT >= 26) it.vibrate(android.os.VibrationEffect.createOneShot(45, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
+                                                else @Suppress("DEPRECATION") it.vibrate(45)
+                                            }
+                                        } catch (_: Exception) { }
                                         hapticFeedback.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                                     },
-                                    onDragEnd = { },
-                                    onDragCancel = { },
+                                    onDragEnd = { draggingFolder = null },
+                                    onDragCancel = { draggingFolder = null },
                                     onDrag = { change, amount ->
                                         change.consume()
                                         dragDistance += amount.y
