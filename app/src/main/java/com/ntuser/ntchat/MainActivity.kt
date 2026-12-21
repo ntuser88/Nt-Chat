@@ -29,7 +29,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
@@ -394,28 +393,10 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
         } else {
             LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
                 items(filteredChats, key = { it.id }) { chat ->
-                    var swipeOffset by remember(chat.id) { mutableFloatStateOf(0f) }
                     Row(
                         Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 7.dp)
-                            .offset { IntOffset(swipeOffset.roundToInt(), 0) }
-                            .pointerInput(chat.id, chat.isArchived, chat.isMarkedAsUnread) {
-                                detectHorizontalDragGestures(
-                                    onHorizontalDrag = { change, amount ->
-                                        change.consume()
-                                        swipeOffset = (swipeOffset + amount).coerceIn(-140f, 140f)
-                                    },
-                                    onDragEnd = {
-                                        when {
-                                            swipeOffset <= -75f -> TdLibEngine.archiveChat(chat.id, !chat.isArchived)
-                                            swipeOffset >= 75f -> TdLibEngine.setChatMarkedAsUnread(chat.id, !chat.isMarkedAsUnread)
-                                        }
-                                        swipeOffset = 0f
-                                    },
-                                    onDragCancel = { swipeOffset = 0f }
-                                )
-                            }
                             .clip(RoundedCornerShape(14.dp))
                             .combinedClickable(onClick = { onChatClick(chat) }, onLongClick = { selectedChatForMute = chat })
                             .padding(8.dp),
