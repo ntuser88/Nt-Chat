@@ -285,10 +285,11 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
     var selectedChatForMute by remember { mutableStateOf<TelegramChatRow?>(null) }
     var showingArchived by remember { mutableStateOf(false) }
     var selectedCategory by remember { mutableStateOf("Semua") }
-    val categories = listOf("Semua", "Peribadi", "Kumpulan", "Saluran")
+    val categoryDefaults = listOf("Semua", "Peribadi", "Kumpulan", "Saluran")
+    val categories = remember { folderPrefs.getString("category_order", null)?.split("|")?.filter { it in categoryDefaults }?.let { it + categoryDefaults.filterNot(it::contains) } ?: categoryDefaults }
     val folderPrefs = LocalContext.current.getSharedPreferences("ntchat_folders", android.content.Context.MODE_PRIVATE)
     var folders by remember {
-        mutableStateOf<List<String>>(folderPrefs.getStringSet("names", emptySet<String>())?.toList()?.sorted() ?: emptyList<String>())
+        mutableStateOf<List<String>>(folderPrefs.getString("folder_order", null)?.split("|")?.filter { it.isNotBlank() }?.let { saved -> saved + (folderPrefs.getStringSet("names", emptySet<String>())?.toList().orEmpty().filterNot(saved::contains)) } ?: folderPrefs.getStringSet("names", emptySet<String>())?.toList().orEmpty())
     }
     var chatFolders by remember {
         mutableStateOf<Map<Long, String>>(folderPrefs.getString("assignments", "").orEmpty().split("\n").mapNotNull { line ->
@@ -2261,11 +2262,25 @@ private fun ColumnScope.GroupsScreen(onChatClick: (TelegramChatRow) -> Unit) {
 private fun ColumnScope.SettingsScreen() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("ntchat_folders", android.content.Context.MODE_PRIVATE) }
-    var folders by remember { mutableStateOf<List<String>>(prefs.getStringSet("names", emptySet<String>())?.toList()?.sorted() ?: emptyList<String>()) }
+    val categoryDefaults = listOf("Semua", "Peribadi", "Kumpulan", "Saluran")
+    var categories by remember { mutableStateOf(prefs.getString("category_order", null)?.split("|")?.filter { it in categoryDefaults }?.let { it + categoryDefaults.filterNot(it::contains) } ?: categoryDefaults) }
+    var folders by remember { mutableStateOf<List<String>>(prefs.getString("folder_order", null)?.split("|")?.filter { it.isNotBlank() }?.let { saved -> saved + (prefs.getStringSet("names", emptySet<String>())?.toList().orEmpty().filterNot(saved::contains)) } ?: prefs.getStringSet("names", emptySet<String>())?.toList().orEmpty()) }
+    var sortingSection by remember { mutableStateOf("") }
     var newName by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
     Column(Modifier.fillMaxWidth().weight(1f).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Tetapan", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text("Susun penapis", color = Color.White, fontWeight = FontWeight.SemiBold)
+        Text("Tekan lama pada item untuk aktifkan mod susun, kemudian guna anak panah.", color = MutedText, fontSize = 12.sp)
+        categories.forEachIndexed { index, item ->
+            Row(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(10.dp)).combinedClickable(onClick = {}, onLongClick = { sortingSection = if (sortingSection == "filters") "" else "filters" }).padding(horizontal = 12.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(item, color = Color.White, modifier = Modifier.weight(1f))
+                if (sortingSection == "filters") {
+                    TextButton(enabled = index > 0, onClick = { categories = categories.toMutableList().also { val v = it.removeAt(index); it.add(index - 1, v) }; prefs.edit().putString("category_order", categories.joinToString("|")).apply() }) { Text("↑") }
+                    TextButton(enabled = index < categories.lastIndex, onClick = { categories = categories.toMutableList().also { val v = it.removeAt(index); it.add(index + 1, v) }; prefs.edit().putString("category_order", categories.joinToString("|")).apply() }) { Text("↓") }
+                }
+            }
+        }
         Text("Pengurusan folder chat", color = AccentColor, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         Text("Cipta folder untuk menyusun perbualan. Tekan lama pada chat untuk memasukkannya ke folder.", color = MutedText, fontSize = 13.sp)
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2279,22 +2294,28 @@ private fun ColumnScope.SettingsScreen() {
                 if (name.isBlank()) message = "Masukkan nama folder dahulu."
                 else if (folders.any { it.equals(name, ignoreCase = true) }) message = "Nama folder sudah digunakan."
                 else {
-                    folders = (folders + name).sorted()
-                    prefs.edit().putStringSet("names", folders.toSet()).apply()
+                    folders = folders + name
+                    prefs.edit().putStringSet("names", folders.toSet()).putString("folder_order", folders.joinToString("|")).apply()
                     newName = ""; message = "Folder berjaya ditambah."
                 }
             }) { Text("+ Tambah", color = AccentColor) }
         }
         if (message.isNotBlank()) Text(message, color = AccentColor, fontSize = 12.sp)
         Text("Folder sedia ada (${folders.size})", color = Color.White, fontWeight = FontWeight.SemiBold)
+        Text("Tekan lama pada folder untuk aktifkan mod susun.", color = MutedText, fontSize = 12.sp)
         if (folders.isEmpty()) Text("Belum ada folder.", color = MutedText, fontSize = 13.sp)
         else LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
             items(folders, key = { it }) { folder ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).background(PanelColor, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).background(PanelColor, RoundedCornerShape(12.dp)).combinedClickable(onClick = {}, onLongClick = { sortingSection = if (sortingSection == "folders") "" else "folders" }).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(folder, color = Color.White, modifier = Modifier.weight(1f))
+                    if (sortingSection == "folders") {
+                        val index = folders.indexOf(folder)
+                        TextButton(enabled = index > 0, onClick = { folders = folders.toMutableList().also { val v = it.removeAt(index); it.add(index - 1, v) }; prefs.edit().putString("folder_order", folders.joinToString("|")).apply() }) { Text("↑") }
+                        TextButton(enabled = index < folders.lastIndex, onClick = { folders = folders.toMutableList().also { val v = it.removeAt(index); it.add(index + 1, v) }; prefs.edit().putString("folder_order", folders.joinToString("|")).apply() }) { Text("↓") }
+                    }
                     TextButton(onClick = {
                         folders = folders.filterNot { it == folder }
-                        prefs.edit().putStringSet("names", folders.toSet()).apply()
+                        prefs.edit().putStringSet("names", folders.toSet()).putString("folder_order", folders.joinToString("|")).apply()
                         val updated = prefs.getString("assignments", "").orEmpty().split("\n").mapNotNull { line ->
                             val parts = line.split("|", limit = 2)
                             if (parts.size == 2 && parts[1] != folder) parts[0].toLongOrNull()?.let { it to parts[1] } else null
