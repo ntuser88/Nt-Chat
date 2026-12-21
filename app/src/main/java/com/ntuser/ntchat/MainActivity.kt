@@ -2270,6 +2270,7 @@ private fun ColumnScope.SettingsScreen() {
     val prefs = remember { context.getSharedPreferences("ntchat_folders", android.content.Context.MODE_PRIVATE) }
     var selectedTopic by remember { mutableStateOf<String?>(null) }
     BackHandler(enabled = selectedTopic != null) { selectedTopic = null }
+    LaunchedEffect(selectedTopic) { if (selectedTopic == "Account") TdLibEngine.loadAccountInfo() }
 
     val topics = listOf(
         "Account" to listOf("Number" to "Nombor telefon akaun Telegram", "Username" to "Nama pengguna Telegram", "Bio" to "Maklumat ringkas profil"),
@@ -2412,6 +2413,36 @@ private fun ColumnScope.SettingsScreen() {
                             }
                         }
                     }
+                }
+            } else if (selectedTopic == "Account") {
+                val account by TdLibEngine.accountInfoState
+                val loading by TdLibEngine.accountInfoLoadingState
+                val error by TdLibEngine.accountInfoErrorState
+                Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    if (loading && account == null) {
+                        Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AccentColor) }
+                    }
+                    if (account != null) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(account!!.name.ifBlank { "Nama belum ditetapkan" }, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                            Text("Profil Telegram", color = MutedText, fontSize = 12.sp)
+                        }
+                        HorizontalDivider(color = Color(0xFF293A52))
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("Number", color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text(account!!.phoneNumber.ifBlank { "Tidak dipaparkan" }, color = Color.White, fontSize = 15.sp)
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("Username", color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text(account!!.username.takeIf { it.isNotBlank() }?.let { "@$it" } ?: "Belum ditetapkan", color = Color.White, fontSize = 15.sp)
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("Bio", color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text(account!!.bio.ifBlank { "Bio belum ditetapkan" }, color = Color.White, fontSize = 15.sp)
+                        }
+                    }
+                    if (error.isNotBlank()) Text(error, color = Color(0xFFFF8A80), fontSize = 12.sp)
+                    TextButton(onClick = { TdLibEngine.loadAccountInfo() }, enabled = !loading) { Text(if (loading) "Memuatkan..." else "Muat semula", color = AccentColor) }
                 }
             } else {
                 val entries = topics.firstOrNull { it.first == selectedTopic }?.second.orEmpty()
