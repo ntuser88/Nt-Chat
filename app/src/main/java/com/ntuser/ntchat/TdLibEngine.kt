@@ -35,7 +35,8 @@ data class TelegramChatRow(
     val unreadCount: Int,
     val isPrivate: Boolean = false,
     val isGroup: Boolean = false,
-    val isChannel: Boolean = false
+    val isChannel: Boolean = false,
+    val isMuted: Boolean = false
 )
 
 data class TelegramContactRow(
@@ -85,6 +86,7 @@ object TdLibEngine {
     val authStepState = mutableStateOf("phone")
     val errorState = mutableStateOf("")
     val chatsState = mutableStateOf<List<TelegramChatRow>>(emptyList())
+    val chatListActionState = mutableStateOf("")
     val contactsState = mutableStateOf<List<TelegramContactRow>>(emptyList())
     val contactsLoadingState = mutableStateOf(false)
     val contactsErrorState = mutableStateOf("")
@@ -265,6 +267,10 @@ object TdLibEngine {
                                 messageErrorState.value = update.error.message ?: "Mesej gagal dihantar."
                                 publishMessages()
                             }
+                        }
+                        is TdApi.UpdateChatNotificationSettings -> {
+                            chats[update.chatId]?.notificationSettings = update.notificationSettings
+                            publishChats()
                         }
                         is TdApi.UpdateChatTitle -> {
                             chats[update.chatId]?.title = update.title
@@ -841,6 +847,52 @@ object TdLibEngine {
         }
     }
 
+    fun setChatMute(chatId: Long, muteForSeconds: Int) {
+        val chat = chats[chatId] ?: run {
+            chatListActionState.value = "Gagal: chat tidak ditemui."
+            return
+        }
+        val old = chat.notificationSettings ?: TdApi.ChatNotificationSettings()
+        val settings = TdApi.ChatNotificationSettings(
+            false,
+            muteForSeconds.coerceAtLeast(0),
+            old.useDefaultSound,
+            old.soundId,
+            old.useDefaultShowPreview,
+            old.showPreview,
+            old.useDefaultMuteStories,
+            old.muteStories,
+            old.useDefaultStorySound,
+            old.storySoundId,
+            old.useDefaultShowStoryPoster,
+            old.showStoryPoster,
+            old.useDefaultDisablePinnedMessageNotifications,
+            old.disablePinnedMessageNotifications,
+            old.useDefaultDisableMentionNotifications,
+            old.disableMentionNotifications
+        )
+        chatListActionState.value = "Mengemaskini notifikasi..."
+        client?.send(TdApi.SetChatNotificationSettings(chatId, settings)) { result ->
+            if (result is TdApi.Ok) {
+                client?.send(TdApi.GetChat(chatId)) { updated ->
+                    if (updated is TdApi.Chat) {
+                        chats[chatId] = updated
+                        publishChats()
+                    }
+                    chatListActionState.value = if (muteForSeconds > 0) {
+                        "Notifikasi chat berjaya disenyapkan."
+                    } else {
+                        "Notifikasi chat telah dibunyikan."
+                    }
+                }
+            } else if (result is TdApi.Error) {
+                chatListActionState.value = "Gagal mengubah notifikasi (${result.code}): ${result.message}"
+            }
+        } ?: run {
+            chatListActionState.value = "Gagal: TDLib belum bersedia."
+        }
+    }
+
     fun setMessagePinned(chatId: Long, messageId: Long, pinned: Boolean) {
         val request = if (pinned) TdApi.PinChatMessage(chatId, messageId, false, false)
             else TdApi.UnpinChatMessage(chatId, messageId)
@@ -1127,7 +1179,8 @@ object TdLibEngine {
                     isPrivate = chat.type is TdApi.ChatTypePrivate,
                     isGroup = chat.type is TdApi.ChatTypeBasicGroup ||
                         ((chat.type as? TdApi.ChatTypeSupergroup)?.isChannel == false),
-                    isChannel = (chat.type as? TdApi.ChatTypeSupergroup)?.isChannel == true
+                    isChannel = (chat.type as? TdApi.ChatTypeSupergroup)?.isChannel == true,
+                    isMuted = chat.notificationSettings?.muteFor?.let { it > 0 } == true
                 )
             }
     }
