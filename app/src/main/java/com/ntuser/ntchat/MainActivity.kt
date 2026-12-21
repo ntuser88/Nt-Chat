@@ -217,7 +217,7 @@ private fun NtChatApp(
                             TdLibEngine.openChat(chat.id)
                         })
                         3 -> CallHistoryScreen()
-                        else -> SimpleScreen("Settings", "Tetapan aplikasi NT-CHAT.")
+                        else -> SettingsScreen()
                     }
                     NavigationBar(containerColor = PanelColor) {
                         NavigationBarItem(selectedTab == 0, { selectedTab = 0 }, icon = { Icon(Icons.Default.Chat, null) }, label = { Text("Chats") })
@@ -297,8 +297,6 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
         }.toMap())
     }
     var selectedFolder by remember { mutableStateOf("") }
-    var showCreateFolder by remember { mutableStateOf(false) }
-    var newFolderName by remember { mutableStateOf("") }
     fun saveFolderAssignments(updated: Map<Long, String>) {
         chatFolders = updated
         folderPrefs.edit().putString("assignments", updated.entries.joinToString("\n") { "${it.key}|${it.value}" }).apply()
@@ -360,10 +358,6 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
                         )
                     }
                 }
-                TextButton(
-                    onClick = { newFolderName = ""; showCreateFolder = true },
-                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
-                ) { Text("+ Folder", color = AccentColor, maxLines = 1) }
             }
         }
         OutlinedTextField(
@@ -458,28 +452,6 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
                 }
             }
         }
-    }
-    if (showCreateFolder) {
-        AlertDialog(
-            onDismissRequest = { showCreateFolder = false },
-            title = { Text("Folder baharu") },
-            text = {
-                OutlinedTextField(value = newFolderName, onValueChange = { newFolderName = it }, singleLine = true, label = { Text("Nama folder") }, placeholder = { Text("Contoh: Keluarga") })
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val name = newFolderName.trim()
-                    if (name.isNotBlank() && folders.none { it.equals(name, ignoreCase = true) }) {
-                        folders = (folders + name).sorted()
-                        folderPrefs.edit().putStringSet("names", folders.toSet()).apply()
-                        selectedFolder = name
-                        selectedCategory = "Semua"
-                    }
-                    showCreateFolder = false
-                }) { Text("Simpan") }
-            },
-            dismissButton = { TextButton(onClick = { showCreateFolder = false }) { Text("Batal") } }
-        )
     }
     selectedChatForMute?.let { selectedChat ->
         AlertDialog(
@@ -2286,10 +2258,53 @@ private fun ColumnScope.GroupsScreen(onChatClick: (TelegramChatRow) -> Unit) {
 }
 
 @Composable
-private fun SimpleScreen(title: String, description: String) {
-    Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        Text(description, Modifier.padding(top = 8.dp), color = MutedText)
+private fun SettingsScreen() {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("ntchat_folders", android.content.Context.MODE_PRIVATE) }
+    var folders by remember { mutableStateOf(prefs.getStringSet("names", emptySet<String>())?.toList()?.sorted() ?: emptyList()) }
+    var newName by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Tetapan", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text("Pengurusan folder chat", color = AccentColor, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Text("Cipta folder untuk menyusun perbualan. Tekan lama pada chat untuk memasukkannya ke folder.", color = MutedText, fontSize = 13.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = newName, onValueChange = { newName = it }, modifier = Modifier.weight(1f),
+                singleLine = true, label = { Text("Nama folder") }, placeholder = { Text("Contoh: Keluarga") },
+                colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = PanelColor)
+            )
+            TextButton(onClick = {
+                val name = newName.trim()
+                if (name.isBlank()) message = "Masukkan nama folder dahulu."
+                else if (folders.any { it.equals(name, ignoreCase = true) }) message = "Nama folder sudah digunakan."
+                else {
+                    folders = (folders + name).sorted()
+                    prefs.edit().putStringSet("names", folders.toSet()).apply()
+                    newName = ""; message = "Folder berjaya ditambah."
+                }
+            }) { Text("+ Tambah", color = AccentColor) }
+        }
+        if (message.isNotBlank()) Text(message, color = AccentColor, fontSize = 12.sp)
+        Text("Folder sedia ada (\${folders.size})", color = Color.White, fontWeight = FontWeight.SemiBold)
+        if (folders.isEmpty()) Text("Belum ada folder.", color = MutedText, fontSize = 13.sp)
+        else LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
+            items(folders, key = { it }) { folder ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).background(PanelColor, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(folder, color = Color.White, modifier = Modifier.weight(1f))
+                    TextButton(onClick = {
+                        folders = folders.filterNot { it == folder }
+                        prefs.edit().putStringSet("names", folders.toSet()).apply()
+                        val updated = prefs.getString("assignments", "").orEmpty().split("\n").mapNotNull { line ->
+                            val parts = line.split("|", limit = 2)
+                            if (parts.size == 2 && parts[1] != folder) parts[0].toLongOrNull()?.let { it to parts[1] } else null
+                        }.toMap()
+                        prefs.edit().putString("assignments", updated.entries.joinToString("\n") { "\${it.key}|\${it.value}" }).apply()
+                        message = "Folder '$folder' dipadam."
+                    }) { Text("Padam", color = Color(0xFFFF8A80)) }
+                }
+            }
+        }
     }
 }
 
