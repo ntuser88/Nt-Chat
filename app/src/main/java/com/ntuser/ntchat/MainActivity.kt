@@ -103,7 +103,13 @@ private suspend fun createTelegramPasskey(activity: Activity, requestJson: Strin
     if (Build.VERSION.SDK_INT < 28) throw IllegalStateException("Passkey memerlukan Android 9 atau lebih baharu.")
     val options = JSONObject(requestJson)
     val user = options.optJSONObject("user")
-        ?: throw IllegalStateException("Maklumat pengguna passkey tiada dalam respons Telegram.")
+        ?: run {
+            val rootKeys = options.keys().asSequence().toList().sorted().joinToString(", ")
+            val nestedKeys = options.keys().asSequence()
+                .mapNotNull { key -> options.optJSONObject(key)?.let { nested -> "$key: " + nested.keys().asSequence().toList().sorted().joinToString(", ") } }
+                .joinToString(" | ")
+            throw IllegalStateException("Format passkey Telegram tidak dijangka. Medan utama: ${rootKeys.ifBlank { "(kosong)" }}. Medan bersarang: ${nestedKeys.ifBlank { "(tiada)" }}")
+        }
     if (user.optString("name").isBlank()) {
         val displayName = user.optString("displayName").trim()
         val userId = user.optString("id").trim()
