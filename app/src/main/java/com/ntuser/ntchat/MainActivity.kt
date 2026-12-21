@@ -2528,7 +2528,20 @@ private fun ColumnScope.SettingsScreen() {
                                 } else {
                                     passkeyScope.launch {
                                         try {
-                                            val request = CreatePublicKeyCredentialRequest(requestJson, null, false, null, null, false)
+                                            val creationOptions = JSONObject(requestJson)
+                                            val userOptions = creationOptions.optJSONObject("user")
+                                                ?: throw IllegalStateException("Maklumat pengguna passkey tidak lengkap.")
+                                            val currentAccount = TdLibEngine.accountInfoState.value
+                                            val fallbackName = currentAccount?.username?.takeIf { it.isNotBlank() }
+                                                ?: currentAccount?.name?.takeIf { it.isNotBlank() }
+                                                ?: "Telegram user"
+                                            if (userOptions.optString("name").isBlank()) {
+                                                userOptions.put("name", fallbackName)
+                                            }
+                                            if (userOptions.optString("displayName").isBlank()) {
+                                                userOptions.put("displayName", currentAccount?.name?.takeIf { it.isNotBlank() } ?: fallbackName)
+                                            }
+                                            val request = CreatePublicKeyCredentialRequest(creationOptions.toString(), null, false, null, null, false)
                                             val response = credentialManager.createCredential(passkeyContext, request) as? CreatePublicKeyCredentialResponse
                                                 ?: throw IllegalStateException("Respons passkey tidak sah.")
                                             val responseJson = JSONObject(response.registrationResponseJson)
