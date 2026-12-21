@@ -2286,7 +2286,7 @@ private fun SettingsScreen() {
             }) { Text("+ Tambah", color = AccentColor) }
         }
         if (message.isNotBlank()) Text(message, color = AccentColor, fontSize = 12.sp)
-        Text("Folder sedia ada (\${folders.size})", color = Color.White, fontWeight = FontWeight.SemiBold)
+        Text("Folder sedia ada (${folders.size})", color = Color.White, fontWeight = FontWeight.SemiBold)
         if (folders.isEmpty()) Text("Belum ada folder.", color = MutedText, fontSize = 13.sp)
         else LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
             items(folders, key = { it }) { folder ->
@@ -2299,7 +2299,7 @@ private fun SettingsScreen() {
                             val parts = line.split("|", limit = 2)
                             if (parts.size == 2 && parts[1] != folder) parts[0].toLongOrNull()?.let { it to parts[1] } else null
                         }.toMap()
-                        prefs.edit().putString("assignments", updated.entries.joinToString("\n") { "\${it.key}|\${it.value}" }).apply()
+                        prefs.edit().putString("assignments", updated.entries.joinToString("\n") { "${it.key}|${it.value}" }).apply()
                         message = "Folder '$folder' dipadam."
                     }) { Text("Padam", color = Color(0xFFFF8A80)) }
                 }
