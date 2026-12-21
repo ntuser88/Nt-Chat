@@ -211,7 +211,6 @@ private fun NtChatApp(
                         3 -> CallHistoryScreen()
                         else -> SimpleScreen("Settings", "Tetapan aplikasi NT-CHAT.")
                     }
-                    Spacer(Modifier.weight(1f))
                     NavigationBar(containerColor = PanelColor) {
                         NavigationBarItem(selectedTab == 0, { selectedTab = 0 }, icon = { Icon(Icons.Default.Chat, null) }, label = { Text("Chats") })
                         NavigationBarItem(selectedTab == 1, { selectedTab = 1 }, icon = { Icon(Icons.Default.Person, null) }, label = { Text("Contacts") })
