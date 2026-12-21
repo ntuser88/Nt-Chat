@@ -1,6 +1,9 @@
 package com.ntuser.ntchat
 
 import android.os.Bundle
+import android.content.Intent
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.os.SystemClock
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -428,6 +431,9 @@ private fun ColumnScope.ChatScreen(
     var renameDraft by remember { mutableStateOf("") }
     var renameBusy by remember { mutableStateOf(false) }
     var renameMessage by remember { mutableStateOf("") }
+    var groupInviteLink by remember { mutableStateOf("") }
+    var inviteLinkBusy by remember { mutableStateOf(false) }
+    var inviteLinkMessage by remember { mutableStateOf("") }
     val messageActions by TdLibEngine.messageActionsState
     var selectedForActions by remember { mutableStateOf<TelegramMessageRow?>(null) }
     var reactionTarget by remember { mutableStateOf<TelegramMessageRow?>(null) }
@@ -615,6 +621,35 @@ private fun ColumnScope.ChatScreen(
                                 if (availableContacts.isEmpty()) TdLibEngine.loadContacts()
                             }) { Text("+ Tambah ahli", color = AccentColor) }
                         }
+                        HorizontalDivider(color = PanelColor)
+                        Text("Pautan Jemputan", color = AccentColor, fontWeight = FontWeight.SemiBold)
+                        if (groupInviteLink.isNotBlank()) {
+                            Text(groupInviteLink, color = Color(0xFFB8DFFF), fontSize = 11.sp)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(onClick = {
+                                    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    clipboard.setPrimaryClip(ClipData.newPlainText("Pautan jemputan group", groupInviteLink))
+                                    inviteLinkMessage = "Pautan berjaya disalin."
+                                }) { Text("Salin", color = AccentColor) }
+                                TextButton(onClick = {
+                                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_TEXT, groupInviteLink)
+                                    }
+                                    context.startActivity(Intent.createChooser(shareIntent, "Kongsi pautan group"))
+                                }) { Text("Kongsi", color = AccentColor) }
+                            }
+                        }
+                        if (inviteLinkMessage.isNotBlank()) Text(inviteLinkMessage, color = if (inviteLinkMessage.contains("berjaya", true)) Color(0xFF75D69A) else Color(0xFFFF8A80), fontSize = 11.sp)
+                        TextButton(enabled = !inviteLinkBusy, onClick = {
+                            inviteLinkBusy = true
+                            inviteLinkMessage = ""
+                            TdLibEngine.exportGroupInviteLink(currentChat.id) { success, value ->
+                                inviteLinkBusy = false
+                                if (success) { groupInviteLink = value; inviteLinkMessage = "Pautan jemputan berjaya dijana." }
+                                else inviteLinkMessage = value
+                            }
+                        }) { Text(if (inviteLinkBusy) "Menjana pautan..." else if (groupInviteLink.isBlank()) "＋ Jana pautan jemputan" else "↻ Jana pautan baharu", color = AccentColor) }
                         Text("Tukar nama group", color = AccentColor, fontWeight = FontWeight.SemiBold)
                         OutlinedTextField(value = renameDraft, onValueChange = { renameDraft = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Nama baharu", color = MutedText) }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = Color(0xFF52647D), focusedContainerColor = Color(0xFF202F45), unfocusedContainerColor = Color(0xFF202F45)))
                         if (renameMessage.isNotBlank()) Text(renameMessage, color = if (renameMessage.startsWith("Nama group berjaya")) Color(0xFF75D69A) else Color(0xFFFF8A80), fontSize = 12.sp)
