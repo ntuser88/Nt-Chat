@@ -29,6 +29,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import kotlin.math.roundToInt
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
@@ -342,7 +343,7 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    listOf("Semua", "Peribadi", "Kumpulan", "Saluran").forEach { category ->
+                    categories.forEach { category ->
                         FilterChip(
                             selected = selectedCategory == category && selectedFolder.isBlank(),
                             onClick = { selectedCategory = category; selectedFolder = "" },
@@ -2269,12 +2270,51 @@ private fun ColumnScope.SettingsScreen() {
     var sortingSection by remember { mutableStateOf("") }
     var newName by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
+    val latestCategories by rememberUpdatedState(categories)
+    val latestFolders by rememberUpdatedState(folders)
+    val dragThreshold = with(androidx.compose.ui.platform.LocalDensity.current) { 44.dp.toPx() }
+    fun moveCategory(item: String, direction: Int) {
+        val current = latestCategories
+        val from = current.indexOf(item)
+        val to = (from + direction).coerceIn(0, current.lastIndex)
+        if (from >= 0 && from != to) {
+            categories = current.toMutableList().also { val value = it.removeAt(from); it.add(to, value) }
+            prefs.edit().putString("category_order", categories.joinToString("|")).apply()
+        }
+    }
+    fun moveFolder(item: String, direction: Int) {
+        val current = latestFolders
+        val from = current.indexOf(item)
+        val to = (from + direction).coerceIn(0, current.lastIndex)
+        if (from >= 0 && from != to) {
+            folders = current.toMutableList().also { val value = it.removeAt(from); it.add(to, value) }
+            prefs.edit().putString("folder_order", folders.joinToString("|")).apply()
+        }
+    }
     Column(Modifier.fillMaxWidth().weight(1f).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Tetapan", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         Text("Susun penapis", color = Color.White, fontWeight = FontWeight.SemiBold)
-        Text("Tekan lama pada item untuk aktifkan mod susun, kemudian guna anak panah.", color = MutedText, fontSize = 12.sp)
+        Text("Tekan lama dan seret item untuk susun. Anak panah juga boleh digunakan.", color = MutedText, fontSize = 12.sp)
         categories.forEachIndexed { index, item ->
-            Row(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(10.dp)).combinedClickable(onClick = {}, onLongClick = { sortingSection = if (sortingSection == "filters") "" else "filters" }).padding(horizontal = 12.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(10.dp))
+                    .pointerInput(item) {
+                        var dragDistance = 0f
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = { sortingSection = "filters"; dragDistance = 0f },
+                            onDragEnd = { },
+                            onDragCancel = { },
+                            onDrag = { change, amount ->
+                                change.consume()
+                                dragDistance += amount.y
+                                if (dragDistance >= dragThreshold) { moveCategory(item, 1); dragDistance -= dragThreshold }
+                                else if (dragDistance <= -dragThreshold) { moveCategory(item, -1); dragDistance += dragThreshold }
+                            }
+                        )
+                    }
+                    .padding(horizontal = 12.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(item, color = Color.White, modifier = Modifier.weight(1f))
                 if (sortingSection == "filters") {
                     TextButton(enabled = index > 0, onClick = { categories = categories.toMutableList().also { val v = it.removeAt(index); it.add(index - 1, v) }; prefs.edit().putString("category_order", categories.joinToString("|")).apply() }) { Text("↑") }
@@ -2303,11 +2343,29 @@ private fun ColumnScope.SettingsScreen() {
         }
         if (message.isNotBlank()) Text(message, color = AccentColor, fontSize = 12.sp)
         Text("Folder sedia ada (${folders.size})", color = Color.White, fontWeight = FontWeight.SemiBold)
-        Text("Tekan lama pada folder untuk aktifkan mod susun.", color = MutedText, fontSize = 12.sp)
+        Text("Tekan lama dan seret folder untuk susun semula.", color = MutedText, fontSize = 12.sp)
         if (folders.isEmpty()) Text("Belum ada folder.", color = MutedText, fontSize = 13.sp)
         else LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
             items(folders, key = { it }) { folder ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).background(PanelColor, RoundedCornerShape(12.dp)).combinedClickable(onClick = {}, onLongClick = { sortingSection = if (sortingSection == "folders") "" else "folders" }).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 5.dp).background(PanelColor, RoundedCornerShape(12.dp))
+                        .pointerInput(folder) {
+                            var dragDistance = 0f
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = { sortingSection = "folders"; dragDistance = 0f },
+                                onDragEnd = { },
+                                onDragCancel = { },
+                                onDrag = { change, amount ->
+                                    change.consume()
+                                    dragDistance += amount.y
+                                    if (dragDistance >= dragThreshold) { moveFolder(folder, 1); dragDistance -= dragThreshold }
+                                    else if (dragDistance <= -dragThreshold) { moveFolder(folder, -1); dragDistance += dragThreshold }
+                                }
+                            )
+                        }
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(folder, color = Color.White, modifier = Modifier.weight(1f))
                     if (sortingSection == "folders") {
                         val index = folders.indexOf(folder)
