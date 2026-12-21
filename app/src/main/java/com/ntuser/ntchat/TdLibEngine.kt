@@ -95,6 +95,7 @@ object TdLibEngine {
     val activeChatTitleState = mutableStateOf("")
     val chatActionState = mutableStateOf("")
     val messagesState = mutableStateOf<List<TelegramMessageRow>>(emptyList())
+    val pinnedMessageIdState = mutableStateOf<Long?>(null)
     val messagesLoadingState = mutableStateOf(false)
     val messageErrorState = mutableStateOf("")
     val messageActionsState = mutableStateOf<TelegramMessageActions?>(null)
@@ -644,6 +645,8 @@ object TdLibEngine {
         mediaPaths.clear()
         localOutgoingMedia[chatId]?.values?.forEach { messages[it.id] = it }
         messagesState.value = emptyList()
+        pinnedMessageIdState.value = null
+        loadPinnedMessage(chatId)
         messagesLoadingState.value = true
         messageErrorState.value = ""
         val request = TdApi.GetChatHistory(chatId, 0L, 0, 50, false)
@@ -786,6 +789,22 @@ object TdLibEngine {
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
     }
 
+    fun loadPinnedMessage(chatId: Long) {
+        client?.send(TdApi.GetChatPinnedMessage(chatId)) { result ->
+            if (activeChatIdState.value != chatId) return@send
+            if (result is TdApi.Message) {
+                result.isPinned = true
+                messages[result.id] = result
+                pinnedMessageIdState.value = result.id
+                publishMessages()
+            } else if (result is TdApi.Error && result.code == 404) {
+                pinnedMessageIdState.value = null
+            } else if (result is TdApi.Error) {
+                pinnedMessageIdState.value = null
+            }
+        }
+    }
+
     fun setMessagePinned(chatId: Long, messageId: Long, pinned: Boolean) {
         val request = if (pinned) TdApi.PinChatMessage(chatId, messageId, false, false)
             else TdApi.UnpinChatMessage(chatId, messageId)
@@ -793,6 +812,7 @@ object TdLibEngine {
             if (result is TdApi.Ok) {
                 messages[messageId]?.let { it.isPinned = pinned }
                 publishMessages()
+                loadPinnedMessage(chatId)
                 messageErrorState.value = if (pinned) "Mesej berjaya dipinkan." else "Pin mesej berjaya dibuang."
             } else if (result is TdApi.Error) {
                 messageErrorState.value = (if (pinned) "Pin gagal" else "Nyahpin gagal") + " (${result.code}): ${result.message}"
