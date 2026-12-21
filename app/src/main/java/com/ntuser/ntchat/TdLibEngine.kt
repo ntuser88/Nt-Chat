@@ -38,7 +38,8 @@ data class TelegramChatRow(
     val isChannel: Boolean = false,
     val isMuted: Boolean = false,
     val isArchived: Boolean = false,
-    val isMarkedAsUnread: Boolean = false
+    val isMarkedAsUnread: Boolean = false,
+    val isPinned: Boolean = false
 )
 
 data class TelegramContactRow(
@@ -647,6 +648,22 @@ object TdLibEngine {
         }
     }
 
+    fun setChatPinned(chatId: Long, archived: Boolean, pinned: Boolean) {
+        val list: TdApi.ChatList = if (archived) TdApi.ChatListArchive() else TdApi.ChatListMain()
+        chatListActionState.value = if (pinned) "Mengepin chat..." else "Membuang pin chat..."
+        client?.send(TdApi.ToggleChatIsPinned(list, chatId, pinned)) { result ->
+            if (result is TdApi.Ok) {
+                client?.send(TdApi.GetChat(chatId)) { updated ->
+                    if (updated is TdApi.Chat) chats[chatId] = updated
+                    publishChats()
+                    chatListActionState.value = if (pinned) "Chat berjaya dipin di atas." else "Pin chat dibuang."
+                }
+            } else if (result is TdApi.Error) {
+                chatListActionState.value = "Gagal mengubah pin (" + result.code + "): " + result.message
+            }
+        } ?: run { chatListActionState.value = "Gagal: TDLib belum bersedia." }
+    }
+
     fun archiveChat(chatId: Long, archived: Boolean) {
         chatListActionState.value = if (archived) "Mengarkibkan chat..." else "Mengeluarkan chat daripada arkib..."
         val targetList: TdApi.ChatList = if (archived) TdApi.ChatListArchive() else TdApi.ChatListMain()
@@ -1229,7 +1246,8 @@ object TdLibEngine {
                         isChannel = (chat.type as? TdApi.ChatTypeSupergroup)?.isChannel == true,
                         isMuted = chat.notificationSettings?.muteFor?.let { it > 0 } == true,
                         isArchived = archived,
-                        isMarkedAsUnread = chat.isMarkedAsUnread
+                        isMarkedAsUnread = chat.isMarkedAsUnread,
+                        isPinned = chat.positions?.any { it.list.javaClass == list.javaClass && it.isPinned } == true
                     )
                 }
         }
