@@ -1661,28 +1661,30 @@ private fun ColumnScope.GroupsScreen(onChatClick: (TelegramChatRow) -> Unit) {
                             CircularProgressIndicator(color = AccentColor)
                         }
                         contacts.isEmpty() -> Text("Tiada kenalan tersedia. Tambah kenalan dahulu.", color = MutedText, fontSize = 12.sp)
-                        else -> LazyColumn(Modifier.weight(1f, fill = false)) {
-                            items(contacts, key = { it.userId }) { contact ->
-                                Row(
-                                    Modifier.fillMaxWidth().clickable {
-                                        if (selectedUserIds.contains(contact.userId)) selectedUserIds.remove(contact.userId)
-                                        else if (selectedUserIds.size < 20) selectedUserIds.add(contact.userId)
-                                    }.padding(vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Checkbox(
-                                        checked = selectedUserIds.contains(contact.userId),
-                                        onCheckedChange = { checked ->
-                                            if (checked && selectedUserIds.size < 20) selectedUserIds.add(contact.userId)
-                                            else if (!checked) selectedUserIds.remove(contact.userId)
-                                        },
-                                        colors = CheckboxDefaults.colors(checkedColor = AccentColor)
-                                    )
-                                    Text(contact.name, color = Color.White, modifier = Modifier.weight(1f))
+                        else -> {
+                            LazyColumn(Modifier.weight(1f, fill = false)) {
+                                items(contacts, key = { it.userId }) { contact ->
+                                    Row(
+                                        Modifier.fillMaxWidth().clickable {
+                                            if (selectedUserIds.contains(contact.userId)) selectedUserIds.remove(contact.userId)
+                                            else if (selectedUserIds.size < 20) selectedUserIds.add(contact.userId)
+                                        }.padding(vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Checkbox(
+                                            checked = selectedUserIds.contains(contact.userId),
+                                            onCheckedChange = { checked ->
+                                                if (checked && selectedUserIds.size < 20) selectedUserIds.add(contact.userId)
+                                                else if (!checked) selectedUserIds.remove(contact.userId)
+                                            },
+                                            colors = CheckboxDefaults.colors(checkedColor = AccentColor)
+                                        )
+                                        Text(contact.name, color = Color.White, modifier = Modifier.weight(1f))
+                                    }
                                 }
                             }
+                            Text("${selectedUserIds.size}/20 ahli dipilih", color = MutedText, fontSize = 11.sp)
                         }
-                        Text("${selectedUserIds.size}/20 ahli dipilih", color = MutedText, fontSize = 11.sp)
                     }
                     if (createMessage.isNotBlank()) Text(createMessage, color = if (createMessage.startsWith("Kumpulan berjaya") || createMessage.startsWith("Kumpulan dicipta")) Color(0xFF75D69A) else Color(0xFFFF8A80), fontSize = 12.sp)
                 }
