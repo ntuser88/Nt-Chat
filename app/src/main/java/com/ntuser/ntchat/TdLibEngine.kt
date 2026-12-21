@@ -44,6 +44,8 @@ data class TelegramContactRow(
     val username: String
 )
 
+data class TelegramGroupInfo(val chatId: Long, val title: String, val description: String, val memberCount: Int, val members: List<TelegramContactRow>, val loading: Boolean = false, val error: String = "")
+
 data class TelegramMessageRow(
     val id: Long,
     val text: String,
@@ -80,6 +82,7 @@ object TdLibEngine {
     val contactsState = mutableStateOf<List<TelegramContactRow>>(emptyList())
     val contactsLoadingState = mutableStateOf(false)
     val contactsErrorState = mutableStateOf("")
+    val groupInfoState = mutableStateOf<TelegramGroupInfo?>(null)
     val activeChatIdState = mutableStateOf<Long?>(null)
     val activeChatTitleState = mutableStateOf("")
     val chatActionState = mutableStateOf("")
@@ -425,6 +428,56 @@ object TdLibEngine {
         } ?: onResult(false, "TDLib belum bersedia.")
     }
 
+    fun loadGroupInfo(chatId: Long) {
+        val chat = chats[chatId]
+        if (chat == null) { groupInfoState.value = TelegramGroupInfo(chatId, "", "", 0, emptyList(), error = "Maklumat group tidak ditemui."); return }
+        groupInfoState.value = TelegramGroupInfo(chatId, chat.title, "", 0, emptyList(), loading = true)
+        fun publishMembers(description: String, count: Int, memberList: Array<TdApi.ChatMember>) {
+            val ids = memberList.mapNotNull { (it.memberId as? TdApi.MessageSenderUser)?.userId }.distinct()
+            if (ids.isEmpty()) { groupInfoState.value = TelegramGroupInfo(chatId, chat.title, description, count, emptyList()); return }
+            val rows = ConcurrentHashMap<Long, TelegramContactRow>()
+            val remaining = java.util.concurrent.atomic.AtomicInteger(ids.size)
+            ids.forEach { userId ->
+                client?.send(TdApi.GetUser(userId)) { user ->
+                    if (user is TdApi.User) {
+                        val name = listOf(user.firstName, user.lastName).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "Pengguna Telegram" }
+                        rows[userId] = TelegramContactRow(userId, name, "")
+                    }
+                    if (remaining.decrementAndGet() == 0) groupInfoState.value = TelegramGroupInfo(chatId, chat.title, description, count, rows.values.sortedBy { it.name.lowercase() })
+                } ?: run { if (remaining.decrementAndGet() == 0) groupInfoState.value = TelegramGroupInfo(chatId, chat.title, description, count, rows.values.toList()) }
+            }
+        }
+        when (val type = chat.type) {
+            is TdApi.ChatTypeSupergroup -> client?.send(TdApi.GetSupergroupFullInfo(type.supergroupId)) { full ->
+                if (full is TdApi.SupergroupFullInfo) {
+                    if (full.canGetMembers) client?.send(TdApi.GetSupergroupMembers(type.supergroupId, TdApi.SupergroupMembersFilterRecent(), 0, 100)) { members ->
+                        if (members is TdApi.ChatMembers) publishMembers(full.description, full.memberCount, members.members)
+                        else groupInfoState.value = TelegramGroupInfo(chatId, chat.title, full.description, full.memberCount, emptyList(), error = "Senarai ahli tidak dapat dimuatkan.")
+                    } ?: run { groupInfoState.value = TelegramGroupInfo(chatId, chat.title, full.description, full.memberCount, emptyList(), error = "TDLib tidak tersedia.") }
+                    else groupInfoState.value = TelegramGroupInfo(chatId, chat.title, full.description, full.memberCount, emptyList(), error = "Telegram tidak membenarkan paparan senarai ahli untuk akaun ini.")
+                } else if (full is TdApi.Error) groupInfoState.value = TelegramGroupInfo(chatId, chat.title, "", 0, emptyList(), error = full.message)
+            } ?: run { groupInfoState.value = TelegramGroupInfo(chatId, chat.title, "", 0, emptyList(), error = "TDLib belum bersedia.") }
+            is TdApi.ChatTypeBasicGroup -> client?.send(TdApi.GetBasicGroupFullInfo(type.basicGroupId)) { full ->
+                if (full is TdApi.BasicGroupFullInfo) publishMembers(full.description, full.members.size, full.members)
+                else if (full is TdApi.Error) groupInfoState.value = TelegramGroupInfo(chatId, chat.title, "", 0, emptyList(), error = full.message)
+            } ?: run { groupInfoState.value = TelegramGroupInfo(chatId, chat.title, "", 0, emptyList(), error = "TDLib belum bersedia.") }
+            else -> groupInfoState.value = TelegramGroupInfo(chatId, chat.title, "", 0, emptyList(), error = "Maklumat hanya tersedia untuk group.")
+        }
+    }
+
+    fun renameGroup(chatId: Long, newTitle: String, onResult: (Boolean, String) -> Unit) {
+        val clean = newTitle.trim()
+        if (clean.isBlank() || clean.length > 128) { onResult(false, "Nama group mesti 1 hingga 128 aksara."); return }
+        client?.send(TdApi.SetChatTitle(chatId, clean)) { result ->
+            if (result is TdApi.Ok) {
+                client?.send(TdApi.GetChat(chatId)) { updated ->
+                    if (updated is TdApi.Chat) { chats[chatId] = updated; publishChats() }
+                    groupInfoState.value = groupInfoState.value?.copy(title = clean)
+                    onResult(true, "Nama group berjaya dikemaskini.")
+                } ?: onResult(true, "Nama group berjaya dikemaskini.")
+            } else if (result is TdApi.Error) onResult(false, "Gagal tukar nama: ${result.message}")
+        } ?: onResult(false, "TDLib belum bersedia.")
+    }
     fun openPrivateChat(userId: Long, onReady: (Long) -> Unit) {
         val existing = findPrivateChatIdForUser(userId)
         if (existing != null) {
