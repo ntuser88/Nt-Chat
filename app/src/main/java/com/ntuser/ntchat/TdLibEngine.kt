@@ -1415,6 +1415,35 @@ object TdLibEngine {
         }
     }
 
+    fun getLoginPasskeyCreationParameters(onResult: (String?, String?) -> Unit) {
+        client?.send(TdApi.GetPasskeyParameters()) { result ->
+            if (result is TdApi.Text) {
+                onResult(result.text, null)
+            } else {
+                val error = result as? TdApi.Error
+                onResult(null, if (error != null) "Gagal mendapatkan maklumat passkey (${error.code}): ${error.message}" else "Tidak dapat menyediakan passkey.")
+            }
+        } ?: onResult(null, "TDLib belum bersedia.")
+    }
+
+    fun addLoginPasskey(clientData: String, attestationObject: ByteArray) {
+        loginPasskeysLoadingState.value = true
+        loginPasskeysMessageState.value = "Mendaftarkan passkey..."
+        client?.send(TdApi.AddLoginPasskey(clientData, attestationObject)) { result ->
+            if (result is TdApi.Passkey) {
+                loginPasskeysMessageState.value = "Passkey berjaya didaftarkan."
+                loadLoginPasskeys()
+            } else {
+                loginPasskeysLoadingState.value = false
+                val error = result as? TdApi.Error
+                loginPasskeysMessageState.value = if (error != null) "Gagal mendaftar passkey (${error.code}): ${error.message}" else "Gagal mendaftar passkey."
+            }
+        } ?: run {
+            loginPasskeysLoadingState.value = false
+            loginPasskeysMessageState.value = "TDLib belum bersedia."
+        }
+    }
+
     fun removeLoginPasskey(passkeyId: String) {
         loginPasskeysLoadingState.value = true
         loginPasskeysMessageState.value = "Membuang passkey..."
