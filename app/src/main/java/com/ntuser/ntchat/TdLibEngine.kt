@@ -465,6 +465,18 @@ object TdLibEngine {
         }
     }
 
+    fun addGroupMembers(chatId: Long, userIds: LongArray, onResult: (Boolean, String) -> Unit) {
+        if (userIds.isEmpty()) { onResult(false, "Pilih sekurang-kurangnya seorang ahli."); return }
+        client?.send(TdApi.AddChatMembers(chatId, userIds)) { result ->
+            if (result is TdApi.Ok) {
+                loadGroupInfo(chatId)
+                onResult(true, "Ahli berjaya ditambah.")
+            } else if (result is TdApi.Error) {
+                onResult(false, "Gagal menambah ahli: ${result.message}")
+            }
+        } ?: onResult(false, "TDLib belum bersedia.")
+    }
+
     fun renameGroup(chatId: Long, newTitle: String, onResult: (Boolean, String) -> Unit) {
         val clean = newTitle.trim()
         if (clean.isBlank() || clean.length > 128) { onResult(false, "Nama group mesti 1 hingga 128 aksara."); return }
