@@ -286,16 +286,32 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
     var showingArchived by remember { mutableStateOf(false) }
     var selectedCategory by remember { mutableStateOf("Semua") }
     val categories = listOf("Semua", "Peribadi", "Kumpulan", "Saluran")
+    val folderPrefs = LocalContext.current.getSharedPreferences("ntchat_folders", android.content.Context.MODE_PRIVATE)
+    var folders by remember { mutableStateOf(folderPrefs.getStringSet("names", emptySet())?.toList()?.sorted() ?: emptyList()) }
+    var chatFolders by remember {
+        mutableStateOf(folderPrefs.getString("assignments", "").orEmpty().split("\n").mapNotNull { line ->
+            val parts = line.split("|", limit = 2)
+            if (parts.size == 2) parts[0].toLongOrNull()?.let { it to parts[1] } else null
+        }.toMap())
+    }
+    var selectedFolder by remember { mutableStateOf("") }
+    var showCreateFolder by remember { mutableStateOf(false) }
+    var newFolderName by remember { mutableStateOf("") }
+    fun saveFolderAssignments(updated: Map<Long, String>) {
+        chatFolders = updated
+        folderPrefs.edit().putString("assignments", updated.entries.joinToString("\n") { "${it.key}|${it.value}" }).apply()
+    }
     val archivedChats by TdLibEngine.archivedChatsState
     val visibleChats = if (showingArchived) archivedChats else chats
     val chatListAction by TdLibEngine.chatListActionState
-    val categoryChats = remember(visibleChats, selectedCategory) {
-        when (selectedCategory) {
+    val categoryChats = remember(visibleChats, selectedCategory, selectedFolder, chatFolders) {
+        val byCategory = when (selectedCategory) {
             "Peribadi" -> visibleChats.filter { it.isPrivate }
             "Kumpulan" -> visibleChats.filter { it.isGroup }
             "Saluran" -> visibleChats.filter { it.isChannel }
             else -> visibleChats
         }
+        if (selectedFolder.isNotBlank()) byCategory.filter { chatFolders[it.id] == selectedFolder } else byCategory
     }
     val filteredChats = remember(categoryChats, searchQuery) {
         val query = searchQuery.trim()
@@ -342,16 +358,21 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
             ) {
                 listOf("Semua", "Peribadi", "Kumpulan", "Saluran").forEach { category ->
                     FilterChip(
-                        selected = selectedCategory == category,
-                        onClick = { selectedCategory = category },
+                        selected = selectedCategory == category && selectedFolder.isBlank(),
+                        onClick = { selectedCategory = category; selectedFolder = "" },
                         label = { Text(category) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = AccentColor,
-                            selectedLabelColor = Color.White,
-                            labelColor = MutedText
-                        )
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AccentColor, selectedLabelColor = Color.White, labelColor = MutedText)
                     )
                 }
+                folders.forEach { folder ->
+                    FilterChip(
+                        selected = selectedFolder == folder,
+                        onClick = { selectedFolder = if (selectedFolder == folder) "" else folder },
+                        label = { Text(folder) },
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AccentColor, selectedLabelColor = Color.White, labelColor = MutedText)
+                    )
+                }
+                TextButton(onClick = { newFolderName = ""; showCreateFolder = true }) { Text("+ Folder", color = AccentColor) }
             }
         }
         OutlinedTextField(
@@ -447,6 +468,28 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
             }
         }
     }
+    if (showCreateFolder) {
+        AlertDialog(
+            onDismissRequest = { showCreateFolder = false },
+            title = { Text("Folder baharu") },
+            text = {
+                OutlinedTextField(value = newFolderName, onValueChange = { newFolderName = it }, singleLine = true, label = { Text("Nama folder") }, placeholder = { Text("Contoh: Keluarga") })
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val name = newFolderName.trim()
+                    if (name.isNotBlank() && folders.none { it.equals(name, ignoreCase = true) }) {
+                        folders = (folders + name).sorted()
+                        folderPrefs.edit().putStringSet("names", folders.toSet()).apply()
+                        selectedFolder = name
+                        selectedCategory = "Semua"
+                    }
+                    showCreateFolder = false
+                }) { Text("Simpan") }
+            },
+            dismissButton = { TextButton(onClick = { showCreateFolder = false }) { Text("Batal") } }
+        )
+    }
     selectedChatForMute?.let { selectedChat ->
         AlertDialog(
             onDismissRequest = { selectedChatForMute = null },
@@ -454,6 +497,20 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(selectedChat.title, color = MutedText, fontSize = 13.sp)
+                    if (folders.isNotEmpty()) {
+                        Text("Masukkan ke folder:")
+                        folders.forEach { folder ->
+                            TextButton(onClick = {
+                                val updated = chatFolders.toMutableMap()
+                                if (updated[selectedChat.id] == folder) updated.remove(selectedChat.id) else updated[selectedChat.id] = folder
+                                saveFolderAssignments(updated)
+                                selectedChatForMute = null
+                            }, modifier = Modifier.fillMaxWidth()) {
+                                Text(if (chatFolders[selectedChat.id] == folder) "✓ $folder (buang)" else folder)
+                            }
+                        }
+                        HorizontalDivider(color = PanelColor)
+                    }
                     Text("Pilih tindakan untuk chat ini.")
                     TextButton(onClick = {
                         TdLibEngine.setChatPinned(selectedChat.id, selectedChat.isArchived, !selectedChat.isPinned)
