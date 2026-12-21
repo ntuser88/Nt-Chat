@@ -1475,6 +1475,12 @@ private fun ColumnScope.ContactsScreen(onContactClick: (TelegramContactRow) -> U
     val loading by TdLibEngine.contactsLoadingState
     val error by TdLibEngine.contactsErrorState
     var query by remember { mutableStateOf("") }
+    var showAddDialog by remember { mutableStateOf(false) }
+    var newContactName by remember { mutableStateOf("") }
+    var newContactLastName by remember { mutableStateOf("") }
+    var newContactPhone by remember { mutableStateOf("") }
+    var addContactBusy by remember { mutableStateOf(false) }
+    var addContactMessage by remember { mutableStateOf("") }
     val filtered = remember(contacts, query) {
         if (query.isBlank()) contacts
         else contacts.filter { it.name.contains(query, true) || it.username.contains(query, true) }
@@ -1483,6 +1489,9 @@ private fun ColumnScope.ContactsScreen(onContactClick: (TelegramContactRow) -> U
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Kenalan Telegram", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.weight(1f))
+            IconButton(onClick = { showAddDialog = true; addContactMessage = "" }) {
+                Icon(Icons.Default.Person, contentDescription = "Tambah kenalan", tint = AccentColor)
+            }
             IconButton(onClick = { TdLibEngine.loadContacts() }) {
                 Icon(Icons.Default.Refresh, contentDescription = "Muat semula kenalan", tint = AccentColor)
             }
@@ -1533,6 +1542,38 @@ private fun ColumnScope.ContactsScreen(onContactClick: (TelegramContactRow) -> U
                 }
             }
         }
+    }
+    if (showAddDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!addContactBusy) showAddDialog = false },
+            title = { Text("Tambah Contact", color = Color.White) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(value = newContactName, onValueChange = { newContactName = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Nama") }, placeholder = { Text("Nama kenalan") })
+                    OutlinedTextField(value = newContactLastName, onValueChange = { newContactLastName = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Nama keluarga (pilihan)") })
+                    OutlinedTextField(value = newContactPhone, onValueChange = { newContactPhone = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Nombor telefon") }, placeholder = { Text("+60123456789") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
+                    if (addContactMessage.isNotBlank()) Text(addContactMessage, color = if (addContactMessage.startsWith("Kenalan berjaya")) Color(0xFF75D69A) else Color(0xFFFF8A80), fontSize = 12.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !addContactBusy && newContactName.isNotBlank() && newContactPhone.isNotBlank(), onClick = {
+                    addContactBusy = true
+                    addContactMessage = ""
+                    TdLibEngine.addContact(newContactPhone, newContactName, newContactLastName) { success, message ->
+                        addContactBusy = false
+                        addContactMessage = message
+                        if (success) {
+                            newContactName = ""
+                            newContactLastName = ""
+                            newContactPhone = ""
+                            showAddDialog = false
+                        }
+                    }
+                }) { Text(if (addContactBusy) "Menyimpan..." else "Simpan", color = AccentColor) }
+            },
+            dismissButton = { TextButton(enabled = !addContactBusy, onClick = { showAddDialog = false }) { Text("Batal", color = MutedText) } },
+            containerColor = PanelColor, titleContentColor = Color.White, textContentColor = Color.White
+        )
     }
 }
 
