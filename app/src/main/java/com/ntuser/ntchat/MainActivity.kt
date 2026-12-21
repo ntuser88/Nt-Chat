@@ -2261,7 +2261,7 @@ private fun ColumnScope.GroupsScreen(onChatClick: (TelegramChatRow) -> Unit) {
 private fun SettingsScreen() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("ntchat_folders", android.content.Context.MODE_PRIVATE) }
-    var folders by remember { mutableStateOf(prefs.getStringSet("names", emptySet<String>())?.toList()?.sorted() ?: emptyList()) }
+    var folders by remember { mutableStateOf<List<String>>(prefs.getStringSet("names", emptySet<String>())?.toList()?.sorted() ?: emptyList<String>()) }
     var newName by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
