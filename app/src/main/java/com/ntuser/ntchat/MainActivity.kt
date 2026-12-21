@@ -285,9 +285,9 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
     var selectedChatForMute by remember { mutableStateOf<TelegramChatRow?>(null) }
     var showingArchived by remember { mutableStateOf(false) }
     var selectedCategory by remember { mutableStateOf("Semua") }
+    val folderPrefs = LocalContext.current.getSharedPreferences("ntchat_folders", android.content.Context.MODE_PRIVATE)
     val categoryDefaults = listOf("Semua", "Peribadi", "Kumpulan", "Saluran")
     val categories = remember { folderPrefs.getString("category_order", null)?.split("|")?.filter { it in categoryDefaults }?.let { it + categoryDefaults.filterNot(it::contains) } ?: categoryDefaults }
-    val folderPrefs = LocalContext.current.getSharedPreferences("ntchat_folders", android.content.Context.MODE_PRIVATE)
     var folders by remember {
         mutableStateOf<List<String>>(folderPrefs.getString("folder_order", null)?.split("|")?.filter { it.isNotBlank() }?.let { saved -> saved + (folderPrefs.getStringSet("names", emptySet<String>())?.toList().orEmpty().filterNot(saved::contains)) } ?: folderPrefs.getStringSet("names", emptySet<String>())?.toList().orEmpty())
     }
@@ -2258,6 +2258,7 @@ private fun ColumnScope.GroupsScreen(onChatClick: (TelegramChatRow) -> Unit) {
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun ColumnScope.SettingsScreen() {
     val context = LocalContext.current
