@@ -2283,11 +2283,13 @@ private fun ColumnScope.SettingsScreen() {
         }
     }
     var selectedTopic by remember { mutableStateOf<String?>(null) }
+    var selectedSubtopic by remember { mutableStateOf<String?>(null) }
+    val activeTopic = selectedSubtopic ?: selectedTopic
     var profileMenuExpanded by remember { mutableStateOf(false) }
     var profileEditMode by remember { mutableStateOf(false) }
     var phoneChangeMode by remember { mutableStateOf(false) }
-    BackHandler(enabled = selectedTopic != null) { selectedTopic = null }
-    LaunchedEffect(selectedTopic) { if (selectedTopic == "Account") TdLibEngine.loadAccountInfo(); if (selectedTopic == "Privacy & Security") TdLibEngine.loadLastSeenPrivacy(); if (selectedTopic == "Devices") TdLibEngine.loadActiveSessions(); if (selectedTopic == "Passkeys") TdLibEngine.loadLoginPasskeys() }
+    BackHandler(enabled = selectedTopic != null) { if (selectedSubtopic != null) selectedSubtopic = null else selectedTopic = null }
+    LaunchedEffect(activeTopic) { if (activeTopic == "Account") TdLibEngine.loadAccountInfo(); if (activeTopic == "Last Seen") TdLibEngine.loadLastSeenPrivacy(); if (activeTopic == "Devices") TdLibEngine.loadActiveSessions(); if (activeTopic == "Passkeys") TdLibEngine.loadLoginPasskeys() }
 
     val topics = listOf(
         "Account" to listOf("Number" to "Nombor telefon akaun Telegram", "Username" to "Nama pengguna Telegram", "Bio" to "Maklumat ringkas profil"),
@@ -2320,11 +2322,11 @@ private fun ColumnScope.SettingsScreen() {
                 Modifier.fillMaxWidth().padding(bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = { selectedTopic = null }) {
+                IconButton(onClick = { if (selectedSubtopic != null) selectedSubtopic = null else selectedTopic = null }) {
                     Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = AccentColor)
                 }
-                Text(selectedTopic.orEmpty(), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                if (selectedTopic == "Account") {
+                Text(activeTopic.orEmpty(), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                if (activeTopic == "Account") {
                     Box {
                         IconButton(onClick = { profileMenuExpanded = true }) {
                             Icon(Icons.Default.MoreVert, contentDescription = "Menu profil", tint = AccentColor)
@@ -2357,7 +2359,7 @@ private fun ColumnScope.SettingsScreen() {
                     }
                 }
             }
-            if (selectedTopic == "Folders & Filters") {
+            if (activeTopic == "Folders & Filters") {
                 val defaults = listOf("Semua", "Peribadi", "Kumpulan", "Saluran")
                 fun cKey(s: String) = "C:$s"
                 fun fKey(s: String) = "F:$s"
@@ -2463,7 +2465,7 @@ private fun ColumnScope.SettingsScreen() {
                         }
                     }
                 }
-            } else if (selectedTopic == "Privacy & Security") {
+            } else if (activeTopic == "Last Seen") {
                 val privacy by TdLibEngine.lastSeenPrivacyState
                 val privacyLoading by TdLibEngine.lastSeenPrivacyLoadingState
                 val privacyMessage by TdLibEngine.lastSeenPrivacyMessageState
@@ -2490,7 +2492,7 @@ private fun ColumnScope.SettingsScreen() {
                     if (privacyMessage.isNotBlank()) Text(privacyMessage, color = if (privacyMessage.startsWith("Gagal")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
                     Text("Nota: Tetapan ini mengubah peraturan asas dan akan menggantikan pengecualian khusus yang sedia ada.", color = MutedText, fontSize = 11.sp)
                 }
-            } else if (selectedTopic == "Passkeys") {
+            } else if (activeTopic == "Passkeys") {
                 val passkeys by TdLibEngine.loginPasskeysState
                 val loadingPasskeys by TdLibEngine.loginPasskeysLoadingState
                 val passkeysMessage by TdLibEngine.loginPasskeysMessageState
@@ -2534,7 +2536,7 @@ private fun ColumnScope.SettingsScreen() {
                         dismissButton = { TextButton(onClick = { passkeyToRemove = null }) { Text("Batal") } }
                     )
                 }
-            } else if (selectedTopic == "Devices") {
+            } else if (activeTopic == "Devices") {
                 val sessions by TdLibEngine.activeSessionsState
                 val loadingSessions by TdLibEngine.activeSessionsLoadingState
                 val sessionsMessage by TdLibEngine.activeSessionsMessageState
@@ -2586,7 +2588,7 @@ private fun ColumnScope.SettingsScreen() {
                         dismissButton = { TextButton(onClick = { sessionToClose = null }) { Text("Batal") } }
                     )
                 }
-            } else if (selectedTopic == "Account") {
+            } else if (activeTopic == "Account") {
                 val account by TdLibEngine.accountInfoState
                 val loading by TdLibEngine.accountInfoLoadingState
                 val error by TdLibEngine.accountInfoErrorState
@@ -2697,14 +2699,26 @@ private fun ColumnScope.SettingsScreen() {
                 }
             } else {
                 val entries = topics.firstOrNull { it.first == selectedTopic }?.second.orEmpty()
-                Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    entries.forEachIndexed { index, entry ->
-                        Column(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
-                            Text(entry.first, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                            Text(entry.second, color = MutedText, fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp))
+                if (selectedSubtopic == null) {
+                    Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        entries.forEachIndexed { index, entry ->
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                    .clickable { selectedSubtopic = entry.first }
+                                    .padding(vertical = 10.dp, horizontal = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(entry.first, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(entry.second, color = MutedText, fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp))
+                                }
+                                Icon(Icons.Default.ArrowBack, contentDescription = null, tint = MutedText, modifier = Modifier.size(17.dp).graphicsLayer { rotationZ = 180f })
+                            }
+                            if (index != entries.lastIndex) HorizontalDivider(color = Color(0xFF293A52), thickness = 0.7.dp)
                         }
-                        if (index != entries.lastIndex) HorizontalDivider(color = Color(0xFF293A52), thickness = 0.7.dp)
                     }
+                } else {
+                    Text("Tetapan ${selectedSubtopic.orEmpty()} akan dipaparkan di sini.", color = MutedText, fontSize = 13.sp)
                 }
             }
         }
