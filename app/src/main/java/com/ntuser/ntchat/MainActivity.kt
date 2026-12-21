@@ -2258,13 +2258,13 @@ private fun ColumnScope.GroupsScreen(onChatClick: (TelegramChatRow) -> Unit) {
 }
 
 @Composable
-private fun SettingsScreen() {
+private fun ColumnScope.SettingsScreen() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("ntchat_folders", android.content.Context.MODE_PRIVATE) }
     var folders by remember { mutableStateOf<List<String>>(prefs.getStringSet("names", emptySet<String>())?.toList()?.sorted() ?: emptyList<String>()) }
     var newName by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
-    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth().weight(1f).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Tetapan", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         Text("Pengurusan folder chat", color = AccentColor, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         Text("Cipta folder untuk menyusun perbualan. Tekan lama pada chat untuk memasukkannya ke folder.", color = MutedText, fontSize = 13.sp)
