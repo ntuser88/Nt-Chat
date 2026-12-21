@@ -101,9 +101,18 @@ import kotlinx.coroutines.delay
 
 private suspend fun createTelegramPasskey(activity: Activity, requestJson: String): String {
     if (Build.VERSION.SDK_INT < 28) throw IllegalStateException("Passkey memerlukan Android 9 atau lebih baharu.")
+    val options = JSONObject(requestJson)
+    val user = options.optJSONObject("user")
+        ?: throw IllegalStateException("Maklumat pengguna passkey tiada dalam respons Telegram.")
+    if (user.optString("name").isBlank()) {
+        val displayName = user.optString("displayName").trim()
+        val userId = user.optString("id").trim()
+        user.put("name", displayName.ifBlank { userId.ifBlank { "Nt-Chat User" } })
+    }
+    val normalizedRequestJson = options.toString()
     val manager = androidx.credentials.CredentialManager.create(activity)
     val request = androidx.credentials.CreatePublicKeyCredentialRequest(
-        requestJson = requestJson,
+        requestJson = normalizedRequestJson,
         preferImmediatelyAvailableCredentials = false
     )
     val result = manager.createCredential(activity, request)
