@@ -48,6 +48,7 @@ data class TelegramContactRow(
 )
 
 data class TelegramGroupInfo(val chatId: Long, val title: String, val description: String, val memberCount: Int, val members: List<TelegramContactRow>, val loading: Boolean = false, val error: String = "")
+data class TelegramInviteLinkRow(val inviteLink: String, val name: String, val memberCount: Int, val memberLimit: Int, val isPrimary: Boolean)
 
 data class TelegramMessageRow(
     val id: Long,
@@ -86,6 +87,8 @@ object TdLibEngine {
     val contactsLoadingState = mutableStateOf(false)
     val contactsErrorState = mutableStateOf("")
     val groupInfoState = mutableStateOf<TelegramGroupInfo?>(null)
+    val groupInviteLinksState = mutableStateOf<List<TelegramInviteLinkRow>>(emptyList())
+    val groupInviteLinksErrorState = mutableStateOf("")
     val activeChatIdState = mutableStateOf<Long?>(null)
     val activeChatTitleState = mutableStateOf("")
     val chatActionState = mutableStateOf("")
@@ -478,6 +481,30 @@ object TdLibEngine {
         client?.send(TdApi.CreateChatInviteLink(chatId, "", 0, 0, false)) { result ->
             if (result is TdApi.ChatInviteLink) onResult(true, result.inviteLink)
             else if (result is TdApi.Error) onResult(false, "Gagal jana pautan jemputan (" + result.code + "): " + result.message)
+            else onResult(false, "Respons Telegram tidak dijangka.")
+        } ?: onResult(false, "TDLib belum bersedia.")
+    }
+
+    fun loadGroupInviteLinks(chatId: Long) {
+        groupInviteLinksErrorState.value = ""
+        client?.send(TdApi.GetMe()) { me ->
+            if (me is TdApi.User) {
+                client?.send(TdApi.GetChatInviteLinks(chatId, me.id, false, 0, "", 100)) { result ->
+                    if (result is TdApi.ChatInviteLinks) {
+                        groupInviteLinksState.value = result.inviteLinks.orEmpty().filter { !it.isRevoked }
+                            .map { TelegramInviteLinkRow(it.inviteLink, it.name, it.memberCount, it.memberLimit, it.isPrimary) }
+                    } else if (result is TdApi.Error) groupInviteLinksErrorState.value = "Gagal memuatkan pautan (${result.code}): ${result.message}"
+                } ?: run { groupInviteLinksErrorState.value = "TDLib belum bersedia." }
+            } else if (me is TdApi.Error) groupInviteLinksErrorState.value = "Gagal mendapatkan akaun (${me.code}): ${me.message}"
+        } ?: run { groupInviteLinksErrorState.value = "TDLib belum bersedia." }
+    }
+
+    fun revokeGroupInviteLink(chatId: Long, inviteLink: String, onResult: (Boolean, String) -> Unit) {
+        client?.send(TdApi.RevokeChatInviteLink(chatId, inviteLink)) { result ->
+            if (result is TdApi.ChatInviteLinks) {
+                loadGroupInviteLinks(chatId)
+                onResult(true, "Pautan jemputan berjaya dibatalkan.")
+            } else if (result is TdApi.Error) onResult(false, "Gagal batalkan pautan (${result.code}): ${result.message}")
             else onResult(false, "Respons Telegram tidak dijangka.")
         } ?: onResult(false, "TDLib belum bersedia.")
     }
