@@ -449,6 +449,7 @@ private fun ColumnScope.ChatScreen(
     var expandedImage by remember { mutableStateOf<String?>(null) }
     var showMessageSearch by remember { mutableStateOf(false) }
     var messageSearchQuery by remember { mutableStateOf("") }
+    var pendingPinnedScroll by remember { mutableStateOf<Long?>(null) }
     val searchResults by TdLibEngine.searchResultsState
     val searchLoading by TdLibEngine.searchLoadingState
     val listState = rememberLazyListState()
@@ -529,6 +530,15 @@ private fun ColumnScope.ChatScreen(
     }
 
     var didInitialScroll by remember(currentChatId) { mutableStateOf(false) }
+
+    LaunchedEffect(pendingPinnedScroll, showMessageSearch, messages.size) {
+        val targetId = pendingPinnedScroll
+        if (targetId != null && !showMessageSearch) {
+            val index = messages.indexOfFirst { it.id == targetId }
+            if (index >= 0) listState.animateScrollToItem(index)
+            pendingPinnedScroll = null
+        }
+    }
 
     LaunchedEffect(currentChatId, loading, messages.size) {
         if (messages.isNotEmpty() && !loading) {
@@ -845,11 +855,11 @@ private fun ColumnScope.ChatScreen(
                     .clip(RoundedCornerShape(10.dp))
                     .background(Color(0xFF1B2D43))
                     .clickable {
-                        val index = messages.indexOfFirst { it.id == pinnedMessageId }
-                        if (index >= 0) {
-                            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
-                                listState.animateScrollToItem(index)
-                            }
+                        pendingPinnedScroll = pinnedMessageId
+                        if (showMessageSearch) {
+                            showMessageSearch = false
+                            messageSearchQuery = ""
+                            TdLibEngine.searchMessages("")
                         }
                     }
                     .padding(horizontal = 12.dp, vertical = 9.dp),
