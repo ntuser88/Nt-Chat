@@ -1631,7 +1631,7 @@ private fun ColumnScope.GroupsScreen(onChatClick: (TelegramChatRow) -> Unit) {
             LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
                 items(groups, key = { it.id }) { chat ->
                     Row(
-                        Modifier.fillMaxWidth().clickable { onChatClick(chat) }.padding(horizontal = 18.dp, vertical = 10.dp),
+                        Modifier.fillMaxWidth().clickable { infoChat = chat; renameDraft = chat.title; renameMessage = ""; TdLibEngine.loadGroupInfo(chat.id) }.padding(horizontal = 18.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(Modifier.size(46.dp).clip(CircleShape).background(PanelColor), contentAlignment = Alignment.Center) {
@@ -1641,7 +1641,7 @@ private fun ColumnScope.GroupsScreen(onChatClick: (TelegramChatRow) -> Unit) {
                             Text(chat.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
                             Text(if (chat.isChannel) "Channel" else "Group", color = MutedText, fontSize = 12.sp)
                         }
-                        TextButton(onClick = { infoChat = chat; renameDraft = chat.title; renameMessage = ""; TdLibEngine.loadGroupInfo(chat.id) }) { Text("Info", color = AccentColor, fontSize = 12.sp) }
+                        Text("Lihat info", color = AccentColor, fontSize = 11.sp)
                         if (chat.unreadCount > 0) Text(chat.unreadCount.coerceAtMost(999).toString(), color = AccentColor, fontSize = 12.sp)
                     }
                     HorizontalDivider(color = PanelColor, thickness = 0.7.dp)
@@ -1672,7 +1672,18 @@ private fun ColumnScope.GroupsScreen(onChatClick: (TelegramChatRow) -> Unit) {
                     if (renameMessage.isNotBlank()) Text(renameMessage, color = if (renameMessage.startsWith("Nama group berjaya")) Color(0xFF75D69A) else Color(0xFFFF8A80), fontSize = 12.sp)
                 }
             },
-            confirmButton = { TextButton(enabled = !renameBusy && renameDraft.isNotBlank() && renameDraft.trim() != (groupInfo?.title ?: infoChat!!.title), onClick = { renameBusy = true; TdLibEngine.renameGroup(infoChat!!.id, renameDraft) { _, msg -> renameBusy = false; renameMessage = msg; renameDraft = renameDraft.trim() } }) { Text(if (renameBusy) "Menyimpan..." else "Simpan nama", color = AccentColor) } },
+            confirmButton = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = {
+                        val selected = infoChat
+                        if (selected != null) {
+                            infoChat = null
+                            onChatClick(selected)
+                        }
+                    }) { Text("Buka Chat", color = AccentColor) }
+                    TextButton(enabled = !renameBusy && renameDraft.isNotBlank() && renameDraft.trim() != (groupInfo?.title ?: infoChat!!.title), onClick = { renameBusy = true; TdLibEngine.renameGroup(infoChat!!.id, renameDraft) { _, msg -> renameBusy = false; renameMessage = msg; renameDraft = renameDraft.trim() } }) { Text(if (renameBusy) "Menyimpan..." else "Simpan nama", color = AccentColor) }
+                }
+            },
             dismissButton = { TextButton(onClick = { infoChat = null }) { Text("Tutup", color = MutedText) } },
             containerColor = PanelColor
         )
