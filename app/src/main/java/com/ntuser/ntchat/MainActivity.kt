@@ -351,6 +351,7 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
                                 Text(chat.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                 if (chat.isMuted) Text("  🔕", fontSize = 12.sp)
                                 if (chat.isArchived) Text("  📦", fontSize = 12.sp)
+                                if (chat.isMarkedAsUnread) Text("  • Belum dibaca", color = AccentColor, fontSize = 11.sp)
                             }
                             Text(chat.preview, color = MutedText, fontSize = 13.sp, maxLines = 1)
                         }
@@ -372,6 +373,11 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(selectedChat.title, color = MutedText, fontSize = 13.sp)
                     Text("Pilih tindakan untuk chat ini.")
+                    TextButton(onClick = {
+                        TdLibEngine.setChatMarkedAsUnread(selectedChat.id, !selectedChat.isMarkedAsUnread)
+                        selectedChatForMute = null
+                    }, modifier = Modifier.fillMaxWidth()) { Text(if (selectedChat.isMarkedAsUnread) "Tandakan sudah dibaca" else "Tandakan belum dibaca") }
+                    HorizontalDivider(color = PanelColor)
                     TextButton(onClick = {
                         TdLibEngine.archiveChat(selectedChat.id, !selectedChat.isArchived)
                         selectedChatForMute = null
