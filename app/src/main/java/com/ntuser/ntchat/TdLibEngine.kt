@@ -96,6 +96,8 @@ object TdLibEngine {
     val chatActionState = mutableStateOf("")
     val messagesState = mutableStateOf<List<TelegramMessageRow>>(emptyList())
     val pinnedMessageIdState = mutableStateOf<Long?>(null)
+    val pinnedMessagesState = mutableStateOf<List<TelegramMessageRow>>(emptyList())
+    val pinnedMessagesLoadingState = mutableStateOf(false)
     val messagesLoadingState = mutableStateOf(false)
     val messageErrorState = mutableStateOf("")
     val messageActionsState = mutableStateOf<TelegramMessageActions?>(null)
@@ -787,6 +789,40 @@ object TdLibEngine {
                 messageErrorState.value = "Tidak dapat semak tindakan mesej: ${result.message}"
             }
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+    }
+
+    fun loadPinnedMessages(chatId: Long) {
+        pinnedMessagesLoadingState.value = true
+        pinnedMessagesState.value = emptyList()
+        val request = TdApi.SearchChatMessages(
+            chatId, null, "", null, 0L, 0, 100, TdApi.SearchMessagesFilterPinned()
+        )
+        client?.send(request) { result ->
+            if (activeChatIdState.value != chatId) return@send
+            if (result is TdApi.FoundChatMessages) {
+                val found = result.messages.filterNotNull()
+                synchronized(messages) {
+                    found.forEach { messages[it.id] = it }
+                    publishMessages()
+                }
+                pinnedMessagesState.value = found.map { message ->
+                    TelegramMessageRow(
+                        id = message.id,
+                        text = messageBody(message),
+                        outgoing = message.isOutgoing,
+                        date = message.date,
+                        isText = message.content is TdApi.MessageText,
+                        isPinned = true
+                    )
+                }
+            } else if (result is TdApi.Error) {
+                messageErrorState.value = "Gagal memuat senarai pin (${result.code}): ${result.message}"
+            }
+            pinnedMessagesLoadingState.value = false
+        } ?: run {
+            pinnedMessagesLoadingState.value = false
+            messageErrorState.value = "TDLib belum bersedia."
+        }
     }
 
     fun loadPinnedMessage(chatId: Long) {
