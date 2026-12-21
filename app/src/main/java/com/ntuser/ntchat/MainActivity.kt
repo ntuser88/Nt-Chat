@@ -2418,30 +2418,36 @@ private fun ColumnScope.SettingsScreen() {
                 val account by TdLibEngine.accountInfoState
                 val loading by TdLibEngine.accountInfoLoadingState
                 val error by TdLibEngine.accountInfoErrorState
-                Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                val actionMessage by TdLibEngine.accountActionState
+                var editName by remember(account?.name) { mutableStateOf(account?.name.orEmpty()) }
+                var editUsername by remember(account?.username) { mutableStateOf(account?.username.orEmpty()) }
+                var editBio by remember(account?.bio) { mutableStateOf(account?.bio.orEmpty()) }
+                Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (loading && account == null) {
                         Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AccentColor) }
                     }
                     if (account != null) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(account!!.name.ifBlank { "Nama belum ditetapkan" }, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                            Text("Profil Telegram", color = MutedText, fontSize = 12.sp)
-                        }
+                        Text("Profil Telegram", color = MutedText, fontSize = 12.sp)
+                        Text("Nama", color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        OutlinedTextField(value = editName, onValueChange = { editName = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Nama paparan") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = Color(0xFF52647D)))
+                        Button(onClick = { TdLibEngine.updateAccountName(editName) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = AccentColor)) { Text("Simpan nama", color = Color.White) }
                         HorizontalDivider(color = Color(0xFF293A52))
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text("Number", color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            Text(account!!.phoneNumber.ifBlank { "Tidak dipaparkan" }, color = Color.White, fontSize = 15.sp)
-                        }
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text("Username", color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            Text(account!!.username.takeIf { it.isNotBlank() }?.let { "@$it" } ?: "Belum ditetapkan", color = Color.White, fontSize = 15.sp)
-                        }
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text("Bio", color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            Text(account!!.bio.ifBlank { "Bio belum ditetapkan" }, color = Color.White, fontSize = 15.sp)
-                        }
+                        Text("Nombor telefon", color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text(account!!.phoneNumber.ifBlank { "Tidak dipaparkan" }, color = Color.White, fontSize = 15.sp)
+                        Text("Fungsi tukar nombor akan ditambah selepas proses pengesahan.", color = MutedText, fontSize = 11.sp)
+                        HorizontalDivider(color = Color(0xFF293A52))
+                        Text("Username", color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        OutlinedTextField(value = editUsername, onValueChange = { editUsername = it.removePrefix("@") }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Username tanpa @") }, placeholder = { Text("contoh_username") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = Color(0xFF52647D)))
+                        Text("Telegram akan menyemak ketersediaan username semasa disimpan.", color = MutedText, fontSize = 11.sp)
+                        Button(onClick = { TdLibEngine.updateAccountUsername(editUsername) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = AccentColor)) { Text("Simpan username", color = Color.White) }
+                        HorizontalDivider(color = Color(0xFF293A52))
+                        Text("Bio", color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        OutlinedTextField(value = editBio, onValueChange = { editBio = it.take(70) }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 3, label = { Text("Bio (maksimum 70 aksara)") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = Color(0xFF52647D)))
+                        Text("${editBio.length}/70", color = MutedText, fontSize = 10.sp)
+                        Button(onClick = { TdLibEngine.updateAccountBio(editBio) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = AccentColor)) { Text("Simpan bio", color = Color.White) }
                     }
                     if (error.isNotBlank()) Text(error, color = Color(0xFFFF8A80), fontSize = 12.sp)
+                    if (actionMessage.isNotBlank()) Text(actionMessage, color = if (actionMessage.startsWith("Gagal") || actionMessage.startsWith("Username tidak")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
                     TextButton(onClick = { TdLibEngine.loadAccountInfo() }, enabled = !loading) { Text(if (loading) "Memuatkan..." else "Muat semula", color = AccentColor) }
                 }
             } else {
