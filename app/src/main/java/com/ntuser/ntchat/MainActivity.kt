@@ -406,6 +406,9 @@ private fun ColumnScope.ChatScreen(
     var callPermissionAction by remember { mutableStateOf("start") }
     val messages by TdLibEngine.messagesState
     val pinnedMessageId by TdLibEngine.pinnedMessageIdState
+    val pinnedMessages by TdLibEngine.pinnedMessagesState
+    val pinnedMessagesLoading by TdLibEngine.pinnedMessagesLoadingState
+    var showPinnedMessages by remember { mutableStateOf(false) }
     val loading by TdLibEngine.messagesLoadingState
     val error by TdLibEngine.messageErrorState
     var draft by remember { mutableStateOf("") }
@@ -855,12 +858,8 @@ private fun ColumnScope.ChatScreen(
                     .clip(RoundedCornerShape(10.dp))
                     .background(Color(0xFF1B2D43))
                     .clickable {
-                        pendingPinnedScroll = pinnedMessageId
-                        if (showMessageSearch) {
-                            showMessageSearch = false
-                            messageSearchQuery = ""
-                            TdLibEngine.searchMessages("")
-                        }
+                        showPinnedMessages = true
+                        currentChatId?.let { TdLibEngine.loadPinnedMessages(it) }
                     }
                     .padding(horizontal = 12.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -877,6 +876,57 @@ private fun ColumnScope.ChatScreen(
                 }
                 Icon(Icons.Default.ArrowBack, contentDescription = "Pergi ke mesej dipinkan", tint = AccentColor, modifier = Modifier.size(18.dp))
             }
+        }
+        if (showPinnedMessages) {
+            AlertDialog(
+                onDismissRequest = { showPinnedMessages = false },
+                title = { Text("Mesej dipinkan", color = Color.White, fontWeight = FontWeight.Bold) },
+                text = {
+                    Column(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        when {
+                            pinnedMessagesLoading -> Box(Modifier.fillMaxWidth().height(100.dp), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(color = AccentColor)
+                            }
+                            pinnedMessages.isEmpty() -> Text("Tiada mesej dipinkan.", color = MutedText)
+                            else -> pinnedMessages.forEach { pinned ->
+                                Column(
+                                    Modifier.fillMaxWidth()
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(Color(0xFF1B2D43))
+                                        .clickable {
+                                            showPinnedMessages = false
+                                            if (showMessageSearch) {
+                                                showMessageSearch = false
+                                                messageSearchQuery = ""
+                                                TdLibEngine.searchMessages("")
+                                            }
+                                            pendingPinnedScroll = pinned.id
+                                        }
+                                        .padding(10.dp)
+                                ) {
+                                    Text(
+                                        pinned.text.ifBlank { "Mesej" }.replace("\n", " "),
+                                        color = Color.White,
+                                        maxLines = 3,
+                                        fontSize = 13.sp
+                                    )
+                                    Text(
+                                        SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()).format(Date(pinned.date * 1000L)),
+                                        color = MutedText,
+                                        fontSize = 10.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showPinnedMessages = false }) {
+                        Text("Tutup", color = AccentColor)
+                    }
+                },
+                containerColor = Color(0xFF172238)
+            )
         }
         Divider(color = PanelColor)
         if (showMessageSearch && messageSearchQuery.isNotBlank()) {
