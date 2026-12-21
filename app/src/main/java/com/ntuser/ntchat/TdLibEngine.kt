@@ -41,7 +41,10 @@ data class TelegramChatRow(
 data class TelegramContactRow(
     val userId: Long,
     val name: String,
-    val username: String
+    val username: String,
+    val isAdmin: Boolean = false,
+    val isOwner: Boolean = false,
+    val canBeEdited: Boolean = false
 )
 
 data class TelegramGroupInfo(val chatId: Long, val title: String, val description: String, val memberCount: Int, val members: List<TelegramContactRow>, val loading: Boolean = false, val error: String = "")
@@ -433,7 +436,11 @@ object TdLibEngine {
         if (chat == null) { groupInfoState.value = TelegramGroupInfo(chatId, "", "", 0, emptyList(), error = "Maklumat group tidak ditemui."); return }
         groupInfoState.value = TelegramGroupInfo(chatId, chat.title, "", 0, emptyList(), loading = true)
         fun publishMembers(description: String, count: Int, memberList: Array<TdApi.ChatMember>) {
-            val ids = memberList.mapNotNull { (it.memberId as? TdApi.MessageSenderUser)?.userId }.distinct()
+            val memberById = memberList.mapNotNull { member ->
+                val userId = (member.memberId as? TdApi.MessageSenderUser)?.userId ?: return@mapNotNull null
+                userId to member
+            }.toMap()
+            val ids = memberById.keys.toList()
             if (ids.isEmpty()) { groupInfoState.value = TelegramGroupInfo(chatId, chat.title, description, count, emptyList()); return }
             val rows = ConcurrentHashMap<Long, TelegramContactRow>()
             val remaining = java.util.concurrent.atomic.AtomicInteger(ids.size)
@@ -441,7 +448,9 @@ object TdLibEngine {
                 client?.send(TdApi.GetUser(userId)) { user ->
                     if (user is TdApi.User) {
                         val name = listOf(user.firstName, user.lastName).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "Pengguna Telegram" }
-                        rows[userId] = TelegramContactRow(userId, name, "")
+                        val status = memberById[userId]?.status
+                        val admin = status as? TdApi.ChatMemberStatusAdministrator
+                        rows[userId] = TelegramContactRow(userId, name, "", isAdmin = admin != null, isOwner = status is TdApi.ChatMemberStatusCreator, canBeEdited = admin?.canBeEdited == true)
                     }
                     if (remaining.decrementAndGet() == 0) groupInfoState.value = TelegramGroupInfo(chatId, chat.title, description, count, rows.values.sortedBy { it.name.lowercase() })
                 } ?: run { if (remaining.decrementAndGet() == 0) groupInfoState.value = TelegramGroupInfo(chatId, chat.title, description, count, rows.values.toList()) }
@@ -502,6 +511,41 @@ object TdLibEngine {
             if (result is TdApi.Ok) { loadGroupInfo(chatId); onResult(true, "Ahli berjaya dikeluarkan daripada group.") }
             else if (result is TdApi.Error) onResult(false, "Gagal buang ahli (" + result.code + "): " + result.message)
             else onResult(false, "Respons Telegram tidak dijangka: " + result.javaClass.simpleName)
+        } ?: onResult(false, "TDLib belum bersedia.")
+    }
+
+    fun setGroupMemberAdmin(chatId: Long, userId: Long, makeAdmin: Boolean, onResult: (Boolean, String) -> Unit) {
+        val newStatus: TdApi.ChatMemberStatus = if (makeAdmin) {
+            // Limited administrator rights: invite members only.
+            TdApi.ChatMemberStatusAdministrator(false, TdApi.ChatAdministratorRights(
+                false, false, false, false, false, true, false, false, false,
+                false, false, false, false, false, false, false, false, false
+            ))
+        } else TdApi.ChatMemberStatusMember()
+        client?.send(TdApi.GetChatMember(chatId, TdApi.MessageSenderUser(userId))) { memberResult ->
+            if (memberResult is TdApi.ChatMember) {
+                if (memberResult.status is TdApi.ChatMemberStatusCreator) {
+                    onResult(false, "Pemilik group tidak boleh diturunkan atau diubah.")
+                    return@send
+                }
+                val existingAdmin = memberResult.status as? TdApi.ChatMemberStatusAdministrator
+                if (!makeAdmin && existingAdmin == null) {
+                    onResult(false, "Ahli ini bukan admin.")
+                    return@send
+                }
+                if (existingAdmin != null && !existingAdmin.canBeEdited) {
+                    onResult(false, "Admin ini tidak boleh diubah oleh akaun anda.")
+                    return@send
+                }
+                client?.send(TdApi.SetChatMemberStatus(chatId, TdApi.MessageSenderUser(userId), newStatus)) { result ->
+                    if (result is TdApi.Ok) {
+                        loadGroupInfo(chatId)
+                        onResult(true, if (makeAdmin) "Ahli berjaya dijadikan admin." else "Hak admin berjaya ditarik balik.")
+                    } else if (result is TdApi.Error) onResult(false, "Gagal mengubah admin (" + result.code + "): " + result.message)
+                    else onResult(false, "Respons Telegram tidak dijangka.")
+                } ?: onResult(false, "TDLib belum bersedia.")
+            } else if (memberResult is TdApi.Error) onResult(false, "Gagal mendapatkan status ahli: " + memberResult.message)
+            else onResult(false, "Maklumat ahli tidak dapat dibaca.")
         } ?: onResult(false, "TDLib belum bersedia.")
     }
 
