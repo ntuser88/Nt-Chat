@@ -335,46 +335,35 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
         }
         if (!showingArchived) {
             Row(
-                Modifier.fillMaxWidth()
-                    .pointerInput(selectedCategory) {
-                        var dragDistance = 0f
-                        detectHorizontalDragGestures(
-                            onHorizontalDrag = { change, amount ->
-                                change.consume()
-                                dragDistance += amount
-                            },
-                            onDragEnd = {
-                                val currentIndex = categories.indexOf(selectedCategory).coerceAtLeast(0)
-                                if (dragDistance < -70f) {
-                                    selectedCategory = categories[(currentIndex + 1) % categories.size]
-                                } else if (dragDistance > 70f) {
-                                    selectedCategory = categories[(currentIndex - 1 + categories.size) % categories.size]
-                                }
-                                dragDistance = 0f
-                            },
-                            onDragCancel = { dragDistance = 0f }
+                Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    Modifier.weight(1f).fillMaxHeight().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    listOf("Semua", "Peribadi", "Kumpulan", "Saluran").forEach { category ->
+                        FilterChip(
+                            selected = selectedCategory == category && selectedFolder.isBlank(),
+                            onClick = { selectedCategory = category; selectedFolder = "" },
+                            label = { Text(category, maxLines = 1) },
+                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AccentColor, selectedLabelColor = Color.White, labelColor = MutedText)
                         )
                     }
-                    .padding(horizontal = 12.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                listOf("Semua", "Peribadi", "Kumpulan", "Saluran").forEach { category ->
-                    FilterChip(
-                        selected = selectedCategory == category && selectedFolder.isBlank(),
-                        onClick = { selectedCategory = category; selectedFolder = "" },
-                        label = { Text(category) },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AccentColor, selectedLabelColor = Color.White, labelColor = MutedText)
-                    )
+                    folders.forEach { folder ->
+                        FilterChip(
+                            selected = selectedFolder == folder,
+                            onClick = { selectedFolder = if (selectedFolder == folder) "" else folder },
+                            label = { Text(folder, maxLines = 1, softWrap = false) },
+                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AccentColor, selectedLabelColor = Color.White, labelColor = MutedText)
+                        )
+                    }
                 }
-                folders.forEach { folder ->
-                    FilterChip(
-                        selected = selectedFolder == folder,
-                        onClick = { selectedFolder = if (selectedFolder == folder) "" else folder },
-                        label = { Text(folder, maxLines = 1, softWrap = false) },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AccentColor, selectedLabelColor = Color.White, labelColor = MutedText)
-                    )
-                }
-                TextButton(onClick = { newFolderName = ""; showCreateFolder = true }) { Text("+ Folder", color = AccentColor) }
+                TextButton(
+                    onClick = { newFolderName = ""; showCreateFolder = true },
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                ) { Text("+ Folder", color = AccentColor, maxLines = 1) }
             }
         }
         OutlinedTextField(
