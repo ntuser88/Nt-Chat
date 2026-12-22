@@ -61,6 +61,8 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Search
@@ -750,6 +752,9 @@ private fun ColumnScope.ChatScreen(
     }
     var isRecording by remember { mutableStateOf(false) }
     var isRecordingLocked by remember { mutableStateOf(false) }
+    var isRecordingPaused by remember { mutableStateOf(false) }
+    var recordingPausedTotalMillis by remember { mutableLongStateOf(0L) }
+    var recordingPauseStartedAt by remember { mutableLongStateOf(0L) }
     var recordingFile by remember { mutableStateOf<java.io.File?>(null) }
     var recorder by remember { mutableStateOf<MediaRecorder?>(null) }
     var recordingStartedAt by remember { mutableLongStateOf(0L) }
@@ -774,7 +779,10 @@ private fun ColumnScope.ChatScreen(
             }
             recordingFile = file
             recorder = newRecorder
-            recordingStartedAt = System.currentTimeMillis()
+            recordingStartedAt = SystemClock.elapsedRealtime()
+            recordingPausedTotalMillis = 0L
+            recordingPauseStartedAt = 0L
+            isRecordingPaused = false
             isRecording = true
             TdLibEngine.reportMediaError("")
         } catch (e: Exception) {
@@ -786,6 +794,24 @@ private fun ColumnScope.ChatScreen(
     }
     val microphonePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) startVoiceRecording() else TdLibEngine.reportMediaError("Kebenaran mikrofon diperlukan untuk rakaman suara.")
+    }
+
+    fun pauseOrResumeVoiceRecording() {
+        val activeRecorder = recorder ?: return
+        try {
+            if (isRecordingPaused) {
+                activeRecorder.resume()
+                recordingPausedTotalMillis += SystemClock.elapsedRealtime() - recordingPauseStartedAt
+                recordingPauseStartedAt = 0L
+                isRecordingPaused = false
+            } else {
+                activeRecorder.pause()
+                recordingPauseStartedAt = SystemClock.elapsedRealtime()
+                isRecordingPaused = true
+            }
+        } catch (error: Exception) {
+            TdLibEngine.reportMediaError("Rakaman tidak dapat dikemaskini: ${error.message ?: "ralat"}")
+        }
     }
 
     fun finishVoiceRecording(cancelled: Boolean) {
@@ -800,6 +826,9 @@ private fun ColumnScope.ChatScreen(
             recorder = null
             isRecording = false
             isRecordingLocked = false
+            isRecordingPaused = false
+            recordingPausedTotalMillis = 0L
+            recordingPauseStartedAt = 0L
             recordingFile = null
         }
         if (cancelled) {
@@ -816,15 +845,14 @@ private fun ColumnScope.ChatScreen(
         lockSwipeProgress = 0f
     }
 
-    LaunchedEffect(isRecording) {
-        if (isRecording) {
-            while (isRecording) {
-                recordingElapsedSeconds = ((System.currentTimeMillis() - recordingStartedAt) / 1000L).toInt()
-                val amplitude = try { recorder?.maxAmplitude ?: 0 } catch (_: Exception) { 0 }
-                recordingWaveform.add((amplitude / 32767f).coerceIn(0.08f, 1f))
-                if (recordingWaveform.size > 24) recordingWaveform.removeAt(0)
-                delay(100)
-            }
+    LaunchedEffect(isRecording, isRecordingPaused) {
+        while (isRecording && !isRecordingPaused) {
+            val activeMillis = SystemClock.elapsedRealtime() - recordingStartedAt - recordingPausedTotalMillis
+            recordingElapsedSeconds = (activeMillis / 1000L).toInt()
+            val amplitude = try { recorder?.maxAmplitude ?: 0 } catch (_: Exception) { 0 }
+            recordingWaveform.add((amplitude / 32767f).coerceIn(0.08f, 1f))
+            if (recordingWaveform.size > 24) recordingWaveform.removeAt(0)
+            delay(100)
         }
     }
     val callMicrophonePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -1771,6 +1799,16 @@ private fun ColumnScope.ChatScreen(
                         Icon(Icons.Default.Close, contentDescription = "Batal rakaman", tint = Color(0xFFFF6B6B))
                     }
                     IconButton(
+                        onClick = { pauseOrResumeVoiceRecording() },
+                        modifier = Modifier.size(42.dp)
+                    ) {
+                        Icon(
+                            if (isRecordingPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
+                            contentDescription = if (isRecordingPaused) "Sambung rakaman" else "Jeda rakaman",
+                            tint = AccentColor
+                        )
+                    }
+                    IconButton(
                         onClick = { finishVoiceRecording(cancelled = false) },
                         modifier = Modifier.size(42.dp)
                             .background(AccentColor, CircleShape)
@@ -1865,7 +1903,7 @@ private fun ColumnScope.ChatScreen(
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     Text(
-                        "● REC %02d:%02d".format(recordingElapsedSeconds / 60, recordingElapsedSeconds % 60),
+                        (if (isRecordingPaused) "Ⅱ PAUSE" else "● REC") + " %02d:%02d".format(recordingElapsedSeconds / 60, recordingElapsedSeconds % 60),
                         color = Color(0xFFFF6B6B),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
@@ -1885,8 +1923,8 @@ private fun ColumnScope.ChatScreen(
                         }
                     }
                     Text(
-                        if (animatedCancelProgress >= 0.65f) "Lepas untuk batal" else if (animatedLockProgress >= 0.45f) "Lepas untuk kunci" else "Leret ↑ untuk kunci · Batal →",
-                        color = if (animatedCancelProgress >= 0.65f) Color(0xFFFF6B6B) else if (animatedLockProgress >= 0.45f) AccentColor else MutedText,
+                        if (isRecordingPaused) "Rakaman dijeda" else if (animatedCancelProgress >= 0.65f) "Lepas untuk batal" else if (animatedLockProgress >= 0.45f) "Lepas untuk kunci" else "Leret ↑ untuk kunci · Batal →",
+                        color = if (isRecordingPaused) AccentColor else if (animatedCancelProgress >= 0.65f) Color(0xFFFF6B6B) else if (animatedLockProgress >= 0.45f) AccentColor else MutedText,
                         fontSize = 10.sp,
                         fontWeight = if (animatedCancelProgress >= 0.65f) FontWeight.Bold else FontWeight.Normal
                     )
