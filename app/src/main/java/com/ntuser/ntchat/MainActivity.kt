@@ -2759,7 +2759,7 @@ private fun ColumnScope.SettingsScreen() {
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Batal perubahan", color = ThemeText) }
                 }
-
+            } else if (activeTopic == "Theme") {
                 val appearancePrefs = remember { context.getSharedPreferences("ntchat_appearance", android.content.Context.MODE_PRIVATE) }
                 var appliedThemeId by remember { mutableStateOf(appearancePrefs.getString("theme_preset", "ocean") ?: "ocean") }
                 var draftThemeId by remember(appliedThemeId) { mutableStateOf(appliedThemeId) }
