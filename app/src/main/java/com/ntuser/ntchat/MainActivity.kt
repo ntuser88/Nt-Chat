@@ -1738,17 +1738,6 @@ private fun ColumnScope.ChatScreen(
             if (isRecording) {
                 Text("● REC", color = Color(0xFFFF6B6B), fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
-            val clipboardManager = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
-            val clipboardHasText = clipboardManager.hasPrimaryClip() &&
-                (clipboardManager.primaryClipDescription?.hasMimeType("text/*") == true)
-            TextButton(
-                onClick = {
-                    val pasted = clipboardManager.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
-                    if (pasted.isNotBlank()) draft += pasted
-                },
-                enabled = clipboardHasText,
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
-            ) { Text("Tampal", color = if (clipboardHasText) AccentColor else MutedText, fontSize = 11.sp) }
             OutlinedTextField(
                 value = draft,
                 onValueChange = {
