@@ -26,6 +26,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -748,6 +750,8 @@ private fun ColumnScope.ChatScreen(
     var recorder by remember { mutableStateOf<MediaRecorder?>(null) }
     var recordingStartedAt by remember { mutableLongStateOf(0L) }
     var recordingElapsedSeconds by remember { mutableIntStateOf(0) }
+    var cancelSwipeProgress by remember { mutableFloatStateOf(0f) }
+    val animatedCancelProgress by animateFloatAsState(targetValue = cancelSwipeProgress, animationSpec = tween(120), label = "voiceCancelSwipe")
     val recordingWaveform = remember { mutableStateListOf<Float>() }
     fun startVoiceRecording() {
         try {
@@ -1749,7 +1753,8 @@ private fun ColumnScope.ChatScreen(
             Box(
                 modifier = Modifier.size(48.dp)
                     .clip(CircleShape)
-                    .background(if (isRecording) Color(0x33FF6B6B) else ThemePanelAlt)
+                    .graphicsLayer { translationX = animatedCancelProgress * 18f; scaleX = 1f + animatedCancelProgress * 0.12f; scaleY = 1f + animatedCancelProgress * 0.12f }
+                    .background(if (isRecording) Color(0x33FF6B6B).copy(alpha = 0.35f + animatedCancelProgress * 0.65f) else ThemePanelAlt)
                     .pointerInput(Unit) {
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
@@ -1757,15 +1762,18 @@ private fun ColumnScope.ChatScreen(
                                 startVoiceRecording()
                                 var dragX = 0f
                                 var cancelRecording = false
+                                cancelSwipeProgress = 0f
                                 while (true) {
                                     val event = awaitPointerEvent()
                                     val change = event.changes.firstOrNull { it.id == down.id } ?: break
                                     dragX += change.positionChange().x
+                                    cancelSwipeProgress = (dragX / 110f).coerceIn(0f, 1f)
                                     if (dragX > 72f) cancelRecording = true
                                     if (!change.pressed) break
                                     change.consume()
                                 }
                                 if (isRecording) finishVoiceRecording(cancelRecording)
+                                cancelSwipeProgress = 0f
                             } else {
                                 microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
                             }
@@ -1804,7 +1812,12 @@ private fun ColumnScope.ChatScreen(
                             )
                         }
                     }
-                    Text("Batal →", color = MutedText, fontSize = 10.sp)
+                    Text(
+                        if (animatedCancelProgress >= 0.65f) "Lepas untuk batal" else "Batal →",
+                        color = if (animatedCancelProgress >= 0.65f) Color(0xFFFF6B6B) else MutedText,
+                        fontSize = 10.sp,
+                        fontWeight = if (animatedCancelProgress >= 0.65f) FontWeight.Bold else FontWeight.Normal
+                    )
                 }
             }
             OutlinedTextField(
