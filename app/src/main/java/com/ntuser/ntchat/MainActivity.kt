@@ -3600,11 +3600,23 @@ private fun VoiceNotePlayer(path: String, waveform: List<Float>) {
     var prepared by remember(path) { mutableStateOf(false) }
     var durationMs by remember(path) { mutableIntStateOf(0) }
     var playbackPosition by remember(path) { mutableIntStateOf(0) }
+    var speedIndex by remember(path) { mutableIntStateOf(0) }
+    val playbackSpeeds = listOf(1f, 1.5f, 2f)
     val player = remember(path) { MediaPlayer() }
 
     DisposableEffect(path) {
         onDispose {
             try { player.release() } catch (_: Exception) { }
+        }
+    }
+
+    LaunchedEffect(speedIndex, prepared) {
+        if (prepared && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+            try {
+                player.setPlaybackParams(
+                    player.playbackParams.setSpeed(playbackSpeeds[speedIndex])
+                )
+            } catch (_: Exception) { }
         }
     }
 
@@ -3693,6 +3705,22 @@ private fun VoiceNotePlayer(path: String, waveform: List<Float>) {
                 color = MutedText,
                 fontSize = 11.sp
             )
+        }
+
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+            TextButton(
+                onClick = { speedIndex = (speedIndex + 1) % playbackSpeeds.size }
+            ) {
+                Text(
+                    when (playbackSpeeds[speedIndex]) {
+                        1f -> "1×"
+                        1.5f -> "1.5×"
+                        else -> "2×"
+                    },
+                    color = AccentColor,
+                    fontSize = 12.sp
+                )
+            }
         }
     }
 }
