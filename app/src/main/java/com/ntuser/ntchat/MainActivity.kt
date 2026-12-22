@@ -3667,7 +3667,7 @@ private fun VoiceNotePlayer(path: String, waveform: List<Float>) {
     }
 
     Row(
-        modifier = Modifier.fillMaxWidth().height(36.dp),
+        modifier = Modifier.width(236.dp).height(36.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
