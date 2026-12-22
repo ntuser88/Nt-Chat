@@ -2293,16 +2293,15 @@ private fun ColumnScope.SettingsScreen() {
     var selectedWallpaperPath by remember {
         mutableStateOf(context.getSharedPreferences("ntchat_chat_settings", android.content.Context.MODE_PRIVATE).getString("wallpaper_path", null))
     }
+    var draftWallpaperPath by remember { mutableStateOf<String?>(null) }
     val wallpaperPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
             try {
-                val file = java.io.File(context.filesDir, "ntchat_chat_wallpaper.jpg")
+                val file = java.io.File.createTempFile("ntchat_wallpaper_preview_", ".jpg", context.cacheDir)
                 context.contentResolver.openInputStream(uri)?.use { input ->
                     file.outputStream().use { output -> input.copyTo(output) }
                 } ?: throw IllegalStateException("Fail gambar tidak dapat dibaca.")
-                context.getSharedPreferences("ntchat_chat_settings", android.content.Context.MODE_PRIVATE)
-                    .edit().putString("wallpaper_path", file.absolutePath).apply()
-                selectedWallpaperPath = file.absolutePath
+                draftWallpaperPath = file.absolutePath
             } catch (error: Exception) {
                 android.widget.Toast.makeText(context, "Gagal menetapkan wallpaper: ${error.message ?: "ralat"}", android.widget.Toast.LENGTH_LONG).show()
             }
@@ -2506,8 +2505,9 @@ private fun ColumnScope.SettingsScreen() {
             } else if (activeTopic == "Wallpaper") {
                 val wallpaperPrefs = remember { context.getSharedPreferences("ntchat_chat_settings", android.content.Context.MODE_PRIVATE) }
                 val wallpaperPath = selectedWallpaperPath
-                val wallpaperBitmap by produceState<android.graphics.Bitmap?>(initialValue = null, wallpaperPath) {
-                    value = if (!wallpaperPath.isNullOrBlank()) withContext(Dispatchers.IO) { BitmapFactory.decodeFile(wallpaperPath) } else null
+                val previewPath = draftWallpaperPath ?: wallpaperPath
+                val wallpaperBitmap by produceState<android.graphics.Bitmap?>(initialValue = null, previewPath) {
+                    value = if (!previewPath.isNullOrBlank()) withContext(Dispatchers.IO) { BitmapFactory.decodeFile(previewPath) } else null
                 }
                 Column(
                     Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(16.dp),
@@ -2535,13 +2535,41 @@ private fun ColumnScope.SettingsScreen() {
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = AccentColor)
                     ) { Text("Pilih gambar dari galeri", color = Color.White) }
+                    if (draftWallpaperPath != null) {
+                        Button(
+                            onClick = {
+                                try {
+                                    val source = java.io.File(draftWallpaperPath!!)
+                                    val target = java.io.File(context.filesDir, "ntchat_chat_wallpaper.jpg")
+                                    source.inputStream().use { input -> target.outputStream().use { output -> input.copyTo(output) } }
+                                    wallpaperPrefs.edit().putString("wallpaper_path", target.absolutePath).apply()
+                                    selectedWallpaperPath = target.absolutePath
+                                    draftWallpaperPath = null
+                                    android.widget.Toast.makeText(context, "Wallpaper berjaya ditetapkan.", android.widget.Toast.LENGTH_SHORT).show()
+                                } catch (error: Exception) {
+                                    android.widget.Toast.makeText(context, "Gagal menyimpan wallpaper: ${error.message ?: "ralat"}", android.widget.Toast.LENGTH_LONG).show()
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF168A58))
+                        ) { Text("Set Wallpaper", color = Color.White) }
+                        OutlinedButton(
+                            onClick = {
+                                draftWallpaperPath?.let { java.io.File(it).delete() }
+                                draftWallpaperPath = null
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Batal pratonton", color = Color.White) }
+                    }
                     OutlinedButton(
                         onClick = {
                             wallpaperPrefs.edit().remove("wallpaper_path").apply()
                             selectedWallpaperPath = null
+                            draftWallpaperPath?.let { java.io.File(it).delete() }
+                            draftWallpaperPath = null
                             context.getFileStreamPath("ntchat_chat_wallpaper.jpg").delete()
                         },
-                        enabled = wallpaperPath != null,
+                        enabled = wallpaperPath != null || draftWallpaperPath != null,
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Kembali ke wallpaper asal", color = Color.White) }
                 }
