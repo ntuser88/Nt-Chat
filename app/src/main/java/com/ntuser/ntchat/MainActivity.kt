@@ -15,6 +15,7 @@ import android.graphics.BitmapFactory
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.MediaRecorder
+import android.media.audiofx.NoiseSuppressor
 import android.Manifest
 import android.widget.MediaController
 import android.widget.VideoView
@@ -757,6 +758,8 @@ private fun ColumnScope.ChatScreen(
     var recordingPauseStartedAt by remember { mutableLongStateOf(0L) }
     var recordingFile by remember { mutableStateOf<java.io.File?>(null) }
     var recorder by remember { mutableStateOf<MediaRecorder?>(null) }
+    var noiseSuppressor by remember { mutableStateOf<NoiseSuppressor?>(null) }
+    val voiceNoiseReductionEnabled = wallpaperPrefs.getBoolean("voice_noise_reduction", true)
     var recordingStartedAt by remember { mutableLongStateOf(0L) }
     var recordingElapsedSeconds by remember { mutableIntStateOf(0) }
     var cancelSwipeProgress by remember { mutableFloatStateOf(0f) }
@@ -777,6 +780,10 @@ private fun ColumnScope.ChatScreen(
                 prepare()
                 start()
             }
+            val newNoiseSuppressor = if (voiceNoiseReductionEnabled && NoiseSuppressor.isAvailable()) {
+                try { NoiseSuppressor.create(newRecorder.audioSessionId)?.apply { enabled = true } } catch (_: Exception) { null }
+            } else null
+            noiseSuppressor = newNoiseSuppressor
             recordingFile = file
             recorder = newRecorder
             recordingStartedAt = SystemClock.elapsedRealtime()
@@ -786,6 +793,8 @@ private fun ColumnScope.ChatScreen(
             isRecording = true
             TdLibEngine.reportMediaError("")
         } catch (e: Exception) {
+            noiseSuppressor?.release()
+            noiseSuppressor = null
             recorder?.release()
             recorder = null
             isRecording = false
@@ -822,6 +831,8 @@ private fun ColumnScope.ChatScreen(
         } catch (_: Exception) {
             if (!cancelled) TdLibEngine.reportMediaError("Rakaman terlalu pendek. Cuba rakam sekurang-kurangnya satu saat.")
         } finally {
+            noiseSuppressor?.release()
+            noiseSuppressor = null
             activeRecorder?.release()
             recorder = null
             isRecording = false
@@ -2687,7 +2698,7 @@ private fun ColumnScope.SettingsScreen() {
 
     val topics = listOf(
         "Account" to listOf("Number" to "Nombor telefon akaun Telegram", "Username" to "Nama pengguna Telegram", "Bio" to "Maklumat ringkas profil"),
-        "Chat Settings" to listOf("Wallpaper" to "Ubah latar belakang perbualan", "Chat Appearance" to "Saiz teks, bentuk gelembung dan jarak mesej", "Theme" to "Warna utama seluruh aplikasi", "Appearance" to "Latar cerah atau gelap", "Animations" to "Kesan animasi dalam aplikasi"),
+        "Chat Settings" to listOf("Wallpaper" to "Ubah latar belakang perbualan", "Chat Appearance" to "Saiz teks, bentuk gelembung dan jarak mesej", "Voice Recording" to "Tetapan kualiti rakaman suara", "Theme" to "Warna utama seluruh aplikasi", "Appearance" to "Latar cerah atau gelap", "Animations" to "Kesan animasi dalam aplikasi"),
         "Privacy & Security" to listOf("Last Seen" to "Kawal siapa boleh melihat status terakhir"),
         "Notifications" to listOf("Sounds" to "Bunyi mesej dan notifikasi", "Calls" to "Tetapan notifikasi panggilan", "Badges" to "Lencana bilangan mesej belum dibaca"),
         "Data and Storage" to listOf("Media download settings" to "Kawal muat turun automatik foto, video dan fail"),
@@ -3023,6 +3034,31 @@ private fun ColumnScope.SettingsScreen() {
                         enabled = draftTextSize != appliedTextSize || draftBubbleStyle != appliedBubbleStyle || draftSpacing != appliedSpacing,
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Batal perubahan", color = ThemeText) }
+                }
+            } else if (activeTopic == "Voice Recording") {
+                val voicePrefs = remember { context.getSharedPreferences("ntchat_chat_settings", android.content.Context.MODE_PRIVATE) }
+                var noiseReductionEnabled by remember { mutableStateOf(voicePrefs.getBoolean("voice_noise_reduction", true)) }
+                Column(
+                    Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text("Rakaman Suara", color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("Kurangkan bunyi latar semasa merakam suara. Keberkesanan bergantung pada sokongan peranti dan mikrofon.", color = MutedText, fontSize = 12.sp)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Noise Reduction", color = ThemeText, fontWeight = FontWeight.SemiBold)
+                            Text(if (noiseReductionEnabled) "Pengurangan hingar diaktifkan" else "Pengurangan hingar dimatikan", color = MutedText, fontSize = 12.sp)
+                        }
+                        Switch(
+                            checked = noiseReductionEnabled,
+                            onCheckedChange = {
+                                noiseReductionEnabled = it
+                                voicePrefs.edit().putBoolean("voice_noise_reduction", it).apply()
+                            },
+                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = AccentColor)
+                        )
+                    }
+                    Text("Tetapan ini digunakan untuk rakaman baharu. Sesetengah peranti mungkin tidak menyokong Noise Suppressor.", color = MutedText, fontSize = 11.sp)
                 }
             } else if (activeTopic == "Theme") {
                 val appearancePrefs = remember { context.getSharedPreferences("ntchat_appearance", android.content.Context.MODE_PRIVATE) }
