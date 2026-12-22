@@ -178,7 +178,21 @@ class MainActivity : ComponentActivity() {
         }
         TdLibEngine.start(applicationContext)
         setContent {
-            MaterialTheme {
+            MaterialTheme(
+                colorScheme = darkColorScheme(
+                    primary = AccentColor,
+                    secondary = AccentColor,
+                    background = AppBackground,
+                    surface = PanelColor,
+                    onPrimary = Color.White,
+                    onSecondary = Color.White,
+                    onBackground = Color.White,
+                    onSurface = Color.White,
+                    surfaceVariant = ThemePanelAlt,
+                    onSurfaceVariant = MutedText,
+                    outline = ThemeOutline
+                )
+            ) {
                 NtChatApp(
                     autoAnswerCallId = pendingNotificationAnswer,
                     onAutoAnswerHandled = { pendingNotificationAnswer = null }
@@ -1272,7 +1286,7 @@ private fun ColumnScope.ChatScreen(
                             if (message.replyToMessageId != null) {
                                 Text(
                                     "↪ ${message.replyPreview ?: "Mesej"}",
-                                    color = Color(0xFF9EDFFF),
+                                    color = AccentColor,
                                     fontSize = 11.sp,
                                     maxLines = 1
                                 )
@@ -1287,7 +1301,7 @@ private fun ColumnScope.ChatScreen(
                                                 "video" -> "Muat turun video"
                                                 else -> "Muat turun voice message"
                                             },
-                                            color = Color(0xFF9EDFFF)
+                                            color = AccentColor
                                         )
                                     }
                                 } else if (message.mediaType == "photo") {
@@ -1354,7 +1368,7 @@ private fun ColumnScope.ChatScreen(
                                     color = when {
                                         statusText.startsWith("Gagal:") -> Color(0xFFFF8A80)
                                         statusText == "✓✓" -> Color(0xFF65D6FF)
-                                        statusText == "✓" -> Color(0xFFB9C9D8)
+                                        statusText == "✓" -> MutedText
                                         else -> Color(0xFFFFD180)
                                     },
                                     fontSize = if (statusText.startsWith("Gagal:") || statusText.startsWith("Menghantar")) 10.sp else 13.sp,
@@ -1364,7 +1378,7 @@ private fun ColumnScope.ChatScreen(
                             Text(
                                 SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(message.date * 1000L)),
                                 Modifier.align(Alignment.End).padding(top = 4.dp),
-                                color = Color(0xFFB9C9D8),
+                                color = MutedText,
                                 fontSize = 10.sp
                             )
                         }
@@ -1632,7 +1646,7 @@ private fun ColumnScope.ChatScreen(
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color.White,
                     unfocusedTextColor = Color.White,
-                    disabledTextColor = Color(0xFFB9C9D8),
+                    disabledTextColor = MutedText,
                     cursorColor = AccentColor,
                     focusedBorderColor = AccentColor,
                     unfocusedBorderColor = ThemeOutline,
@@ -2263,14 +2277,14 @@ private fun ColumnScope.GroupsScreen(onChatClick: (TelegramChatRow) -> Unit) {
                     OutlinedTextField(
                         value = groupTitle, onValueChange = { groupTitle = it },
                         modifier = Modifier.fillMaxWidth(), singleLine = true,
-                        label = { Text("Nama kumpulan", color = Color(0xFFB8C7DA)) },
-                        placeholder = { Text("Contoh: Keluarga", color = Color(0xFF9EADC2)) },
+                        label = { Text("Nama kumpulan", color = MutedText) },
+                        placeholder = { Text("Contoh: Keluarga", color = MutedText) },
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = Color.White,
                             unfocusedTextColor = Color.White,
                             cursorColor = AccentColor,
                             focusedLabelColor = AccentColor,
-                            unfocusedLabelColor = Color(0xFFB8C7DA),
+                            unfocusedLabelColor = MutedText,
                             focusedBorderColor = AccentColor,
                             unfocusedBorderColor = ThemeOutline,
                             focusedContainerColor = ThemePanelAlt,
@@ -2658,7 +2672,7 @@ private fun ColumnScope.SettingsScreen() {
                                 Row(
                                     Modifier.weight(1f).clip(RoundedCornerShape(11.dp))
                                         .background(if (draftThemeId == preset.id) preset.accent.copy(alpha = 0.18f) else ThemePanelAlt)
-                                        .border(if (draftThemeId == preset.id) 2.dp else 1.dp, if (draftThemeId == preset.id) preset.accent else Color(0xFF394B62), RoundedCornerShape(11.dp))
+                                        .border(if (draftThemeId == preset.id) 2.dp else 1.dp, if (draftThemeId == preset.id) preset.accent else ThemeOutline, RoundedCornerShape(11.dp))
                                         .clickable { draftThemeId = preset.id }.padding(10.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -2690,7 +2704,7 @@ private fun ColumnScope.SettingsScreen() {
                         enabled = draftThemeId != appliedThemeId,
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Batal pratonton", color = Color.White) }
-                    Text("Tema ini mengubah warna utama, panel dan aksen aplikasi. Ocean Blue ialah tema asal.", color = MutedText, fontSize = 11.sp)
+                    Text("Tema ini mengubah latar, panel, kad, medan input, pemilihan, butang dan warna aksen di seluruh aplikasi. Ocean Blue ialah tema asal.", color = MutedText, fontSize = 11.sp)
                 }
             } else if (activeTopic == "Last Seen") {
                 val privacy by TdLibEngine.lastSeenPrivacyState
@@ -2778,7 +2792,7 @@ private fun ColumnScope.SettingsScreen() {
                                 Text(session.deviceModel.ifBlank { session.applicationName.ifBlank { "Peranti tidak diketahui" } }, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                                 if (session.isCurrent) Text("PERANTI INI", color = AccentColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             }
-                            Text(listOf(session.applicationName, session.applicationVersion).filter { it.isNotBlank() }.joinToString(" · "), color = Color(0xFFB8C8DA), fontSize = 12.sp)
+                            Text(listOf(session.applicationName, session.applicationVersion).filter { it.isNotBlank() }.joinToString(" · "), color = MutedText, fontSize = 12.sp)
                             Text(listOf(session.platform, session.systemVersion).filter { it.isNotBlank() }.joinToString(" "), color = MutedText, fontSize = 12.sp)
                             if (session.location.isNotBlank()) Text("Lokasi: ${session.location}", color = MutedText, fontSize = 12.sp)
                             if (session.ipAddress.isNotBlank()) Text("IP: ${session.ipAddress}", color = MutedText, fontSize = 11.sp)
@@ -2993,7 +3007,7 @@ private fun VoiceNotePlayer(path: String) {
                 playing = false
             }
         }) {
-            Text(if (playing) "Ⅱ Jeda suara" else "▶ Mainkan suara", color = Color(0xFF9EDFFF))
+            Text(if (playing) "Ⅱ Jeda suara" else "▶ Mainkan suara", color = AccentColor)
         }
     }
 }
