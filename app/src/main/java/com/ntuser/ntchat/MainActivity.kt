@@ -1406,7 +1406,10 @@ private fun ColumnScope.ChatScreen(
                                     }
                                 )
                                 .background(if (message.outgoing) ThemeSelected else PanelColor)
-                                .padding(horizontal = 13.dp, vertical = chatBubbleVerticalPadding)
+                                .padding(
+                                    horizontal = if (message.mediaType == "voice") 8.dp else 13.dp,
+                                    vertical = if (message.mediaType == "voice") 4.dp else chatBubbleVerticalPadding
+                                )
                         ) {
                             if (message.isPinned) {
                                 Text("📌 Mesej dipinkan", color = Color(0xFFFFD166), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
