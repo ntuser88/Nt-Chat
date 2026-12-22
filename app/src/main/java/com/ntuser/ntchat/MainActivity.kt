@@ -669,7 +669,6 @@ private fun ColumnScope.ChatScreen(
     autoAnswerCallId: Int?,
     onAutoAnswerHandled: () -> Unit
 ) {
-    val context = LocalContext.current
     val title by TdLibEngine.activeChatTitleState
     val chatAction by TdLibEngine.chatActionState
     val voiceCall by TdLibEngine.voiceCallState
