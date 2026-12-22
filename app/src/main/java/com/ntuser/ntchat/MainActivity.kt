@@ -2290,6 +2290,9 @@ private fun ColumnScope.GroupsScreen(onChatClick: (TelegramChatRow) -> Unit) {
 private fun ColumnScope.SettingsScreen() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("ntchat_folders", android.content.Context.MODE_PRIVATE) }
+    var selectedWallpaperPath by remember {
+        mutableStateOf(context.getSharedPreferences("ntchat_chat_settings", android.content.Context.MODE_PRIVATE).getString("wallpaper_path", null))
+    }
     val wallpaperPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
             try {
@@ -2299,6 +2302,7 @@ private fun ColumnScope.SettingsScreen() {
                 } ?: throw IllegalStateException("Fail gambar tidak dapat dibaca.")
                 context.getSharedPreferences("ntchat_chat_settings", android.content.Context.MODE_PRIVATE)
                     .edit().putString("wallpaper_path", file.absolutePath).apply()
+                selectedWallpaperPath = file.absolutePath
             } catch (error: Exception) {
                 android.widget.Toast.makeText(context, "Gagal menetapkan wallpaper: ${error.message ?: "ralat"}", android.widget.Toast.LENGTH_LONG).show()
             }
@@ -2501,7 +2505,7 @@ private fun ColumnScope.SettingsScreen() {
                 }
             } else if (activeTopic == "Wallpaper") {
                 val wallpaperPrefs = remember { context.getSharedPreferences("ntchat_chat_settings", android.content.Context.MODE_PRIVATE) }
-                var wallpaperPath by remember { mutableStateOf(wallpaperPrefs.getString("wallpaper_path", null)) }
+                val wallpaperPath = selectedWallpaperPath
                 val wallpaperBitmap by produceState<android.graphics.Bitmap?>(initialValue = null, wallpaperPath) {
                     value = if (!wallpaperPath.isNullOrBlank()) withContext(Dispatchers.IO) { BitmapFactory.decodeFile(wallpaperPath) } else null
                 }
@@ -2534,7 +2538,7 @@ private fun ColumnScope.SettingsScreen() {
                     OutlinedButton(
                         onClick = {
                             wallpaperPrefs.edit().remove("wallpaper_path").apply()
-                            wallpaperPath = null
+                            selectedWallpaperPath = null
                             context.getFileStreamPath("ntchat_chat_wallpaper.jpg").delete()
                         },
                         enabled = wallpaperPath != null,
