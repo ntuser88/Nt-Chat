@@ -26,6 +26,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -1391,6 +1393,14 @@ private fun ColumnScope.ChatScreen(
                     contentPadding = PaddingValues(vertical = if (chatSpacing == 4.dp) 8.dp else 12.dp)
                 ) {
                     items(messages, key = { it.id }) { message ->
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = true,
+                            enter = androidx.compose.animation.fadeIn(animationSpec = tween(180)) +
+                                androidx.compose.animation.slideInVertically(
+                                    initialOffsetY = { it / 10 },
+                                    animationSpec = tween(180)
+                                )
+                        ) {
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = if (message.outgoing) Arrangement.End else Arrangement.Start
@@ -1546,6 +1556,7 @@ private fun ColumnScope.ChatScreen(
                             )
                         }
                     }
+                        }
                     }
                 }
             }
