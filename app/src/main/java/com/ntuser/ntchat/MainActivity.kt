@@ -1761,7 +1761,7 @@ private fun ColumnScope.ChatScreen(
                                     val event = awaitPointerEvent()
                                     val change = event.changes.firstOrNull { it.id == down.id } ?: break
                                     dragX += change.positionChange().x
-                                    if (dragX < -72f) cancelRecording = true
+                                    if (dragX > 72f) cancelRecording = true
                                     if (!change.pressed) break
                                     change.consume()
                                 }
@@ -1804,7 +1804,7 @@ private fun ColumnScope.ChatScreen(
                             )
                         }
                     }
-                    Text("← Batal", color = MutedText, fontSize = 10.sp)
+                    Text("Batal →", color = MutedText, fontSize = 10.sp)
                 }
             }
             OutlinedTextField(
