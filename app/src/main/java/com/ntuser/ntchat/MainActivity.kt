@@ -99,10 +99,36 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 
 
-private val AppBackground = Color(0xFF0B1220)
-private val PanelColor = Color(0xFF172338)
-private val AccentColor = Color(0xFF25A8E0)
-private val MutedText = Color(0xFF91A4BC)
+private var AppBackground by mutableStateOf(Color(0xFF0B1220))
+private var PanelColor by mutableStateOf(Color(0xFF172338))
+private var AccentColor by mutableStateOf(Color(0xFF25A8E0))
+private var MutedText by mutableStateOf(Color(0xFF91A4BC))
+
+private data class NtChatThemePreset(
+    val id: String,
+    val name: String,
+    val background: Color,
+    val panel: Color,
+    val accent: Color,
+    val muted: Color
+)
+
+private val NtChatThemePresets = listOf(
+    NtChatThemePreset("ocean", "Ocean Blue", Color(0xFF0B1220), Color(0xFF172338), Color(0xFF25A8E0), Color(0xFF91A4BC)),
+    NtChatThemePreset("purple", "Royal Purple", Color(0xFF120D20), Color(0xFF241A38), Color(0xFFAE83FF), Color(0xFFB7A8D0)),
+    NtChatThemePreset("emerald", "Emerald Green", Color(0xFF091A17), Color(0xFF142D27), Color(0xFF28C997), Color(0xFF91B9AA)),
+    NtChatThemePreset("rose", "Rose Pink", Color(0xFF1D1019), Color(0xFF30202D), Color(0xFFFF79B0), Color(0xFFC6A5B8)),
+    NtChatThemePreset("sunset", "Sunset Orange", Color(0xFF1D130D), Color(0xFF332419), Color(0xFFFF9B45), Color(0xFFC7AD96)),
+    NtChatThemePreset("teal", "Teal", Color(0xFF09191C), Color(0xFF153036), Color(0xFF35D0C2), Color(0xFF91B9BA)),
+    NtChatThemePreset("amoled", "AMOLED Black", Color(0xFF000000), Color(0xFF101010), Color(0xFF35B9FF), Color(0xFF9AA0A6))
+)
+
+private fun applyNtChatTheme(preset: NtChatThemePreset) {
+    AppBackground = preset.background
+    PanelColor = preset.panel
+    AccentColor = preset.accent
+    MutedText = preset.muted
+}
 
 class MainActivity : ComponentActivity() {
     private var pendingNotificationAnswer by mutableStateOf<Int?>(null)
@@ -164,6 +190,11 @@ private fun NtChatApp(
     var selectedTab by remember { mutableIntStateOf(0) }
     var openChatId by remember { mutableStateOf<Long?>(null) }
     val incomingCall by TdLibEngine.voiceCallState
+    val themePrefs = remember { androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("ntchat_appearance", android.content.Context.MODE_PRIVATE) }
+    LaunchedEffect(Unit) {
+        val savedTheme = themePrefs.getString("theme_preset", "ocean")
+        applyNtChatTheme(NtChatThemePresets.firstOrNull { it.id == savedTheme } ?: NtChatThemePresets.first())
+    }
     LaunchedEffect(incomingCall?.id) {
         val call = incomingCall
         if (call != null && !call.outgoing && authStep == "ready") {
@@ -2572,6 +2603,78 @@ private fun ColumnScope.SettingsScreen() {
                         enabled = wallpaperPath != null || draftWallpaperPath != null,
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Kembali ke wallpaper asal", color = Color.White) }
+                }
+            } else if (activeTopic == "Night Mode") {
+                val appearancePrefs = remember { context.getSharedPreferences("ntchat_appearance", android.content.Context.MODE_PRIVATE) }
+                var appliedThemeId by remember { mutableStateOf(appearancePrefs.getString("theme_preset", "ocean") ?: "ocean") }
+                var draftThemeId by remember(appliedThemeId) { mutableStateOf(appliedThemeId) }
+                val draftTheme = NtChatThemePresets.firstOrNull { it.id == draftThemeId } ?: NtChatThemePresets.first()
+                Column(
+                    Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Text("Tema & Night Mode", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("Pilih warna tema Nt-Chat. Pratonton akan dipaparkan dahulu dan hanya digunakan selepas anda menekan butang Guna Tema.", color = MutedText, fontSize = 12.sp)
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(draftTheme.background).padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).background(draftTheme.accent), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.Chat, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                            }
+                            Column(Modifier.padding(start = 9.dp)) {
+                                Text("NT-CHAT", color = Color.White, fontWeight = FontWeight.Bold)
+                                Text("Pratonton tema", color = draftTheme.muted, fontSize = 10.sp)
+                            }
+                        }
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(draftTheme.panel).padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Text("Hai! Apa khabar?", color = Color.White, fontSize = 13.sp)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                Text("Saya sihat 😊", color = Color.White, modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(draftTheme.accent).padding(horizontal = 10.dp, vertical = 7.dp), fontSize = 12.sp)
+                            }
+                        }
+                    }
+                    Text("Pilih warna tema", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    NtChatThemePresets.chunked(2).forEach { pair ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            pair.forEach { preset ->
+                                Row(
+                                    Modifier.weight(1f).clip(RoundedCornerShape(11.dp))
+                                        .background(if (draftThemeId == preset.id) preset.accent.copy(alpha = 0.18f) else Color(0xFF202F45))
+                                        .border(if (draftThemeId == preset.id) 2.dp else 1.dp, if (draftThemeId == preset.id) preset.accent else Color(0xFF394B62), RoundedCornerShape(11.dp))
+                                        .clickable { draftThemeId = preset.id }.padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(Modifier.size(22.dp).clip(CircleShape).background(preset.background).border(2.dp, preset.accent, CircleShape))
+                                    Column(Modifier.padding(start = 8.dp).weight(1f)) {
+                                        Text(preset.name, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(if (preset.id == appliedThemeId) "Sedang digunakan" else "Pilih", color = preset.muted, fontSize = 9.sp)
+                                    }
+                                    if (draftThemeId == preset.id) Icon(Icons.Default.Check, contentDescription = "Dipilih", tint = preset.accent, modifier = Modifier.size(16.dp))
+                                }
+                            }
+                            if (pair.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    }
+                    Button(
+                        onClick = {
+                            val selected = NtChatThemePresets.firstOrNull { it.id == draftThemeId } ?: NtChatThemePresets.first()
+                            applyNtChatTheme(selected)
+                            appearancePrefs.edit().putString("theme_preset", selected.id).apply()
+                            appliedThemeId = selected.id
+                            android.widget.Toast.makeText(context, "Tema ${selected.name} digunakan.", android.widget.Toast.LENGTH_SHORT).show()
+                        },
+                        enabled = draftThemeId != appliedThemeId,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = AccentColor)
+                    ) { Text("Guna Tema", color = Color.White) }
+                    OutlinedButton(
+                        onClick = { draftThemeId = appliedThemeId },
+                        enabled = draftThemeId != appliedThemeId,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Batal pratonton", color = Color.White) }
+                    Text("Tema ini mengubah warna utama, panel dan aksen aplikasi. Ocean Blue ialah tema asal.", color = MutedText, fontSize = 11.sp)
                 }
             } else if (activeTopic == "Last Seen") {
                 val privacy by TdLibEngine.lastSeenPrivacyState
