@@ -1118,7 +1118,23 @@ object TdLibEngine {
         }
     }
 
-    fun sendVoice(path: String, durationSeconds: Int) {
+    private fun encodeVoiceWaveform(samples: List<Float>): ByteArray {
+        if (samples.isEmpty()) return ByteArray(0)
+        val output = ByteArray((samples.size * 5 + 7) / 8)
+        samples.forEachIndexed { index, sample ->
+            val value = (sample.coerceIn(0f, 1f) * 31f).toInt()
+            val bitOffset = index * 5
+            val byteIndex = bitOffset / 8
+            val shift = bitOffset % 8
+            output[byteIndex] = (output[byteIndex].toInt() or (value shl shift)).toByte()
+            if (shift > 3 && byteIndex + 1 < output.size) {
+                output[byteIndex + 1] = (output[byteIndex + 1].toInt() or (value ushr (8 - shift))).toByte()
+            }
+        }
+        return output
+    }
+
+    fun sendVoice(path: String, durationSeconds: Int, waveform: List<Float> = emptyList()) {
         val chatId = activeChatIdState.value ?: return
         messageErrorState.value = ""
         val audioFile = File(path)
@@ -1126,7 +1142,7 @@ object TdLibEngine {
             messageErrorState.value = "Fail rakaman tidak sah atau kosong."
             return
         }
-        val voice = TdApi.InputVoiceNote(TdApi.InputFileLocal(audioFile.absolutePath), durationSeconds.coerceAtLeast(1), ByteArray(0))
+        val voice = TdApi.InputVoiceNote(TdApi.InputFileLocal(audioFile.absolutePath), durationSeconds.coerceAtLeast(1), encodeVoiceWaveform(waveform))
         val content = TdApi.InputMessageVoiceNote(voice, null, null)
         client?.send(TdApi.SendChatAction(chatId, null, null, TdApi.ChatActionUploadingVoiceNote(0))) { }
         startBackgroundUpload()
