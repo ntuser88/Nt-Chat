@@ -758,6 +758,7 @@ private fun ColumnScope.ChatScreen(
     var recordingFile by remember { mutableStateOf<java.io.File?>(null) }
     var previewVoiceFile by remember { mutableStateOf<java.io.File?>(null) }
     var previewVoiceDuration by remember { mutableIntStateOf(0) }
+    var previewVoiceWaveform by remember { mutableStateOf<List<Float>>(emptyList()) }
     var recorder by remember { mutableStateOf<MediaRecorder?>(null) }
     var recordingStartedAt by remember { mutableLongStateOf(0L) }
     var recordingElapsedSeconds by remember { mutableIntStateOf(0) }
@@ -839,6 +840,7 @@ private fun ColumnScope.ChatScreen(
         } else if (file != null && file.exists() && file.length() > 0L) {
             previewVoiceFile = file
             previewVoiceDuration = recordingElapsedSeconds.coerceAtLeast(1)
+            previewVoiceWaveform = recordingWaveform.toList()
             TdLibEngine.reportMediaError("")
         } else {
             file?.delete()
@@ -1780,18 +1782,21 @@ private fun ColumnScope.ChatScreen(
                 VoiceRecordingPreview(
                     path = previewVoiceFile!!.absolutePath,
                     duration = previewVoiceDuration,
+                    waveform = previewVoiceWaveform,
                     onSend = {
                         val file = previewVoiceFile
                         if (file != null && file.exists()) {
                             TdLibEngine.sendVoice(file.absolutePath, previewVoiceDuration.coerceAtLeast(1))
                             previewVoiceFile = null
                             previewVoiceDuration = 0
+                            previewVoiceWaveform = emptyList()
                         }
                     },
                     onDelete = {
                         previewVoiceFile?.delete()
                         previewVoiceFile = null
                         previewVoiceDuration = 0
+                        previewVoiceWaveform = emptyList()
                     },
                     modifier = Modifier.weight(1f)
                 )
@@ -3440,6 +3445,7 @@ private fun ColumnScope.SettingsScreen() {
 private fun VoiceRecordingPreview(
     path: String,
     duration: Int,
+    waveform: List<Float>,
     onSend: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier
@@ -3543,6 +3549,23 @@ private fun VoiceRecordingPreview(
                 modifier = Modifier.size(38.dp).background(AccentColor, CircleShape)
             ) {
                 Icon(Icons.Default.Send, contentDescription = "Hantar rakaman", tint = Color.White)
+            }
+        }
+        if (waveform.isNotEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().height(34.dp).padding(start = 38.dp, end = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                waveform.forEachIndexed { index, level ->
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height((5f + level.coerceIn(0.08f, 1f) * 27f).dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(if (index.toFloat() / waveform.size <= playbackPosition.toFloat() / playbackDuration.coerceAtLeast(1)) AccentColor else ThemeOutline)
+                    )
+                }
             }
         }
         Slider(
