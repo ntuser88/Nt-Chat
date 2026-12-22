@@ -114,6 +114,8 @@ object TdLibEngine {
     val pinnedMessagesLoadingState = mutableStateOf(false)
     val messagesLoadingState = mutableStateOf(false)
     val messageErrorState = mutableStateOf("")
+    val linkPreviewState = mutableStateOf<TdApi.LinkPreview?>(null)
+    private var linkPreviewRequestVersion = 0
     val messageActionsState = mutableStateOf<TelegramMessageActions?>(null)
     val searchResultsState = mutableStateOf<List<TelegramMessageRow>>(emptyList())
     val searchLoadingState = mutableStateOf(false)
@@ -789,14 +791,34 @@ object TdLibEngine {
         client?.send(TdApi.SendChatAction(chatId, null, null, TdApi.ChatActionTyping())) { }
     }
 
-    fun sendText(text: String, replyToMessageId: Long? = null) {
+    fun loadLinkPreview(text: String) {
+        val value = text.trim()
+        val requestVersion = ++linkPreviewRequestVersion
+        if (!Regex("https?://\\S+|www\\.\\S+", RegexOption.IGNORE_CASE).containsMatchIn(value)) {
+            linkPreviewState.value = null
+            return
+        }
+        client?.send(TdApi.GetLinkPreview(TdApi.FormattedText(value, emptyArray()), null)) { result ->
+            if (requestVersion == linkPreviewRequestVersion) {
+                linkPreviewState.value = result as? TdApi.LinkPreview
+            }
+        }
+    }
+
+    fun clearLinkPreview() {
+        linkPreviewRequestVersion++
+        linkPreviewState.value = null
+    }
+
+    fun sendText(text: String, replyToMessageId: Long? = null, includeLinkPreview: Boolean = true) {
         val chatId = activeChatIdState.value ?: return
         val value = text.trim()
         if (value.isEmpty()) return
         messageErrorState.value = ""
+        val previewOptions = TdApi.LinkPreviewOptions(!includeLinkPreview, "", false, false, false)
         val content = TdApi.InputMessageText(
             TdApi.FormattedText(value, emptyArray()),
-            null,
+            previewOptions,
             true
         )
         val replyTo = replyToMessageId?.let {
