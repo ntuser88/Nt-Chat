@@ -1311,18 +1311,7 @@ private fun ColumnScope.ChatScreen(
                             Modifier.widthIn(max = 320.dp)
                                 .clip(RoundedCornerShape(chatBubbleRadius))
                                 .combinedClickable(
-                                    onClick = {
-                                        val link = Regex("(https?://\\S+|www\\.\\S+)", RegexOption.IGNORE_CASE)
-                                            .find(message.text)?.value?.trimEnd('.', ',', ')', ']', '!', '?')
-                                        if (!link.isNullOrBlank()) {
-                                            val url = if (link.startsWith("www.", true)) "https://$link" else link
-                                            try {
-                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                                            } catch (_: Exception) {
-                                                android.widget.Toast.makeText(context, "Pautan tidak dapat dibuka.", android.widget.Toast.LENGTH_SHORT).show()
-                                            }
-                                        }
-                                    },
+                                    onClick = { },
                                     onLongClick = {
                                         selectedForActions = message
                                         currentChatId?.let { TdLibEngine.loadMessageActions(it, message.id) }
@@ -1390,21 +1379,38 @@ private fun ColumnScope.ChatScreen(
                             }
                             if (!(message.mediaType == "photo" && message.text == "📷 Foto") &&
                                 !(message.mediaType == "video" && message.text == "🎥 Video")) {
-                                Text(
-                                    buildAnnotatedString {
-                                        val linkPattern = Regex("(https?://\\S+|www\\.\\S+)", RegexOption.IGNORE_CASE)
-                                        var lastIndex = 0
-                                        linkPattern.findAll(message.text).forEach { match ->
-                                            append(message.text.substring(lastIndex, match.range.first))
-                                            pushStyle(SpanStyle(color = AccentColor, textDecoration = TextDecoration.Underline))
-                                            append(match.value)
-                                            pop()
-                                            lastIndex = match.range.last + 1
-                                        }
-                                        append(message.text.substring(lastIndex))
-                                    },
-                                    color = ThemeText,
-                                    fontSize = chatTextSize
+                                val annotatedMessage = buildAnnotatedString {
+                                    val linkPattern = Regex("(https?://\\S+|www\\.\\S+)", RegexOption.IGNORE_CASE)
+                                    var lastIndex = 0
+                                    linkPattern.findAll(message.text).forEach { match ->
+                                        val rawLink = match.value.trimEnd('.', ',', ')', ']', '!', '?')
+                                        val endIndex = match.range.first + rawLink.length
+                                        append(message.text.substring(lastIndex, match.range.first))
+                                        pushStyle(SpanStyle(color = AccentColor, textDecoration = TextDecoration.Underline))
+                                        pushStringAnnotation(
+                                            tag = "URL",
+                                            annotation = if (rawLink.startsWith("www.", true)) "https://$rawLink" else rawLink
+                                        )
+                                        append(rawLink)
+                                        pop()
+                                        pop()
+                                        lastIndex = endIndex
+                                    }
+                                    append(message.text.substring(lastIndex))
+                                }
+                                androidx.compose.foundation.text.ClickableText(
+                                    text = annotatedMessage,
+                                    style = androidx.compose.ui.text.TextStyle(color = ThemeText, fontSize = chatTextSize),
+                                    onClick = { offset ->
+                                        annotatedMessage.getStringAnnotations("URL", offset, offset)
+                                            .firstOrNull()?.let { annotation ->
+                                                try {
+                                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(annotation.item)))
+                                                } catch (_: Exception) {
+                                                    android.widget.Toast.makeText(context, "Pautan tidak dapat dibuka.", android.widget.Toast.LENGTH_SHORT).show()
+                                                }
+                                            }
+                                    }
                                 )
                             }
                             if (message.reactions.isNotEmpty()) {
