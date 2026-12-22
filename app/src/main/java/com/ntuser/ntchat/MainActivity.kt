@@ -3679,40 +3679,53 @@ private fun VoiceNotePlayer(path: String, waveform: List<Float>) {
         }
 
         if (displayWaveform.isNotEmpty()) {
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(38.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.Center
             ) {
-                displayWaveform.forEachIndexed { index, level ->
-                    val fraction = index.toFloat() / displayWaveform.size.coerceAtLeast(1)
-                    val playedFraction = playbackPosition.toFloat() / durationMs.coerceAtLeast(1)
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height((5f + level.coerceIn(0.08f, 1f) * 27f).dp)
-                            .clip(RoundedCornerShape(3.dp))
-                            .background(if (fraction <= playedFraction) AccentColor else ThemeOutline)
-                            .clickable(enabled = prepared) {
-                                val target = (fraction * durationMs).toInt().coerceIn(0, durationMs)
-                                try {
-                                    player.seekTo(target)
-                                    playbackPosition = target
-                                } catch (_: Exception) { }
-                            }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(34.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    displayWaveform.forEachIndexed { index, level ->
+                        val fraction = index.toFloat() / displayWaveform.size.coerceAtLeast(1)
+                        val playedFraction = playbackPosition.toFloat() / durationMs.coerceAtLeast(1)
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height((5f + level.coerceIn(0.08f, 1f) * 25f).dp)
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(if (fraction <= playedFraction) AccentColor else ThemeOutline)
+                                .clickable(enabled = prepared) {
+                                    val target = (fraction * durationMs).toInt().coerceIn(0, durationMs)
+                                    try {
+                                        player.seekTo(target)
+                                        playbackPosition = target
+                                    } catch (_: Exception) { }
+                                }
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        String.format(Locale.getDefault(), "%d:%02d", playbackPosition / 60000, (playbackPosition / 1000) % 60),
+                        color = MutedText,
+                        fontSize = 10.sp
+                    )
+                    Text(
+                        if (prepared) String.format(Locale.getDefault(), "%d:%02d", durationMs / 60000, (durationMs / 1000) % 60) else "--:--",
+                        color = MutedText,
+                        fontSize = 10.sp
                     )
                 }
             }
-        } else {
-            Text(
-                if (prepared) {
-                    String.format(Locale.getDefault(), "%d:%02d", playbackPosition / 60000, (playbackPosition / 1000) % 60)
-                } else "Mesej suara",
-                color = MutedText,
-                fontSize = 11.sp
-            )
         }
 
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
