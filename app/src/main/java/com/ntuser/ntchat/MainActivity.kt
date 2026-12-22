@@ -3692,7 +3692,7 @@ private fun VoiceNotePlayer(path: String, waveform: List<Float>) {
 
         Column(modifier = Modifier.weight(1f)) {
             Row(
-                modifier = Modifier.fillMaxWidth().height(38.dp),
+                modifier = Modifier.fillMaxWidth().height(24.dp),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -3702,8 +3702,8 @@ private fun VoiceNotePlayer(path: String, waveform: List<Float>) {
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height((5f + level.coerceIn(0.08f, 1f) * 27f).dp)
-                            .clip(RoundedCornerShape(3.dp))
+                            .height((3f + level.coerceIn(0.08f, 1f) * 13f).dp)
+                            .clip(RoundedCornerShape(2.dp))
                             .background(if (fraction <= playedFraction) AccentColor else ThemeOutline)
                             .clickable(enabled = prepared) {
                                 val target = (fraction * durationMs).toInt().coerceIn(0, durationMs)
