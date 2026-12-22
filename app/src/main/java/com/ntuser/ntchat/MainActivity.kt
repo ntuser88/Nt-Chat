@@ -3446,7 +3446,22 @@ private fun VoiceRecordingPreview(
 ) {
     var playing by remember(path) { mutableStateOf(false) }
     var prepared by remember(path) { mutableStateOf(false) }
+    var playbackPosition by remember(path) { mutableIntStateOf(0) }
+    var playbackDuration by remember(path) { mutableIntStateOf(duration * 1000) }
     val player = remember(path) { MediaPlayer() }
+
+    LaunchedEffect(playing, prepared, path) {
+        while (playing && prepared) {
+            try {
+                playbackPosition = player.currentPosition
+                if (player.duration > 0) playbackDuration = player.duration
+            } catch (_: Exception) {
+                playing = false
+            }
+            delay(100)
+        }
+    }
+
     DisposableEffect(path) {
         onDispose {
             try {
@@ -3455,58 +3470,88 @@ private fun VoiceRecordingPreview(
             } catch (_: Exception) { }
         }
     }
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp)
-    ) {
-        IconButton(
-            onClick = {
-                try {
-                    if (playing) {
-                        player.pause()
-                        playing = false
-                    } else if (prepared) {
-                        player.start()
-                        playing = true
-                    } else {
-                        player.setDataSource(path)
-                        player.setOnPreparedListener {
-                            prepared = true
-                            it.start()
-                            playing = true
-                        }
-                        player.setOnCompletionListener {
+
+    Column(modifier = modifier) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            IconButton(
+                onClick = {
+                    try {
+                        if (playing) {
+                            player.pause()
                             playing = false
-                            it.seekTo(0)
+                        } else if (prepared) {
+                            if (playbackPosition >= playbackDuration) {
+                                player.seekTo(0)
+                                playbackPosition = 0
+                            }
+                            player.start()
+                            playing = true
+                        } else {
+                            player.setDataSource(path)
+                            player.setOnPreparedListener {
+                                prepared = true
+                                playbackDuration = it.duration.coerceAtLeast(duration * 1000)
+                                it.start()
+                                playing = true
+                            }
+                            player.setOnCompletionListener {
+                                playing = false
+                                playbackPosition = playbackDuration
+                            }
+                            player.setOnErrorListener { _, _, _ ->
+                                playing = false
+                                prepared = false
+                                true
+                            }
+                            player.prepareAsync()
                         }
-                        player.prepareAsync()
+                    } catch (_: Exception) {
+                        playing = false
                     }
-                } catch (_: Exception) {
-                    playing = false
-                }
+                },
+                modifier = Modifier.size(38.dp)
+            ) {
+                Icon(
+                    if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    contentDescription = if (playing) "Jeda preview" else "Dengar preview",
+                    tint = AccentColor
+                )
+            }
+            Column(Modifier.weight(1f)) {
+                Text("Preview rakaman", color = ThemeText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "%02d:%02d / %02d:%02d".format(
+                        playbackPosition / 60000,
+                        (playbackPosition / 1000) % 60,
+                        playbackDuration / 60000,
+                        (playbackDuration / 1000) % 60
+                    ),
+                    color = MutedText,
+                    fontSize = 10.sp
+                )
+            }
+            IconButton(onClick = onDelete, modifier = Modifier.size(38.dp)) {
+                Icon(Icons.Default.Close, contentDescription = "Padam rakaman", tint = Color(0xFFFF6B6B))
+            }
+            IconButton(
+                onClick = onSend,
+                modifier = Modifier.size(38.dp).background(AccentColor, CircleShape)
+            ) {
+                Icon(Icons.Default.Send, contentDescription = "Hantar rakaman", tint = Color.White)
+            }
+        }
+        LinearProgressIndicator(
+            progress = {
+                if (playbackDuration > 0) (playbackPosition.toFloat() / playbackDuration).coerceIn(0f, 1f) else 0f
             },
-            modifier = Modifier.size(38.dp)
-        ) {
-            Icon(
-                if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
-                contentDescription = if (playing) "Jeda preview" else "Dengar preview",
-                tint = AccentColor
-            )
-        }
-        Column(Modifier.weight(1f)) {
-            Text("Preview rakaman", color = ThemeText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            Text("%02d:%02d".format(duration / 60, duration % 60), color = MutedText, fontSize = 10.sp)
-        }
-        IconButton(onClick = onDelete, modifier = Modifier.size(38.dp)) {
-            Icon(Icons.Default.Close, contentDescription = "Padam rakaman", tint = Color(0xFFFF6B6B))
-        }
-        IconButton(
-            onClick = onSend,
-            modifier = Modifier.size(38.dp).background(AccentColor, CircleShape)
-        ) {
-            Icon(Icons.Default.Send, contentDescription = "Hantar rakaman", tint = Color.White)
-        }
+            modifier = Modifier.fillMaxWidth().padding(start = 42.dp, end = 4.dp, top = 2.dp).height(3.dp),
+            color = AccentColor,
+            trackColor = ThemeOutline
+        )
     }
 }
 
