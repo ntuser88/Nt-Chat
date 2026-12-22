@@ -85,6 +85,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -1389,7 +1390,22 @@ private fun ColumnScope.ChatScreen(
                             }
                             if (!(message.mediaType == "photo" && message.text == "📷 Foto") &&
                                 !(message.mediaType == "video" && message.text == "🎥 Video")) {
-                                Text(message.text, color = ThemeText, fontSize = chatTextSize)
+                                Text(
+                                    buildAnnotatedString {
+                                        val linkPattern = Regex("(https?://\\S+|www\\.\\S+)", RegexOption.IGNORE_CASE)
+                                        var lastIndex = 0
+                                        linkPattern.findAll(message.text).forEach { match ->
+                                            append(message.text.substring(lastIndex, match.range.first))
+                                            pushStyle(SpanStyle(color = AccentColor, textDecoration = TextDecoration.Underline))
+                                            append(match.value)
+                                            pop()
+                                            lastIndex = match.range.last + 1
+                                        }
+                                        append(message.text.substring(lastIndex))
+                                    },
+                                    color = ThemeText,
+                                    fontSize = chatTextSize
+                                )
                             }
                             if (message.reactions.isNotEmpty()) {
                                 Row(
