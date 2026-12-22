@@ -3448,12 +3448,13 @@ private fun VoiceRecordingPreview(
     var prepared by remember(path) { mutableStateOf(false) }
     var playbackPosition by remember(path) { mutableIntStateOf(0) }
     var playbackDuration by remember(path) { mutableIntStateOf(duration * 1000) }
+    var isSeeking by remember(path) { mutableStateOf(false) }
     val player = remember(path) { MediaPlayer() }
 
     LaunchedEffect(playing, prepared, path) {
         while (playing && prepared) {
             try {
-                playbackPosition = player.currentPosition
+                if (!isSeeking) playbackPosition = player.currentPosition
                 if (player.duration > 0) playbackDuration = player.duration
             } catch (_: Exception) {
                 playing = false
@@ -3544,13 +3545,28 @@ private fun VoiceRecordingPreview(
                 Icon(Icons.Default.Send, contentDescription = "Hantar rakaman", tint = Color.White)
             }
         }
-        LinearProgressIndicator(
-            progress = {
-                if (playbackDuration > 0) (playbackPosition.toFloat() / playbackDuration).coerceIn(0f, 1f) else 0f
+        Slider(
+            value = playbackPosition.toFloat().coerceIn(0f, playbackDuration.coerceAtLeast(1).toFloat()),
+            onValueChange = {
+                isSeeking = true
+                playbackPosition = it.toInt()
             },
-            modifier = Modifier.fillMaxWidth().padding(start = 42.dp, end = 4.dp, top = 2.dp).height(3.dp),
-            color = AccentColor,
-            trackColor = ThemeOutline
+            onValueChangeFinished = {
+                try {
+                    if (prepared) player.seekTo(playbackPosition)
+                } catch (_: Exception) { }
+                isSeeking = false
+            },
+            valueRange = 0f..playbackDuration.coerceAtLeast(1).toFloat(),
+            enabled = prepared,
+            modifier = Modifier.fillMaxWidth().padding(start = 38.dp, end = 0.dp).height(24.dp),
+            colors = SliderDefaults.colors(
+                thumbColor = AccentColor,
+                activeTrackColor = AccentColor,
+                inactiveTrackColor = ThemeOutline,
+                disabledThumbColor = ThemeOutline,
+                disabledActiveTrackColor = ThemeOutline
+            )
         )
     }
 }
