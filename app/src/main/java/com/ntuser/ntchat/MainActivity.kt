@@ -190,7 +190,8 @@ private fun NtChatApp(
     var selectedTab by remember { mutableIntStateOf(0) }
     var openChatId by remember { mutableStateOf<Long?>(null) }
     val incomingCall by TdLibEngine.voiceCallState
-    val themePrefs = remember { androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("ntchat_appearance", android.content.Context.MODE_PRIVATE) }
+    val appContext = LocalContext.current
+    val themePrefs = remember { appContext.getSharedPreferences("ntchat_appearance", android.content.Context.MODE_PRIVATE) }
     LaunchedEffect(Unit) {
         val savedTheme = themePrefs.getString("theme_preset", "ocean")
         applyNtChatTheme(NtChatThemePresets.firstOrNull { it.id == savedTheme } ?: NtChatThemePresets.first())
