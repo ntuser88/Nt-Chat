@@ -190,7 +190,19 @@ class MainActivity : ComponentActivity() {
         TdLibEngine.start(applicationContext)
         setContent {
             MaterialTheme(
-                colorScheme = darkColorScheme(
+                colorScheme = if (IsLightAppearance) lightColorScheme(
+                    primary = AccentColor,
+                    secondary = AccentColor,
+                    background = AppBackground,
+                    surface = PanelColor,
+                    onPrimary = Color.White,
+                    onSecondary = Color.White,
+                    onBackground = ThemeText,
+                    onSurface = ThemeText,
+                    surfaceVariant = ThemePanelAlt,
+                    onSurfaceVariant = MutedText,
+                    outline = ThemeOutline
+                ) else darkColorScheme(
                     primary = AccentColor,
                     secondary = AccentColor,
                     background = AppBackground,
@@ -339,19 +351,19 @@ private fun LoginScreen(step: String, error: String) {
         Text("Log masuk ke akaun Telegram anda", Modifier.padding(top = 6.dp, bottom = 28.dp), color = MutedText)
         when (step) {
             "phone" -> {
-                Text("Nombor telefon", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                Text("Nombor telefon", color = ThemeText, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                 Text("Gunakan format antarabangsa, contohnya +60123456789", Modifier.padding(top = 8.dp, bottom = 16.dp), color = MutedText, fontSize = 13.sp)
                 OutlinedTextField(value = phone, onValueChange = { phone = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Nombor telefon") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
                 Button(onClick = { TdLibEngine.submitPhone(phone) }, Modifier.fillMaxWidth().padding(top = 18.dp)) { Text("Hantar kod") }
             }
             "code" -> {
-                Text("Kod pengesahan", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                Text("Kod pengesahan", color = ThemeText, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                 Text("Masukkan kod yang dihantar oleh Telegram kepada anda.", Modifier.padding(top = 8.dp, bottom = 16.dp), color = MutedText, fontSize = 13.sp)
                 OutlinedTextField(value = code, onValueChange = { code = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Kod Telegram") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                 Button(onClick = { TdLibEngine.submitCode(code) }, Modifier.fillMaxWidth().padding(top = 18.dp)) { Text("Sahkan kod") }
             }
             "password" -> {
-                Text("Pengesahan 2 langkah", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                Text("Pengesahan 2 langkah", color = ThemeText, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                 Text("Masukkan kata laluan 2-Step Verification Telegram anda.", Modifier.padding(top = 8.dp, bottom = 16.dp), color = MutedText, fontSize = 13.sp)
                 OutlinedTextField(value = password, onValueChange = { password = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Kata laluan") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
                 Button(onClick = { TdLibEngine.submitPassword(password) }, Modifier.fillMaxWidth().padding(top = 18.dp)) { Text("Log masuk") }
@@ -422,7 +434,7 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
             Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(if (showingArchived) "Arkib" else "Messages", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+            Text(if (showingArchived) "Arkib" else "Messages", color = ThemeText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.weight(1f))
             TextButton(onClick = { showingArchived = !showingArchived; searchQuery = ""; selectedCategory = "Semua" }) { Text(if (showingArchived) "Kembali" else "Arkib (${archivedChats.size})", color = AccentColor) }
             Text("${visibleChats.size}", color = MutedText, fontSize = 12.sp)
@@ -524,7 +536,7 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
                         }
                         Column(Modifier.weight(1f).padding(start = 13.dp), verticalArrangement = Arrangement.Center) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(chat.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                Text(chat.title, color = ThemeText, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                 if (chat.isMuted) Text("  🔕", fontSize = 12.sp)
                                 if (chat.isArchived) Text("  📦", fontSize = 12.sp)
                                 if (chat.isPinned) Text("  📌", fontSize = 12.sp)
@@ -534,7 +546,7 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
                         }
                         if (chat.unreadCount > 0) {
                             Box(Modifier.padding(start = 8.dp).defaultMinSize(minWidth = 22.dp).clip(CircleShape).background(AccentColor).padding(horizontal = 6.dp, vertical = 3.dp), contentAlignment = Alignment.Center) {
-                                Text(chat.unreadCount.coerceAtMost(999).toString(), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text(chat.unreadCount.coerceAtMost(999).toString(), color = ThemeText, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -620,7 +632,7 @@ private fun ColumnScope.CallHistoryScreen() {
     LaunchedEffect(missedOnly) { TdLibEngine.loadCallHistory(missedOnly) }
     Column(Modifier.fillMaxWidth().weight(1f)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Sejarah panggilan", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+            Text("Sejarah panggilan", color = ThemeText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.weight(1f))
             IconButton(onClick = { TdLibEngine.loadCallHistory(missedOnly) }) { Icon(Icons.Default.Refresh, contentDescription = "Muat semula", tint = AccentColor) }
         }
@@ -638,7 +650,7 @@ private fun ColumnScope.CallHistoryScreen() {
                     Row(Modifier.fillMaxWidth().clickable { TdLibEngine.startVoiceCallToChat(call.chatId) }.padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(48.dp).clip(CircleShape).background(PanelColor), contentAlignment = Alignment.Center) { Icon(if (call.missed) Icons.Default.CallEnd else Icons.Default.Call, contentDescription = null, tint = if (call.missed) Color(0xFFFF7777) else Color(0xFF69D99A)) }
                         Column(Modifier.weight(1f).padding(start = 13.dp)) {
-                            Text(call.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text(call.title, color = ThemeText, fontWeight = FontWeight.SemiBold, maxLines = 1)
                             Text(when { call.missed && !call.outgoing -> "Panggilan tidak dijawab"; call.missed && call.outgoing -> "Panggilan dibatalkan"; call.outgoing -> "Panggilan keluar"; else -> "Panggilan masuk" }, color = if (call.missed) Color(0xFFFF8A80) else MutedText, fontSize = 12.sp)
                             Text(time, color = MutedText, fontSize = 11.sp)
                         }
@@ -843,7 +855,7 @@ private fun ColumnScope.ChatScreen(
                     TdLibEngine.loadGroupInviteLinks(it)
                 }
             }.padding(vertical = 4.dp)) {
-                Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(title, color = ThemeText, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 Text(if (chatAction.isNotBlank()) chatAction else if (isGroupChat) "Maklumat group" else "Telegram", color = if (isGroupChat || chatAction.isNotBlank()) AccentColor else MutedText, fontSize = 11.sp, maxLines = 1)
             }
             IconButton(onClick = {
@@ -869,16 +881,16 @@ private fun ColumnScope.ChatScreen(
         if (showGroupInfo && currentChat != null) {
             AlertDialog(
                 onDismissRequest = { if (!renameBusy) showGroupInfo = false },
-                title = { Text("Group Info", color = Color.White) },
+                title = { Text("Group Info", color = ThemeText) },
                 text = {
                     Column(Modifier.heightIn(max = 480.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(groupInfo?.title ?: currentChat.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text(groupInfo?.title ?: currentChat.title, color = ThemeText, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                         if (groupInfo?.description?.isNotBlank() == true) Text(groupInfo!!.description, color = MutedText, fontSize = 13.sp)
                         if (groupInfo?.loading == true) CircularProgressIndicator(color = AccentColor)
                         else {
                             Text("Ahli: ${groupInfo?.memberCount ?: 0}", color = AccentColor, fontWeight = FontWeight.SemiBold)
                             if (groupInfo?.members?.isNotEmpty() == true) {
-                                Text("Senarai ahli", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                Text("Senarai ahli", color = ThemeText, fontWeight = FontWeight.SemiBold)
                                 LazyColumn(Modifier.heightIn(max = 190.dp)) {
                                     items(groupInfo!!.members, key = { it.userId }) { member ->
                                         Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -944,7 +956,7 @@ private fun ColumnScope.ChatScreen(
                         if (groupInviteLinks.isEmpty() && groupInviteLinksError.isBlank()) Text("Belum ada pautan aktif atau pautan tidak dapat dipaparkan.", color = MutedText, fontSize = 12.sp)
                         groupInviteLinks.forEach { invite ->
                             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(ThemePanelAlt).padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(if (invite.name.isNotBlank()) invite.name else if (invite.isPrimary) "Pautan utama" else "Pautan jemputan", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                Text(if (invite.name.isNotBlank()) invite.name else if (invite.isPrimary) "Pautan utama" else "Pautan jemputan", color = ThemeText, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                                 Text(invite.inviteLink, color = Color(0xFFB8DFFF), fontSize = 11.sp)
                                 Text("Ahli melalui pautan: ${invite.memberCount}" + if (invite.memberLimit > 0) " • Had: ${invite.memberLimit}" else " • Tiada had", color = MutedText, fontSize = 10.sp)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -973,7 +985,7 @@ private fun ColumnScope.ChatScreen(
             val targetLink = inviteLinkToRevoke!!
             AlertDialog(
                 onDismissRequest = { if (!revokeInviteBusy) inviteLinkToRevoke = null },
-                title = { Text("Batalkan pautan jemputan?", color = Color.White) },
+                title = { Text("Batalkan pautan jemputan?", color = ThemeText) },
                 text = { Text("Pautan ini tidak lagi boleh digunakan untuk menyertai group. Tindakan ini tidak boleh diundur.", color = Color(0xFFE3EAF4)) },
                 confirmButton = {
                     TextButton(enabled = !revokeInviteBusy, onClick = {
@@ -994,7 +1006,7 @@ private fun ColumnScope.ChatScreen(
             val promote = !target.isAdmin
             AlertDialog(
                 onDismissRequest = { if (!adminActionBusy) adminMemberTarget = null },
-                title = { Text(if (promote) "Jadikan Admin?" else "Tarik Hak Admin?", color = Color.White) },
+                title = { Text(if (promote) "Jadikan Admin?" else "Tarik Hak Admin?", color = ThemeText) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(if (promote) "Jadikan " + target.name + " sebagai admin? Admin baharu hanya diberi hak menjemput ahli." else "Tarik hak admin " + target.name + " dan jadikan ahli biasa?", color = Color(0xFFE3EAF4))
@@ -1021,7 +1033,7 @@ private fun ColumnScope.ChatScreen(
         if (memberToRemove != null && currentChat != null) {
             AlertDialog(
                 onDismissRequest = { if (!removeMemberBusy) memberToRemove = null },
-                title = { Text("Buang ahli group?", color = Color.White) },
+                title = { Text("Buang ahli group?", color = ThemeText) },
                 text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Anda pasti mahu mengeluarkan " + (memberToRemove?.name ?: "ahli ini") + " daripada group?", color = Color(0xFFE3EAF4))
                     if (removeMemberMessage.isNotBlank()) Text(removeMemberMessage, color = if (removeMemberMessage.startsWith("Ahli berjaya")) Color(0xFF75D69A) else Color(0xFFFF8A80), fontSize = 12.sp)
@@ -1042,7 +1054,7 @@ private fun ColumnScope.ChatScreen(
         if (showAddMembers && currentChat != null) {
             AlertDialog(
                 onDismissRequest = { if (!addMembersBusy) showAddMembers = false },
-                title = { Text("Tambah Ahli Group", color = Color.White) },
+                title = { Text("Tambah Ahli Group", color = ThemeText) },
                 text = {
                     Column(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Pilih kenalan untuk ditambah ke group.", color = MutedText, fontSize = 12.sp)
@@ -1060,7 +1072,7 @@ private fun ColumnScope.ChatScreen(
                                         Checkbox(checked = selectedMemberIds.contains(contact.userId), onCheckedChange = { checked ->
                                             if (checked) selectedMemberIds.add(contact.userId) else selectedMemberIds.remove(contact.userId)
                                         }, colors = CheckboxDefaults.colors(checkedColor = AccentColor))
-                                        Text(contact.name, color = Color.White, modifier = Modifier.weight(1f))
+                                        Text(contact.name, color = ThemeText, modifier = Modifier.weight(1f))
                                     }
                                 }
                             }
@@ -1133,7 +1145,7 @@ private fun ColumnScope.ChatScreen(
                     Text("Mesej dipinkan", color = Color(0xFFFFD166), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Text(
                         pinnedMessage.text.ifBlank { "Mesej" }.replace("\n", " "),
-                        color = Color.White,
+                        color = ThemeText,
                         fontSize = 12.sp,
                         maxLines = 1
                     )
@@ -1144,7 +1156,7 @@ private fun ColumnScope.ChatScreen(
         if (showPinnedMessages) {
             AlertDialog(
                 onDismissRequest = { showPinnedMessages = false },
-                title = { Text("Mesej dipinkan", color = Color.White, fontWeight = FontWeight.Bold) },
+                title = { Text("Mesej dipinkan", color = ThemeText, fontWeight = FontWeight.Bold) },
                 text = {
                     Column(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
                         when {
@@ -1174,7 +1186,7 @@ private fun ColumnScope.ChatScreen(
                                     ) {
                                         Text(
                                             pinned.text.ifBlank { "Mesej" }.replace("\n", " "),
-                                            color = Color.White,
+                                            color = ThemeText,
                                             maxLines = 3,
                                             fontSize = 13.sp
                                         )
@@ -1247,7 +1259,7 @@ private fun ColumnScope.ChatScreen(
                                     }
                                 }
                             }
-                            Text(highlightedText, color = Color.White, maxLines = 3)
+                            Text(highlightedText, color = ThemeText, maxLines = 3)
                             Text(if (result.outgoing) "Anda" else "Mesej diterima", color = MutedText, fontSize = 11.sp)
                         }
                     }
@@ -1354,7 +1366,7 @@ private fun ColumnScope.ChatScreen(
                             }
                             if (!(message.mediaType == "photo" && message.text == "📷 Foto") &&
                                 !(message.mediaType == "video" && message.text == "🎥 Video")) {
-                                Text(message.text, color = Color.White, fontSize = 14.sp)
+                                Text(message.text, color = ThemeText, fontSize = 14.sp)
                             }
                             if (message.reactions.isNotEmpty()) {
                                 Row(
@@ -1432,7 +1444,7 @@ private fun ColumnScope.ChatScreen(
             AlertDialog(
                 onDismissRequest = { selectedForActions = null },
                 containerColor = PanelColor,
-                title = { Text("Tindakan mesej", color = Color.White) },
+                title = { Text("Tindakan mesej", color = ThemeText) },
                 text = { Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(color = AccentColor, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                     Text(" Menyemak pilihan...", color = MutedText, fontSize = 13.sp)
@@ -1446,30 +1458,30 @@ private fun ColumnScope.ChatScreen(
             AlertDialog(
                 onDismissRequest = { selectedForActions = null },
                 containerColor = PanelColor,
-                title = { Text("Tindakan mesej", color = Color.White) },
+                title = { Text("Tindakan mesej", color = ThemeText) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (available.canPin) {
                             TextButton(onClick = {
                                 currentChatId?.let { TdLibEngine.setMessagePinned(it, selected.id, !selected.isPinned) }
                                 selectedForActions = null
-                            }) { Text(if (selected.isPinned) "📌 Nyahpin mesej" else "📌 Pin mesej", color = Color.White) }
+                            }) { Text(if (selected.isPinned) "📌 Nyahpin mesej" else "📌 Pin mesej", color = ThemeText) }
                         }
                         if (available.canEdit && selected.isText) {
                             TextButton(onClick = {
                                 editingMessage = selected
                                 editDraft = selected.text
                                 selectedForActions = null
-                            }) { Text("Edit mesej", color = Color.White) }
+                            }) { Text("Edit mesej", color = ThemeText) }
                         }
                         TextButton(onClick = {
                             reactionTarget = selected
                             selectedForActions = null
-                        }) { Text("😊 Tambah reaction", color = Color.White) }
+                        }) { Text("😊 Tambah reaction", color = ThemeText) }
                         TextButton(onClick = {
                             forwardingTo = selected
                             selectedForActions = null
-                        }) { Text("Forward mesej", color = Color.White) }
+                        }) { Text("Forward mesej", color = ThemeText) }
                         if (available.canDeleteForAll || available.canDeleteForSelf) {
                             TextButton(onClick = {
                                 deletingMessage = selected
@@ -1487,7 +1499,7 @@ private fun ColumnScope.ChatScreen(
             AlertDialog(
                 onDismissRequest = { reactionTarget = null },
                 containerColor = PanelColor,
-                title = { Text("Pilih reaction", color = Color.White) },
+                title = { Text("Pilih reaction", color = ThemeText) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         reactionOptions.chunked(4).forEach { rowOptions ->
@@ -1518,7 +1530,7 @@ private fun ColumnScope.ChatScreen(
             AlertDialog(
                 onDismissRequest = { editingMessage = null },
                 containerColor = PanelColor,
-                title = { Text("Edit mesej", color = Color.White) },
+                title = { Text("Edit mesej", color = ThemeText) },
                 text = {
                     OutlinedTextField(
                         value = editDraft,
@@ -1547,7 +1559,7 @@ private fun ColumnScope.ChatScreen(
             AlertDialog(
                 onDismissRequest = { deletingMessage = null },
                 containerColor = PanelColor,
-                title = { Text("Padam mesej?", color = Color.White) },
+                title = { Text("Padam mesej?", color = ThemeText) },
                 text = {
                     Text(
                         if (canDeleteForAll) "Mesej ini akan dipadam untuk semua ahli perbualan."
@@ -1568,7 +1580,7 @@ private fun ColumnScope.ChatScreen(
             AlertDialog(
                 onDismissRequest = { forwardingTo = null },
                 containerColor = PanelColor,
-                title = { Text("Forward mesej", color = Color.White) },
+                title = { Text("Forward mesej", color = ThemeText) },
                 text = {
                     Column {
                         Text("Pilih perbualan penerima:", color = MutedText, fontSize = 13.sp)
@@ -1583,7 +1595,7 @@ private fun ColumnScope.ChatScreen(
                                         if (selected != null && source != null) TdLibEngine.forwardMessage(source, selected.id, chat.id)
                                         forwardingTo = null
                                     }.padding(vertical = 13.dp, horizontal = 6.dp),
-                                    color = Color.White, fontSize = 14.sp
+                                    color = ThemeText, fontSize = 14.sp
                                 )
                                 Divider(color = ThemePanelAlt)
                             }
@@ -1600,7 +1612,7 @@ private fun ColumnScope.ChatScreen(
             ) {
                 Column(Modifier.weight(1f)) {
                     Text("Membalas mesej", color = AccentColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    Text(replyingTo?.text ?: "", color = Color.White, fontSize = 12.sp, maxLines = 1)
+                    Text(replyingTo?.text ?: "", color = ThemeText, fontSize = 12.sp, maxLines = 1)
                 }
                 TextButton(onClick = { replyingTo = null }) {
                     Text("Batal", color = MutedText)
@@ -1766,7 +1778,7 @@ private fun ColumnScope.ChatScreen(
                                 Modifier.fillMaxSize().background(AppBackground),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text("Menunggu video penerima...", color = Color.White, fontSize = 14.sp)
+                                Text("Menunggu video penerima...", color = ThemeText, fontSize = 14.sp)
                             }
                         }
                         Column(
@@ -1779,8 +1791,8 @@ private fun ColumnScope.ChatScreen(
                                     .background(Color.Black.copy(alpha = 0.48f))
                                     .padding(horizontal = 16.dp, vertical = 12.dp)
                             ) {
-                                Text(title.ifBlank { "Pengguna Telegram" }, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                Text("Panggilan video  •  $callDuration", color = Color.White.copy(alpha = 0.82f), fontSize = 13.sp)
+                                Text(title.ifBlank { "Pengguna Telegram" }, color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                Text("Panggilan video  •  $callDuration", color = ThemeText.copy(alpha = 0.82f), fontSize = 13.sp)
                                 if (voiceCallError.isNotBlank()) {
                                     Text(voiceCallError, color = Color(0xFFFF8A80), fontSize = 12.sp)
                                 }
@@ -1804,7 +1816,7 @@ private fun ColumnScope.ChatScreen(
                                     ) {
                                         Icon(if (voiceMuted) Icons.Default.MicOff else Icons.Default.Mic, contentDescription = "Mikrofon", tint = Color.White)
                                     }
-                                    Text(if (voiceMuted) "Mic off" else "Mute", color = Color.White, fontSize = 10.sp)
+                                    Text(if (voiceMuted) "Mic off" else "Mute", color = ThemeText, fontSize = 10.sp)
                                 }
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     IconButton(
@@ -1814,7 +1826,7 @@ private fun ColumnScope.ChatScreen(
                                     ) {
                                         Icon(Icons.Default.VolumeUp, contentDescription = "Speaker", tint = Color.White)
                                     }
-                                    Text("Speaker", color = Color.White, fontSize = 10.sp)
+                                    Text("Speaker", color = ThemeText, fontSize = 10.sp)
                                 }
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     IconButton(
@@ -1827,7 +1839,7 @@ private fun ColumnScope.ChatScreen(
                                     ) {
                                         Icon(if (cameraEnabled) Icons.Default.Videocam else Icons.Default.VideocamOff, contentDescription = "Kamera", tint = Color.White)
                                     }
-                                    Text(if (cameraEnabled) "Kamera" else "Kamera off", color = Color.White, fontSize = 10.sp)
+                                    Text(if (cameraEnabled) "Kamera" else "Kamera off", color = ThemeText, fontSize = 10.sp)
                                 }
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     IconButton(
@@ -1836,7 +1848,7 @@ private fun ColumnScope.ChatScreen(
                                     ) {
                                         Icon(Icons.Default.FlipCameraAndroid, contentDescription = "Tukar kamera", tint = Color.White)
                                     }
-                                    Text("Tukar", color = Color.White, fontSize = 10.sp)
+                                    Text("Tukar", color = ThemeText, fontSize = 10.sp)
                                 }
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     IconButton(
@@ -1848,7 +1860,7 @@ private fun ColumnScope.ChatScreen(
                                     ) {
                                         Icon(Icons.Default.CallEnd, contentDescription = "Tamatkan panggilan", tint = Color.White)
                                     }
-                                    Text("Tamat", color = Color.White, fontSize = 10.sp)
+                                    Text("Tamat", color = ThemeText, fontSize = 10.sp)
                                 }
                             }
                         }
@@ -1885,14 +1897,14 @@ private fun ColumnScope.ChatScreen(
                     ) {
                         Text(
                             title.trim().take(1).uppercase().ifBlank { "?" },
-                            color = Color.White,
+                            color = ThemeText,
                             fontSize = 42.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
                     Text(
                         title.ifBlank { "Pengguna Telegram" },
-                        color = Color.White,
+                        color = ThemeText,
                         fontSize = 22.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1
@@ -1923,12 +1935,12 @@ private fun ColumnScope.ChatScreen(
                                         }
                                     }
                                 )
-                                if (!remoteVideoAvailable) Text("Menunggu video penerima...", color = Color.White, fontSize = 13.sp)
+                                if (!remoteVideoAvailable) Text("Menunggu video penerima...", color = ThemeText, fontSize = 13.sp)
                             }
                         }
                         Text(
                             callDuration,
-                            color = Color.White,
+                            color = ThemeText,
                             fontSize = 34.sp,
                             fontWeight = FontWeight.Light,
                             modifier = Modifier.padding(vertical = 4.dp)
@@ -2127,7 +2139,7 @@ private fun ColumnScope.ContactsScreen(onContactClick: (TelegramContactRow) -> U
     }
     Column(Modifier.fillMaxWidth().weight(1f)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Kenalan Telegram", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+            Text("Kenalan Telegram", color = ThemeText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.weight(1f))
             IconButton(onClick = { showAddDialog = true; addContactMessage = "" }) {
                 Icon(Icons.Default.Person, contentDescription = "Tambah kenalan", tint = AccentColor)
@@ -2174,7 +2186,7 @@ private fun ColumnScope.ContactsScreen(onContactClick: (TelegramContactRow) -> U
                             Text(contact.name.take(1).uppercase(), color = AccentColor, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         }
                         Column(Modifier.weight(1f).padding(start = 13.dp)) {
-                            Text(contact.name, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text(contact.name, color = ThemeText, fontWeight = FontWeight.SemiBold, maxLines = 1)
                             Text(if (contact.username.isNotBlank()) "@${contact.username}" else "Kenalan Telegram", color = MutedText, fontSize = 12.sp)
                         }
                     }
@@ -2186,7 +2198,7 @@ private fun ColumnScope.ContactsScreen(onContactClick: (TelegramContactRow) -> U
     if (showAddDialog) {
         AlertDialog(
             onDismissRequest = { if (!addContactBusy) showAddDialog = false },
-            title = { Text("Tambah Contact", color = Color.White) },
+            title = { Text("Tambah Contact", color = ThemeText) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(value = newContactName, onValueChange = { newContactName = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Nama") }, placeholder = { Text("Nama kenalan") })
@@ -2234,7 +2246,7 @@ private fun ColumnScope.GroupsScreen(onChatClick: (TelegramChatRow) -> Unit) {
     }
     Column(Modifier.fillMaxWidth().weight(1f)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Groups & Channels", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+            Text("Groups & Channels", color = ThemeText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.weight(1f))
             TextButton(onClick = {
                 groupTitle = ""
@@ -2273,7 +2285,7 @@ private fun ColumnScope.GroupsScreen(onChatClick: (TelegramChatRow) -> Unit) {
                             Icon(if (chat.isChannel) Icons.Default.Chat else Icons.Default.Groups, contentDescription = null, tint = AccentColor)
                         }
                         Column(Modifier.weight(1f).padding(start = 13.dp)) {
-                            Text(chat.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text(chat.title, color = ThemeText, fontWeight = FontWeight.SemiBold, maxLines = 1)
                             Text(if (chat.isChannel) "Channel" else "Group", color = MutedText, fontSize = 12.sp)
                         }
                         if (chat.unreadCount > 0) Text(chat.unreadCount.coerceAtMost(999).toString(), color = AccentColor, fontSize = 12.sp)
@@ -2286,7 +2298,7 @@ private fun ColumnScope.GroupsScreen(onChatClick: (TelegramChatRow) -> Unit) {
     if (showCreateDialog) {
         AlertDialog(
             onDismissRequest = { if (!creating) showCreateDialog = false },
-            title = { Text("Cipta Group Telegram", color = Color.White) },
+            title = { Text("Cipta Group Telegram", color = ThemeText) },
             text = {
                 Column(Modifier.heightIn(max = 460.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
@@ -2330,7 +2342,7 @@ private fun ColumnScope.GroupsScreen(onChatClick: (TelegramChatRow) -> Unit) {
                                             },
                                             colors = CheckboxDefaults.colors(checkedColor = AccentColor)
                                         )
-                                        Text(contact.name, color = Color.White, modifier = Modifier.weight(1f))
+                                        Text(contact.name, color = ThemeText, modifier = Modifier.weight(1f))
                                     }
                                 }
                             }
@@ -2418,7 +2430,7 @@ private fun ColumnScope.SettingsScreen() {
 
     Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (selectedTopic == null) {
-            Text("Tetapan", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text("Tetapan", color = ThemeText, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             topics.forEach { topic ->
                 Row(
                     Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp))
@@ -2426,7 +2438,7 @@ private fun ColumnScope.SettingsScreen() {
                         .padding(horizontal = 16.dp, vertical = 18.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(topic.first, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text(topic.first, color = ThemeText, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     Icon(Icons.Default.ArrowBack, contentDescription = null, tint = MutedText, modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = 180f })
                 }
             }
@@ -2438,7 +2450,7 @@ private fun ColumnScope.SettingsScreen() {
                 IconButton(onClick = { if (selectedSubtopic != null) selectedSubtopic = null else selectedTopic = null }) {
                     Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = AccentColor)
                 }
-                Text(activeTopic.orEmpty(), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(activeTopic.orEmpty(), color = ThemeText, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 if (activeTopic == "Account") {
                     Box {
                         IconButton(onClick = { profileMenuExpanded = true }) {
@@ -2532,7 +2544,7 @@ private fun ColumnScope.SettingsScreen() {
                         }) { Text("+ Tambah", color = AccentColor) }
                     }
                     if (message.isNotBlank()) Text(message, color = AccentColor, fontSize = 12.sp)
-                    Text("Susunan semasa", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Text("Susunan semasa", color = ThemeText, fontWeight = FontWeight.SemiBold)
                     order.forEachIndexed { index, item ->
                         val isFolder = item.startsWith("F:")
                         val label = item.drop(2)
@@ -2560,7 +2572,7 @@ private fun ColumnScope.SettingsScreen() {
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text("⠿", color = AccentColor, fontSize = 23.sp)
-                                Text(label, color = Color.White, modifier = Modifier.weight(1f).padding(start = 10.dp))
+                                Text(label, color = ThemeText, modifier = Modifier.weight(1f).padding(start = 10.dp))
                                 Text(if (isFolder) "Folder" else "Penapis", color = MutedText, fontSize = 10.sp)
                                 TextButton(enabled = index > 0, onClick = { move(item, -1) }) { Text("↑") }
                                 TextButton(enabled = index < order.lastIndex, onClick = { move(item, 1) }) { Text("↓") }
@@ -2589,7 +2601,7 @@ private fun ColumnScope.SettingsScreen() {
                     Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Text("Wallpaper Chat", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("Wallpaper Chat", color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Text("Pilih gambar daripada galeri. Wallpaper ini digunakan untuk ruang mesej semua perbualan dalam Nt-Chat sahaja.", color = MutedText, fontSize = 12.sp)
                     Box(
                         Modifier.fillMaxWidth().height(260.dp).clip(RoundedCornerShape(14.dp)).background(AppBackground),
@@ -2610,7 +2622,7 @@ private fun ColumnScope.SettingsScreen() {
                         onClick = { wallpaperPicker.launch("image/*") },
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = AccentColor)
-                    ) { Text("Pilih gambar dari galeri", color = Color.White) }
+                    ) { Text("Pilih gambar dari galeri", color = ThemeText) }
                     if (draftWallpaperPath != null) {
                         Button(
                             onClick = {
@@ -2628,14 +2640,14 @@ private fun ColumnScope.SettingsScreen() {
                             },
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF168A58))
-                        ) { Text("Set Wallpaper", color = Color.White) }
+                        ) { Text("Set Wallpaper", color = ThemeText) }
                         OutlinedButton(
                             onClick = {
                                 draftWallpaperPath?.let { java.io.File(it).delete() }
                                 draftWallpaperPath = null
                             },
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text("Batal pratonton", color = Color.White) }
+                        ) { Text("Batal pratonton", color = ThemeText) }
                     }
                     OutlinedButton(
                         onClick = {
@@ -2647,7 +2659,7 @@ private fun ColumnScope.SettingsScreen() {
                         },
                         enabled = wallpaperPath != null || draftWallpaperPath != null,
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Kembali ke wallpaper asal", color = Color.White) }
+                    ) { Text("Kembali ke wallpaper asal", color = ThemeText) }
                 }
             } else if (activeTopic == "Theme") {
                 val appearancePrefs = remember { context.getSharedPreferences("ntchat_appearance", android.content.Context.MODE_PRIVATE) }
@@ -2720,7 +2732,7 @@ private fun ColumnScope.SettingsScreen() {
                         enabled = draftThemeId != appliedThemeId,
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = AccentColor)
-                    ) { Text("Guna Tema", color = Color.White) }
+                    ) { Text("Guna Tema", color = ThemeText) }
                     OutlinedButton(
                         onClick = { draftThemeId = appliedThemeId },
                         enabled = draftThemeId != appliedThemeId,
@@ -2762,7 +2774,7 @@ private fun ColumnScope.SettingsScreen() {
                         enabled = selectedMode != (if (IsLightAppearance) "light" else "dark"),
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = AccentColor)
-                    ) { Text("Guna Paparan", color = Color.White) }
+                    ) { Text("Guna Paparan", color = ThemeText) }
                 }
             } else if (activeTopic == "Last Seen") {
                 val privacy by TdLibEngine.lastSeenPrivacyState
@@ -2770,7 +2782,7 @@ private fun ColumnScope.SettingsScreen() {
                 val privacyMessage by TdLibEngine.lastSeenPrivacyMessageState
                 var selectedPrivacy by remember(privacy) { mutableStateOf(privacy) }
                 Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text("Last Seen & Online", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("Last Seen & Online", color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Text("Pilih siapa yang boleh melihat masa terakhir anda aktif dan status dalam talian.", color = MutedText, fontSize = 13.sp)
                     listOf("Everyone" to "Semua orang", "Contacts" to "Kenalan saya", "Nobody" to "Tiada siapa").forEach { option ->
                         Row(
@@ -2781,13 +2793,13 @@ private fun ColumnScope.SettingsScreen() {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(Modifier.weight(1f)) {
-                                Text(option.second, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                Text(option.second, color = ThemeText, fontWeight = FontWeight.SemiBold)
                                 Text(option.first, color = MutedText, fontSize = 11.sp)
                             }
                             if (selectedPrivacy == option.first) Icon(Icons.Default.Check, contentDescription = "Dipilih", tint = AccentColor)
                         }
                     }
-                    Button(onClick = { TdLibEngine.updateLastSeenPrivacy(selectedPrivacy) }, enabled = !privacyLoading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = AccentColor)) { Text(if (privacyLoading) "Memuatkan..." else "Simpan tetapan", color = Color.White) }
+                    Button(onClick = { TdLibEngine.updateLastSeenPrivacy(selectedPrivacy) }, enabled = !privacyLoading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = AccentColor)) { Text(if (privacyLoading) "Memuatkan..." else "Simpan tetapan", color = ThemeText) }
                     if (privacyMessage.isNotBlank()) Text(privacyMessage, color = if (privacyMessage.startsWith("Gagal")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
                     Text("Nota: Tetapan ini mengubah peraturan asas dan akan menggantikan pengecualian khusus yang sedia ada.", color = MutedText, fontSize = 11.sp)
                 }
@@ -2802,7 +2814,7 @@ private fun ColumnScope.SettingsScreen() {
                 Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Peranti yang disambungkan", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text("Peranti yang disambungkan", color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                             Text("Semak semua sesi Telegram yang sedang log masuk ke akaun anda.", color = MutedText, fontSize = 12.sp)
                         }
                         IconButton(onClick = { TdLibEngine.loadActiveSessions() }, enabled = !loadingSessions) {
@@ -2836,7 +2848,7 @@ private fun ColumnScope.SettingsScreen() {
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = AccentColor)
                     ) {
-                        Text("＋ Tambah Peranti", color = Color.White)
+                        Text("＋ Tambah Peranti", color = ThemeText)
                     }
                     if (deviceActionMessage.isNotBlank()) {
                         Text(deviceActionMessage, color = if (deviceActionMessage.startsWith("Tidak") || deviceActionMessage.startsWith("Kod")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
@@ -2847,7 +2859,7 @@ private fun ColumnScope.SettingsScreen() {
                     sessions.forEach { session ->
                         Column(Modifier.fillMaxWidth().background(ThemePanelAlt, RoundedCornerShape(12.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(session.deviceModel.ifBlank { session.applicationName.ifBlank { "Peranti tidak diketahui" } }, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                Text(session.deviceModel.ifBlank { session.applicationName.ifBlank { "Peranti tidak diketahui" } }, color = ThemeText, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                                 if (session.isCurrent) Text("PERANTI INI", color = AccentColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             }
                             Text(listOf(session.applicationName, session.applicationVersion).filter { it.isNotBlank() }.joinToString(" · "), color = MutedText, fontSize = 12.sp)
@@ -2916,13 +2928,13 @@ private fun ColumnScope.SettingsScreen() {
                                     if (profileBitmap != null) Image(bitmap = profileBitmap, contentDescription = "Gambar profil", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                     else Icon(Icons.Default.Person, contentDescription = null, tint = AccentColor, modifier = Modifier.size(48.dp))
                                 }
-                                Text(account!!.name.ifBlank { "Nama belum ditetapkan" }, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
+                                Text(account!!.name.ifBlank { "Nama belum ditetapkan" }, color = ThemeText, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
                                 Text(account!!.username.takeIf { it.isNotBlank() }?.let { "@$it" } ?: "Username belum ditetapkan", color = AccentColor, fontSize = 14.sp)
                             }
                             HorizontalDivider(color = ThemeDivider)
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text("NOMBOR TELEFON", color = MutedText, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                Text(account!!.phoneNumber.ifBlank { "Tidak dipaparkan" }, color = Color.White, fontSize = 15.sp)
+                                Text(account!!.phoneNumber.ifBlank { "Tidak dipaparkan" }, color = ThemeText, fontSize = 15.sp)
                                 Text("Tukar nombor telefon akan menggunakan kod pengesahan Telegram.", color = MutedText, fontSize = 11.sp)
                                 if (phoneChangeMode) {
                                     val changeStep by TdLibEngine.phoneChangeStepState
@@ -2934,7 +2946,7 @@ private fun ColumnScope.SettingsScreen() {
                                         Modifier.fillMaxWidth().padding(top = 10.dp).background(ThemePanelAlt, RoundedCornerShape(12.dp)).padding(12.dp),
                                         verticalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
-                                        Text("Tukar nombor telefon", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                        Text("Tukar nombor telefon", color = ThemeText, fontWeight = FontWeight.SemiBold)
                                         if (changeStep == "idle") {
                                             OutlinedTextField(
                                                 value = newPhone,
@@ -2950,7 +2962,7 @@ private fun ColumnScope.SettingsScreen() {
                                                 enabled = !changeLoading,
                                                 modifier = Modifier.fillMaxWidth(),
                                                 colors = ButtonDefaults.buttonColors(containerColor = AccentColor)
-                                            ) { Text(if (changeLoading) "Meminta kod..." else "Hantar kod pengesahan", color = Color.White) }
+                                            ) { Text(if (changeLoading) "Meminta kod..." else "Hantar kod pengesahan", color = ThemeText) }
                                         } else {
                                             Text("Masukkan kod yang dihantar Telegram ke nombor baharu.", color = MutedText, fontSize = 12.sp)
                                             OutlinedTextField(
@@ -2966,7 +2978,7 @@ private fun ColumnScope.SettingsScreen() {
                                                 enabled = !changeLoading,
                                                 modifier = Modifier.fillMaxWidth(),
                                                 colors = ButtonDefaults.buttonColors(containerColor = AccentColor)
-                                            ) { Text(if (changeLoading) "Mengesahkan..." else "Sahkan nombor baharu", color = Color.White) }
+                                            ) { Text(if (changeLoading) "Mengesahkan..." else "Sahkan nombor baharu", color = ThemeText) }
                                         }
                                         if (changeMessage.isNotBlank()) Text(changeMessage, color = if (changeMessage.startsWith("Telegram tidak") || changeMessage.startsWith("Kod tidak") || changeMessage.startsWith("Gagal") || changeMessage.startsWith("Masukkan")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
                                         TextButton(onClick = { phoneChangeMode = false; TdLibEngine.resetPhoneChange() }) { Text("Tutup", color = MutedText) }
@@ -2975,10 +2987,10 @@ private fun ColumnScope.SettingsScreen() {
                             }
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text("BIO", color = MutedText, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                Text(account!!.bio.ifBlank { "Tiada bio" }, color = Color.White, fontSize = 14.sp)
+                                Text(account!!.bio.ifBlank { "Tiada bio" }, color = ThemeText, fontSize = 14.sp)
                             }
                         } else {
-                            Text("Edit Profile", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text("Edit Profile", color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                             Text("Nama", color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             OutlinedTextField(value = editName, onValueChange = { editName = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Nama paparan") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = ThemeOutline))
                             Text("Username", color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -2994,7 +3006,7 @@ private fun ColumnScope.SettingsScreen() {
                                     TdLibEngine.updateAccountUsername(editUsername)
                                     TdLibEngine.updateAccountBio(editBio)
                                     profileEditMode = false
-                                }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = AccentColor)) { Text("Simpan", color = Color.White) }
+                                }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = AccentColor)) { Text("Simpan", color = ThemeText) }
                             }
                         }
                     }
@@ -3014,7 +3026,7 @@ private fun ColumnScope.SettingsScreen() {
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(entry.first, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(entry.first, color = ThemeText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                                     Text(entry.second, color = MutedText, fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp))
                                 }
                                 Icon(Icons.Default.ArrowBack, contentDescription = null, tint = MutedText, modifier = Modifier.size(17.dp).graphicsLayer { rotationZ = 180f })
