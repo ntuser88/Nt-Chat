@@ -3653,46 +3653,53 @@ private fun VoiceNotePlayer(path: String, waveform: List<Float>) {
     }
 
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().height(36.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        TextButton(onClick = {
-            try {
-                if (playing) {
-                    player.pause()
-                    playing = false
-                } else if (prepared) {
-                    if (playbackPosition >= durationMs) player.seekTo(0)
-                    player.start()
-                    playing = true
-                } else {
-                    player.setDataSource(path)
-                    player.setOnPreparedListener {
-                        durationMs = it.duration.coerceAtLeast(1)
-                        prepared = true
-                        it.start()
-                        playing = true
-                    }
-                    player.setOnCompletionListener {
+        Box(
+            modifier = Modifier
+                .size(30.dp)
+                .clip(CircleShape)
+                .clickable {
+                    try {
+                        if (playing) {
+                            player.pause()
+                            playing = false
+                        } else if (prepared) {
+                            if (playbackPosition >= durationMs) player.seekTo(0)
+                            player.start()
+                            playing = true
+                        } else {
+                            player.setDataSource(path)
+                            player.setOnPreparedListener {
+                                durationMs = it.duration.coerceAtLeast(1)
+                                prepared = true
+                                it.start()
+                                playing = true
+                            }
+                            player.setOnCompletionListener {
+                                playing = false
+                                playbackPosition = 0
+                                it.seekTo(0)
+                            }
+                            player.prepareAsync()
+                        }
+                    } catch (_: Exception) {
                         playing = false
-                        playbackPosition = 0
-                        it.seekTo(0)
                     }
-                    player.prepareAsync()
                 }
-            } catch (_: Exception) {
-                playing = false
-            }
-        }, modifier = Modifier.graphicsLayer {
-            scaleX = playButtonScale
-            scaleY = playButtonScale
-        }) {
-            Text(if (playing) "Ⅱ" else "▶", color = AccentColor, fontSize = 19.sp)
+                .graphicsLayer {
+                    scaleX = playButtonScale
+                    scaleY = playButtonScale
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Text(if (playing) "Ⅱ" else "▶", color = AccentColor, fontSize = 17.sp)
         }
 
         Column(modifier = Modifier.weight(1f)) {
             Row(
-                modifier = Modifier.fillMaxWidth().height(24.dp),
+                modifier = Modifier.fillMaxWidth().height(18.dp),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -3718,18 +3725,22 @@ private fun VoiceNotePlayer(path: String, waveform: List<Float>) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(
                     if (prepared) String.format(Locale.getDefault(), "%d:%02d", playbackPosition / 60000, (playbackPosition / 1000) % 60) else "0:00",
-                    color = MutedText, fontSize = 10.sp
+                    color = MutedText, fontSize = 9.sp
                 )
                 Text(
                     if (prepared) String.format(Locale.getDefault(), "%d:%02d", durationMs / 60000, (durationMs / 1000) % 60) else "Memuatkan…",
-                    color = MutedText, fontSize = 10.sp
+                    color = MutedText, fontSize = 9.sp
                 )
             }
         }
 
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
-            TextButton(
-                onClick = { speedIndex = (speedIndex + 1) % playbackSpeeds.size }
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable { speedIndex = (speedIndex + 1) % playbackSpeeds.size }
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                contentAlignment = Alignment.Center
             ) {
                 Text(
                     when (playbackSpeeds[speedIndex]) {
@@ -3738,7 +3749,7 @@ private fun VoiceNotePlayer(path: String, waveform: List<Float>) {
                         else -> "2×"
                     },
                     color = AccentColor,
-                    fontSize = 12.sp
+                    fontSize = 10.sp
                 )
             }
         }
