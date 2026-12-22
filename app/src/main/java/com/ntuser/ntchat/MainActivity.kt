@@ -683,6 +683,8 @@ private fun ColumnScope.ChatScreen(
     val loading by TdLibEngine.messagesLoadingState
     val error by TdLibEngine.messageErrorState
     var draft by remember { mutableStateOf("") }
+    val linkPreview by TdLibEngine.linkPreviewState
+    var includeLinkPreview by remember { mutableStateOf(true) }
     var replyingTo by remember { mutableStateOf<TelegramMessageRow?>(null) }
     var forwardingTo by remember { mutableStateOf<TelegramMessageRow?>(null) }
     val chatList by TdLibEngine.chatsState
@@ -821,6 +823,12 @@ private fun ColumnScope.ChatScreen(
             if (index >= 0) listState.animateScrollToItem(index)
             pendingPinnedScroll = null
         }
+    }
+
+    LaunchedEffect(draft, currentChatId) {
+        delay(700)
+        if (draft.isNotBlank()) TdLibEngine.loadLinkPreview(draft)
+        else TdLibEngine.clearLinkPreview()
     }
 
     LaunchedEffect(currentChatId, loading, messages.size) {
@@ -1609,6 +1617,26 @@ private fun ColumnScope.ChatScreen(
                 confirmButton = { TextButton(onClick = { forwardingTo = null }) { Text("Batal", color = AccentColor) } }
             )
         }
+        if (linkPreview != null) {
+            Row(
+                Modifier.fillMaxWidth().background(ThemePanelAlt).padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(linkPreview?.siteName?.ifBlank { linkPreview?.displayUrl.orEmpty() } ?: "Pautan", color = AccentColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    if (includeLinkPreview) {
+                        Text(linkPreview?.title?.ifBlank { "Pratonton pautan" } ?: "Pratonton pautan", color = ThemeText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                        val description = linkPreview?.description?.text.orEmpty()
+                        if (description.isNotBlank()) Text(description, color = MutedText, fontSize = 11.sp, maxLines = 2)
+                    }
+                    Text(linkPreview?.displayUrl.orEmpty(), color = MutedText, fontSize = 10.sp, maxLines = 1)
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Switch(checked = includeLinkPreview, onCheckedChange = { includeLinkPreview = it })
+                    Text(if (includeLinkPreview) "Preview" else "Tanpa", color = MutedText, fontSize = 9.sp)
+                }
+            }
+        }
         if (replyingTo != null) {
             Row(
                 Modifier.fillMaxWidth().background(ThemePanelAlt).padding(horizontal = 14.dp, vertical = 7.dp),
@@ -1688,7 +1716,7 @@ private fun ColumnScope.ChatScreen(
             IconButton(
                 onClick = {
                     if (draft.isNotBlank()) {
-                        TdLibEngine.sendText(draft, replyingTo?.id)
+                        TdLibEngine.sendText(draft, replyingTo?.id, includeLinkPreview)
                         draft = ""
                         replyingTo = null
                     }
