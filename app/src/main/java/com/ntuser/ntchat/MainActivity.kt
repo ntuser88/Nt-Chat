@@ -58,6 +58,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Settings
@@ -1825,6 +1826,37 @@ private fun ColumnScope.ChatScreen(
                         contentDescription = "Tekan dan tahan untuk rakam; leret ke atas untuk kunci",
                         tint = if (isRecording) Color(0xFFFF6B6B) else AccentColor
                     )
+                    if (isRecording && animatedLockProgress > 0.01f) {
+                        Icon(
+                            Icons.Default.KeyboardArrowUp,
+                            contentDescription = "Anak panah kunci rakaman",
+                            tint = AccentColor.copy(alpha = animatedLockProgress),
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .offset(y = (-animatedLockProgress * 24f).dp)
+                                .size(25.dp)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .offset(y = (-22).dp)
+                                .size(24.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Default.LockOpen,
+                                contentDescription = "Kunci terbuka",
+                                tint = AccentColor.copy(alpha = 1f - animatedLockProgress),
+                                modifier = Modifier.size(21.dp)
+                            )
+                            Icon(
+                                Icons.Default.Lock,
+                                contentDescription = "Kunci tertutup",
+                                tint = AccentColor.copy(alpha = animatedLockProgress),
+                                modifier = Modifier.size(21.dp)
+                            )
+                        }
+                    }
                 }
             }
             if (isRecording) {
@@ -1850,20 +1882,6 @@ private fun ColumnScope.ChatScreen(
                                     .clip(CircleShape)
                                     .background(AccentColor)
                             )
-                        }
-                    }
-                    if (animatedLockProgress > 0.02f) {
-                        Row(
-                            modifier = Modifier.graphicsLayer {
-                                translationY = -animatedLockProgress * 5f
-                                scaleX = 0.85f + animatedLockProgress * 0.25f
-                                scaleY = 0.85f + animatedLockProgress * 0.25f
-                            },
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(0.dp)
-                        ) {
-                            Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Leret ke atas", tint = AccentColor.copy(alpha = 0.55f + animatedLockProgress * 0.45f), modifier = Modifier.size(22.dp))
-                            Icon(Icons.Default.Lock, contentDescription = "Kunci rakaman", tint = AccentColor.copy(alpha = animatedLockProgress), modifier = Modifier.size((13f + animatedLockProgress * 5f).dp))
                         }
                     }
                     Text(
