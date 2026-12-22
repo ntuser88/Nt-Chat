@@ -70,6 +70,7 @@ data class TelegramMessageRow(
     val mediaType: String? = null,
     val mediaFileId: Int? = null,
     val mediaPath: String? = null,
+    val waveform: List<Float> = emptyList(),
     val sendingStatus: String? = null,
     val reactions: List<TelegramReactionRow> = emptyList(),
     val isRead: Boolean = false,
@@ -1218,6 +1219,7 @@ object TdLibEngine {
                     },
                     mediaFileId = mediaFileFor(message)?.id,
                     mediaPath = mediaFileFor(message)?.let { mediaPaths[it.id] ?: it.local?.takeIf { local -> local.isDownloadingCompleted }?.path?.takeIf { path -> path.isNotBlank() } },
+                    waveform = (message.content as? TdApi.MessageVoiceNote)?.voiceNote?.waveform?.let { decodeVoiceWaveform(it) } ?: emptyList(),
                     sendingStatus = when (val state = message.sendingState) {
                         is TdApi.MessageSendingStatePending -> "Menghantar ke Telegram..."
                         is TdApi.MessageSendingStateFailed -> "Gagal: " + state.error.message
@@ -1234,6 +1236,23 @@ object TdLibEngine {
                     isPinned = message.isPinned
                 )
             }
+    }
+
+    private fun decodeVoiceWaveform(data: ByteArray): List<Float> {
+        if (data.isEmpty()) return emptyList()
+        val samples = ArrayList<Float>(data.size * 8 / 5)
+        val sampleCount = data.size * 8 / 5
+        for (index in 0 until sampleCount) {
+            val bitOffset = index * 5
+            val byteIndex = bitOffset / 8
+            val shift = bitOffset % 8
+            var value = (data[byteIndex].toInt() and 0xFF) ushr shift
+            if (shift > 3 && byteIndex + 1 < data.size) {
+                value = value or ((data[byteIndex + 1].toInt() and 0xFF) shl (8 - shift))
+            }
+            samples.add((value and 0x1F) / 31f)
+        }
+        return samples
     }
 
     private fun messageBody(message: TdApi.Message): String {
