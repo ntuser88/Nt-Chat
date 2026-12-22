@@ -3610,6 +3610,15 @@ private fun VoiceNotePlayer(path: String, waveform: List<Float>) {
     var playbackPosition by remember(path) { mutableIntStateOf(0) }
     var speedIndex by remember(path) { mutableIntStateOf(0) }
     val playbackSpeeds = listOf(1f, 1.5f, 2f)
+    val progressTarget = if (durationMs > 0) playbackPosition.toFloat() / durationMs else 0f
+    val animatedProgress by animateFloatAsState(
+        targetValue = progressTarget.coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 100)
+    )
+    val playButtonScale by animateFloatAsState(
+        targetValue = if (playing) 0.92f else 1f,
+        animationSpec = tween(durationMillis = 180)
+    )
     val player = remember(path) { MediaPlayer() }
 
     DisposableEffect(path) {
@@ -3674,6 +3683,9 @@ private fun VoiceNotePlayer(path: String, waveform: List<Float>) {
             } catch (_: Exception) {
                 playing = false
             }
+        }, modifier = Modifier.graphicsLayer {
+            scaleX = playButtonScale
+            scaleY = playButtonScale
         }) {
             Text(if (playing) "Ⅱ" else "▶", color = AccentColor, fontSize = 19.sp)
         }
@@ -3686,7 +3698,7 @@ private fun VoiceNotePlayer(path: String, waveform: List<Float>) {
             ) {
                 displayWaveform.forEachIndexed { index, level ->
                     val fraction = index.toFloat() / displayWaveform.size.coerceAtLeast(1)
-                    val playedFraction = playbackPosition.toFloat() / durationMs.coerceAtLeast(1)
+                    val playedFraction = animatedProgress
                     Box(
                         modifier = Modifier
                             .weight(1f)
