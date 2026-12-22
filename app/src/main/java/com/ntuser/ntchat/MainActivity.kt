@@ -781,7 +781,7 @@ private fun ColumnScope.ChatScreen(
                 start()
             }
             val newNoiseSuppressor = if (voiceNoiseReductionEnabled && NoiseSuppressor.isAvailable()) {
-                try { NoiseSuppressor.create(newRecorder.audioSessionId)?.apply { enabled = true } } catch (_: Exception) { null }
+                try { NoiseSuppressor.create(newRecorder.getAudioSessionId())?.apply { enabled = true } } catch (_: Exception) { null }
             } else null
             noiseSuppressor = newNoiseSuppressor
             recordingFile = file
