@@ -756,6 +756,8 @@ private fun ColumnScope.ChatScreen(
     var recordingPausedTotalMillis by remember { mutableLongStateOf(0L) }
     var recordingPauseStartedAt by remember { mutableLongStateOf(0L) }
     var recordingFile by remember { mutableStateOf<java.io.File?>(null) }
+    var previewVoiceFile by remember { mutableStateOf<java.io.File?>(null) }
+    var previewVoiceDuration by remember { mutableIntStateOf(0) }
     var recorder by remember { mutableStateOf<MediaRecorder?>(null) }
     var recordingStartedAt by remember { mutableLongStateOf(0L) }
     var recordingElapsedSeconds by remember { mutableIntStateOf(0) }
@@ -822,8 +824,6 @@ private fun ColumnScope.ChatScreen(
         } catch (_: Exception) {
             if (!cancelled) TdLibEngine.reportMediaError("Rakaman terlalu pendek. Cuba rakam sekurang-kurangnya satu saat.")
         } finally {
-            noiseSuppressor?.release()
-            noiseSuppressor = null
             activeRecorder?.release()
             recorder = null
             isRecording = false
@@ -837,8 +837,9 @@ private fun ColumnScope.ChatScreen(
             file?.delete()
             TdLibEngine.reportMediaError("Rakaman dibatalkan.")
         } else if (file != null && file.exists() && file.length() > 0L) {
-            val duration = recordingElapsedSeconds.coerceAtLeast(1)
-            TdLibEngine.sendVoice(file.absolutePath, duration)
+            previewVoiceFile = file
+            previewVoiceDuration = recordingElapsedSeconds.coerceAtLeast(1)
+            TdLibEngine.reportMediaError("")
         } else {
             file?.delete()
         }
@@ -1765,6 +1766,35 @@ private fun ColumnScope.ChatScreen(
                     Switch(checked = includeLinkPreview, onCheckedChange = { includeLinkPreview = it })
                     Text(if (includeLinkPreview) "Preview" else "Tanpa", color = MutedText, fontSize = 9.sp)
                 }
+            }
+        }
+        if (previewVoiceFile != null) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(ThemePanelAlt)
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                VoiceRecordingPreview(
+                    path = previewVoiceFile!!.absolutePath,
+                    duration = previewVoiceDuration,
+                    onSend = {
+                        val file = previewVoiceFile
+                        if (file != null && file.exists()) {
+                            TdLibEngine.sendVoice(file.absolutePath, previewVoiceDuration.coerceAtLeast(1))
+                            previewVoiceFile = null
+                            previewVoiceDuration = 0
+                        }
+                    },
+                    onDelete = {
+                        previewVoiceFile?.delete()
+                        previewVoiceFile = null
+                        previewVoiceDuration = 0
+                    },
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
         if (replyingTo != null) {
@@ -3406,6 +3436,80 @@ private fun ColumnScope.SettingsScreen() {
         }
     }
 }
+@Composable
+private fun VoiceRecordingPreview(
+    path: String,
+    duration: Int,
+    onSend: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var playing by remember(path) { mutableStateOf(false) }
+    var prepared by remember(path) { mutableStateOf(false) }
+    val player = remember(path) { MediaPlayer() }
+    DisposableEffect(path) {
+        onDispose {
+            try {
+                if (player.isPlaying) player.stop()
+                player.release()
+            } catch (_: Exception) { }
+        }
+    }
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        IconButton(
+            onClick = {
+                try {
+                    if (playing) {
+                        player.pause()
+                        playing = false
+                    } else if (prepared) {
+                        player.start()
+                        playing = true
+                    } else {
+                        player.setDataSource(path)
+                        player.setOnPreparedListener {
+                            prepared = true
+                            it.start()
+                            playing = true
+                        }
+                        player.setOnCompletionListener {
+                            playing = false
+                            it.seekTo(0)
+                        }
+                        player.prepareAsync()
+                    }
+                } catch (_: Exception) {
+                    playing = false
+                }
+            },
+            modifier = Modifier.size(38.dp)
+        ) {
+            Icon(
+                if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                contentDescription = if (playing) "Jeda preview" else "Dengar preview",
+                tint = AccentColor
+            )
+        }
+        Column(Modifier.weight(1f)) {
+            Text("Preview rakaman", color = ThemeText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text("%02d:%02d".format(duration / 60, duration % 60), color = MutedText, fontSize = 10.sp)
+        }
+        IconButton(onClick = onDelete, modifier = Modifier.size(38.dp)) {
+            Icon(Icons.Default.Close, contentDescription = "Padam rakaman", tint = Color(0xFFFF6B6B))
+        }
+        IconButton(
+            onClick = onSend,
+            modifier = Modifier.size(38.dp).background(AccentColor, CircleShape)
+        ) {
+            Icon(Icons.Default.Send, contentDescription = "Hantar rakaman", tint = Color.White)
+        }
+    }
+}
+
 @Composable
 private fun VoiceNotePlayer(path: String) {
     var playing by remember(path) { mutableStateOf(false) }
