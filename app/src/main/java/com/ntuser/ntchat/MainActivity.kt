@@ -1462,7 +1462,7 @@ private fun ColumnScope.ChatScreen(
                                         }
                                     )
                                 } else {
-                                    VoiceNotePlayer(mediaPath)
+                                    VoiceNotePlayer(mediaPath, message.waveform)
                                 }
                             }
                             if (!(message.mediaType == "photo" && message.text == "📷 Foto") &&
@@ -1786,7 +1786,7 @@ private fun ColumnScope.ChatScreen(
                     onSend = {
                         val file = previewVoiceFile
                         if (file != null && file.exists()) {
-                            TdLibEngine.sendVoice(file.absolutePath, previewVoiceDuration.coerceAtLeast(1))
+                            TdLibEngine.sendVoice(file.absolutePath, previewVoiceDuration.coerceAtLeast(1), previewVoiceWaveform)
                             previewVoiceFile = null
                             previewVoiceDuration = 0
                             previewVoiceWaveform = emptyList()
@@ -3595,33 +3595,58 @@ private fun VoiceRecordingPreview(
 }
 
 @Composable
-private fun VoiceNotePlayer(path: String) {
+private fun VoiceNotePlayer(path: String, waveform: List<Float>) {
     var playing by remember(path) { mutableStateOf(false) }
     var prepared by remember(path) { mutableStateOf(false) }
+    var durationMs by remember(path) { mutableIntStateOf(0) }
+    var playbackPosition by remember(path) { mutableIntStateOf(0) }
     val player = remember(path) { MediaPlayer() }
+
     DisposableEffect(path) {
         onDispose {
             try { player.release() } catch (_: Exception) { }
         }
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
+
+    LaunchedEffect(playing, prepared) {
+        while (playing && prepared) {
+            try {
+                playbackPosition = player.currentPosition
+                if (!player.isPlaying) {
+                    playing = false
+                    playbackPosition = 0
+                }
+            } catch (_: Exception) {
+                playing = false
+            }
+            delay(60)
+        }
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         TextButton(onClick = {
             try {
                 if (playing) {
                     player.pause()
                     playing = false
                 } else if (prepared) {
+                    if (playbackPosition >= durationMs) player.seekTo(0)
                     player.start()
                     playing = true
                 } else {
                     player.setDataSource(path)
                     player.setOnPreparedListener {
+                        durationMs = it.duration.coerceAtLeast(1)
                         prepared = true
                         it.start()
                         playing = true
                     }
                     player.setOnCompletionListener {
                         playing = false
+                        playbackPosition = 0
                         it.seekTo(0)
                     }
                     player.prepareAsync()
@@ -3630,7 +3655,44 @@ private fun VoiceNotePlayer(path: String) {
                 playing = false
             }
         }) {
-            Text(if (playing) "Ⅱ Jeda suara" else "▶ Mainkan suara", color = AccentColor)
+            Text(if (playing) "Ⅱ" else "▶", color = AccentColor, fontSize = 19.sp)
+        }
+
+        if (waveform.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(38.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                waveform.forEachIndexed { index, level ->
+                    val fraction = index.toFloat() / waveform.size.coerceAtLeast(1)
+                    val playedFraction = playbackPosition.toFloat() / durationMs.coerceAtLeast(1)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height((5f + level.coerceIn(0.08f, 1f) * 27f).dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(if (fraction <= playedFraction) AccentColor else ThemeOutline)
+                            .clickable(enabled = prepared) {
+                                val target = (fraction * durationMs).toInt().coerceIn(0, durationMs)
+                                try {
+                                    player.seekTo(target)
+                                    playbackPosition = target
+                                } catch (_: Exception) { }
+                            }
+                    )
+                }
+            }
+        } else {
+            Text(
+                if (prepared) {
+                    String.format(Locale.getDefault(), "%d:%02d", playbackPosition / 60000, (playbackPosition / 1000) % 60)
+                } else "Mesej suara",
+                color = MutedText,
+                fontSize = 11.sp
+            )
         }
     }
 }
