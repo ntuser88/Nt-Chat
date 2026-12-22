@@ -57,6 +57,8 @@ import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Send
@@ -752,6 +754,8 @@ private fun ColumnScope.ChatScreen(
     var recordingStartedAt by remember { mutableLongStateOf(0L) }
     var recordingElapsedSeconds by remember { mutableIntStateOf(0) }
     var cancelSwipeProgress by remember { mutableFloatStateOf(0f) }
+    var lockSwipeProgress by remember { mutableFloatStateOf(0f) }
+    val animatedLockProgress by animateFloatAsState(targetValue = lockSwipeProgress, animationSpec = tween(140), label = "voiceLockSwipe")
     val animatedCancelProgress by animateFloatAsState(targetValue = cancelSwipeProgress, animationSpec = tween(120), label = "voiceCancelSwipe")
     val recordingWaveform = remember { mutableStateListOf<Float>() }
     fun startVoiceRecording() {
@@ -808,6 +812,7 @@ private fun ColumnScope.ChatScreen(
         }
         recordingWaveform.clear()
         recordingElapsedSeconds = 0
+        lockSwipeProgress = 0f
     }
 
     LaunchedEffect(isRecording) {
@@ -1788,12 +1793,14 @@ private fun ColumnScope.ChatScreen(
                                     var cancelRecording = false
                                     var lockRecording = false
                                     cancelSwipeProgress = 0f
+                                    lockSwipeProgress = 0f
                                     while (true) {
                                         val event = awaitPointerEvent()
                                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
                                         val delta = change.positionChange()
                                         dragX += delta.x
                                         dragY += delta.y
+                                        lockSwipeProgress = (-dragY / 110f).coerceIn(0f, 1f)
                                         cancelSwipeProgress = (dragX / 110f).coerceIn(0f, 1f)
                                         if (dragY < -85f) {
                                             lockRecording = true
@@ -1805,6 +1812,7 @@ private fun ColumnScope.ChatScreen(
                                     }
                                     if (isRecording && !lockRecording) finishVoiceRecording(cancelRecording)
                                     cancelSwipeProgress = 0f
+                                    lockSwipeProgress = 0f
                                 } else {
                                     microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
                                 }
@@ -1844,9 +1852,23 @@ private fun ColumnScope.ChatScreen(
                             )
                         }
                     }
+                    if (animatedLockProgress > 0.02f) {
+                        Row(
+                            modifier = Modifier.graphicsLayer {
+                                translationY = -animatedLockProgress * 5f
+                                scaleX = 0.85f + animatedLockProgress * 0.25f
+                                scaleY = 0.85f + animatedLockProgress * 0.25f
+                            },
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(0.dp)
+                        ) {
+                            Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Leret ke atas", tint = AccentColor.copy(alpha = 0.55f + animatedLockProgress * 0.45f), modifier = Modifier.size(22.dp))
+                            Icon(Icons.Default.Lock, contentDescription = "Kunci rakaman", tint = AccentColor.copy(alpha = animatedLockProgress), modifier = Modifier.size((13f + animatedLockProgress * 5f).dp))
+                        }
+                    }
                     Text(
-                        if (animatedCancelProgress >= 0.65f) "Lepas untuk batal" else "↑ Kunci · Batal →",
-                        color = if (animatedCancelProgress >= 0.65f) Color(0xFFFF6B6B) else MutedText,
+                        if (animatedCancelProgress >= 0.65f) "Lepas untuk batal" else if (animatedLockProgress >= 0.45f) "Lepas untuk kunci" else "Leret ↑ untuk kunci · Batal →",
+                        color = if (animatedCancelProgress >= 0.65f) Color(0xFFFF6B6B) else if (animatedLockProgress >= 0.45f) AccentColor else MutedText,
                         fontSize = 10.sp,
                         fontWeight = if (animatedCancelProgress >= 0.65f) FontWeight.Bold else FontWeight.Normal
                     )
