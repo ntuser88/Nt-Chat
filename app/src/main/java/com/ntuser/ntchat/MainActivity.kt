@@ -103,6 +103,11 @@ private var AppBackground by mutableStateOf(Color(0xFF0B1220))
 private var PanelColor by mutableStateOf(Color(0xFF172338))
 private var AccentColor by mutableStateOf(Color(0xFF25A8E0))
 private var MutedText by mutableStateOf(Color(0xFF91A4BC))
+private var ThemePanelAlt by mutableStateOf(Color(0xFF202F45))
+private var ThemeOutline by mutableStateOf(Color(0xFF52647D))
+private var ThemeDivider by mutableStateOf(Color(0xFF293A52))
+private var ThemeAvatar by mutableStateOf(Color(0xFF263B55))
+private var ThemeSelected by mutableStateOf(Color(0xFF173B55))
 
 private data class NtChatThemePreset(
     val id: String,
@@ -110,17 +115,22 @@ private data class NtChatThemePreset(
     val background: Color,
     val panel: Color,
     val accent: Color,
-    val muted: Color
+    val muted: Color,
+    val panelAlt: Color,
+    val outline: Color,
+    val divider: Color,
+    val avatar: Color,
+    val selected: Color
 )
 
 private val NtChatThemePresets = listOf(
-    NtChatThemePreset("ocean", "Ocean Blue", Color(0xFF0B1220), Color(0xFF172338), Color(0xFF25A8E0), Color(0xFF91A4BC)),
-    NtChatThemePreset("purple", "Royal Purple", Color(0xFF120D20), Color(0xFF241A38), Color(0xFFAE83FF), Color(0xFFB7A8D0)),
-    NtChatThemePreset("emerald", "Emerald Green", Color(0xFF091A17), Color(0xFF142D27), Color(0xFF28C997), Color(0xFF91B9AA)),
-    NtChatThemePreset("rose", "Rose Pink", Color(0xFF1D1019), Color(0xFF30202D), Color(0xFFFF79B0), Color(0xFFC6A5B8)),
-    NtChatThemePreset("sunset", "Sunset Orange", Color(0xFF1D130D), Color(0xFF332419), Color(0xFFFF9B45), Color(0xFFC7AD96)),
-    NtChatThemePreset("teal", "Teal", Color(0xFF09191C), Color(0xFF153036), Color(0xFF35D0C2), Color(0xFF91B9BA)),
-    NtChatThemePreset("amoled", "AMOLED Black", Color(0xFF000000), Color(0xFF101010), Color(0xFF35B9FF), Color(0xFF9AA0A6))
+    NtChatThemePreset("ocean", "Ocean Blue", Color(0xFF0B1220), Color(0xFF172338), Color(0xFF25A8E0), Color(0xFF91A4BC), Color(0xFF202F45), Color(0xFF52647D), Color(0xFF293A52), Color(0xFF263B55), Color(0xFF173B55)),
+    NtChatThemePreset("purple", "Royal Purple", Color(0xFF120D20), Color(0xFF241A38), Color(0xFFAE83FF), Color(0xFFB7A8D0), Color(0xFF332448), Color(0xFF705A91), Color(0xFF443258), Color(0xFF39294F), Color(0xFF49306D)),
+    NtChatThemePreset("emerald", "Emerald Green", Color(0xFF091A17), Color(0xFF142D27), Color(0xFF28C997), Color(0xFF91B9AA), Color(0xFF1D3B32), Color(0xFF527C6E), Color(0xFF294A40), Color(0xFF24463C), Color(0xFF205B49)),
+    NtChatThemePreset("rose", "Rose Pink", Color(0xFF1D1019), Color(0xFF30202D), Color(0xFFFF79B0), Color(0xFFC6A5B8), Color(0xFF432C3C), Color(0xFF80546F), Color(0xFF51374A), Color(0xFF493044), Color(0xFF693B57)),
+    NtChatThemePreset("sunset", "Sunset Orange", Color(0xFF1D130D), Color(0xFF332419), Color(0xFFFF9B45), Color(0xFFC7AD96), Color(0xFF493322), Color(0xFF896344), Color(0xFF59402C), Color(0xFF503824), Color(0xFF70421F)),
+    NtChatThemePreset("teal", "Teal", Color(0xFF09191C), Color(0xFF153036), Color(0xFF35D0C2), Color(0xFF91B9BA), Color(0xFF1D4147), Color(0xFF527D83), Color(0xFF2A5056), Color(0xFF24464D), Color(0xFF205D62)),
+    NtChatThemePreset("amoled", "AMOLED Black", Color(0xFF000000), Color(0xFF101010), Color(0xFF35B9FF), Color(0xFF9AA0A6), Color(0xFF181818), Color(0xFF505050), Color(0xFF292929), Color(0xFF202020), Color(0xFF123B52))
 )
 
 private fun applyNtChatTheme(preset: NtChatThemePreset) {
@@ -128,6 +138,11 @@ private fun applyNtChatTheme(preset: NtChatThemePreset) {
     PanelColor = preset.panel
     AccentColor = preset.accent
     MutedText = preset.muted
+    ThemePanelAlt = preset.panelAlt
+    ThemeOutline = preset.outline
+    ThemeDivider = preset.divider
+    ThemeAvatar = preset.avatar
+    ThemeSelected = preset.selected
 }
 
 class MainActivity : ComponentActivity() {
@@ -899,7 +914,7 @@ private fun ColumnScope.ChatScreen(
                         if (groupInviteLinksError.isNotBlank()) Text(groupInviteLinksError, color = Color(0xFFFF8A80), fontSize = 11.sp)
                         if (groupInviteLinks.isEmpty() && groupInviteLinksError.isBlank()) Text("Belum ada pautan aktif atau pautan tidak dapat dipaparkan.", color = MutedText, fontSize = 12.sp)
                         groupInviteLinks.forEach { invite ->
-                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color(0xFF18283D)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(ThemePanelAlt).padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(if (invite.name.isNotBlank()) invite.name else if (invite.isPrimary) "Pautan utama" else "Pautan jemputan", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                                 Text(invite.inviteLink, color = Color(0xFFB8DFFF), fontSize = 11.sp)
                                 Text("Ahli melalui pautan: ${invite.memberCount}" + if (invite.memberLimit > 0) " • Had: ${invite.memberLimit}" else " • Tiada had", color = MutedText, fontSize = 10.sp)
@@ -916,7 +931,7 @@ private fun ColumnScope.ChatScreen(
                         if (revokeInviteMessage.isNotBlank()) Text(revokeInviteMessage, color = if (revokeInviteMessage.contains("berjaya", true)) Color(0xFF75D69A) else Color(0xFFFF8A80), fontSize = 11.sp)
                         TextButton(onClick = { TdLibEngine.loadGroupInviteLinks(currentChat.id) }) { Text("Muat semula senarai pautan", color = AccentColor) }
                         Text("Tukar nama group", color = AccentColor, fontWeight = FontWeight.SemiBold)
-                        OutlinedTextField(value = renameDraft, onValueChange = { renameDraft = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Nama baharu", color = MutedText) }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = Color(0xFF52647D), focusedContainerColor = Color(0xFF202F45), unfocusedContainerColor = Color(0xFF202F45)))
+                        OutlinedTextField(value = renameDraft, onValueChange = { renameDraft = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Nama baharu", color = MutedText) }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = ThemeOutline, focusedContainerColor = ThemePanelAlt, unfocusedContainerColor = ThemePanelAlt))
                         if (renameMessage.isNotBlank()) Text(renameMessage, color = if (renameMessage.startsWith("Nama group berjaya")) Color(0xFF75D69A) else Color(0xFFFF8A80), fontSize = 12.sp)
                     }
                 },
@@ -1064,9 +1079,9 @@ private fun ColumnScope.ChatScreen(
                     unfocusedTextColor = Color.White,
                     cursorColor = AccentColor,
                     focusedBorderColor = AccentColor,
-                    unfocusedBorderColor = Color(0xFF52647D),
-                    focusedContainerColor = Color(0xFF202F45),
-                    unfocusedContainerColor = Color(0xFF202F45)
+                    unfocusedBorderColor = ThemeOutline,
+                    focusedContainerColor = ThemePanelAlt,
+                    unfocusedContainerColor = ThemePanelAlt
                 )
             )
         }
@@ -1076,7 +1091,7 @@ private fun ColumnScope.ChatScreen(
                 Modifier.fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 6.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFF1B2D43))
+                    .background(ThemePanelAlt)
                     .clickable {
                         showPinnedMessages = true
                         currentChatId?.let { TdLibEngine.loadPinnedMessages(it) }
@@ -1116,7 +1131,7 @@ private fun ColumnScope.ChatScreen(
                                     Column(
                                         Modifier.fillMaxWidth()
                                             .clip(RoundedCornerShape(9.dp))
-                                            .background(Color(0xFF1B2D43))
+                                            .background(ThemePanelAlt)
                                             .clickable {
                                                 showPinnedMessages = false
                                                 if (showMessageSearch) {
@@ -1150,7 +1165,7 @@ private fun ColumnScope.ChatScreen(
                         Text("Tutup", color = AccentColor)
                     }
                 },
-                containerColor = Color(0xFF172238)
+                containerColor = ThemePanelAlt
             )
         }
         Divider(color = PanelColor)
@@ -1192,7 +1207,7 @@ private fun ColumnScope.ChatScreen(
                                         append(result.text.substring(startIndex, matchIndex))
                                         withStyle(
                                             SpanStyle(
-                                                color = Color(0xFF17202A),
+                                                color = ThemePanelAlt,
                                                 background = Color(0xFFFFD54F),
                                                 fontWeight = FontWeight.Bold
                                             )
@@ -1248,7 +1263,7 @@ private fun ColumnScope.ChatScreen(
                                         currentChatId?.let { TdLibEngine.loadMessageActions(it, message.id) }
                                     }
                                 )
-                                .background(if (message.outgoing) Color(0xFF145C83) else PanelColor)
+                                .background(if (message.outgoing) ThemeSelected else PanelColor)
                                 .padding(horizontal = 13.dp, vertical = 9.dp)
                         ) {
                             if (message.isPinned) {
@@ -1322,7 +1337,7 @@ private fun ColumnScope.ChatScreen(
                                             "${reaction.emoji} ${reaction.count}",
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(12.dp))
-                                                .background(if (reaction.chosen) Color(0xFF236B91) else Color(0xFF26364A))
+                                                .background(if (reaction.chosen) ThemeSelected else ThemePanelAlt)
                                                 .clickable { TdLibEngine.toggleMessageReaction(message.id, reaction.emoji) }
                                                 .padding(horizontal = 8.dp, vertical = 3.dp),
                                             color = if (reaction.chosen) Color(0xFFFFE082) else Color.White,
@@ -1541,7 +1556,7 @@ private fun ColumnScope.ChatScreen(
                                     }.padding(vertical = 13.dp, horizontal = 6.dp),
                                     color = Color.White, fontSize = 14.sp
                                 )
-                                Divider(color = Color(0xFF2A3A50))
+                                Divider(color = ThemePanelAlt)
                             }
                         }
                     }
@@ -1551,7 +1566,7 @@ private fun ColumnScope.ChatScreen(
         }
         if (replyingTo != null) {
             Row(
-                Modifier.fillMaxWidth().background(Color(0xFF202F45)).padding(horizontal = 14.dp, vertical = 7.dp),
+                Modifier.fillMaxWidth().background(ThemePanelAlt).padding(horizontal = 14.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f)) {
@@ -1620,9 +1635,9 @@ private fun ColumnScope.ChatScreen(
                     disabledTextColor = Color(0xFFB9C9D8),
                     cursorColor = AccentColor,
                     focusedBorderColor = AccentColor,
-                    unfocusedBorderColor = Color(0xFF52647D),
-                    focusedContainerColor = Color(0xFF202F45),
-                    unfocusedContainerColor = Color(0xFF202F45)
+                    unfocusedBorderColor = ThemeOutline,
+                    focusedContainerColor = ThemePanelAlt,
+                    unfocusedContainerColor = ThemePanelAlt
                 )
             )
             IconButton(
@@ -1719,7 +1734,7 @@ private fun ColumnScope.ChatScreen(
                         )
                         if (!remoteVideoAvailable) {
                             Box(
-                                Modifier.fillMaxSize().background(Color(0xFF080D16)),
+                                Modifier.fillMaxSize().background(AppBackground),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text("Menunggu video penerima...", color = Color.White, fontSize = 14.sp)
@@ -1756,7 +1771,7 @@ private fun ColumnScope.ChatScreen(
                                             TdLibEngine.setVoiceCallMuted(voiceMuted)
                                         },
                                         modifier = Modifier.size(50.dp).clip(CircleShape)
-                                            .background(if (voiceMuted) AccentColor else Color(0xFF354253))
+                                            .background(if (voiceMuted) AccentColor else ThemePanelAlt)
                                     ) {
                                         Icon(if (voiceMuted) Icons.Default.MicOff else Icons.Default.Mic, contentDescription = "Mikrofon", tint = Color.White)
                                     }
@@ -1766,7 +1781,7 @@ private fun ColumnScope.ChatScreen(
                                     IconButton(
                                         onClick = { speakerEnabled = !speakerEnabled },
                                         modifier = Modifier.size(50.dp).clip(CircleShape)
-                                            .background(if (speakerEnabled) AccentColor else Color(0xFF354253))
+                                            .background(if (speakerEnabled) AccentColor else ThemePanelAlt)
                                     ) {
                                         Icon(Icons.Default.VolumeUp, contentDescription = "Speaker", tint = Color.White)
                                     }
@@ -1779,7 +1794,7 @@ private fun ColumnScope.ChatScreen(
                                             TdLibEngine.setVoiceCallCameraEnabled(cameraEnabled)
                                         },
                                         modifier = Modifier.size(50.dp).clip(CircleShape)
-                                            .background(if (cameraEnabled) Color(0xFF354253) else AccentColor)
+                                            .background(if (cameraEnabled) ThemePanelAlt else AccentColor)
                                     ) {
                                         Icon(if (cameraEnabled) Icons.Default.Videocam else Icons.Default.VideocamOff, contentDescription = "Kamera", tint = Color.White)
                                     }
@@ -1788,7 +1803,7 @@ private fun ColumnScope.ChatScreen(
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     IconButton(
                                         onClick = { TdLibEngine.switchVoiceCallCamera() },
-                                        modifier = Modifier.size(50.dp).clip(CircleShape).background(Color(0xFF354253))
+                                        modifier = Modifier.size(50.dp).clip(CircleShape).background(ThemePanelAlt)
                                     ) {
                                         Icon(Icons.Default.FlipCameraAndroid, contentDescription = "Tukar kamera", tint = Color.White)
                                     }
@@ -1836,7 +1851,7 @@ private fun ColumnScope.ChatScreen(
                         letterSpacing = 1.5.sp
                     )
                     Box(
-                        modifier = Modifier.size(104.dp).clip(CircleShape).background(Color(0xFF254563)),
+                        modifier = Modifier.size(104.dp).clip(CircleShape).background(ThemeSelected),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -1901,7 +1916,7 @@ private fun ColumnScope.ChatScreen(
                                         TdLibEngine.setVoiceCallMuted(voiceMuted)
                                     },
                                     modifier = Modifier.size(58.dp).clip(CircleShape)
-                                        .background(if (voiceMuted) AccentColor else Color(0xFF304158))
+                                        .background(if (voiceMuted) AccentColor else ThemePanelAlt)
                                 ) {
                                     Icon(
                                         if (voiceMuted) Icons.Default.MicOff else Icons.Default.Mic,
@@ -1915,7 +1930,7 @@ private fun ColumnScope.ChatScreen(
                                 IconButton(
                                     onClick = { speakerEnabled = !speakerEnabled },
                                     modifier = Modifier.size(58.dp).clip(CircleShape)
-                                        .background(if (speakerEnabled) AccentColor else Color(0xFF304158))
+                                        .background(if (speakerEnabled) AccentColor else ThemePanelAlt)
                                 ) {
                                     Icon(
                                         Icons.Default.VolumeUp,
@@ -1930,13 +1945,13 @@ private fun ColumnScope.ChatScreen(
                                     IconButton(onClick = {
                                         cameraEnabled = !cameraEnabled
                                         TdLibEngine.setVoiceCallCameraEnabled(cameraEnabled)
-                                    }, modifier = Modifier.size(58.dp).clip(CircleShape).background(if (cameraEnabled) AccentColor else Color(0xFF304158))) {
+                                    }, modifier = Modifier.size(58.dp).clip(CircleShape).background(if (cameraEnabled) AccentColor else ThemePanelAlt)) {
                                         Icon(if (cameraEnabled) Icons.Default.Videocam else Icons.Default.VideocamOff, contentDescription = "Kamera", tint = Color.White)
                                     }
                                     Text(if (cameraEnabled) "Kamera on" else "Kamera off", color = MutedText, fontSize = 12.sp)
                                 }
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    IconButton(onClick = { TdLibEngine.switchVoiceCallCamera() }, modifier = Modifier.size(58.dp).clip(CircleShape).background(Color(0xFF304158))) {
+                                    IconButton(onClick = { TdLibEngine.switchVoiceCallCamera() }, modifier = Modifier.size(58.dp).clip(CircleShape).background(ThemePanelAlt)) {
                                         Icon(Icons.Default.FlipCameraAndroid, contentDescription = "Tukar kamera", tint = Color.White)
                                     }
                                     Text("Tukar", color = MutedText, fontSize = 12.sp)
@@ -2102,9 +2117,9 @@ private fun ColumnScope.ContactsScreen(onContactClick: (TelegramContactRow) -> U
                 unfocusedTextColor = Color.White,
                 cursorColor = AccentColor,
                 focusedBorderColor = AccentColor,
-                unfocusedBorderColor = Color(0xFF52647D),
-                focusedContainerColor = Color(0xFF202F45),
-                unfocusedContainerColor = Color(0xFF202F45)
+                unfocusedBorderColor = ThemeOutline,
+                focusedContainerColor = ThemePanelAlt,
+                unfocusedContainerColor = ThemePanelAlt
             )
         )
         when {
@@ -2209,9 +2224,9 @@ private fun ColumnScope.GroupsScreen(onChatClick: (TelegramChatRow) -> Unit) {
             colors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = Color.White, unfocusedTextColor = Color.White,
                 cursorColor = AccentColor, focusedBorderColor = AccentColor,
-                unfocusedBorderColor = Color(0xFF52647D),
-                focusedContainerColor = Color(0xFF202F45),
-                unfocusedContainerColor = Color(0xFF202F45)
+                unfocusedBorderColor = ThemeOutline,
+                focusedContainerColor = ThemePanelAlt,
+                unfocusedContainerColor = ThemePanelAlt
             )
         )
         if (groups.isEmpty()) {
@@ -2257,9 +2272,9 @@ private fun ColumnScope.GroupsScreen(onChatClick: (TelegramChatRow) -> Unit) {
                             focusedLabelColor = AccentColor,
                             unfocusedLabelColor = Color(0xFFB8C7DA),
                             focusedBorderColor = AccentColor,
-                            unfocusedBorderColor = Color(0xFF52647D),
-                            focusedContainerColor = Color(0xFF202F45),
-                            unfocusedContainerColor = Color(0xFF202F45)
+                            unfocusedBorderColor = ThemeOutline,
+                            focusedContainerColor = ThemePanelAlt,
+                            unfocusedContainerColor = ThemePanelAlt
                         )
                     )
                     Text("Pilih ahli (pilihan)", color = AccentColor, fontWeight = FontWeight.SemiBold)
@@ -2362,7 +2377,7 @@ private fun ColumnScope.SettingsScreen() {
 
     val topics = listOf(
         "Account" to listOf("Number" to "Nombor telefon akaun Telegram", "Username" to "Nama pengguna Telegram", "Bio" to "Maklumat ringkas profil"),
-        "Chat Settings" to listOf("Wallpaper" to "Ubah latar belakang perbualan", "Night Mode" to "Tetapan paparan gelap", "Animations" to "Kesan animasi dalam aplikasi"),
+        "Chat Settings" to listOf("Wallpaper" to "Ubah latar belakang perbualan", "Theme" to "Tema warna seluruh aplikasi", "Animations" to "Kesan animasi dalam aplikasi"),
         "Privacy & Security" to listOf("Last Seen" to "Kawal siapa boleh melihat status terakhir"),
         "Notifications" to listOf("Sounds" to "Bunyi mesej dan notifikasi", "Calls" to "Tetapan notifikasi panggilan", "Badges" to "Lencana bilangan mesej belum dibaca"),
         "Data and Storage" to listOf("Media download settings" to "Kawal muat turun automatik foto, video dan fail"),
@@ -2475,7 +2490,7 @@ private fun ColumnScope.SettingsScreen() {
                 Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Seret penapis dan folder dalam satu senarai untuk menyusun semuanya, termasuk merentas jenis.", color = MutedText, fontSize = 12.sp)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(value = newName, onValueChange = { newName = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text("Nama folder") }, placeholder = { Text("Contoh: Keluarga") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = Color(0xFF52647D)))
+                        OutlinedTextField(value = newName, onValueChange = { newName = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text("Nama folder") }, placeholder = { Text("Contoh: Keluarga") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = ThemeOutline))
                         TextButton(onClick = {
                             val name = newName.trim()
                             if (name.isBlank()) message = "Masukkan nama folder dahulu."
@@ -2498,7 +2513,7 @@ private fun ColumnScope.SettingsScreen() {
                             Row(
                                 Modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }
                                     .shadow(if (active) 14.dp else 0.dp, RoundedCornerShape(12.dp))
-                                    .background(if (active) Color(0xFF075B83) else Color(0xFF202F45), RoundedCornerShape(12.dp))
+                                    .background(if (active) ThemeSelected else ThemePanelAlt, RoundedCornerShape(12.dp))
                                     .then(if (active) Modifier.border(2.dp, AccentColor, RoundedCornerShape(12.dp)) else Modifier)
                                     .pointerInput(item) {
                                         var distance = 0f
@@ -2605,7 +2620,7 @@ private fun ColumnScope.SettingsScreen() {
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Kembali ke wallpaper asal", color = Color.White) }
                 }
-            } else if (activeTopic == "Night Mode") {
+            } else if (activeTopic == "Theme") {
                 val appearancePrefs = remember { context.getSharedPreferences("ntchat_appearance", android.content.Context.MODE_PRIVATE) }
                 var appliedThemeId by remember { mutableStateOf(appearancePrefs.getString("theme_preset", "ocean") ?: "ocean") }
                 var draftThemeId by remember(appliedThemeId) { mutableStateOf(appliedThemeId) }
@@ -2614,7 +2629,7 @@ private fun ColumnScope.SettingsScreen() {
                     Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Text("Tema & Night Mode", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("Theme", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Text("Pilih warna tema Nt-Chat. Pratonton akan dipaparkan dahulu dan hanya digunakan selepas anda menekan butang Guna Tema.", color = MutedText, fontSize = 12.sp)
                     Column(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(draftTheme.background).padding(14.dp),
@@ -2642,7 +2657,7 @@ private fun ColumnScope.SettingsScreen() {
                             pair.forEach { preset ->
                                 Row(
                                     Modifier.weight(1f).clip(RoundedCornerShape(11.dp))
-                                        .background(if (draftThemeId == preset.id) preset.accent.copy(alpha = 0.18f) else Color(0xFF202F45))
+                                        .background(if (draftThemeId == preset.id) preset.accent.copy(alpha = 0.18f) else ThemePanelAlt)
                                         .border(if (draftThemeId == preset.id) 2.dp else 1.dp, if (draftThemeId == preset.id) preset.accent else Color(0xFF394B62), RoundedCornerShape(11.dp))
                                         .clickable { draftThemeId = preset.id }.padding(10.dp),
                                     verticalAlignment = Alignment.CenterVertically
@@ -2688,7 +2703,7 @@ private fun ColumnScope.SettingsScreen() {
                     listOf("Everyone" to "Semua orang", "Contacts" to "Kenalan saya", "Nobody" to "Tiada siapa").forEach { option ->
                         Row(
                             Modifier.fillMaxWidth()
-                                .background(if (selectedPrivacy == option.first) Color(0xFF173B55) else Color(0xFF202F45), RoundedCornerShape(12.dp))
+                                .background(if (selectedPrivacy == option.first) Color(0xFF173B55) else ThemePanelAlt, RoundedCornerShape(12.dp))
                                 .clickable { selectedPrivacy = option.first }
                                 .padding(14.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -2758,7 +2773,7 @@ private fun ColumnScope.SettingsScreen() {
                         Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AccentColor) }
                     }
                     sessions.forEach { session ->
-                        Column(Modifier.fillMaxWidth().background(Color(0xFF202F45), RoundedCornerShape(12.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Column(Modifier.fillMaxWidth().background(ThemePanelAlt, RoundedCornerShape(12.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(session.deviceModel.ifBlank { session.applicationName.ifBlank { "Peranti tidak diketahui" } }, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                                 if (session.isCurrent) Text("PERANTI INI", color = AccentColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -2825,14 +2840,14 @@ private fun ColumnScope.SettingsScreen() {
                                 val profileBitmap = remember(account!!.profilePhotoPath) {
                                     if (account!!.profilePhotoPath.isNotBlank()) BitmapFactory.decodeFile(account!!.profilePhotoPath)?.asImageBitmap() else null
                                 }
-                                Box(Modifier.size(96.dp).clip(CircleShape).background(Color(0xFF263B55)), contentAlignment = Alignment.Center) {
+                                Box(Modifier.size(96.dp).clip(CircleShape).background(ThemeAvatar), contentAlignment = Alignment.Center) {
                                     if (profileBitmap != null) Image(bitmap = profileBitmap, contentDescription = "Gambar profil", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                     else Icon(Icons.Default.Person, contentDescription = null, tint = AccentColor, modifier = Modifier.size(48.dp))
                                 }
                                 Text(account!!.name.ifBlank { "Nama belum ditetapkan" }, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
                                 Text(account!!.username.takeIf { it.isNotBlank() }?.let { "@$it" } ?: "Username belum ditetapkan", color = AccentColor, fontSize = 14.sp)
                             }
-                            HorizontalDivider(color = Color(0xFF293A52))
+                            HorizontalDivider(color = ThemeDivider)
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text("NOMBOR TELEFON", color = MutedText, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 Text(account!!.phoneNumber.ifBlank { "Tidak dipaparkan" }, color = Color.White, fontSize = 15.sp)
@@ -2844,7 +2859,7 @@ private fun ColumnScope.SettingsScreen() {
                                     var newPhone by remember { mutableStateOf("") }
                                     var verificationCode by remember { mutableStateOf("") }
                                     Column(
-                                        Modifier.fillMaxWidth().padding(top = 10.dp).background(Color(0xFF202F45), RoundedCornerShape(12.dp)).padding(12.dp),
+                                        Modifier.fillMaxWidth().padding(top = 10.dp).background(ThemePanelAlt, RoundedCornerShape(12.dp)).padding(12.dp),
                                         verticalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
                                         Text("Tukar nombor telefon", color = Color.White, fontWeight = FontWeight.SemiBold)
@@ -2856,7 +2871,7 @@ private fun ColumnScope.SettingsScreen() {
                                                 singleLine = true,
                                                 label = { Text("Nombor baharu") },
                                                 placeholder = { Text("+60123456789") },
-                                                colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = Color(0xFF52647D))
+                                                colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = ThemeOutline)
                                             )
                                             Button(
                                                 onClick = { TdLibEngine.requestPhoneNumberChange(newPhone) },
@@ -2872,7 +2887,7 @@ private fun ColumnScope.SettingsScreen() {
                                                 modifier = Modifier.fillMaxWidth(),
                                                 singleLine = true,
                                                 label = { Text("Kod pengesahan") },
-                                                colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = Color(0xFF52647D))
+                                                colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = ThemeOutline)
                                             )
                                             Button(
                                                 onClick = { TdLibEngine.confirmPhoneNumberChange(verificationCode) },
@@ -2893,12 +2908,12 @@ private fun ColumnScope.SettingsScreen() {
                         } else {
                             Text("Edit Profile", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                             Text("Nama", color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            OutlinedTextField(value = editName, onValueChange = { editName = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Nama paparan") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = Color(0xFF52647D)))
+                            OutlinedTextField(value = editName, onValueChange = { editName = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Nama paparan") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = ThemeOutline))
                             Text("Username", color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            OutlinedTextField(value = editUsername, onValueChange = { editUsername = it.removePrefix("@") }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Username tanpa @") }, placeholder = { Text("contoh_username") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = Color(0xFF52647D)))
+                            OutlinedTextField(value = editUsername, onValueChange = { editUsername = it.removePrefix("@") }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Username tanpa @") }, placeholder = { Text("contoh_username") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = ThemeOutline))
                             Text("Telegram akan menyemak ketersediaan username semasa disimpan.", color = MutedText, fontSize = 11.sp)
                             Text("Bio", color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            OutlinedTextField(value = editBio, onValueChange = { editBio = it.take(70) }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 3, label = { Text("Bio (maksimum 70 aksara)") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = Color(0xFF52647D)))
+                            OutlinedTextField(value = editBio, onValueChange = { editBio = it.take(70) }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 3, label = { Text("Bio (maksimum 70 aksara)") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = ThemeOutline))
                             Text("${editBio.length}/70", color = MutedText, fontSize = 10.sp)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 OutlinedButton(onClick = { profileEditMode = false }, modifier = Modifier.weight(1f)) { Text("Batal", color = MutedText) }
@@ -2932,7 +2947,7 @@ private fun ColumnScope.SettingsScreen() {
                                 }
                                 Icon(Icons.Default.ArrowBack, contentDescription = null, tint = MutedText, modifier = Modifier.size(17.dp).graphicsLayer { rotationZ = 180f })
                             }
-                            if (index != entries.lastIndex) HorizontalDivider(color = Color(0xFF293A52), thickness = 0.7.dp)
+                            if (index != entries.lastIndex) HorizontalDivider(color = ThemeDivider, thickness = 0.7.dp)
                         }
                     }
                 } else {
