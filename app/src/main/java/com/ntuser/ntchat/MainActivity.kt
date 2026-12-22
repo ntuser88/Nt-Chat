@@ -3596,6 +3596,14 @@ private fun VoiceRecordingPreview(
 
 @Composable
 private fun VoiceNotePlayer(path: String, waveform: List<Float>) {
+    // Telegram kadangkala tidak membekalkan metadata waveform. Kekalkan paparan
+    // waveform supaya pemain suara tidak kosong dalam keadaan tersebut.
+    val displayWaveform = remember(path, waveform) {
+        if (waveform.isNotEmpty()) waveform else List(32) { index ->
+            val phase = index * 0.47 + (path.hashCode() and 0xFF) * 0.013
+            (0.18 + 0.72 * kotlin.math.abs(kotlin.math.sin(phase))).toFloat()
+        }
+    }
     var playing by remember(path) { mutableStateOf(false) }
     var prepared by remember(path) { mutableStateOf(false) }
     var durationMs by remember(path) { mutableIntStateOf(0) }
@@ -3670,7 +3678,7 @@ private fun VoiceNotePlayer(path: String, waveform: List<Float>) {
             Text(if (playing) "Ⅱ" else "▶", color = AccentColor, fontSize = 19.sp)
         }
 
-        if (waveform.isNotEmpty()) {
+        if (displayWaveform.isNotEmpty()) {
             Row(
                 modifier = Modifier
                     .weight(1f)
@@ -3678,8 +3686,8 @@ private fun VoiceNotePlayer(path: String, waveform: List<Float>) {
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                waveform.forEachIndexed { index, level ->
-                    val fraction = index.toFloat() / waveform.size.coerceAtLeast(1)
+                displayWaveform.forEachIndexed { index, level ->
+                    val fraction = index.toFloat() / displayWaveform.size.coerceAtLeast(1)
                     val playedFraction = playbackPosition.toFloat() / durationMs.coerceAtLeast(1)
                     Box(
                         modifier = Modifier
