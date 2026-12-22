@@ -1417,8 +1417,8 @@ private fun ColumnScope.ChatScreen(
                                 )
                                 .background(if (message.outgoing) ThemeSelected else PanelColor)
                                 .padding(
-                                    horizontal = if (message.mediaType == "voice") 7.dp else 13.dp,
-                                    vertical = if (message.mediaType == "voice") 3.dp else chatBubbleVerticalPadding
+                                    horizontal = if (message.mediaType == "voice") 5.dp else 13.dp,
+                                    vertical = if (message.mediaType == "voice") 2.dp else chatBubbleVerticalPadding
                                 )
                         ) {
                             if (message.isPinned) {
@@ -3667,12 +3667,12 @@ private fun VoiceNotePlayer(path: String, waveform: List<Float>) {
     }
 
     Row(
-        modifier = Modifier.fillMaxWidth().height(32.dp),
+        modifier = Modifier.fillMaxWidth().height(36.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(27.dp)
+                .size(30.dp)
                 .clip(CircleShape)
                 .clickable {
                     try {
@@ -3713,7 +3713,7 @@ private fun VoiceNotePlayer(path: String, waveform: List<Float>) {
 
         Column(modifier = Modifier.weight(1f)) {
             Row(
-                modifier = Modifier.fillMaxWidth().height(14.dp),
+                modifier = Modifier.fillMaxWidth().height(18.dp),
                 horizontalArrangement = Arrangement.spacedBy(1.5.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -3723,7 +3723,7 @@ private fun VoiceNotePlayer(path: String, waveform: List<Float>) {
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height((2f + level.coerceIn(0.08f, 1f) * 8f).dp)
+                            .height((3f + level.coerceIn(0.08f, 1f) * 13f).dp)
                             .clip(RoundedCornerShape(2.dp))
                             .background(if (fraction <= playedFraction) AccentColor else ThemeOutline)
                             .clickable(enabled = prepared) {
@@ -3739,11 +3739,11 @@ private fun VoiceNotePlayer(path: String, waveform: List<Float>) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(
                     if (prepared) String.format(Locale.getDefault(), "%d:%02d", playbackPosition / 60000, (playbackPosition / 1000) % 60) else "0:00",
-                    color = MutedText, fontSize = 8.sp
+                    color = MutedText, fontSize = 9.sp
                 )
                 Text(
                     if (prepared) String.format(Locale.getDefault(), "%d:%02d", durationMs / 60000, (durationMs / 1000) % 60) else "Memuatkan…",
-                    color = MutedText, fontSize = 8.sp
+                    color = MutedText, fontSize = 9.sp
                 )
             }
         }
@@ -3753,7 +3753,7 @@ private fun VoiceNotePlayer(path: String, waveform: List<Float>) {
                 modifier = Modifier
                     .clip(RoundedCornerShape(6.dp))
                     .clickable { speedIndex = (speedIndex + 1) % playbackSpeeds.size }
-                    .padding(horizontal = 3.dp, vertical = 3.dp),
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -3763,7 +3763,7 @@ private fun VoiceNotePlayer(path: String, waveform: List<Float>) {
                         else -> "2×"
                     },
                     color = AccentColor,
-                    fontSize = 9.sp
+                    fontSize = 10.sp
                 )
             }
         }
