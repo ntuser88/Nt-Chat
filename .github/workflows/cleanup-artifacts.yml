@@ -1,8 +1,9 @@
-
-name: Clean All Artifacts
+name: Clean Old Artifacts
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "0 3 * * *"
 
 permissions:
   actions: write
@@ -12,10 +13,12 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Delete all artifacts
+      - name: Delete artifacts older than 3 days
         uses: actions/github-script@v7
         with:
           script: |
+            const cutoff = Date.now() - (3 * 24 * 60 * 60 * 1000);
+
             const artifacts = await github.paginate(
               github.rest.actions.listArtifactsForRepo,
               {
@@ -25,9 +28,13 @@ jobs:
               }
             );
 
-            console.log(`Found ${artifacts.length} artifacts`);
+            const oldArtifacts = artifacts.filter(
+              artifact => new Date(artifact.created_at).getTime() < cutoff
+            );
 
-            for (const artifact of artifacts) {
+            console.log(`Found ${artifacts.length} artifacts; ${oldArtifacts.length} are older than 3 days.`);
+
+            for (const artifact of oldArtifacts) {
               await github.rest.actions.deleteArtifact({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
@@ -37,4 +44,4 @@ jobs:
               console.log(`Deleted: ${artifact.name}`);
             }
 
-            console.log("All artifacts cleaned!");
+            console.log("Old artifact cleanup complete!");
