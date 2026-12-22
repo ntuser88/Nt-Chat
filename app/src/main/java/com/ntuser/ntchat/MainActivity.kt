@@ -730,6 +730,10 @@ private fun ColumnScope.ChatScreen(
     val context = LocalContext.current
     val wallpaperPrefs = remember { context.getSharedPreferences("ntchat_chat_settings", android.content.Context.MODE_PRIVATE) }
     val wallpaperPath = wallpaperPrefs.getString("wallpaper_path", null)
+    val chatTextSize = when (wallpaperPrefs.getString("chat_text_size", "medium")) { "small" -> 13.sp; "large" -> 17.sp; else -> 15.sp }
+    val chatBubbleRadius = when (wallpaperPrefs.getString("chat_bubble_style", "classic")) { "soft" -> 22.dp; "square" -> 8.dp; else -> 16.dp }
+    val chatSpacing = if (wallpaperPrefs.getString("chat_spacing", "comfortable") == "compact") 4.dp else 8.dp
+    val chatBubbleVerticalPadding = if (wallpaperPrefs.getString("chat_spacing", "comfortable") == "compact") 6.dp else 9.dp
     val wallpaperBitmap by produceState<android.graphics.Bitmap?>(initialValue = null, wallpaperPath) {
         value = if (!wallpaperPath.isNullOrBlank()) withContext(Dispatchers.IO) { BitmapFactory.decodeFile(wallpaperPath) } else null
     }
@@ -1286,8 +1290,8 @@ private fun ColumnScope.ChatScreen(
                 LazyColumn(
                     modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
                     state = listState,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(vertical = 12.dp)
+                    verticalArrangement = Arrangement.spacedBy(chatSpacing),
+                    contentPadding = PaddingValues(vertical = if (chatSpacing == 4.dp) 8.dp else 12.dp)
                 ) {
                     items(messages, key = { it.id }) { message ->
                     Row(
@@ -1296,7 +1300,7 @@ private fun ColumnScope.ChatScreen(
                     ) {
                         Column(
                             Modifier.widthIn(max = 320.dp)
-                                .clip(RoundedCornerShape(16.dp))
+                                .clip(RoundedCornerShape(chatBubbleRadius))
                                 .combinedClickable(
                                     onClick = { replyingTo = message },
                                     onLongClick = {
@@ -1305,7 +1309,7 @@ private fun ColumnScope.ChatScreen(
                                     }
                                 )
                                 .background(if (message.outgoing) ThemeSelected else PanelColor)
-                                .padding(horizontal = 13.dp, vertical = 9.dp)
+                                .padding(horizontal = 13.dp, vertical = chatBubbleVerticalPadding)
                         ) {
                             if (message.isPinned) {
                                 Text("📌 Mesej dipinkan", color = Color(0xFFFFD166), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
@@ -1366,7 +1370,7 @@ private fun ColumnScope.ChatScreen(
                             }
                             if (!(message.mediaType == "photo" && message.text == "📷 Foto") &&
                                 !(message.mediaType == "video" && message.text == "🎥 Video")) {
-                                Text(message.text, color = ThemeText, fontSize = 14.sp)
+                                Text(message.text, color = ThemeText, fontSize = chatTextSize)
                             }
                             if (message.reactions.isNotEmpty()) {
                                 Row(
@@ -2418,7 +2422,7 @@ private fun ColumnScope.SettingsScreen() {
 
     val topics = listOf(
         "Account" to listOf("Number" to "Nombor telefon akaun Telegram", "Username" to "Nama pengguna Telegram", "Bio" to "Maklumat ringkas profil"),
-        "Chat Settings" to listOf("Wallpaper" to "Ubah latar belakang perbualan", "Theme" to "Warna utama seluruh aplikasi", "Appearance" to "Latar cerah atau gelap", "Animations" to "Kesan animasi dalam aplikasi"),
+        "Chat Settings" to listOf("Wallpaper" to "Ubah latar belakang perbualan", "Chat Appearance" to "Saiz teks, bentuk gelembung dan jarak mesej", "Theme" to "Warna utama seluruh aplikasi", "Appearance" to "Latar cerah atau gelap", "Animations" to "Kesan animasi dalam aplikasi"),
         "Privacy & Security" to listOf("Last Seen" to "Kawal siapa boleh melihat status terakhir"),
         "Notifications" to listOf("Sounds" to "Bunyi mesej dan notifikasi", "Calls" to "Tetapan notifikasi panggilan", "Badges" to "Lencana bilangan mesej belum dibaca"),
         "Data and Storage" to listOf("Media download settings" to "Kawal muat turun automatik foto, video dan fail"),
@@ -2661,7 +2665,101 @@ private fun ColumnScope.SettingsScreen() {
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Kembali ke wallpaper asal", color = ThemeText) }
                 }
-            } else if (activeTopic == "Theme") {
+            } else if (activeTopic == "Chat Appearance") {
+                val chatPrefs = remember { context.getSharedPreferences("ntchat_chat_settings", android.content.Context.MODE_PRIVATE) }
+                var appliedTextSize by remember { mutableStateOf(chatPrefs.getString("chat_text_size", "medium") ?: "medium") }
+                var appliedBubbleStyle by remember { mutableStateOf(chatPrefs.getString("chat_bubble_style", "classic") ?: "classic") }
+                var appliedSpacing by remember { mutableStateOf(chatPrefs.getString("chat_spacing", "comfortable") ?: "comfortable") }
+                var draftTextSize by remember(appliedTextSize) { mutableStateOf(appliedTextSize) }
+                var draftBubbleStyle by remember(appliedBubbleStyle) { mutableStateOf(appliedBubbleStyle) }
+                var draftSpacing by remember(appliedSpacing) { mutableStateOf(appliedSpacing) }
+                val previewTextSize = when (draftTextSize) { "small" -> 12.sp; "large" -> 16.sp; else -> 14.sp }
+                val previewRadius = when (draftBubbleStyle) { "soft" -> 22.dp; "square" -> 7.dp; else -> 15.dp }
+                Column(
+                    Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Text("Chat Appearance", color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("Ubah paparan mesej dalam semua perbualan Nt-Chat. Perubahan hanya digunakan selepas tekan Guna.", color = MutedText, fontSize = 12.sp)
+                    Text("Pratonton", color = ThemeText, fontWeight = FontWeight.SemiBold)
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(AppBackground).padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (draftSpacing == "compact") 4.dp else 9.dp)
+                    ) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+                            Text("Hai! Ini contoh mesej.", color = ThemeText, fontSize = previewTextSize,
+                                modifier = Modifier.clip(RoundedCornerShape(previewRadius)).background(ThemePanelAlt)
+                                    .padding(horizontal = 12.dp, vertical = if (draftSpacing == "compact") 6.dp else 9.dp))
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            Text("Nampak lebih kemas 😊", color = Color.White, fontSize = previewTextSize,
+                                modifier = Modifier.clip(RoundedCornerShape(previewRadius)).background(AccentColor)
+                                    .padding(horizontal = 12.dp, vertical = if (draftSpacing == "compact") 6.dp else 9.dp))
+                        }
+                    }
+                    Text("Saiz teks", color = ThemeText, fontWeight = FontWeight.SemiBold)
+                    listOf("small" to "Kecil", "medium" to "Sederhana", "large" to "Besar").forEach { option ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                .background(if (draftTextSize == option.first) AccentColor.copy(alpha = 0.15f) else ThemePanelAlt)
+                                .clickable { draftTextSize = option.first }.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(option.second, color = ThemeText, modifier = Modifier.weight(1f))
+                            if (draftTextSize == option.first) Icon(Icons.Default.Check, null, tint = AccentColor)
+                        }
+                    }
+                    Text("Bentuk gelembung mesej", color = ThemeText, fontWeight = FontWeight.SemiBold)
+                    listOf("classic" to "Klasik", "soft" to "Bulat lembut", "square" to "Petak lembut").forEach { option ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                .background(if (draftBubbleStyle == option.first) AccentColor.copy(alpha = 0.15f) else ThemePanelAlt)
+                                .clickable { draftBubbleStyle = option.first }.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(option.second, color = ThemeText, modifier = Modifier.weight(1f))
+                            if (draftBubbleStyle == option.first) Icon(Icons.Default.Check, null, tint = AccentColor)
+                        }
+                    }
+                    Text("Jarak antara mesej", color = ThemeText, fontWeight = FontWeight.SemiBold)
+                    listOf("compact" to "Rapat", "comfortable" to "Selesa").forEach { option ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                .background(if (draftSpacing == option.first) AccentColor.copy(alpha = 0.15f) else ThemePanelAlt)
+                                .clickable { draftSpacing = option.first }.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(option.second, color = ThemeText, modifier = Modifier.weight(1f))
+                            if (draftSpacing == option.first) Icon(Icons.Default.Check, null, tint = AccentColor)
+                        }
+                    }
+                    Button(
+                        onClick = {
+                            chatPrefs.edit()
+                                .putString("chat_text_size", draftTextSize)
+                                .putString("chat_bubble_style", draftBubbleStyle)
+                                .putString("chat_spacing", draftSpacing)
+                                .apply()
+                            appliedTextSize = draftTextSize
+                            appliedBubbleStyle = draftBubbleStyle
+                            appliedSpacing = draftSpacing
+                            android.widget.Toast.makeText(context, "Paparan chat berjaya dikemas kini.", android.widget.Toast.LENGTH_SHORT).show()
+                        },
+                        enabled = draftTextSize != appliedTextSize || draftBubbleStyle != appliedBubbleStyle || draftSpacing != appliedSpacing,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = AccentColor)
+                    ) { Text("Guna", color = Color.White) }
+                    OutlinedButton(
+                        onClick = {
+                            draftTextSize = appliedTextSize
+                            draftBubbleStyle = appliedBubbleStyle
+                            draftSpacing = appliedSpacing
+                        },
+                        enabled = draftTextSize != appliedTextSize || draftBubbleStyle != appliedBubbleStyle || draftSpacing != appliedSpacing,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Batal perubahan", color = ThemeText) }
+                }
+
                 val appearancePrefs = remember { context.getSharedPreferences("ntchat_appearance", android.content.Context.MODE_PRIVATE) }
                 var appliedThemeId by remember { mutableStateOf(appearancePrefs.getString("theme_preset", "ocean") ?: "ocean") }
                 var draftThemeId by remember(appliedThemeId) { mutableStateOf(appliedThemeId) }
