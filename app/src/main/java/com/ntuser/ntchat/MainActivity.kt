@@ -746,6 +746,7 @@ private fun ColumnScope.ChatScreen(
         value = if (!wallpaperPath.isNullOrBlank()) withContext(Dispatchers.IO) { BitmapFactory.decodeFile(wallpaperPath) } else null
     }
     var isRecording by remember { mutableStateOf(false) }
+    var isRecordingLocked by remember { mutableStateOf(false) }
     var recordingFile by remember { mutableStateOf<java.io.File?>(null) }
     var recorder by remember { mutableStateOf<MediaRecorder?>(null) }
     var recordingStartedAt by remember { mutableLongStateOf(0L) }
@@ -793,6 +794,7 @@ private fun ColumnScope.ChatScreen(
             activeRecorder?.release()
             recorder = null
             isRecording = false
+            isRecordingLocked = false
             recordingFile = null
         }
         if (cancelled) {
@@ -1750,42 +1752,72 @@ private fun ColumnScope.ChatScreen(
             IconButton(onClick = { mediaPicker.launch("*/*") }) {
                 Icon(Icons.Default.AttachFile, contentDescription = "Lampirkan gambar atau video", tint = AccentColor)
             }
-            Box(
-                modifier = Modifier.size(48.dp)
-                    .clip(CircleShape)
-                    .graphicsLayer { translationX = animatedCancelProgress * 18f; scaleX = 1f + animatedCancelProgress * 0.12f; scaleY = 1f + animatedCancelProgress * 0.12f }
-                    .background(if (isRecording) Color(0x33FF6B6B).copy(alpha = 0.35f + animatedCancelProgress * 0.65f) else ThemePanelAlt)
-                    .pointerInput(Unit) {
-                        awaitEachGesture {
-                            val down = awaitFirstDown(requireUnconsumed = false)
-                            if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                                startVoiceRecording()
-                                var dragX = 0f
-                                var cancelRecording = false
-                                cancelSwipeProgress = 0f
-                                while (true) {
-                                    val event = awaitPointerEvent()
-                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                    dragX += change.positionChange().x
-                                    cancelSwipeProgress = (dragX / 110f).coerceIn(0f, 1f)
-                                    if (dragX > 72f) cancelRecording = true
-                                    if (!change.pressed) break
-                                    change.consume()
+            if (isRecordingLocked) {
+                Row(
+                    modifier = Modifier.padding(end = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    IconButton(
+                        onClick = { finishVoiceRecording(cancelled = true) },
+                        modifier = Modifier.size(42.dp)
+                    ) {
+                        Icon(Icons.Default.Close, contentDescription = "Batal rakaman", tint = Color(0xFFFF6B6B))
+                    }
+                    IconButton(
+                        onClick = { finishVoiceRecording(cancelled = false) },
+                        modifier = Modifier.size(42.dp)
+                            .background(AccentColor, CircleShape)
+                    ) {
+                        Icon(Icons.Default.Send, contentDescription = "Hantar rakaman", tint = Color.White)
+                    }
+                }
+            } else {
+                Box(
+                    modifier = Modifier.size(48.dp)
+                        .clip(CircleShape)
+                        .graphicsLayer { translationX = animatedCancelProgress * 18f; scaleX = 1f + animatedCancelProgress * 0.12f; scaleY = 1f + animatedCancelProgress * 0.12f }
+                        .background(if (isRecording) Color(0x33FF6B6B).copy(alpha = 0.35f + animatedCancelProgress * 0.65f) else ThemePanelAlt)
+                        .pointerInput(isRecordingLocked) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                                    startVoiceRecording()
+                                    var dragX = 0f
+                                    var dragY = 0f
+                                    var cancelRecording = false
+                                    var lockRecording = false
+                                    cancelSwipeProgress = 0f
+                                    while (true) {
+                                        val event = awaitPointerEvent()
+                                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                        val delta = change.positionChange()
+                                        dragX += delta.x
+                                        dragY += delta.y
+                                        cancelSwipeProgress = (dragX / 110f).coerceIn(0f, 1f)
+                                        if (dragY < -85f) {
+                                            lockRecording = true
+                                            isRecordingLocked = true
+                                        }
+                                        if (dragX > 72f) cancelRecording = true
+                                        if (!change.pressed) break
+                                        change.consume()
+                                    }
+                                    if (isRecording && !lockRecording) finishVoiceRecording(cancelRecording)
+                                    cancelSwipeProgress = 0f
+                                } else {
+                                    microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
                                 }
-                                if (isRecording) finishVoiceRecording(cancelRecording)
-                                cancelSwipeProgress = 0f
-                            } else {
-                                microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
                             }
-                        }
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Default.Mic,
-                    contentDescription = "Tekan dan tahan untuk rakam voice message",
-                    tint = if (isRecording) Color(0xFFFF6B6B) else AccentColor
-                )
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Default.Mic,
+                        contentDescription = "Tekan dan tahan untuk rakam; leret ke atas untuk kunci",
+                        tint = if (isRecording) Color(0xFFFF6B6B) else AccentColor
+                    )
+                }
             }
             if (isRecording) {
                 Row(
@@ -1813,7 +1845,7 @@ private fun ColumnScope.ChatScreen(
                         }
                     }
                     Text(
-                        if (animatedCancelProgress >= 0.65f) "Lepas untuk batal" else "Batal →",
+                        if (animatedCancelProgress >= 0.65f) "Lepas untuk batal" else "↑ Kunci · Batal →",
                         color = if (animatedCancelProgress >= 0.65f) Color(0xFFFF6B6B) else MutedText,
                         fontSize = 10.sp,
                         fontWeight = if (animatedCancelProgress >= 0.65f) FontWeight.Bold else FontWeight.Normal
