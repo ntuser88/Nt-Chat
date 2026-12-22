@@ -640,6 +640,11 @@ private fun ColumnScope.ChatScreen(
     val searchLoading by TdLibEngine.searchLoadingState
     val listState = rememberLazyListState()
     val context = LocalContext.current
+    val wallpaperPrefs = remember { context.getSharedPreferences("ntchat_chat_settings", android.content.Context.MODE_PRIVATE) }
+    val wallpaperPath = wallpaperPrefs.getString("wallpaper_path", null)
+    val wallpaperBitmap by produceState<android.graphics.Bitmap?>(initialValue = null, wallpaperPath) {
+        value = if (!wallpaperPath.isNullOrBlank()) withContext(Dispatchers.IO) { BitmapFactory.decodeFile(wallpaperPath) } else null
+    }
     var isRecording by remember { mutableStateOf(false) }
     var recordingFile by remember { mutableStateOf<java.io.File?>(null) }
     var recorder by remember { mutableStateOf<MediaRecorder?>(null) }
@@ -1181,13 +1186,22 @@ private fun ColumnScope.ChatScreen(
                 Text("Belum ada mesej. Mulakan perbualan di bawah.", color = MutedText, fontSize = 13.sp)
             }
         } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp),
-                state = listState,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(vertical = 12.dp)
-            ) {
-                items(messages, key = { it.id }) { message ->
+            Box(Modifier.fillMaxWidth().weight(1f)) {
+                if (wallpaperBitmap != null) {
+                    Image(
+                        bitmap = wallpaperBitmap!!.asImageBitmap(),
+                        contentDescription = "Latar belakang chat",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                }
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                    state = listState,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(vertical = 12.dp)
+                ) {
+                    items(messages, key = { it.id }) { message ->
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = if (message.outgoing) Arrangement.End else Arrangement.Start
@@ -1307,6 +1321,7 @@ private fun ColumnScope.ChatScreen(
                                 fontSize = 10.sp
                             )
                         }
+                    }
                     }
                 }
             }
@@ -2275,6 +2290,20 @@ private fun ColumnScope.GroupsScreen(onChatClick: (TelegramChatRow) -> Unit) {
 private fun ColumnScope.SettingsScreen() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("ntchat_folders", android.content.Context.MODE_PRIVATE) }
+    val wallpaperPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                val file = java.io.File(context.filesDir, "ntchat_chat_wallpaper.jpg")
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    file.outputStream().use { output -> input.copyTo(output) }
+                } ?: throw IllegalStateException("Fail gambar tidak dapat dibaca.")
+                context.getSharedPreferences("ntchat_chat_settings", android.content.Context.MODE_PRIVATE)
+                    .edit().putString("wallpaper_path", file.absolutePath).apply()
+            } catch (error: Exception) {
+                android.widget.Toast.makeText(context, "Gagal menetapkan wallpaper: ${error.message ?: "ralat"}", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     val profilePhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
             try {
@@ -2469,6 +2498,48 @@ private fun ColumnScope.SettingsScreen() {
                             }
                         }
                     }
+                }
+            } else if (activeTopic == "Wallpaper") {
+                val wallpaperPrefs = remember { context.getSharedPreferences("ntchat_chat_settings", android.content.Context.MODE_PRIVATE) }
+                var wallpaperPath by remember { mutableStateOf(wallpaperPrefs.getString("wallpaper_path", null)) }
+                val wallpaperBitmap by produceState<android.graphics.Bitmap?>(initialValue = null, wallpaperPath) {
+                    value = if (!wallpaperPath.isNullOrBlank()) withContext(Dispatchers.IO) { BitmapFactory.decodeFile(wallpaperPath) } else null
+                }
+                Column(
+                    Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Text("Wallpaper Chat", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("Pilih gambar daripada galeri. Wallpaper ini digunakan untuk ruang mesej semua perbualan dalam Nt-Chat sahaja.", color = MutedText, fontSize = 12.sp)
+                    Box(
+                        Modifier.fillMaxWidth().height(260.dp).clip(RoundedCornerShape(14.dp)).background(AppBackground),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (wallpaperBitmap != null) {
+                            Image(
+                                bitmap = wallpaperBitmap!!.asImageBitmap(),
+                                contentDescription = "Pratonton wallpaper",
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop
+                            )
+                        } else {
+                            Text("Pratonton wallpaper", color = MutedText)
+                        }
+                    }
+                    Button(
+                        onClick = { wallpaperPicker.launch("image/*") },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = AccentColor)
+                    ) { Text("Pilih gambar dari galeri", color = Color.White) }
+                    OutlinedButton(
+                        onClick = {
+                            wallpaperPrefs.edit().remove("wallpaper_path").apply()
+                            wallpaperPath = null
+                            context.getFileStreamPath("ntchat_chat_wallpaper.jpg").delete()
+                        },
+                        enabled = wallpaperPath != null,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Kembali ke wallpaper asal", color = Color.White) }
                 }
             } else if (activeTopic == "Last Seen") {
                 val privacy by TdLibEngine.lastSeenPrivacyState
