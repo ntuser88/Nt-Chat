@@ -669,6 +669,7 @@ private fun ColumnScope.ChatScreen(
     autoAnswerCallId: Int?,
     onAutoAnswerHandled: () -> Unit
 ) {
+    val context = LocalContext.current
     val title by TdLibEngine.activeChatTitleState
     val chatAction by TdLibEngine.chatActionState
     val voiceCall by TdLibEngine.voiceCallState
@@ -1310,7 +1311,18 @@ private fun ColumnScope.ChatScreen(
                             Modifier.widthIn(max = 320.dp)
                                 .clip(RoundedCornerShape(chatBubbleRadius))
                                 .combinedClickable(
-                                    onClick = { replyingTo = message },
+                                    onClick = {
+                                        val link = Regex("(https?://\\S+|www\\.\\S+)", RegexOption.IGNORE_CASE)
+                                            .find(message.text)?.value?.trimEnd('.', ',', ')', ']', '!', '?')
+                                        if (!link.isNullOrBlank()) {
+                                            val url = if (link.startsWith("www.", true)) "https://$link" else link
+                                            try {
+                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                            } catch (_: Exception) {
+                                                android.widget.Toast.makeText(context, "Pautan tidak dapat dibuka.", android.widget.Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
+                                    },
                                     onLongClick = {
                                         selectedForActions = message
                                         currentChatId?.let { TdLibEngine.loadMessageActions(it, message.id) }
@@ -1486,6 +1498,10 @@ private fun ColumnScope.ChatScreen(
                                 selectedForActions = null
                             }) { Text("Edit mesej", color = ThemeText) }
                         }
+                        TextButton(onClick = {
+                            replyingTo = selected
+                            selectedForActions = null
+                        }) { Text("↩ Balas mesej", color = ThemeText) }
                         TextButton(onClick = {
                             reactionTarget = selected
                             selectedForActions = null
