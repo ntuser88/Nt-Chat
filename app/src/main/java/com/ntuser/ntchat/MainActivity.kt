@@ -33,6 +33,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import kotlin.math.roundToInt
@@ -73,6 +75,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.shadow
@@ -744,6 +747,8 @@ private fun ColumnScope.ChatScreen(
     var recordingFile by remember { mutableStateOf<java.io.File?>(null) }
     var recorder by remember { mutableStateOf<MediaRecorder?>(null) }
     var recordingStartedAt by remember { mutableLongStateOf(0L) }
+    var recordingElapsedSeconds by remember { mutableIntStateOf(0) }
+    val recordingWaveform = remember { mutableStateListOf<Float>() }
     fun startVoiceRecording() {
         try {
             val file = java.io.File.createTempFile("ntchat_voice_", ".m4a", context.cacheDir)
@@ -771,6 +776,44 @@ private fun ColumnScope.ChatScreen(
     }
     val microphonePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) startVoiceRecording() else TdLibEngine.reportMediaError("Kebenaran mikrofon diperlukan untuk rakaman suara.")
+    }
+
+    fun finishVoiceRecording(cancelled: Boolean) {
+        val file = recordingFile
+        val activeRecorder = recorder
+        try {
+            activeRecorder?.stop()
+        } catch (_: Exception) {
+            if (!cancelled) TdLibEngine.reportMediaError("Rakaman terlalu pendek. Cuba rakam sekurang-kurangnya satu saat.")
+        } finally {
+            activeRecorder?.release()
+            recorder = null
+            isRecording = false
+            recordingFile = null
+        }
+        if (cancelled) {
+            file?.delete()
+            TdLibEngine.reportMediaError("Rakaman dibatalkan.")
+        } else if (file != null && file.exists() && file.length() > 0L) {
+            val duration = recordingElapsedSeconds.coerceAtLeast(1)
+            TdLibEngine.sendVoice(file.absolutePath, duration)
+        } else {
+            file?.delete()
+        }
+        recordingWaveform.clear()
+        recordingElapsedSeconds = 0
+    }
+
+    LaunchedEffect(isRecording) {
+        if (isRecording) {
+            while (isRecording) {
+                recordingElapsedSeconds = ((System.currentTimeMillis() - recordingStartedAt) / 1000L).toInt()
+                val amplitude = try { recorder?.maxAmplitude ?: 0 } catch (_: Exception) { 0 }
+                recordingWaveform.add((amplitude / 32767f).coerceIn(0.08f, 1f))
+                if (recordingWaveform.size > 24) recordingWaveform.removeAt(0)
+                delay(100)
+            }
+        }
     }
     val callMicrophonePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
@@ -1703,40 +1746,66 @@ private fun ColumnScope.ChatScreen(
             IconButton(onClick = { mediaPicker.launch("*/*") }) {
                 Icon(Icons.Default.AttachFile, contentDescription = "Lampirkan gambar atau video", tint = AccentColor)
             }
-            IconButton(
-                onClick = {
-                    if (isRecording) {
-                        try {
-                            recorder?.stop()
-                            recorder?.release()
-                            recorder = null
-                            isRecording = false
-                            val duration = ((System.currentTimeMillis() - recordingStartedAt) / 1000L).toInt().coerceAtLeast(1)
-                            recordingFile?.let { TdLibEngine.sendVoice(it.absolutePath, duration) }
-                            recordingFile = null
-                        } catch (e: Exception) {
-                            recorder?.release()
-                            recorder = null
-                            isRecording = false
-                            TdLibEngine.reportMediaError("Rakaman gagal disimpan: ${e.message}")
+            Box(
+                modifier = Modifier.size(48.dp)
+                    .clip(CircleShape)
+                    .background(if (isRecording) Color(0x33FF6B6B) else ThemePanelAlt)
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                                startVoiceRecording()
+                                var dragX = 0f
+                                var cancelRecording = false
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    dragX += change.positionChange().x
+                                    if (dragX < -72f) cancelRecording = true
+                                    if (!change.pressed) break
+                                    change.consume()
+                                }
+                                if (isRecording) finishVoiceRecording(cancelRecording)
+                            } else {
+                                microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
+                            }
                         }
-                    } else {
-                        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                            startVoiceRecording()
-                        } else {
-                            microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
-                        }
-                    }
-                }
+                    },
+                contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    if (isRecording) Icons.Default.Stop else Icons.Default.Mic,
-                    contentDescription = if (isRecording) "Henti dan hantar rakaman" else "Rakam voice message",
+                    Icons.Default.Mic,
+                    contentDescription = "Tekan dan tahan untuk rakam voice message",
                     tint = if (isRecording) Color(0xFFFF6B6B) else AccentColor
                 )
             }
             if (isRecording) {
-                Text("● REC", color = Color(0xFFFF6B6B), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text(
+                        "● REC %02d:%02d".format(recordingElapsedSeconds / 60, recordingElapsedSeconds % 60),
+                        color = Color(0xFFFF6B6B),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Row(
+                        modifier = Modifier.height(26.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        recordingWaveform.forEach { level ->
+                            Box(
+                                Modifier.width(3.dp)
+                                    .height((5f + level * 19f).dp)
+                                    .clip(CircleShape)
+                                    .background(AccentColor)
+                            )
+                        }
+                    }
+                    Text("← Batal", color = MutedText, fontSize = 10.sp)
+                }
             }
             OutlinedTextField(
                 value = draft,
