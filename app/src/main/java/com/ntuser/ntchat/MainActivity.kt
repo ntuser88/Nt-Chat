@@ -2556,6 +2556,11 @@ private fun ColumnScope.ChatScreen(
                     unfocusedContainerColor = ThemePanelAlt
                 )
             )
+            val sendButtonColor by androidx.compose.animation.animateColorAsState(
+                targetValue = if (draft.isNotBlank()) AccentColor else ThemePanelAlt,
+                animationSpec = tween(when (AnimationMode) { "off" -> 0; "subtle" -> 100; "dynamic" -> 240; else -> 170 }),
+                label = "sendButtonColor"
+            )
             AnimatedPressIconButton(
                 onClick = {
                     if (draft.isNotBlank()) {
@@ -2564,9 +2569,10 @@ private fun ColumnScope.ChatScreen(
                         replyingTo = null
                     }
                 },
+                modifier = Modifier.size(42.dp).background(sendButtonColor, CircleShape),
                 enabled = draft.isNotBlank()
             ) {
-                Icon(Icons.Default.Send, contentDescription = "Hantar", tint = if (draft.isNotBlank()) AccentColor else MutedText)
+                Icon(Icons.Default.Send, contentDescription = "Hantar", tint = if (draft.isNotBlank()) Color.White else MutedText)
             }
         }
     }
