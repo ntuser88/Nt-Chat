@@ -2144,8 +2144,9 @@ private fun ColumnScope.ChatScreen(
                         targetState = expandedMediaIndex,
                         transitionSpec = {
                             val duration = when (AnimationMode) { "off" -> 0; "subtle" -> 140; "dynamic" -> 300; else -> 210 }
-                            (fadeIn(tween(duration)) + slideInHorizontally(tween(duration)) { it / 10 }) togetherWith
-                                (fadeOut(tween(duration)) + slideOutHorizontally(tween(duration)) { -it / 10 })
+                            val direction = if (targetState > initialState) 1 else -1
+                            (fadeIn(tween(duration)) + slideInHorizontally(tween(duration)) { direction * it / 10 }) togetherWith
+                                (fadeOut(tween(duration)) + slideOutHorizontally(tween(duration)) { -direction * it / 10 })
                         },
                         label = "mediaViewerPage"
                     ) { pageIndex ->
