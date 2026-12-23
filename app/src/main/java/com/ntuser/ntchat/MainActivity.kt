@@ -1661,32 +1661,49 @@ private fun ColumnScope.ChatScreen(
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 items(pinnedMessages, key = { it.id }) { pinned ->
-                                    Column(
-                                        Modifier.fillMaxWidth()
-                                            .clip(RoundedCornerShape(9.dp))
-                                            .background(ThemePanelAlt)
-                                            .clickable {
-                                                showPinnedMessages = false
-                                                if (showMessageSearch) {
-                                                    showMessageSearch = false
-                                                    messageSearchQuery = ""
-                                                    TdLibEngine.searchMessages("")
-                                                }
-                                                pendingPinnedScroll = pinned.id
-                                            }
-                                            .padding(10.dp)
+                                    val pinnedAnimationDuration = when (AnimationMode) {
+                                        "off" -> 0
+                                        "subtle" -> 110
+                                        "dynamic" -> 240
+                                        else -> 170
+                                    }
+                                    androidx.compose.animation.AnimatedVisibility(
+                                        visible = true,
+                                        enter = androidx.compose.animation.fadeIn(tween(pinnedAnimationDuration)) +
+                                            androidx.compose.animation.slideInVertically(tween(pinnedAnimationDuration)) { it / 5 } +
+                                            androidx.compose.animation.expandVertically(tween(pinnedAnimationDuration)),
+                                        exit = androidx.compose.animation.fadeOut(tween(pinnedAnimationDuration)) +
+                                            androidx.compose.animation.shrinkVertically(tween(pinnedAnimationDuration))
                                     ) {
-                                        Text(
-                                            pinned.text.ifBlank { "Mesej" }.replace("\n", " "),
-                                            color = ThemeText,
-                                            maxLines = 3,
-                                            fontSize = 13.sp
-                                        )
-                                        Text(
-                                            SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()).format(Date(pinned.date * 1000L)),
-                                            color = MutedText,
-                                            fontSize = 10.sp
-                                        )
+                                        Column(
+                                            Modifier.fillMaxWidth()
+                                                .animateItemPlacement(animationSpec = tween(pinnedAnimationDuration))
+                                                .animateContentSize(animationSpec = tween(pinnedAnimationDuration))
+                                                .clip(RoundedCornerShape(9.dp))
+                                                .background(ThemePanelAlt)
+                                                .clickable {
+                                                    showPinnedMessages = false
+                                                    if (showMessageSearch) {
+                                                        showMessageSearch = false
+                                                        messageSearchQuery = ""
+                                                        TdLibEngine.searchMessages("")
+                                                    }
+                                                    pendingPinnedScroll = pinned.id
+                                                }
+                                                .padding(10.dp)
+                                        ) {
+                                            Text(
+                                                pinned.text.ifBlank { "Mesej" }.replace("\n", " "),
+                                                color = ThemeText,
+                                                maxLines = 3,
+                                                fontSize = 13.sp
+                                            )
+                                            Text(
+                                                SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()).format(Date(pinned.date * 1000L)),
+                                                color = MutedText,
+                                                fontSize = 10.sp
+                                            )
+                                        }
                                     }
                                 }
                             }
