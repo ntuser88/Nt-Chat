@@ -3367,99 +3367,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                     ) { Text(localizedText(appLanguage, "Kembali ke wallpaper asal", "Restore default wallpaper"), color = ThemeText) }
                 }
             } else if (activeTopic == "Chat Appearance") {
-                val chatPrefs = remember { context.getSharedPreferences("ntchat_chat_settings", android.content.Context.MODE_PRIVATE) }
-                var appliedTextSize by remember { mutableStateOf(chatPrefs.getString("chat_text_size", "medium") ?: "medium") }
-                var appliedBubbleStyle by remember { mutableStateOf(chatPrefs.getString("chat_bubble_style", "classic") ?: "classic") }
-                var appliedSpacing by remember { mutableStateOf(chatPrefs.getString("chat_spacing", "comfortable") ?: "comfortable") }
-                var draftTextSize by remember(appliedTextSize) { mutableStateOf(appliedTextSize) }
-                var draftBubbleStyle by remember(appliedBubbleStyle) { mutableStateOf(appliedBubbleStyle) }
-                var draftSpacing by remember(appliedSpacing) { mutableStateOf(appliedSpacing) }
-                val previewTextSize = when (draftTextSize) { "small" -> 12.sp; "large" -> 16.sp; else -> 14.sp }
-                val previewRadius = when (draftBubbleStyle) { "soft" -> 22.dp; "square" -> 7.dp; else -> 15.dp }
-                Column(
-                    Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Text(localizedText(appLanguage, "Penampilan chat", "Chat appearance"), color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text(localizedText(appLanguage, "Ubah paparan mesej dalam semua perbualan Nt-Chat. Perubahan hanya digunakan selepas tekan Guna.", "Customize message appearance in all NT-CHAT conversations. Changes take effect after you tap Apply."), color = MutedText, fontSize = 12.sp)
-                    Text(localizedText(appLanguage, "Pratonton", "Preview"), color = ThemeText, fontWeight = FontWeight.SemiBold)
-                    Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(AppBackground).padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(if (draftSpacing == "compact") 4.dp else 9.dp)
-                    ) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
-                            Text(localizedText(appLanguage, "Hai! Ini contoh mesej.", "Hi! This is a sample message."), color = ThemeText, fontSize = previewTextSize,
-                                modifier = Modifier.clip(RoundedCornerShape(previewRadius)).background(ThemePanelAlt)
-                                    .padding(horizontal = 12.dp, vertical = if (draftSpacing == "compact") 6.dp else 9.dp))
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                            Text(localizedText(appLanguage, "Nampak lebih kemas 😊", "Looks neater 😊"), color = Color.White, fontSize = previewTextSize,
-                                modifier = Modifier.clip(RoundedCornerShape(previewRadius)).background(AccentColor)
-                                    .padding(horizontal = 12.dp, vertical = if (draftSpacing == "compact") 6.dp else 9.dp))
-                        }
-                    }
-                    Text(localizedText(appLanguage, "Saiz teks", "Text size"), color = ThemeText, fontWeight = FontWeight.SemiBold)
-                    listOf("small" to localizedText(appLanguage, "Kecil", "Small"), "medium" to localizedText(appLanguage, "Sederhana", "Medium"), "large" to localizedText(appLanguage, "Besar", "Large")).forEach { option ->
-                        Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                                .background(if (draftTextSize == option.first) AccentColor.copy(alpha = 0.15f) else ThemePanelAlt)
-                                .clickable { draftTextSize = option.first }.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(option.second, color = ThemeText, modifier = Modifier.weight(1f))
-                            if (draftTextSize == option.first) Icon(Icons.Default.Check, null, tint = AccentColor)
-                        }
-                    }
-                    Text(localizedText(appLanguage, "Bentuk gelembung mesej", "Message bubble shape"), color = ThemeText, fontWeight = FontWeight.SemiBold)
-                    listOf("classic" to localizedText(appLanguage, "Klasik", "Classic"), "soft" to localizedText(appLanguage, "Bulat lembut", "Rounded"), "square" to localizedText(appLanguage, "Petak lembut", "Soft square")).forEach { option ->
-                        Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                                .background(if (draftBubbleStyle == option.first) AccentColor.copy(alpha = 0.15f) else ThemePanelAlt)
-                                .clickable { draftBubbleStyle = option.first }.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(option.second, color = ThemeText, modifier = Modifier.weight(1f))
-                            if (draftBubbleStyle == option.first) Icon(Icons.Default.Check, null, tint = AccentColor)
-                        }
-                    }
-                    Text(localizedText(appLanguage, "Jarak antara mesej", "Message spacing"), color = ThemeText, fontWeight = FontWeight.SemiBold)
-                    listOf("compact" to localizedText(appLanguage, "Rapat", "Compact"), "comfortable" to localizedText(appLanguage, "Selesa", "Comfortable")).forEach { option ->
-                        Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                                .background(if (draftSpacing == option.first) AccentColor.copy(alpha = 0.15f) else ThemePanelAlt)
-                                .clickable { draftSpacing = option.first }.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(option.second, color = ThemeText, modifier = Modifier.weight(1f))
-                            if (draftSpacing == option.first) Icon(Icons.Default.Check, null, tint = AccentColor)
-                        }
-                    }
-                    Button(
-                        onClick = {
-                            chatPrefs.edit()
-                                .putString("chat_text_size", draftTextSize)
-                                .putString("chat_bubble_style", draftBubbleStyle)
-                                .putString("chat_spacing", draftSpacing)
-                                .apply()
-                            appliedTextSize = draftTextSize
-                            appliedBubbleStyle = draftBubbleStyle
-                            appliedSpacing = draftSpacing
-                            android.widget.Toast.makeText(context, localizedText(appLanguage, "Paparan chat berjaya dikemas kini.", "Chat appearance updated successfully."), android.widget.Toast.LENGTH_SHORT).show()
-                        },
-                        enabled = draftTextSize != appliedTextSize || draftBubbleStyle != appliedBubbleStyle || draftSpacing != appliedSpacing,
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = AccentColor)
-                    ) { Text(localizedText(appLanguage, "Guna", "Apply"), color = Color.White) }
-                    OutlinedButton(
-                        onClick = {
-                            draftTextSize = appliedTextSize
-                            draftBubbleStyle = appliedBubbleStyle
-                            draftSpacing = appliedSpacing
-                        },
-                        enabled = draftTextSize != appliedTextSize || draftBubbleStyle != appliedBubbleStyle || draftSpacing != appliedSpacing,
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text(localizedText(appLanguage, "Batal perubahan", "Discard changes"), color = ThemeText) }
-                }
+                ChatAppearanceSettingsContent(appLanguage, context)
             } else if (activeTopic == "Theme") {
                 val appearancePrefs = remember { context.getSharedPreferences("ntchat_appearance", android.content.Context.MODE_PRIVATE) }
                 var appliedThemeId by remember { mutableStateOf(appearancePrefs.getString("theme_preset", "ocean") ?: "ocean") }
@@ -4167,6 +4075,104 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
         }
     }
 }
+@Composable
+private fun ChatAppearanceSettingsContent(appLanguage: String, context: android.content.Context) {
+
+                val chatPrefs = remember { context.getSharedPreferences("ntchat_chat_settings", android.content.Context.MODE_PRIVATE) }
+                var appliedTextSize by remember { mutableStateOf(chatPrefs.getString("chat_text_size", "medium") ?: "medium") }
+                var appliedBubbleStyle by remember { mutableStateOf(chatPrefs.getString("chat_bubble_style", "classic") ?: "classic") }
+                var appliedSpacing by remember { mutableStateOf(chatPrefs.getString("chat_spacing", "comfortable") ?: "comfortable") }
+                var draftTextSize by remember(appliedTextSize) { mutableStateOf(appliedTextSize) }
+                var draftBubbleStyle by remember(appliedBubbleStyle) { mutableStateOf(appliedBubbleStyle) }
+                var draftSpacing by remember(appliedSpacing) { mutableStateOf(appliedSpacing) }
+                val previewTextSize = when (draftTextSize) { "small" -> 12.sp; "large" -> 16.sp; else -> 14.sp }
+                val previewRadius = when (draftBubbleStyle) { "soft" -> 22.dp; "square" -> 7.dp; else -> 15.dp }
+                Column(
+                    Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Text(localizedText(appLanguage, "Penampilan chat", "Chat appearance"), color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(localizedText(appLanguage, "Ubah paparan mesej dalam semua perbualan Nt-Chat. Perubahan hanya digunakan selepas tekan Guna.", "Customize message appearance in all NT-CHAT conversations. Changes take effect after you tap Apply."), color = MutedText, fontSize = 12.sp)
+                    Text(localizedText(appLanguage, "Pratonton", "Preview"), color = ThemeText, fontWeight = FontWeight.SemiBold)
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(AppBackground).padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (draftSpacing == "compact") 4.dp else 9.dp)
+                    ) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+                            Text(localizedText(appLanguage, "Hai! Ini contoh mesej.", "Hi! This is a sample message."), color = ThemeText, fontSize = previewTextSize,
+                                modifier = Modifier.clip(RoundedCornerShape(previewRadius)).background(ThemePanelAlt)
+                                    .padding(horizontal = 12.dp, vertical = if (draftSpacing == "compact") 6.dp else 9.dp))
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            Text(localizedText(appLanguage, "Nampak lebih kemas 😊", "Looks neater 😊"), color = Color.White, fontSize = previewTextSize,
+                                modifier = Modifier.clip(RoundedCornerShape(previewRadius)).background(AccentColor)
+                                    .padding(horizontal = 12.dp, vertical = if (draftSpacing == "compact") 6.dp else 9.dp))
+                        }
+                    }
+                    Text(localizedText(appLanguage, "Saiz teks", "Text size"), color = ThemeText, fontWeight = FontWeight.SemiBold)
+                    listOf("small" to localizedText(appLanguage, "Kecil", "Small"), "medium" to localizedText(appLanguage, "Sederhana", "Medium"), "large" to localizedText(appLanguage, "Besar", "Large")).forEach { option ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                .background(if (draftTextSize == option.first) AccentColor.copy(alpha = 0.15f) else ThemePanelAlt)
+                                .clickable { draftTextSize = option.first }.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(option.second, color = ThemeText, modifier = Modifier.weight(1f))
+                            if (draftTextSize == option.first) Icon(Icons.Default.Check, null, tint = AccentColor)
+                        }
+                    }
+                    Text(localizedText(appLanguage, "Bentuk gelembung mesej", "Message bubble shape"), color = ThemeText, fontWeight = FontWeight.SemiBold)
+                    listOf("classic" to localizedText(appLanguage, "Klasik", "Classic"), "soft" to localizedText(appLanguage, "Bulat lembut", "Rounded"), "square" to localizedText(appLanguage, "Petak lembut", "Soft square")).forEach { option ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                .background(if (draftBubbleStyle == option.first) AccentColor.copy(alpha = 0.15f) else ThemePanelAlt)
+                                .clickable { draftBubbleStyle = option.first }.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(option.second, color = ThemeText, modifier = Modifier.weight(1f))
+                            if (draftBubbleStyle == option.first) Icon(Icons.Default.Check, null, tint = AccentColor)
+                        }
+                    }
+                    Text(localizedText(appLanguage, "Jarak antara mesej", "Message spacing"), color = ThemeText, fontWeight = FontWeight.SemiBold)
+                    listOf("compact" to localizedText(appLanguage, "Rapat", "Compact"), "comfortable" to localizedText(appLanguage, "Selesa", "Comfortable")).forEach { option ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                .background(if (draftSpacing == option.first) AccentColor.copy(alpha = 0.15f) else ThemePanelAlt)
+                                .clickable { draftSpacing = option.first }.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(option.second, color = ThemeText, modifier = Modifier.weight(1f))
+                            if (draftSpacing == option.first) Icon(Icons.Default.Check, null, tint = AccentColor)
+                        }
+                    }
+                    Button(
+                        onClick = {
+                            chatPrefs.edit()
+                                .putString("chat_text_size", draftTextSize)
+                                .putString("chat_bubble_style", draftBubbleStyle)
+                                .putString("chat_spacing", draftSpacing)
+                                .apply()
+                            appliedTextSize = draftTextSize
+                            appliedBubbleStyle = draftBubbleStyle
+                            appliedSpacing = draftSpacing
+                            android.widget.Toast.makeText(context, localizedText(appLanguage, "Paparan chat berjaya dikemas kini.", "Chat appearance updated successfully."), android.widget.Toast.LENGTH_SHORT).show()
+                        },
+                        enabled = draftTextSize != appliedTextSize || draftBubbleStyle != appliedBubbleStyle || draftSpacing != appliedSpacing,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = AccentColor)
+                    ) { Text(localizedText(appLanguage, "Guna", "Apply"), color = Color.White) }
+                    OutlinedButton(
+                        onClick = {
+                            draftTextSize = appliedTextSize
+                            draftBubbleStyle = appliedBubbleStyle
+                            draftSpacing = appliedSpacing
+                        },
+                        enabled = draftTextSize != appliedTextSize || draftBubbleStyle != appliedBubbleStyle || draftSpacing != appliedSpacing,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(localizedText(appLanguage, "Batal perubahan", "Discard changes"), color = ThemeText) }
+    
+}
+
 @Composable
 private fun VoiceRecordingPreview(
     path: String,
