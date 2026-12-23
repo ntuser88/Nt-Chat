@@ -2004,6 +2004,24 @@ private fun ColumnScope.ChatScreen(
             val available = messageActions!!
             Dialog(onDismissRequest = { selectedForActions = null }) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomEnd) {
+                    val dialogDuration = when (AnimationMode) {
+                        "off" -> 0
+                        "subtle" -> 120
+                        "dynamic" -> 260
+                        else -> 190
+                    }
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = true,
+                        enter = androidx.compose.animation.fadeIn(tween(dialogDuration)) +
+                            androidx.compose.animation.scaleIn(
+                                initialScale = if (AnimationMode == "dynamic") 0.88f else 0.96f,
+                                animationSpec = tween(dialogDuration)
+                            ) +
+                            androidx.compose.animation.slideInVertically(
+                                initialOffsetY = { if (AnimationMode == "dynamic") it / 8 else it / 18 },
+                                animationSpec = tween(dialogDuration)
+                            )
+                    ) {
                     Column(
                         Modifier.widthIn(max = 220.dp)
                             .padding(end = 12.dp, bottom = 112.dp)
@@ -2109,6 +2127,7 @@ private fun ColumnScope.ChatScreen(
                         ) {
                             Text(localizedText(appLanguage, "Tutup", "Close"), color = AccentColor, fontSize = 14.sp)
                         }
+                    }
                     }
                 }
             }
