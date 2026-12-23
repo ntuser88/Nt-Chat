@@ -694,9 +694,16 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                 )
             ) {
                 items(filteredChats, key = { it.id }) { chat ->
+                    val chatItemAnimationDuration = when (AnimationMode) {
+                        "off" -> 0
+                        "subtle" -> 120
+                        "dynamic" -> 280
+                        else -> 200
+                    }
                     Row(
                         Modifier
-                            .animateContentSize(animationSpec = tween(when (AnimationMode) { "off" -> 0; "subtle" -> 120; "dynamic" -> 280; else -> 200 }))
+                            .animateItemPlacement(animationSpec = tween(chatItemAnimationDuration))
+                            .animateContentSize(animationSpec = tween(chatItemAnimationDuration))
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 7.dp)
                             .clip(RoundedCornerShape(14.dp))
