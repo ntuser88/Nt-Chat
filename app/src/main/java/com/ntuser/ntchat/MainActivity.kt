@@ -2371,7 +2371,21 @@ private fun ColumnScope.ChatScreen(
                 )
             }
         }
-        if (replyingTo != null) {
+        val replyPanelAnimationDuration = when (AnimationMode) {
+            "off" -> 0
+            "subtle" -> 120
+            "dynamic" -> 260
+            else -> 190
+        }
+        androidx.compose.animation.AnimatedVisibility(
+            visible = replyingTo != null,
+            enter = androidx.compose.animation.fadeIn(tween(replyPanelAnimationDuration)) +
+                androidx.compose.animation.expandVertically(tween(replyPanelAnimationDuration), expandFrom = Alignment.Top) +
+                androidx.compose.animation.slideInVertically(tween(replyPanelAnimationDuration)) { -it / 5 },
+            exit = androidx.compose.animation.fadeOut(tween(replyPanelAnimationDuration)) +
+                androidx.compose.animation.shrinkVertically(tween(replyPanelAnimationDuration), shrinkTowards = Alignment.Top) +
+                androidx.compose.animation.slideOutVertically(tween(replyPanelAnimationDuration)) { -it / 5 }
+        ) {
             Row(
                 Modifier.fillMaxWidth().background(ThemePanelAlt).padding(horizontal = 14.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically
