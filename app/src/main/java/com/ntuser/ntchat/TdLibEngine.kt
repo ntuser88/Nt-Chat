@@ -236,7 +236,10 @@ object TdLibEngine {
                         is TdApi.UpdateNewMessage -> {
                             val message = update.message
                             if (message.isOutgoing && isMediaMessage(message)) rememberLocalOutgoing(message)
-                            if (!message.isOutgoing) autoDownloadIncomingMedia(message)
+                            if (!message.isOutgoing) {
+                                autoDownloadIncomingMedia(message)
+                                notifyIncomingMessage(message)
+                            }
                             if (message.chatId == activeChatIdState.value) {
                                 messages[message.id] = message
                                 publishMessages()
@@ -1065,6 +1068,48 @@ object TdLibEngine {
                 messageErrorState.value = ""
             }
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+    }
+
+    private fun notifyIncomingMessage(message: TdApi.Message) {
+        val context = appContext ?: return
+        val prefs = context.getSharedPreferences("ntchat_notifications", Context.MODE_PRIVATE)
+
+        fun deliver(chat: TdApi.Chat) {
+            val isPrivate = chat.type is TdApi.ChatTypePrivate
+            val enabled = prefs.getBoolean(if (isPrivate) "messages_enabled" else "groups_enabled", true)
+            if (!enabled) return
+
+            val body = when (val content = message.content) {
+                is TdApi.MessageText -> content.text.text
+                is TdApi.MessagePhoto -> content.caption.text.ifBlank { "Menghantar foto" }
+                is TdApi.MessageVideo -> content.caption.text.ifBlank { "Menghantar video" }
+                is TdApi.MessageDocument -> content.caption.text.ifBlank { content.document.fileName.ifBlank { "Menghantar fail" } }
+                is TdApi.MessageVoiceNote -> "Mesej suara"
+                is TdApi.MessageAnimation -> content.caption.text.ifBlank { "GIF" }
+                else -> "Mesej baharu"
+            }.ifBlank { "Mesej baharu" }
+
+            MessageNotifier.show(
+                context = context,
+                chatId = chat.id,
+                messageId = message.id,
+                title = chat.title.ifBlank { "Telegram" },
+                body = body,
+                unreadCount = chat.unreadCount
+            )
+        }
+
+        val existing = chats[message.chatId]
+        if (existing != null) {
+            deliver(existing)
+        } else {
+            client?.send(TdApi.GetChat(message.chatId)) { chatResult ->
+                if (chatResult is TdApi.Chat) {
+                    chats[chatResult.id] = chatResult
+                    deliver(chatResult)
+                }
+            }
+        }
     }
 
     private val autoDownloadRequests = ConcurrentHashMap.newKeySet<Int>()
