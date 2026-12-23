@@ -1581,14 +1581,35 @@ private fun ColumnScope.ChatScreen(
                         } else {
                             LazyColumn(Modifier.weight(1f, fill = false)) {
                                 items(availableContacts.filter { member -> groupInfo?.members?.none { it.userId == member.userId } != false }, key = { it.userId }) { contact ->
-                                    Row(Modifier.fillMaxWidth().clickable {
-                                        if (selectedMemberIds.contains(contact.userId)) selectedMemberIds.remove(contact.userId)
-                                        else selectedMemberIds.add(contact.userId)
-                                    }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Checkbox(checked = selectedMemberIds.contains(contact.userId), onCheckedChange = { checked ->
-                                            if (checked) selectedMemberIds.add(contact.userId) else selectedMemberIds.remove(contact.userId)
-                                        }, colors = CheckboxDefaults.colors(checkedColor = AccentColor))
-                                        Text(contact.name, color = ThemeText, modifier = Modifier.weight(1f))
+                                    val addMemberAnimationDuration = when (AnimationMode) {
+                                        "off" -> 0
+                                        "subtle" -> 110
+                                        "dynamic" -> 240
+                                        else -> 170
+                                    }
+                                    AnimatedVisibility(
+                                        visible = true,
+                                        enter = fadeIn(tween(addMemberAnimationDuration)) +
+                                            slideInVertically(tween(addMemberAnimationDuration)) { it / 5 } +
+                                            expandVertically(tween(addMemberAnimationDuration)),
+                                        exit = fadeOut(tween(addMemberAnimationDuration)) +
+                                            shrinkVertically(tween(addMemberAnimationDuration))
+                                    ) {
+                                        Row(
+                                            Modifier.fillMaxWidth()
+                                                .animateItemPlacement(animationSpec = tween(addMemberAnimationDuration))
+                                                .animateContentSize(animationSpec = tween(addMemberAnimationDuration))
+                                                .clickable {
+                                                    if (selectedMemberIds.contains(contact.userId)) selectedMemberIds.remove(contact.userId)
+                                                    else selectedMemberIds.add(contact.userId)
+                                                }.padding(vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Checkbox(checked = selectedMemberIds.contains(contact.userId), onCheckedChange = { checked ->
+                                                if (checked) selectedMemberIds.add(contact.userId) else selectedMemberIds.remove(contact.userId)
+                                            }, colors = CheckboxDefaults.colors(checkedColor = AccentColor))
+                                            Text(contact.name, color = ThemeText, modifier = Modifier.weight(1f))
+                                        }
                                     }
                                 }
                             }
