@@ -55,6 +55,7 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Person
@@ -1573,14 +1574,18 @@ private fun ColumnScope.ChatScreen(
                             } else if (message.mediaType == "photo" || message.mediaType == "video" || message.mediaType == "voice") {
                                 val mediaPath = message.mediaPath
                                 if (mediaPath.isNullOrBlank()) {
-                                    TextButton(onClick = { TdLibEngine.downloadMedia(message.id) }) {
-                                        Text(
-                                            when (message.mediaType) {
-                                                "photo" -> "📷 Gambar belum dimuat turun • Muat turun"
-                                                "video" -> "🎬 Video belum dimuat turun • Muat turun"
-                                                else -> "🎙 Voice message belum dimuat turun • Muat turun"
-                                            },
-                                            color = AccentColor, fontSize = 12.sp
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .clickable { TdLibEngine.downloadMedia(message.id) }
+                                            .padding(horizontal = 5.dp, vertical = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Download,
+                                            contentDescription = "Muat turun media",
+                                            tint = AccentColor,
+                                            modifier = Modifier.size(20.dp)
                                         )
                                     }
                                 } else if (message.mediaType == "photo") {
