@@ -159,7 +159,7 @@ private val NtChatThemePresets = listOf(
 
 
 @Composable
-private fun AnimatedPressAnimatedPressIconButton(
+private fun AnimatedPressIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
