@@ -3815,6 +3815,8 @@ private fun ColumnScope.SettingsScreen() {
                             }
                         }
                     } else {
+                        // Read the refresh state here too so the selected marker updates immediately.
+                        soundRefresh
                         Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 IconButton(onClick = {
@@ -3846,6 +3848,9 @@ private fun ColumnScope.SettingsScreen() {
                                         modifier = Modifier.size(22.dp)
                                     )
                                     Text(item.first, color = ThemeText, fontSize = 13.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
+                                    if (selected) {
+                                        Text("Dipilih", color = AccentColor, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 4.dp))
+                                    }
                                     IconButton(
                                         onClick = { previewSound(item.second) },
                                         modifier = Modifier.size(36.dp)
