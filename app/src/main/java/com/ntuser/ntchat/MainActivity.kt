@@ -1651,6 +1651,17 @@ private fun ColumnScope.ChatScreen(
                             "dynamic" -> 280
                             else -> 200
                         }
+                        val messageSelectionColor by androidx.compose.animation.animateColorAsState(
+                            targetValue = if (isMessageSelected) AccentColor.copy(alpha = 0.28f)
+                                else if (message.outgoing) ThemeSelected else PanelColor,
+                            animationSpec = tween(itemAnimationDuration),
+                            label = "messageSelectionColor"
+                        )
+                        val messageSelectionScale by androidx.compose.animation.core.animateFloatAsState(
+                            targetValue = if (isMessageSelected && AnimationMode != "off") 0.985f else 1f,
+                            animationSpec = tween(itemAnimationDuration),
+                            label = "messageSelectionScale"
+                        )
                         androidx.compose.animation.AnimatedVisibility(
                             visible = true,
                             enter = androidx.compose.animation.fadeIn(animationSpec = tween(itemAnimationDuration)) +
@@ -1672,6 +1683,10 @@ private fun ColumnScope.ChatScreen(
                     ) {
                         Column(
                             Modifier.widthIn(max = 320.dp)
+                                .graphicsLayer {
+                                    scaleX = messageSelectionScale
+                                    scaleY = messageSelectionScale
+                                }
                                 .clip(RoundedCornerShape(chatBubbleRadius))
                                 .combinedClickable(
                                     onClick = {
@@ -1692,8 +1707,7 @@ private fun ColumnScope.ChatScreen(
                                     shape = RoundedCornerShape(chatBubbleRadius)
                                 )
                                 .background(
-                                    if (isMessageSelected) AccentColor.copy(alpha = 0.28f)
-                                    else if (message.outgoing) ThemeSelected else PanelColor,
+                                    messageSelectionColor,
                                     RoundedCornerShape(chatBubbleRadius)
                                 )
                                 .padding(
