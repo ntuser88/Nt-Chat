@@ -3835,13 +3835,23 @@ private fun ColumnScope.SettingsScreen() {
                                 Row(
                                     Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).clickable {
                                         saveSound(item.second)
-                                        previewSound(item.second)
-                                    }.padding(horizontal = 6.dp, vertical = 11.dp),
+                                        try { playingRingtone?.stop() } catch (_: Exception) { }
+                                    }.padding(horizontal = 6.dp, vertical = 9.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(if (item.second == "silent") Icons.Default.VolumeUp else Icons.Default.PlayArrow, contentDescription = "Dengar bunyi", tint = if (selected) AccentColor else MutedText, modifier = Modifier.size(21.dp))
+                                    Icon(
+                                        if (selected) Icons.Default.CheckCircle else Icons.Default.VolumeUp,
+                                        contentDescription = if (selected) "Bunyi dipilih" else "Pilih bunyi",
+                                        tint = if (selected) AccentColor else MutedText,
+                                        modifier = Modifier.size(22.dp)
+                                    )
                                     Text(item.first, color = ThemeText, fontSize = 13.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
-                                    if (selected) Icon(Icons.Default.Check, contentDescription = "Dipilih", tint = AccentColor, modifier = Modifier.size(20.dp))
+                                    IconButton(
+                                        onClick = { previewSound(item.second) },
+                                        modifier = Modifier.size(36.dp)
+                                    ) {
+                                        Icon(Icons.Default.PlayArrow, contentDescription = "Preview ${item.first}", tint = AccentColor)
+                                    }
                                 }
                                 if (index != soundOptions.lastIndex) HorizontalDivider(color = ThemeDivider, thickness = 0.5.dp)
                             }
