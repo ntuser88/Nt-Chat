@@ -3473,7 +3473,19 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
         "Language" to listOf("App language" to "Pilih bahasa paparan NT-CHAT")
     )
 
-    Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    val settingsNavigationDuration = when (AnimationMode) {
+        "off" -> 0
+        "subtle" -> 120
+        "dynamic" -> 280
+        else -> 200
+    }
+    Column(
+        Modifier.fillMaxWidth().weight(1f)
+            .animateContentSize(tween(settingsNavigationDuration))
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
         if (selectedTopic == null) {
             Text(localizedText(appLanguage, "Tetapan", "Settings"), color = ThemeText, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             topics.forEach { topic ->
@@ -3496,7 +3508,24 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                 AnimatedPressIconButton(onClick = { if (selectedSubtopic != null) selectedSubtopic = null else selectedTopic = null }) {
                     Icon(Icons.Default.ArrowBack, contentDescription = localizedText(appLanguage, localizedText(appLanguage, "Kembali", "Back"), "Back"), tint = AccentColor)
                 }
-                Text(localizedText(appLanguage, when (activeTopic) { "Account" -> "Akaun"; "Chat Settings" -> "Tetapan Chat"; "Privacy & Security" -> "Privasi & Keselamatan"; "Notifications" -> localizedText(appLanguage, "Notifikasi", "Notifications"); "Data and Storage" -> "Data dan Storan"; "Folders & Filters" -> "Folder & Penapis"; "Devices" -> "Peranti"; "Power Saving" -> "Penjimatan Kuasa"; "Language" -> "Bahasa"; else -> activeTopic.orEmpty() }, activeTopic.orEmpty()), color = ThemeText, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                androidx.compose.animation.AnimatedContent(
+                    targetState = activeTopic,
+                    transitionSpec = {
+                        (androidx.compose.animation.fadeIn(tween(settingsNavigationDuration)) +
+                            androidx.compose.animation.slideInHorizontally(tween(settingsNavigationDuration)) { it / 5 })
+                            .togetherWith(
+                                androidx.compose.animation.fadeOut(tween(settingsNavigationDuration)) +
+                                    androidx.compose.animation.slideOutHorizontally(tween(settingsNavigationDuration)) { -it / 5 }
+                            )
+                    },
+                    modifier = Modifier.weight(1f),
+                    label = "settingsPageTitle"
+                ) { topic ->
+                    Text(
+                        localizedText(appLanguage, when (topic) { "Account" -> "Akaun"; "Chat Settings" -> "Tetapan Chat"; "Privacy & Security" -> "Privasi & Keselamatan"; "Notifications" -> localizedText(appLanguage, "Notifikasi", "Notifications"); "Data and Storage" -> "Data dan Storan"; "Folders & Filters" -> "Folder & Penapis"; "Devices" -> "Peranti"; "Power Saving" -> "Penjimatan Kuasa"; "Language" -> "Bahasa"; else -> topic.orEmpty() }, topic.orEmpty()),
+                        color = ThemeText, fontSize = 20.sp, fontWeight = FontWeight.Bold
+                    )
+                }
                 if (activeTopic == "Account") {
                     Box {
                         AnimatedPressIconButton(onClick = { profileMenuExpanded = true }) {
