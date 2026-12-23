@@ -735,7 +735,7 @@ object TdLibEngine {
         olderMessagesLoadingState.value = false
         hasOlderMessagesState.value = false
         messageErrorState.value = ""
-        val request = TdApi.GetChatHistory(chatId, 0L, 0, 50, false)
+        val request = TdApi.GetChatHistory(chatId, 0L, 0, 100, false)
         client?.send(request) { result ->
             if (result is TdApi.Messages) {
                 synchronized(messages) {
@@ -744,7 +744,7 @@ object TdLibEngine {
                         if (local.sendingState is TdApi.MessageSendingStatePending || local.sendingState is TdApi.MessageSendingStateFailed) messages[local.id] = local
                     }
                     publishMessages()
-                    hasOlderMessagesState.value = result.messages.isNotEmpty() && messages.size < result.totalCount
+                    hasOlderMessagesState.value = result.messages.isNotEmpty()
                 }
                 messagesLoadingState.value = false
             } else if (result is TdApi.Error) {
@@ -760,22 +760,27 @@ object TdLibEngine {
     fun loadOlderMessages() {
         val chatId = activeChatIdState.value ?: return
         if (!hasOlderMessagesState.value || olderMessagesLoadingState.value || messagesLoadingState.value) return
-        val oldestMessageId = synchronized(messages) { messages.values.minByOrNull { it.date }?.id } ?: run { hasOlderMessagesState.value = false; return }
+        val previousOldestId = synchronized(messages) { messages.values.minOfOrNull { it.id } } ?: run { hasOlderMessagesState.value = false; return }
         olderMessagesLoadingState.value = true
-        client?.send(TdApi.GetChatHistory(chatId, oldestMessageId, 0, 50, false)) { result ->
+        android.util.Log.i("NTCHAT_HISTORY", "Request older chat=$chatId from=$previousOldestId")
+        client?.send(TdApi.GetChatHistory(chatId, previousOldestId, 0, 100, false)) { result ->
             if (chatId != activeChatIdState.value) return@send
             if (result is TdApi.Messages) {
                 synchronized(messages) {
-                    val previousSize = messages.size
-                    result.messages.filterNotNull().forEach { messages[it.id] = it }
+                    val before = messages.size
+                    val received = result.messages.filterNotNull()
+                    received.forEach { messages[it.id] = it }
+                    val nextOldestId = received.lastOrNull()?.id
                     publishMessages()
-                    hasOlderMessagesState.value = result.messages.isNotEmpty() && messages.size > previousSize && messages.size < result.totalCount
+                    hasOlderMessagesState.value = received.isNotEmpty() && nextOldestId != null && nextOldestId != previousOldestId && messages.size > before
+                    android.util.Log.i("NTCHAT_HISTORY", "Older history chat=$chatId received=${received.size} added=${messages.size-before} total=${result.totalCount} oldestBefore=$previousOldestId oldestAfter=$nextOldestId hasMore=${hasOlderMessagesState.value}")
                 }
             } else if (result is TdApi.Error) {
                 messageErrorState.value = "Gagal memuatkan mesej lama (${result.code}): ${result.message}"
+                android.util.Log.e("NTCHAT_HISTORY", "Older history error chat=$chatId code=${result.code} message=${result.message}")
             }
             olderMessagesLoadingState.value = false
-        } ?: run { olderMessagesLoadingState.value = false }
+        } ?: run { olderMessagesLoadingState.value = false; android.util.Log.e("NTCHAT_HISTORY", "TDLib client unavailable") }
     }
     fun searchMessages(query: String) {
         val chatId = activeChatIdState.value ?: return
@@ -1265,6 +1270,9 @@ object TdLibEngine {
             is TdApi.MessageDocument -> content.document?.document
             is TdApi.MessageAnimation -> content.animation?.animation
             is TdApi.MessageVoiceNote -> content.voiceNote?.voice
+            is TdApi.MessageAudio -> content.audio?.audio
+            is TdApi.MessageVideoNote -> content.videoNote?.video
+            is TdApi.MessageSticker -> content.sticker?.sticker
             else -> null
         }
     }
@@ -1487,7 +1495,11 @@ object TdLibEngine {
                         is TdApi.MessageVideo -> "video"
                         is TdApi.MessageVoiceNote -> "voice"
                         is TdApi.MessageCall -> "call"
-                        is TdApi.MessageDocument, is TdApi.MessageAnimation -> "document"
+                        is TdApi.MessageDocument -> "document"
+                        is TdApi.MessageAnimation -> "animation"
+                        is TdApi.MessageAudio -> "audio"
+                        is TdApi.MessageVideoNote -> "video_note"
+                        is TdApi.MessageSticker -> "sticker"
                         else -> null
                     },
                     mediaAlbumId = message.mediaAlbumId,
@@ -1534,8 +1546,8 @@ object TdLibEngine {
     private fun messageBody(message: TdApi.Message): String {
         return when (val content = message.content) {
             is TdApi.MessageText -> content.text.text
-            is TdApi.MessagePhoto -> content.caption.text.ifBlank { "📷 Foto" }
-            is TdApi.MessageVideo -> content.caption.text.ifBlank { "🎥 Video" }
+            is TdApi.MessagePhoto -> content.caption.text
+            is TdApi.MessageVideo -> content.caption.text
             is TdApi.MessageDocument -> content.caption.text.ifBlank { "📎 Fail" }
             is TdApi.MessageSticker -> "Pelekat"
             is TdApi.MessageAnimation -> "GIF"
