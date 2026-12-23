@@ -307,7 +307,7 @@ private fun NtChatApp(
                     Column(Modifier.padding(start = 12.dp)) {
                         Text("NT-CHAT", fontSize = 22.sp, fontWeight = FontWeight.Bold)
                         Text("Your chat, your connection", fontSize = 12.sp, color = MutedText)
-                        Text(tdlibStatus, fontSize = 10.sp, color = AccentColor)
+                        Text(localizedText(appLanguage, tdlibStatus, if (tdlibStatus == "Telegram berjaya disambungkan") "Telegram connected successfully" else tdlibStatus), fontSize = 10.sp, color = AccentColor)
                     }
                 }
                 if (openChatId != null) {
@@ -455,9 +455,9 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
             Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(if (showingArchived) "Arkib" else "Messages", color = ThemeText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+            Text(if (showingArchived) localizedText(appLanguage, "Arkib", "Archived Chats") else "Messages", color = ThemeText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = { showingArchived = !showingArchived; searchQuery = ""; selectedCategory = "Semua" }) { Text(if (showingArchived) "Kembali" else "Arkib (${archivedChats.size})", color = AccentColor) }
+            TextButton(onClick = { showingArchived = !showingArchived; searchQuery = ""; selectedCategory = "Semua" }) { Text(if (showingArchived) localizedText(appLanguage, "Kembali", "Back") else "${localizedText(appLanguage, "Arkib", "Archive")} (${archivedChats.size})", color = AccentColor) }
             Text("${visibleChats.size}", color = MutedText, fontSize = 12.sp)
         }
         if (!showingArchived) {
@@ -494,7 +494,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
             onValueChange = { searchQuery = it },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
             singleLine = true,
-            placeholder = { Text("Cari nama chat atau mesej...", color = MutedText) },
+            placeholder = { Text(localizedText(appLanguage, "Cari nama chat atau mesej...", "Search names or messages..."), color = MutedText) },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Cari", tint = MutedText) },
             trailingIcon = {
                 if (searchQuery.isNotEmpty()) {
@@ -518,7 +518,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     CircularProgressIndicator(color = AccentColor, modifier = Modifier.size(28.dp), strokeWidth = 2.dp)
-                    Text(if (showingArchived) "Tiada chat dalam arkib." else "Memuatkan perbualan Telegram...", Modifier.padding(top = 14.dp), color = MutedText, fontSize = 13.sp)
+                    Text(if (showingArchived) localizedText(appLanguage, "Tiada chat dalam arkib.", "No archived chats.") else localizedText(appLanguage, "Memuatkan perbualan Telegram...", "Loading Telegram chats..."), Modifier.padding(top = 14.dp), color = MutedText, fontSize = 13.sp)
                 }
             }
         } else if (filteredChats.isEmpty()) {
@@ -623,7 +623,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                     TextButton(onClick = {
                         TdLibEngine.archiveChat(selectedChat.id, !selectedChat.isArchived)
                         selectedChatForMute = null
-                    }, modifier = Modifier.fillMaxWidth()) { Text(if (selectedChat.isArchived) "Keluarkan daripada arkib" else "Arkibkan chat") }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(if (selectedChat.isArchived) localizedText(appLanguage, "Keluarkan daripada arkib", "Unarchive chat") else localizedText(appLanguage, "Arkibkan chat", "Archive chat")) }
                     HorizontalDivider(color = PanelColor)
                     Text("Senyapkan notifikasi:")
                     TextButton(onClick = {
