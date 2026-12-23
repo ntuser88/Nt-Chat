@@ -47,8 +47,7 @@ data class TelegramChatRow(
     val isArchived: Boolean = false,
     val isMarkedAsUnread: Boolean = false,
     val isPinned: Boolean = false,
-    val mediaAlbumId: Long = 0L,
-    val isServiceMessage: Boolean = false
+    val mediaAlbumId: Long = 0L
 )
 
 data class TelegramContactRow(
@@ -80,7 +79,8 @@ data class TelegramMessageRow(
     val reactions: List<TelegramReactionRow> = emptyList(),
     val isRead: Boolean = false,
     val isPinned: Boolean = false,
-    val mediaAlbumId: Long = 0L
+    val mediaAlbumId: Long = 0L,
+    val isServiceMessage: Boolean = false
 )
 
 data class TelegramReactionRow(
