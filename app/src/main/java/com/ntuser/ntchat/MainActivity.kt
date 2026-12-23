@@ -3278,6 +3278,7 @@ private fun NotificationAutoAnswer(
 }
 
 @Composable
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun ColumnScope.ContactsScreen(appLanguage: String, onContactClick: (TelegramContactRow) -> Unit) {
     val contacts by TdLibEngine.contactsState
     val loading by TdLibEngine.contactsLoadingState
