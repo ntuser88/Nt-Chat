@@ -3008,8 +3008,6 @@ private fun LanguageSettingsContent(
 }
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-@Composable
-
 private fun settingsEntryTitle(language: String, key: String): String {
     val malay = when (key) {
         "Number" -> "Nombor telefon"
@@ -3081,6 +3079,7 @@ private fun settingsEntryDescription(language: String, key: String, malay: Strin
     return localizedText(language, malay, english)
 }
 
+@Composable
 private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (String) -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("ntchat_folders", android.content.Context.MODE_PRIVATE) }
