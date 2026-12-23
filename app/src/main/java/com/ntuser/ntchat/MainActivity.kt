@@ -3453,7 +3453,7 @@ private fun ColumnScope.SettingsScreen() {
                             if (index != entries.lastIndex) HorizontalDivider(color = ThemeDivider, thickness = 0.7.dp)
                         }
                     }
-                } else if (activeTopic == "Notifications") {
+                } else if (selectedTopic == "Notifications") {
                     val notificationPrefs = remember { context.getSharedPreferences("ntchat_notifications", android.content.Context.MODE_PRIVATE) }
                     var messagesEnabled by remember { mutableStateOf(notificationPrefs.getBoolean("messages_enabled", true)) }
                     var groupsEnabled by remember { mutableStateOf(notificationPrefs.getBoolean("groups_enabled", true)) }
@@ -3488,7 +3488,7 @@ private fun ColumnScope.SettingsScreen() {
                             }
                         }, modifier = Modifier.fillMaxWidth()) { Text("Tetapan notifikasi Android", color = AccentColor) }
                     }
-                } else if (activeTopic == "Data and Storage") {
+                } else if (selectedTopic == "Data and Storage") {
                     val dataPrefs = remember { context.getSharedPreferences("ntchat_data_storage", android.content.Context.MODE_PRIVATE) }
                     var autoPhotoWifi by remember { mutableStateOf(dataPrefs.getBoolean("auto_photo_wifi", true)) }
                     var autoVideoWifi by remember { mutableStateOf(dataPrefs.getBoolean("auto_video_wifi", true)) }
