@@ -2319,7 +2319,21 @@ private fun ColumnScope.ChatScreen(
                 confirmButton = { TextButton(onClick = { forwardingTo = null }) { Text("Batal", color = AccentColor) } }
             )
         }
-        if (linkPreview != null) {
+        val composerPanelAnimationDuration = when (AnimationMode) {
+            "off" -> 0
+            "subtle" -> 120
+            "dynamic" -> 260
+            else -> 190
+        }
+        androidx.compose.animation.AnimatedVisibility(
+            visible = linkPreview != null,
+            enter = androidx.compose.animation.fadeIn(tween(composerPanelAnimationDuration)) +
+                androidx.compose.animation.expandVertically(tween(composerPanelAnimationDuration), expandFrom = Alignment.Top) +
+                androidx.compose.animation.slideInVertically(tween(composerPanelAnimationDuration)) { -it / 5 },
+            exit = androidx.compose.animation.fadeOut(tween(composerPanelAnimationDuration)) +
+                androidx.compose.animation.shrinkVertically(tween(composerPanelAnimationDuration), shrinkTowards = Alignment.Top) +
+                androidx.compose.animation.slideOutVertically(tween(composerPanelAnimationDuration)) { -it / 5 }
+        ) {
             Row(
                 Modifier.fillMaxWidth().background(ThemePanelAlt).padding(horizontal = 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -2339,7 +2353,15 @@ private fun ColumnScope.ChatScreen(
                 }
             }
         }
-        if (previewVoiceFile != null) {
+        androidx.compose.animation.AnimatedVisibility(
+            visible = previewVoiceFile != null,
+            enter = androidx.compose.animation.fadeIn(tween(composerPanelAnimationDuration)) +
+                androidx.compose.animation.expandVertically(tween(composerPanelAnimationDuration), expandFrom = Alignment.Bottom) +
+                androidx.compose.animation.slideInVertically(tween(composerPanelAnimationDuration)) { it / 5 },
+            exit = androidx.compose.animation.fadeOut(tween(composerPanelAnimationDuration)) +
+                androidx.compose.animation.shrinkVertically(tween(composerPanelAnimationDuration), shrinkTowards = Alignment.Bottom) +
+                androidx.compose.animation.slideOutVertically(tween(composerPanelAnimationDuration)) { it / 5 }
+        ) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
                     .clip(RoundedCornerShape(14.dp))
@@ -2348,8 +2370,9 @@ private fun ColumnScope.ChatScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                val voicePreviewPath = previewVoiceFile?.absolutePath.orEmpty()
                 VoiceRecordingPreview(
-                    path = previewVoiceFile!!.absolutePath,
+                    path = voicePreviewPath,
                     duration = previewVoiceDuration,
                     waveform = previewVoiceWaveform,
                     onSend = {
