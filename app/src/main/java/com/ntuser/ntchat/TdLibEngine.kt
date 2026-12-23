@@ -73,6 +73,7 @@ data class TelegramMessageRow(
     val mediaType: String? = null,
     val mediaFileId: Int? = null,
     val mediaPath: String? = null,
+    val mediaFileName: String? = null,
     val waveform: List<Float> = emptyList(),
     val sendingStatus: String? = null,
     val reactions: List<TelegramReactionRow> = emptyList(),
@@ -1458,11 +1459,14 @@ object TdLibEngine {
                         is TdApi.MessagePhoto -> "photo"
                         is TdApi.MessageVideo -> "video"
                         is TdApi.MessageVoiceNote -> "voice"
+                        is TdApi.MessageDocument, is TdApi.MessageAnimation -> "document"
                         else -> null
                     },
                     mediaAlbumId = message.mediaAlbumId,
                     mediaFileId = mediaFileFor(message)?.id,
                     mediaPath = mediaFileFor(message)?.let { mediaPaths[it.id] ?: it.local?.takeIf { local -> local.isDownloadingCompleted }?.path?.takeIf { path -> path.isNotBlank() } },
+                    mediaFileName = (message.content as? TdApi.MessageDocument)?.document?.fileName
+                        ?: (message.content as? TdApi.MessageAnimation)?.animation?.fileName,
                     waveform = (message.content as? TdApi.MessageVoiceNote)?.voiceNote?.waveform?.let { decodeVoiceWaveform(it) } ?: emptyList(),
                     sendingStatus = when (val state = message.sendingState) {
                         is TdApi.MessageSendingStatePending -> "Menghantar ke Telegram..."
