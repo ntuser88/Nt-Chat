@@ -1534,7 +1534,15 @@ object TdLibEngine {
                         is TdApi.MessageAudio -> "audio"
                         is TdApi.MessageVideoNote -> "video_note"
                         is TdApi.MessageSticker -> "sticker"
-                        is TdApi.MessageChatAddMembers, is TdApi.MessageChatDeleteMember -> "service"
+                        is TdApi.MessageChatAddMembers,
+                        is TdApi.MessageChatDeleteMember,
+                        is TdApi.MessageChatCreate,
+                        is TdApi.MessageChatChangeTitle,
+                        is TdApi.MessageChatChangePhoto,
+                        is TdApi.MessageChatDeletePhoto,
+                        is TdApi.MessagePinMessage,
+                        is TdApi.MessageChatJoinByLink,
+                        is TdApi.MessageChatJoinByRequest -> "service"
                         else -> null
                     },
                     mediaAlbumId = message.mediaAlbumId,
@@ -1558,7 +1566,14 @@ object TdLibEngine {
                         message.id <= (chats[message.chatId]?.lastReadOutboxMessageId ?: 0L),
                     isPinned = message.isPinned,
                     isServiceMessage = message.content is TdApi.MessageChatAddMembers ||
-                        message.content is TdApi.MessageChatDeleteMember
+                        message.content is TdApi.MessageChatDeleteMember ||
+                        message.content is TdApi.MessageChatCreate ||
+                        message.content is TdApi.MessageChatChangeTitle ||
+                        message.content is TdApi.MessageChatChangePhoto ||
+                        message.content is TdApi.MessageChatDeletePhoto ||
+                        message.content is TdApi.MessagePinMessage ||
+                        message.content is TdApi.MessageChatJoinByLink ||
+                        message.content is TdApi.MessageChatJoinByRequest
                 )
             }
     }
@@ -1595,6 +1610,37 @@ object TdLibEngine {
             is TdApi.MessageLocation -> "Lokasi"
             is TdApi.MessageContact -> "Kenalan"
             is TdApi.MessagePoll -> "Undian"
+            is TdApi.MessageChatCreate -> "Kumpulan ${content.title}" + " telah diwujudkan"
+            is TdApi.MessageChatChangeTitle -> {
+                val actorId = (message.senderId as? TdApi.MessageSenderUser)?.userId
+                val actor = actorId?.let { userDisplayName(it) } ?: "Ahli"
+                "$actor telah menukar nama kumpulan kepada \"${content.title}\""
+            }
+            is TdApi.MessageChatChangePhoto -> {
+                val actorId = (message.senderId as? TdApi.MessageSenderUser)?.userId
+                val actor = actorId?.let { userDisplayName(it) } ?: "Ahli"
+                "$actor telah menukar gambar kumpulan"
+            }
+            is TdApi.MessageChatDeletePhoto -> {
+                val actorId = (message.senderId as? TdApi.MessageSenderUser)?.userId
+                val actor = actorId?.let { userDisplayName(it) } ?: "Ahli"
+                "$actor telah membuang gambar kumpulan"
+            }
+            is TdApi.MessagePinMessage -> {
+                val actorId = (message.senderId as? TdApi.MessageSenderUser)?.userId
+                val actor = actorId?.let { userDisplayName(it) } ?: "Ahli"
+                "$actor telah menyematkan mesej"
+            }
+            is TdApi.MessageChatJoinByLink -> {
+                val actorId = (message.senderId as? TdApi.MessageSenderUser)?.userId
+                val actor = actorId?.let { userDisplayName(it) } ?: "Ahli"
+                "$actor telah menyertai kumpulan melalui pautan jemputan"
+            }
+            is TdApi.MessageChatJoinByRequest -> {
+                val actorId = (message.senderId as? TdApi.MessageSenderUser)?.userId
+                val actor = actorId?.let { userDisplayName(it) } ?: "Ahli"
+                "$actor telah menyertai kumpulan selepas permohonan diluluskan"
+            }
             is TdApi.MessageChatAddMembers -> {
                 val actorId = (message.senderId as? TdApi.MessageSenderUser)?.userId
                 val actor = actorId?.let { userDisplayName(it) } ?: "Ahli"
@@ -1642,7 +1688,7 @@ object TdLibEngine {
                         val fetchedName = listOf(result.firstName, result.lastName)
                             .filter { it.isNotBlank() }
                             .joinToString(" ")
-                            .ifBlank { result.username.takeIf { it.isNotBlank() } ?: "Pengguna Telegram" }
+                            .ifBlank { "Pengguna Telegram" }
                         cachedUserNames[userId] = fetchedName
                         publishMessages()
                     }
