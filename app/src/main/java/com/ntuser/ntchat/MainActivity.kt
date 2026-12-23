@@ -2746,7 +2746,7 @@ private fun ColumnScope.SettingsScreen() {
         "Chat Settings" to listOf("Wallpaper" to "Ubah latar belakang perbualan", "Chat Appearance" to "Saiz teks, bentuk gelembung dan jarak mesej", "Theme" to "Warna utama seluruh aplikasi", "Appearance" to "Latar cerah atau gelap", "Animations" to "Kesan animasi dalam aplikasi"),
         "Privacy & Security" to listOf("Last Seen" to "Kawal siapa boleh melihat status terakhir"),
         "Notifications" to listOf("Sounds" to "Bunyi mesej dan notifikasi", "Calls" to "Tetapan notifikasi panggilan", "Badges" to "Lencana bilangan mesej belum dibaca"),
-        "Data and Storage" to listOf("Media download settings" to "Kawal muat turun automatik foto, video dan fail"),
+        "Data and Storage" to listOf("Storage Usage" to "Semak ruang storan dan kosongkan cache", "Automatic Media Download" to "Tetapan muat turun media automatik"),
         "Folders & Filters" to listOf("Manage folders and filters" to "Susun penapis dan folder chat dalam satu senarai"),
         "Devices" to listOf("Manage connected devices" to "Urus peranti dan sesi yang disambungkan"),
         "Power Saving" to listOf("Reduce power usage on low charge" to "Kurangkan penggunaan kuasa apabila bateri rendah"),
@@ -3453,8 +3453,105 @@ private fun ColumnScope.SettingsScreen() {
                             if (index != entries.lastIndex) HorizontalDivider(color = ThemeDivider, thickness = 0.7.dp)
                         }
                     }
+                } else if (activeTopic == "Notifications") {
+                    val notificationPrefs = remember { context.getSharedPreferences("ntchat_notifications", android.content.Context.MODE_PRIVATE) }
+                    var messagesEnabled by remember { mutableStateOf(notificationPrefs.getBoolean("messages_enabled", true)) }
+                    var groupsEnabled by remember { mutableStateOf(notificationPrefs.getBoolean("groups_enabled", true)) }
+                    var callsEnabled by remember { mutableStateOf(notificationPrefs.getBoolean("calls_enabled", true)) }
+                    var badgesEnabled by remember { mutableStateOf(notificationPrefs.getBoolean("badges_enabled", true)) }
+                    Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Notifikasi", color = ThemeText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text("Hidupkan atau matikan kategori notifikasi NT-CHAT.", color = MutedText, fontSize = 12.sp)
+                        @Composable fun notificationSwitch(title: String, description: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(title, color = ThemeText, fontWeight = FontWeight.SemiBold)
+                                    Text(description, color = MutedText, fontSize = 11.sp)
+                                }
+                                Switch(checked = checked, onCheckedChange = onChange)
+                            }
+                        }
+                        notificationSwitch("Mesej peribadi", "Notifikasi mesej satu-ke-satu", messagesEnabled) { messagesEnabled = it; notificationPrefs.edit().putBoolean("messages_enabled", it).apply() }
+                        HorizontalDivider(color = ThemeDivider)
+                        notificationSwitch("Kumpulan", "Notifikasi mesej kumpulan", groupsEnabled) { groupsEnabled = it; notificationPrefs.edit().putBoolean("groups_enabled", it).apply() }
+                        HorizontalDivider(color = ThemeDivider)
+                        notificationSwitch("Panggilan", "Notifikasi panggilan suara dan video", callsEnabled) { callsEnabled = it; notificationPrefs.edit().putBoolean("calls_enabled", it).apply() }
+                        HorizontalDivider(color = ThemeDivider)
+                        notificationSwitch("Lencana aplikasi", "Lencana mesej belum dibaca jika disokong", badgesEnabled) { badgesEnabled = it; notificationPrefs.edit().putBoolean("badges_enabled", it).apply() }
+                        OutlinedButton(onClick = {
+                            try {
+                                val intent = if (Build.VERSION.SDK_INT >= 26) Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                else Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))
+                                context.startActivity(intent)
+                            } catch (_: Exception) {
+                                android.widget.Toast.makeText(context, "Tetapan notifikasi Android tidak dapat dibuka.", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        }, modifier = Modifier.fillMaxWidth()) { Text("Tetapan notifikasi Android", color = AccentColor) }
+                    }
+                } else if (activeTopic == "Data and Storage") {
+                    val dataPrefs = remember { context.getSharedPreferences("ntchat_data_storage", android.content.Context.MODE_PRIVATE) }
+                    var autoPhotoWifi by remember { mutableStateOf(dataPrefs.getBoolean("auto_photo_wifi", true)) }
+                    var autoVideoWifi by remember { mutableStateOf(dataPrefs.getBoolean("auto_video_wifi", true)) }
+                    var autoFileWifi by remember { mutableStateOf(dataPrefs.getBoolean("auto_file_wifi", false)) }
+                    var autoPhotoMobile by remember { mutableStateOf(dataPrefs.getBoolean("auto_photo_mobile", true)) }
+                    var autoVideoMobile by remember { mutableStateOf(dataPrefs.getBoolean("auto_video_mobile", false)) }
+                    var autoFileMobile by remember { mutableStateOf(dataPrefs.getBoolean("auto_file_mobile", false)) }
+                    var cacheBytes by remember { mutableLongStateOf(0L) }
+                    var showClearCache by remember { mutableStateOf(false) }
+                    fun directoryBytes(file: java.io.File?): Long {
+                        if (file == null || !file.exists()) return 0L
+                        return if (file.isFile) file.length() else file.listFiles()?.sumOf { directoryBytes(it) } ?: 0L
+                    }
+                    fun refreshStorage() { cacheBytes = directoryBytes(context.cacheDir) }
+                    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { refreshStorage() } }
+                    @Composable fun storageSwitch(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(title, color = ThemeText, modifier = Modifier.weight(1f), fontSize = 13.sp)
+                            Switch(checked = checked, onCheckedChange = onChange)
+                        }
+                    }
+                    Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Penggunaan storan", color = ThemeText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text("Cache aplikasi", color = MutedText, fontSize = 12.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(String.format(Locale.getDefault(), "%.1f MB", cacheBytes / 1048576.0), color = ThemeText, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { refreshStorage() }) { Text("Kira semula", color = AccentColor) }
+                        }
+                        OutlinedButton(onClick = { showClearCache = true }, modifier = Modifier.fillMaxWidth()) { Text("Kosongkan cache", color = Color(0xFFFF8A80)) }
+                        HorizontalDivider(color = ThemeDivider)
+                        Text("Muat turun automatik melalui Wi-Fi", color = ThemeText, fontWeight = FontWeight.SemiBold)
+                        storageSwitch("Foto", autoPhotoWifi) { autoPhotoWifi = it; dataPrefs.edit().putBoolean("auto_photo_wifi", it).apply() }
+                        storageSwitch("Video", autoVideoWifi) { autoVideoWifi = it; dataPrefs.edit().putBoolean("auto_video_wifi", it).apply() }
+                        storageSwitch("Fail", autoFileWifi) { autoFileWifi = it; dataPrefs.edit().putBoolean("auto_file_wifi", it).apply() }
+                        HorizontalDivider(color = ThemeDivider)
+                        Text("Muat turun automatik melalui data mudah alih", color = ThemeText, fontWeight = FontWeight.SemiBold)
+                        storageSwitch("Foto", autoPhotoMobile) { autoPhotoMobile = it; dataPrefs.edit().putBoolean("auto_photo_mobile", it).apply() }
+                        storageSwitch("Video", autoVideoMobile) { autoVideoMobile = it; dataPrefs.edit().putBoolean("auto_video_mobile", it).apply() }
+                        storageSwitch("Fail", autoFileMobile) { autoFileMobile = it; dataPrefs.edit().putBoolean("auto_file_mobile", it).apply() }
+                        Text("Pilihan muat turun disimpan pada peranti. Sambungan kepada enjin muat turun automatik TDLib perlu dibuat seterusnya.", color = MutedText, fontSize = 11.sp)
+                    }
+                    if (showClearCache) {
+                        AlertDialog(
+                            onDismissRequest = { showClearCache = false },
+                            title = { Text("Kosongkan cache?") },
+                            text = { Text("Fail sementara dalam cache NT-CHAT akan dipadam. Mesej dan media dalam akaun Telegram tidak akan dipadam.") },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    showClearCache = false
+                                    try {
+                                        context.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
+                                        refreshStorage()
+                                        android.widget.Toast.makeText(context, "Cache berjaya dikosongkan.", android.widget.Toast.LENGTH_SHORT).show()
+                                    } catch (error: Exception) {
+                                        android.widget.Toast.makeText(context, "Gagal kosongkan cache: \${error.message ?: "ralat"}", android.widget.Toast.LENGTH_LONG).show()
+                                    }
+                                }) { Text("Kosongkan", color = Color(0xFFFF8A80)) }
+                            },
+                            dismissButton = { TextButton(onClick = { showClearCache = false }) { Text("Batal", color = MutedText) } }
+                        )
+                    }
                 } else {
-                    Text("Tetapan ${selectedSubtopic.orEmpty()} akan dipaparkan di sini.", color = MutedText, fontSize = 13.sp)
+                    Text("Tetapan \${selectedSubtopic.orEmpty()} akan dipaparkan di sini.", color = MutedText, fontSize = 13.sp)
                 }
             }
         }
