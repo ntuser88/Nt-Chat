@@ -416,18 +416,44 @@ private fun NtChatApp(
             LoginScreen(authStep, authError)
         } else {
             Column(Modifier.fillMaxSize()) {
+                val headerAccount = TdLibEngine.accountInfoState.value
+                val headerPhoto = remember(headerAccount?.profilePhotoPath) {
+                    headerAccount?.profilePhotoPath?.takeIf { it.isNotBlank() }?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() }
+                }
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 22.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
-                        Modifier.size(44.dp).clip(RoundedCornerShape(15.dp)).background(AccentColor),
+                        Modifier.size(50.dp).clip(CircleShape).background(PanelColor),
                         contentAlignment = Alignment.Center
-                    ) { Icon(Icons.Default.Chat, contentDescription = null, tint = Color.White) }
-                    Column(Modifier.padding(start = 12.dp)) {
-                        Text("NT-CHAT", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                        Text("Your chat, your connection", fontSize = 12.sp, color = MutedText)
-                        Text(localizedText(appLanguage, tdlibStatus, if (tdlibStatus == "Telegram berjaya disambungkan") "Telegram connected successfully" else tdlibStatus), fontSize = 10.sp, color = AccentColor)
+                    ) {
+                        if (headerPhoto != null) {
+                            Image(
+                                bitmap = headerPhoto,
+                                contentDescription = "Gambar profil akaun",
+                                modifier = Modifier.fillMaxSize().clip(CircleShape),
+                                contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                            )
+                        } else {
+                            Icon(Icons.Default.Person, contentDescription = null, tint = MutedText, modifier = Modifier.size(28.dp))
+                        }
+                    }
+                    Column(Modifier.padding(start = 12.dp), verticalArrangement = Arrangement.Center) {
+                        Text(
+                            headerAccount?.name?.takeIf { it.isNotBlank() } ?: localizedText(appLanguage, "Akaun Telegram", "Telegram account"),
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                        Text(
+                            headerAccount?.username?.takeIf { it.isNotBlank() }?.let { "@$it" }
+                                ?: headerAccount?.phoneNumber?.takeIf { it.isNotBlank() }
+                                ?: localizedText(appLanguage, "Akaun disambungkan", "Connected account"),
+                            fontSize = 12.sp,
+                            color = MutedText,
+                            maxLines = 1
+                        )
                     }
                 }
                 AnimatedContent(
