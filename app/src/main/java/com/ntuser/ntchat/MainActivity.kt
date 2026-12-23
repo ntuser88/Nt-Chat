@@ -1383,20 +1383,44 @@ private fun ColumnScope.ChatScreen(
                             Text("Ahli: ${groupInfo?.memberCount ?: 0}", color = AccentColor, fontWeight = FontWeight.SemiBold)
                             if (groupInfo?.members?.isNotEmpty() == true) {
                                 Text("Senarai ahli", color = ThemeText, fontWeight = FontWeight.SemiBold)
+                                val memberAnimationDuration = when (AnimationMode) {
+                                    "off" -> 0
+                                    "subtle" -> 160
+                                    "dynamic" -> 320
+                                    else -> 220
+                                }
                                 LazyColumn(Modifier.heightIn(max = 190.dp)) {
                                     items(groupInfo!!.members, key = { it.userId }) { member ->
-                                        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            Column(Modifier.weight(1f)) {
-                                                Text(member.name, color = Color(0xFFE3EAF4), fontSize = 13.sp)
-                                                if (member.isOwner) Text("Pemilik", color = AccentColor, fontSize = 10.sp)
-                                                else if (member.isAdmin) Text("Admin", color = AccentColor, fontSize = 10.sp)
-                                            }
-                                            if (!member.isOwner && (!member.isAdmin || member.canBeEdited)) {
-                                                TextButton(onClick = { adminMemberTarget = member; adminActionMessage = "" }) {
-                                                    Text(if (member.isAdmin) "Tarik admin" else "Jadikan admin", color = if (member.isAdmin) Color(0xFFFFC36B) else AccentColor, fontSize = 11.sp)
+                                        androidx.compose.animation.AnimatedVisibility(
+                                            visible = true,
+                                            enter = androidx.compose.animation.fadeIn(animationSpec = tween(memberAnimationDuration)) +
+                                                androidx.compose.animation.slideInVertically(
+                                                    initialOffsetY = { it / 5 },
+                                                    animationSpec = tween(memberAnimationDuration)
+                                                ) +
+                                                androidx.compose.animation.expandVertically(animationSpec = tween(memberAnimationDuration)),
+                                            exit = androidx.compose.animation.fadeOut(animationSpec = tween(memberAnimationDuration)) +
+                                                androidx.compose.animation.shrinkVertically(animationSpec = tween(memberAnimationDuration))
+                                        ) {
+                                            Row(
+                                                Modifier.fillMaxWidth()
+                                                    .animateItemPlacement(animationSpec = tween(memberAnimationDuration))
+                                                    .animateContentSize(animationSpec = tween(memberAnimationDuration))
+                                                    .padding(vertical = 3.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Column(Modifier.weight(1f)) {
+                                                    Text(member.name, color = Color(0xFFE3EAF4), fontSize = 13.sp)
+                                                    if (member.isOwner) Text("Pemilik", color = AccentColor, fontSize = 10.sp)
+                                                    else if (member.isAdmin) Text("Admin", color = AccentColor, fontSize = 10.sp)
                                                 }
+                                                if (!member.isOwner && (!member.isAdmin || member.canBeEdited)) {
+                                                    TextButton(onClick = { adminMemberTarget = member; adminActionMessage = "" }) {
+                                                        Text(if (member.isAdmin) "Tarik admin" else "Jadikan admin", color = if (member.isAdmin) Color(0xFFFFC36B) else AccentColor, fontSize = 11.sp)
+                                                    }
+                                                }
+                                                if (!member.isOwner) TextButton(onClick = { memberToRemove = member; removeMemberMessage = "" }) { Text("Buang", color = Color(0xFFFF8A80), fontSize = 12.sp) }
                                             }
-                                            if (!member.isOwner) TextButton(onClick = { memberToRemove = member; removeMemberMessage = "" }) { Text("Buang", color = Color(0xFFFF8A80), fontSize = 12.sp) }
                                         }
                                     }
                                 }
