@@ -7,6 +7,9 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 
 object MessageNotifier {
@@ -26,7 +29,10 @@ object MessageNotifier {
 
         val prefs = context.getSharedPreferences("ntchat_notifications", Context.MODE_PRIVATE)
         val badgesEnabled = prefs.getBoolean("badges_enabled", true)
-        createChannel(context, badgesEnabled)
+        val soundKey = if (isPrivate) "sound_private" else "sound_groups"
+        val soundUri = prefs.getString(soundKey, "") ?: ""
+        val channelId = "ntchat_messages_" + (if (isPrivate) "private" else "groups") + "_" + soundUri.hashCode().toUInt().toString(16)
+        createChannel(context, badgesEnabled, channelId, isPrivate, soundUri)
 
         val openIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -40,10 +46,10 @@ object MessageNotifier {
         )
 
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Notification.Builder(context, CHANNEL_ID)
+            Notification.Builder(context, channelId)
         } else {
             @Suppress("DEPRECATION")
-            Notification.Builder(context)
+            Notification.Builder(context).setSound(resolveSound(soundUri))
         }
         val notification = builder
             .setSmallIcon(android.R.drawable.sym_action_chat)
@@ -62,15 +68,22 @@ object MessageNotifier {
         }
     }
 
-    private fun createChannel(context: Context, badgesEnabled: Boolean) {
+    private fun resolveSound(soundUri: String): Uri? = when (soundUri) {
+        "silent" -> null
+        "" -> RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        else -> Uri.parse(soundUri)
+    }
+
+    private fun createChannel(context: Context, badgesEnabled: Boolean, channelId: String, isPrivate: Boolean, soundUri: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
-                CHANNEL_ID,
-                "Mesej NT-CHAT",
+                channelId,
+                if (isPrivate) "Mesej peribadi NT-CHAT" else "Mesej kumpulan NT-CHAT",
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
                 description = "Notifikasi mesej peribadi dan kumpulan NT-CHAT."
                 setShowBadge(badgesEnabled)
+                setSound(resolveSound(soundUri), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build())
             }
             (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
                 .createNotificationChannel(channel)
