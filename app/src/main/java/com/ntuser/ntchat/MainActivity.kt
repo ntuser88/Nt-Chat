@@ -3334,19 +3334,40 @@ private fun ColumnScope.ContactsScreen(appLanguage: String, onContactClick: (Tel
             }
             else -> LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
                 items(filtered, key = { it.userId }) { contact ->
-                    Row(
-                        Modifier.fillMaxWidth().clickable { onContactClick(contact) }.padding(horizontal = 18.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    val contactAnimationDuration = when (AnimationMode) {
+                        "off" -> 0
+                        "subtle" -> 110
+                        "dynamic" -> 240
+                        else -> 170
+                    }
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = true,
+                        enter = androidx.compose.animation.fadeIn(tween(contactAnimationDuration)) +
+                            androidx.compose.animation.slideInVertically(tween(contactAnimationDuration)) { it / 5 } +
+                            androidx.compose.animation.expandVertically(tween(contactAnimationDuration)),
+                        exit = androidx.compose.animation.fadeOut(tween(contactAnimationDuration)) +
+                            androidx.compose.animation.shrinkVertically(tween(contactAnimationDuration))
                     ) {
-                        Box(Modifier.size(46.dp).clip(CircleShape).background(PanelColor), contentAlignment = Alignment.Center) {
-                            Text(contact.name.take(1).uppercase(), color = AccentColor, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        }
-                        Column(Modifier.weight(1f).padding(start = 13.dp)) {
-                            Text(contact.name, color = ThemeText, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                            Text(if (contact.username.isNotBlank()) "@${contact.username}" else "Kenalan Telegram", color = MutedText, fontSize = 12.sp)
+                        Column(
+                            Modifier.fillMaxWidth()
+                                .animateItemPlacement(animationSpec = tween(contactAnimationDuration))
+                                .animateContentSize(animationSpec = tween(contactAnimationDuration))
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().clickable { onContactClick(contact) }.padding(horizontal = 18.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(Modifier.size(46.dp).clip(CircleShape).background(PanelColor), contentAlignment = Alignment.Center) {
+                                    Text(contact.name.take(1).uppercase(), color = AccentColor, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Column(Modifier.weight(1f).padding(start = 13.dp)) {
+                                    Text(contact.name, color = ThemeText, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                    Text(if (contact.username.isNotBlank()) "@${contact.username}" else "Kenalan Telegram", color = MutedText, fontSize = 12.sp)
+                                }
+                            }
+                            HorizontalDivider(color = PanelColor, thickness = 0.7.dp)
                         }
                     }
-                    HorizontalDivider(color = PanelColor, thickness = 0.7.dp)
                 }
             }
         }
