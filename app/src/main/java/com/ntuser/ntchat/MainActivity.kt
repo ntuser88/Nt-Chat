@@ -1483,6 +1483,7 @@ private fun ColumnScope.ChatScreen(
                             else messages.filter { it.mediaAlbumId == message.mediaAlbumId }
                                 .filter { it.mediaType == "photo" || it.mediaType == "video" }
                         }
+                        val isMessageSelected = selectedMessageIds.contains(message.id)
                         androidx.compose.animation.AnimatedVisibility(
                             visible = true,
                             enter = androidx.compose.animation.fadeIn(animationSpec = tween(180)) +
@@ -1508,12 +1509,27 @@ private fun ColumnScope.ChatScreen(
                                         if (selectedMessageIds.contains(message.id)) selectedMessageIds.remove(message.id) else selectedMessageIds.add(message.id)
                                     }
                                 )
-                                .background(if (message.outgoing) ThemeSelected else PanelColor)
+                                .border(
+                                    width = if (isMessageSelected) 2.dp else 0.dp,
+                                    color = if (isMessageSelected) AccentColor else Color.Transparent,
+                                    shape = RoundedCornerShape(chatBubbleRadius)
+                                )
+                                .background(
+                                    if (isMessageSelected) AccentColor.copy(alpha = 0.28f)
+                                    else if (message.outgoing) ThemeSelected else PanelColor,
+                                    RoundedCornerShape(chatBubbleRadius)
+                                )
                                 .padding(
                                     horizontal = if (message.mediaType == "voice") 5.dp else 13.dp,
                                     vertical = if (message.mediaType == "voice") 2.dp else chatBubbleVerticalPadding
                                 )
                         ) {
+                            if (isMessageSelected) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Icon(Icons.Default.CheckCircle, contentDescription = "Dipilih", tint = AccentColor, modifier = Modifier.size(16.dp))
+                                    Text("Dipilih", color = AccentColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
                             if (message.isPinned) {
                                 Text("📌 Mesej dipinkan", color = Color(0xFFFFD166), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                             }
