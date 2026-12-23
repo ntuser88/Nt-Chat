@@ -18,7 +18,8 @@ object MessageNotifier {
         messageId: Long,
         title: String,
         body: String,
-        unreadCount: Int
+        unreadCount: Int,
+        isPrivate: Boolean
     ) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (!manager.areNotificationsEnabled() || isAppForeground(context)) return
