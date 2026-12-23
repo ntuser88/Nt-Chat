@@ -2041,6 +2041,7 @@ private fun ColumnScope.ChatScreen(
                     }
                 }
             }
+        }
         if (reactionTarget != null) {
             val target = reactionTarget!!
             val reactionOptions = listOf("👍", "❤️", "😂", "😮", "😢", "🔥", "👏", "🎉", "🙏", "💯", "🤔", "🥰")
