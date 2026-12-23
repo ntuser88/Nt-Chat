@@ -236,6 +236,11 @@ object TdLibEngine {
                         }
                         is TdApi.UpdateNewMessage -> {
                             val message = update.message
+                            val mediaFile = mediaFileFor(message)
+                            android.util.Log.i(
+                                "NTCHAT_DOWNLOAD",
+                                "UpdateNewMessage chat=${message.chatId} id=${message.id} outgoing=${message.isOutgoing} content=${message.content.javaClass.simpleName} fileId=${mediaFile?.id ?: -1} size=${mediaFile?.size ?: -1L} downloaded=${mediaFile?.local?.isDownloadingCompleted ?: false}"
+                            )
                             if (message.isOutgoing && isMediaMessage(message)) rememberLocalOutgoing(message)
                             if (!message.isOutgoing) {
                                 notifyIncomingMessage(message)
@@ -1114,9 +1119,13 @@ object TdLibEngine {
 
     /** Selaraskan suis Data & Storage dengan auto-download asli TDLib. */
     fun syncAutoDownloadSettings() {
-        val context = appContext ?: return
+        val context = appContext
+        val tdClient = client
+        if (context == null || tdClient == null) {
+            android.util.Log.e("NTCHAT_DOWNLOAD", "Sync dibatalkan: context=${context != null}, client=${tdClient != null}, auth=${authStepState.value}")
+            return
+        }
         val prefs = context.getSharedPreferences("ntchat_data_storage", Context.MODE_PRIVATE)
-        val tdClient = client ?: return
         fun settings(wifi: Boolean): TdApi.AutoDownloadSettings {
             val photoEnabled = prefs.getBoolean(if (wifi) "auto_photo_wifi" else "auto_photo_mobile", true)
             val videoEnabled = prefs.getBoolean(if (wifi) "auto_video_wifi" else "auto_video_mobile", wifi)
@@ -1129,17 +1138,26 @@ object TdLibEngine {
         }
         val wifiSettings = settings(true)
         val mobileSettings = settings(false)
-        tdClient.send(TdApi.SetAutoDownloadSettings(wifiSettings, TdApi.NetworkTypeWiFi())) { result ->
-            if (result is TdApi.Error) android.util.Log.e("NTCHAT_DOWNLOAD", "Auto-download Wi-Fi gagal: " + result.code + " " + result.message)
-            else android.util.Log.i("NTCHAT_DOWNLOAD", "Tetapan auto-download Wi-Fi diselaraskan.")
+        android.util.Log.i("NTCHAT_DOWNLOAD", "Mula sync auth=${authStepState.value}; WiFi=${wifiSettings}; Mobile=${mobileSettings}")
+        fun setAndRead(network: TdApi.NetworkType, label: String, value: TdApi.AutoDownloadSettings) {
+            tdClient.send(TdApi.SetAutoDownloadSettings(value, network)) { result ->
+                if (result is TdApi.Error) {
+                    android.util.Log.e("NTCHAT_DOWNLOAD", "SetAutoDownloadSettings $label ERROR ${result.code}: ${result.message}")
+                } else {
+                    android.util.Log.i("NTCHAT_DOWNLOAD", "SetAutoDownloadSettings $label OK: $result")
+                    tdClient.send(TdApi.GetAutoDownloadSettings(network)) { readback ->
+                        if (readback is TdApi.Error) {
+                            android.util.Log.e("NTCHAT_DOWNLOAD", "GetAutoDownloadSettings $label ERROR ${readback.code}: ${readback.message}")
+                        } else {
+                            android.util.Log.i("NTCHAT_DOWNLOAD", "GetAutoDownloadSettings $label = $readback")
+                        }
+                    }
+                }
+            }
         }
-        tdClient.send(TdApi.SetAutoDownloadSettings(mobileSettings, TdApi.NetworkTypeMobile())) { result ->
-            if (result is TdApi.Error) android.util.Log.e("NTCHAT_DOWNLOAD", "Auto-download mobile gagal: " + result.code + " " + result.message)
-            else android.util.Log.i("NTCHAT_DOWNLOAD", "Tetapan auto-download mobile diselaraskan.")
-        }
-        tdClient.send(TdApi.SetAutoDownloadSettings(mobileSettings, TdApi.NetworkTypeMobileRoaming())) { result ->
-            if (result is TdApi.Error) android.util.Log.w("NTCHAT_DOWNLOAD", "Auto-download roaming gagal: " + result.code + " " + result.message)
-        }
+        setAndRead(TdApi.NetworkTypeWiFi(), "WiFi", wifiSettings)
+        setAndRead(TdApi.NetworkTypeMobile(), "Mobile", mobileSettings)
+        setAndRead(TdApi.NetworkTypeMobileRoaming(), "Roaming", mobileSettings)
     }
 
     private fun mediaFileFor(message: TdApi.Message): TdApi.File? {
