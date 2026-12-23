@@ -572,7 +572,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Cari", tint = MutedText) },
             trailingIcon = {
                 if (searchQuery.isNotEmpty()) {
-                    AnimatedPressAnimatedPressIconButton(onClick = { searchQuery = "" }) {
+                    AnimatedPressIconButton(onClick = { searchQuery = "" }) {
                         Icon(Icons.Default.Close, contentDescription = "Kosongkan carian", tint = MutedText)
                     }
                 }
