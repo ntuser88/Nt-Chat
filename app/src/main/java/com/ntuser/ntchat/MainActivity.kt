@@ -54,7 +54,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.animateItem
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -1730,7 +1729,7 @@ private fun ColumnScope.ChatScreen(
                                 )
                         ) {
                     Row(
-                        Modifier.animateItem(placementSpec = tween(itemAnimationDuration))
+                        Modifier.animateItemPlacement(animationSpec = tween(itemAnimationDuration))
                             .fillMaxWidth().clickable {
                             if (selectedMessageIds.isNotEmpty()) {
                                 if (selectedMessageIds.contains(message.id)) selectedMessageIds.remove(message.id) else selectedMessageIds.add(message.id)
