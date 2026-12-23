@@ -3528,7 +3528,7 @@ private fun ColumnScope.SettingsScreen() {
                         storageSwitch("Foto", autoPhotoMobile) { autoPhotoMobile = it; dataPrefs.edit().putBoolean("auto_photo_mobile", it).apply() }
                         storageSwitch("Video", autoVideoMobile) { autoVideoMobile = it; dataPrefs.edit().putBoolean("auto_video_mobile", it).apply() }
                         storageSwitch("Fail", autoFileMobile) { autoFileMobile = it; dataPrefs.edit().putBoolean("auto_file_mobile", it).apply() }
-                        Text("Pilihan muat turun disimpan pada peranti. Sambungan kepada enjin muat turun automatik TDLib perlu dibuat seterusnya.", color = MutedText, fontSize = 11.sp)
+                        Text("Muat turun automatik kini disambungkan kepada TDLib. Had saiz: foto 20 MB, video 50 MB dan fail 25 MB melalui Wi-Fi; had lebih rendah digunakan untuk data mudah alih.", color = MutedText, fontSize = 11.sp)
                     }
                     if (showClearCache) {
                         AlertDialog(
