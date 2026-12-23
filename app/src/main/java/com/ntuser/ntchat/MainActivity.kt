@@ -160,6 +160,40 @@ private val NtChatThemePresets = listOf(
 
 
 @Composable
+private fun AnimatedPressSurface(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val duration = when (AnimationMode) {
+        "off" -> 0
+        "subtle" -> 90
+        "dynamic" -> 190
+        else -> 140
+    }
+    val pressedScale = when (AnimationMode) {
+        "off" -> 1f
+        "subtle" -> 0.985f
+        "dynamic" -> 0.955f
+        else -> 0.97f
+    }
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) pressedScale else 1f,
+        animationSpec = tween(durationMillis = duration),
+        label = "surfacePressScale"
+    )
+    Box(
+        modifier = modifier
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+    ) {
+        content()
+    }
+}
+
+@Composable
 private fun AnimatedPressIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -3362,14 +3396,15 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
         if (selectedTopic == null) {
             Text(localizedText(appLanguage, "Tetapan", "Settings"), color = ThemeText, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             topics.forEach { topic ->
-                Row(
-                    Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp))
-                        .clickable { selectedTopic = topic.first }
-                        .padding(horizontal = 16.dp, vertical = 18.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                AnimatedPressSurface(
+                    onClick = { selectedTopic = topic.first },
+                    modifier = Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp))
+                        .padding(horizontal = 16.dp, vertical = 18.dp)
                 ) {
-                    Text(localizedText(appLanguage, when (topic.first) { "Account" -> "Akaun"; "Chat Settings" -> "Tetapan Chat"; "Privacy & Security" -> "Privasi & Keselamatan"; "Notifications" -> localizedText(appLanguage, "Notifikasi", "Notifications"); "Data and Storage" -> "Data dan Storan"; "Folders & Filters" -> "Folder & Penapis"; "Devices" -> "Peranti"; "Power Saving" -> "Penjimatan Kuasa"; else -> "Bahasa" }, topic.first), color = ThemeText, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    Icon(Icons.Default.ArrowBack, contentDescription = null, tint = MutedText, modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = 180f })
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(localizedText(appLanguage, when (topic.first) { "Account" -> "Akaun"; "Chat Settings" -> "Tetapan Chat"; "Privacy & Security" -> "Privasi & Keselamatan"; "Notifications" -> localizedText(appLanguage, "Notifikasi", "Notifications"); "Data and Storage" -> "Data dan Storan"; "Folders & Filters" -> "Folder & Penapis"; "Devices" -> "Peranti"; "Power Saving" -> "Penjimatan Kuasa"; else -> "Bahasa" }, topic.first), color = ThemeText, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Icon(Icons.Default.ArrowBack, contentDescription = null, tint = MutedText, modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = 180f })
+                    }
                 }
             }
         } else {
