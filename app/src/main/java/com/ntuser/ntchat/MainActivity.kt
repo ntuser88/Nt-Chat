@@ -3755,7 +3755,27 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                             ) {
                                 Column(Modifier.weight(1f)) {
                                     Text(
-                                        localizedText(appLanguage, entry.first, when (entry.first) {
+                                        localizedText(appLanguage, when (entry.first) {
+                                            "Number" -> "Nombor telefon"
+                                            "Username" -> "Nama pengguna"
+                                            "Bio" -> "Bio"
+                                            "Wallpaper" -> "Kertas dinding"
+                                            "Chat Appearance" -> "Penampilan chat"
+                                            "Theme" -> "Tema"
+                                            "Appearance" -> "Paparan"
+                                            "Animations" -> "Animasi"
+                                            "Last Seen" -> "Kali terakhir dilihat"
+                                            "Sounds" -> "Bunyi"
+                                            "Calls" -> "Panggilan"
+                                            "Badges" -> "Lencana"
+                                            "Storage Usage" -> "Penggunaan storan"
+                                            "Automatic Media Download" -> "Muat turun media automatik"
+                                            "Manage folders and filters" -> "Urus folder dan penapis"
+                                            "Manage connected devices" -> "Urus peranti yang disambungkan"
+                                            "Reduce power usage on low charge" -> "Kurangkan penggunaan kuasa"
+                                            "App language" -> "Bahasa aplikasi"
+                                            else -> entry.first
+                                        }, when (entry.first) {
                                             "Number" -> "Phone number"
                                             "Username" -> "Username"
                                             "Bio" -> "Bio"
