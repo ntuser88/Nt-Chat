@@ -2053,9 +2053,10 @@ private fun ColumnScope.ChatScreen(
                     Box(
                         Modifier.size(44.dp).clip(CircleShape).background(AccentColor)
                             .clickable {
-                                if (messages.isNotEmpty()) {
-                                    kotlinx.coroutines.CoroutineScope(Dispatchers.Main).launch {
-                                        listState.animateScrollToItem(messages.lastIndex)
+                                kotlinx.coroutines.CoroutineScope(Dispatchers.Main).launch {
+                                    val lastVisibleListIndex = listState.layoutInfo.totalItemsCount - 1
+                                    if (lastVisibleListIndex >= 0) {
+                                        listState.animateScrollToItem(lastVisibleListIndex)
                                     }
                                 }
                             },
