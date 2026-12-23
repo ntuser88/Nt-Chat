@@ -3143,7 +3143,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                         .padding(horizontal = 16.dp, vertical = 18.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(localizedText(appLanguage, when (topic.first) { "Account" -> "Akaun"; "Chat Settings" -> "Tetapan Chat"; "Privacy & Security" -> "Privasi & Keselamatan"; "Notifications" -> "Notifikasi"; "Data and Storage" -> "Data dan Storan"; "Folders & Filters" -> "Folder & Penapis"; "Devices" -> "Peranti"; "Power Saving" -> "Penjimatan Kuasa"; else -> "Bahasa" }, topic.first), color = ThemeText, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text(localizedText(appLanguage, when (topic.first) { "Account" -> "Akaun"; "Chat Settings" -> "Tetapan Chat"; "Privacy & Security" -> "Privasi & Keselamatan"; "Notifications" -> localizedText(appLanguage, "Notifikasi", "Notifications"); "Data and Storage" -> "Data dan Storan"; "Folders & Filters" -> "Folder & Penapis"; "Devices" -> "Peranti"; "Power Saving" -> "Penjimatan Kuasa"; else -> "Bahasa" }, topic.first), color = ThemeText, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     Icon(Icons.Default.ArrowBack, contentDescription = null, tint = MutedText, modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = 180f })
                 }
             }
@@ -3153,9 +3153,9 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = { if (selectedSubtopic != null) selectedSubtopic = null else selectedTopic = null }) {
-                    Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = AccentColor)
+                    Icon(Icons.Default.ArrowBack, contentDescription = localizedText(appLanguage, "Kembali", "Back"), tint = AccentColor)
                 }
-                Text(localizedText(appLanguage, when (activeTopic) { "Account" -> "Akaun"; "Chat Settings" -> "Tetapan Chat"; "Privacy & Security" -> "Privasi & Keselamatan"; "Notifications" -> "Notifikasi"; "Data and Storage" -> "Data dan Storan"; "Folders & Filters" -> "Folder & Penapis"; "Devices" -> "Peranti"; "Power Saving" -> "Penjimatan Kuasa"; "Language" -> "Bahasa"; else -> activeTopic.orEmpty() }, activeTopic.orEmpty()), color = ThemeText, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(localizedText(appLanguage, when (activeTopic) { "Account" -> "Akaun"; "Chat Settings" -> "Tetapan Chat"; "Privacy & Security" -> "Privasi & Keselamatan"; "Notifications" -> localizedText(appLanguage, "Notifikasi", "Notifications"); "Data and Storage" -> "Data dan Storan"; "Folders & Filters" -> "Folder & Penapis"; "Devices" -> "Peranti"; "Power Saving" -> "Penjimatan Kuasa"; "Language" -> "Bahasa"; else -> activeTopic.orEmpty() }, activeTopic.orEmpty()), color = ThemeText, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 if (activeTopic == "Account") {
                     Box {
                         IconButton(onClick = { profileMenuExpanded = true }) {
@@ -3178,11 +3178,11 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                                 )
                             }
                             DropdownMenuItem(
-                                text = { Text("Tukar nombor telefon") },
+                                text = { Text(localizedText(appLanguage, "Tukar nombor telefon", "Change phone number")) },
                                 onClick = { profileMenuExpanded = false; phoneChangeMode = true; TdLibEngine.resetPhoneChange() }
                             )
                             DropdownMenuItem(
-                                text = { Text("Muat semula profil") },
+                                text = { Text(localizedText(appLanguage, "Muat semula profil", "Refresh profile")) },
                                 onClick = { profileMenuExpanded = false; TdLibEngine.loadAccountInfo() }
                             )
                         }
@@ -3236,20 +3236,20 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                 Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Seret penapis dan folder dalam satu senarai untuk menyusun semuanya, termasuk merentas jenis.", color = MutedText, fontSize = 12.sp)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(value = newName, onValueChange = { newName = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text("Nama folder") }, placeholder = { Text("Contoh: Keluarga") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = ThemeOutline))
+                        OutlinedTextField(value = newName, onValueChange = { newName = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text(localizedText(appLanguage, "Nama folder", "Folder name")) }, placeholder = { Text(localizedText(appLanguage, "Contoh: Keluarga", "Example: Family")) }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = ThemeOutline))
                         TextButton(onClick = {
                             val name = newName.trim()
-                            if (name.isBlank()) message = "Masukkan nama folder dahulu."
-                            else if (folders.any { it.equals(name, true) }) message = "Nama folder sudah digunakan."
+                            if (name.isBlank()) message = localizedText(appLanguage, "Masukkan nama folder dahulu.", "Enter a folder name first.")
+                            else if (folders.any { it.equals(name, true) }) message = localizedText(appLanguage, "Nama folder sudah digunakan.", "Folder name is already in use.")
                             else {
                                 saveOrder(order + fKey(name))
                                 prefs.edit().putStringSet("names", folders.toSet() + name).apply()
-                                newName = ""; message = "Folder berjaya ditambah."
+                                newName = ""; message = localizedText(appLanguage, "Folder berjaya ditambah.", "Folder added successfully.")
                             }
-                        }) { Text("+ Tambah", color = AccentColor) }
+                        }) { Text(localizedText(appLanguage, "+ Tambah", "+ Add"), color = AccentColor) }
                     }
                     if (message.isNotBlank()) Text(message, color = AccentColor, fontSize = 12.sp)
-                    Text("Susunan semasa", color = ThemeText, fontWeight = FontWeight.SemiBold)
+                    Text(localizedText(appLanguage, "Susunan semasa", "Current order"), color = ThemeText, fontWeight = FontWeight.SemiBold)
                     order.forEachIndexed { index, item ->
                         val isFolder = item.startsWith("F:")
                         val label = item.drop(2)
@@ -3278,7 +3278,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                             ) {
                                 Text("⠿", color = AccentColor, fontSize = 23.sp)
                                 Text(label, color = ThemeText, modifier = Modifier.weight(1f).padding(start = 10.dp))
-                                Text(if (isFolder) "Folder" else "Penapis", color = MutedText, fontSize = 10.sp)
+                                Text(if (isFolder) localizedText(appLanguage, "Folder", "Folder") else localizedText(appLanguage, "Penapis", "Filter"), color = MutedText, fontSize = 10.sp)
                                 TextButton(enabled = index > 0, onClick = { move(item, -1) }) { Text("↑") }
                                 TextButton(enabled = index < order.lastIndex, onClick = { move(item, 1) }) { Text("↓") }
                                 if (isFolder) TextButton(onClick = {
@@ -3290,7 +3290,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                                     }.toMap()
                                     prefs.edit().putString("assignments", updated.entries.joinToString("\n") { "${it.key}|${it.value}" }).apply()
                                     message = "Folder '$label' dipadam."
-                                }) { Text("Padam", color = Color(0xFFFF8A80)) }
+                                }) { Text(localizedText(appLanguage, "Padam", "Delete"), color = Color(0xFFFF8A80)) }
                             }
                         }
                     }
@@ -3306,8 +3306,8 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                     Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Text("Wallpaper Chat", color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("Pilih gambar daripada galeri. Wallpaper ini digunakan untuk ruang mesej semua perbualan dalam Nt-Chat sahaja.", color = MutedText, fontSize = 12.sp)
+                    Text(localizedText(appLanguage, "Wallpaper Chat", "Chat Wallpaper"), color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(localizedText(appLanguage, "Pilih gambar daripada galeri. Wallpaper ini digunakan untuk ruang mesej semua perbualan dalam Nt-Chat sahaja.", "Choose an image from your gallery. This wallpaper will be used in the message area of all NT-CHAT conversations."), color = MutedText, fontSize = 12.sp)
                     Box(
                         Modifier.fillMaxWidth().height(260.dp).clip(RoundedCornerShape(14.dp)).background(AppBackground),
                         contentAlignment = Alignment.Center
@@ -3315,19 +3315,19 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                         if (wallpaperBitmap != null) {
                             Image(
                                 bitmap = wallpaperBitmap!!.asImageBitmap(),
-                                contentDescription = "Pratonton wallpaper",
+                                contentDescription = localizedText(appLanguage, "Pratonton wallpaper", "Wallpaper preview"),
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Crop
                             )
                         } else {
-                            Text("Pratonton wallpaper", color = MutedText)
+                            Text(localizedText(appLanguage, "Pratonton wallpaper", "Wallpaper preview"), color = MutedText)
                         }
                     }
                     Button(
                         onClick = { wallpaperPicker.launch("image/*") },
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = AccentColor)
-                    ) { Text("Pilih gambar dari galeri", color = ThemeText) }
+                    ) { Text(localizedText(appLanguage, "Pilih gambar dari galeri", "Choose image from gallery"), color = ThemeText) }
                     if (draftWallpaperPath != null) {
                         Button(
                             onClick = {
@@ -3352,7 +3352,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                                 draftWallpaperPath = null
                             },
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text("Batal pratonton", color = ThemeText) }
+                        ) { Text(localizedText(appLanguage, "Batal pratonton", "Cancel preview"), color = ThemeText) }
                     }
                     OutlinedButton(
                         onClick = {
@@ -3364,7 +3364,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                         },
                         enabled = wallpaperPath != null || draftWallpaperPath != null,
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Kembali ke wallpaper asal", color = ThemeText) }
+                    ) { Text(localizedText(appLanguage, "Kembali ke wallpaper asal", "Restore default wallpaper"), color = ThemeText) }
                 }
             } else if (activeTopic == "Chat Appearance") {
                 val chatPrefs = remember { context.getSharedPreferences("ntchat_chat_settings", android.content.Context.MODE_PRIVATE) }
@@ -3381,24 +3381,24 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Text("Chat Appearance", color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("Ubah paparan mesej dalam semua perbualan Nt-Chat. Perubahan hanya digunakan selepas tekan Guna.", color = MutedText, fontSize = 12.sp)
-                    Text("Pratonton", color = ThemeText, fontWeight = FontWeight.SemiBold)
+                    Text(localizedText(appLanguage, "Ubah paparan mesej dalam semua perbualan Nt-Chat. Perubahan hanya digunakan selepas tekan Guna.", "Customize message appearance in all NT-CHAT conversations. Changes take effect after you tap Apply."), color = MutedText, fontSize = 12.sp)
+                    Text(localizedText(appLanguage, "Pratonton", "Preview"), color = ThemeText, fontWeight = FontWeight.SemiBold)
                     Column(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(AppBackground).padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(if (draftSpacing == "compact") 4.dp else 9.dp)
                     ) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
-                            Text("Hai! Ini contoh mesej.", color = ThemeText, fontSize = previewTextSize,
+                            Text(localizedText(appLanguage, "Hai! Ini contoh mesej.", "Hi! This is a sample message."), color = ThemeText, fontSize = previewTextSize,
                                 modifier = Modifier.clip(RoundedCornerShape(previewRadius)).background(ThemePanelAlt)
                                     .padding(horizontal = 12.dp, vertical = if (draftSpacing == "compact") 6.dp else 9.dp))
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                            Text("Nampak lebih kemas 😊", color = Color.White, fontSize = previewTextSize,
+                            Text(localizedText(appLanguage, "Nampak lebih kemas 😊", "Looks neater 😊"), color = Color.White, fontSize = previewTextSize,
                                 modifier = Modifier.clip(RoundedCornerShape(previewRadius)).background(AccentColor)
                                     .padding(horizontal = 12.dp, vertical = if (draftSpacing == "compact") 6.dp else 9.dp))
                         }
                     }
-                    Text("Saiz teks", color = ThemeText, fontWeight = FontWeight.SemiBold)
+                    Text(localizedText(appLanguage, "Saiz teks", "Text size"), color = ThemeText, fontWeight = FontWeight.SemiBold)
                     listOf("small" to "Kecil", "medium" to "Sederhana", "large" to "Besar").forEach { option ->
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
@@ -3410,7 +3410,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                             if (draftTextSize == option.first) Icon(Icons.Default.Check, null, tint = AccentColor)
                         }
                     }
-                    Text("Bentuk gelembung mesej", color = ThemeText, fontWeight = FontWeight.SemiBold)
+                    Text(localizedText(appLanguage, "Bentuk gelembung mesej", "Message bubble shape"), color = ThemeText, fontWeight = FontWeight.SemiBold)
                     listOf("classic" to "Klasik", "soft" to "Bulat lembut", "square" to "Petak lembut").forEach { option ->
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
@@ -3422,7 +3422,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                             if (draftBubbleStyle == option.first) Icon(Icons.Default.Check, null, tint = AccentColor)
                         }
                     }
-                    Text("Jarak antara mesej", color = ThemeText, fontWeight = FontWeight.SemiBold)
+                    Text(localizedText(appLanguage, "Jarak antara mesej", "Message spacing"), color = ThemeText, fontWeight = FontWeight.SemiBold)
                     listOf("compact" to "Rapat", "comfortable" to "Selesa").forEach { option ->
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
@@ -3444,12 +3444,12 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                             appliedTextSize = draftTextSize
                             appliedBubbleStyle = draftBubbleStyle
                             appliedSpacing = draftSpacing
-                            android.widget.Toast.makeText(context, "Paparan chat berjaya dikemas kini.", android.widget.Toast.LENGTH_SHORT).show()
+                            android.widget.Toast.makeText(context, localizedText(appLanguage, "Paparan chat berjaya dikemas kini.", "Chat appearance updated successfully."), android.widget.Toast.LENGTH_SHORT).show()
                         },
                         enabled = draftTextSize != appliedTextSize || draftBubbleStyle != appliedBubbleStyle || draftSpacing != appliedSpacing,
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = AccentColor)
-                    ) { Text("Guna", color = Color.White) }
+                    ) { Text(localizedText(appLanguage, "Guna", "Apply"), color = Color.White) }
                     OutlinedButton(
                         onClick = {
                             draftTextSize = appliedTextSize
@@ -3458,7 +3458,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                         },
                         enabled = draftTextSize != appliedTextSize || draftBubbleStyle != appliedBubbleStyle || draftSpacing != appliedSpacing,
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Batal perubahan", color = ThemeText) }
+                    ) { Text(localizedText(appLanguage, "Batal perubahan", "Discard changes"), color = ThemeText) }
                 }
             } else if (activeTopic == "Theme") {
                 val appearancePrefs = remember { context.getSharedPreferences("ntchat_appearance", android.content.Context.MODE_PRIVATE) }
@@ -3470,8 +3470,8 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                     Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Text("Theme Color", color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("Pilih warna aksen. Latar dan panel kekal neutral supaya warna pilihan lebih seimbang.", color = MutedText, fontSize = 12.sp)
+                    Text(localizedText(appLanguage, "Theme Color", "Theme color"), color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(localizedText(appLanguage, "Pilih warna aksen. Latar dan panel kekal neutral supaya warna pilihan lebih seimbang.", "Choose an accent color. The background and panels remain neutral to balance your selected color."), color = MutedText, fontSize = 12.sp)
                     Column(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
                             .background(if (lightPreview) Color(0xFFF3F5F9) else draftTheme.darkBackground).padding(14.dp),
@@ -3483,22 +3483,22 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                             }
                             Column(Modifier.padding(start = 9.dp)) {
                                 Text("NT-CHAT", color = if (lightPreview) Color(0xFF182230) else Color.White, fontWeight = FontWeight.Bold)
-                                Text("Pratonton tema", color = if (lightPreview) Color(0xFF68758A) else Color(0xFF9AA9BC), fontSize = 10.sp)
+                                Text(localizedText(appLanguage, "Pratonton tema", "Theme preview"), color = if (lightPreview) Color(0xFF68758A) else Color(0xFF9AA9BC), fontSize = 10.sp)
                             }
                         }
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
                             .background(if (lightPreview) Color.White else draftTheme.darkPanel).padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
-                            Text("Hai! Apa khabar?", color = if (lightPreview) Color(0xFF182230) else Color.White, fontSize = 13.sp)
+                            Text(localizedText(appLanguage, "Hai! Apa khabar?", "Hi! How are you?"), color = if (lightPreview) Color(0xFF182230) else Color.White, fontSize = 13.sp)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                Text("Saya sihat 😊", color = Color(0xFF101820),
+                                Text(localizedText(appLanguage, "Saya sihat 😊", "I'm fine 😊"), color = Color(0xFF101820),
                                     modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(draftTheme.accent)
                                         .padding(horizontal = 10.dp, vertical = 7.dp), fontSize = 12.sp)
                             }
                         }
                     }
-                    Text("Pilih warna aksen", color = ThemeText, fontWeight = FontWeight.SemiBold)
+                    Text(localizedText(appLanguage, "Pilih warna aksen", "Choose accent color"), color = ThemeText, fontWeight = FontWeight.SemiBold)
                     NtChatThemePresets.chunked(2).forEach { pair ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                             pair.forEach { preset ->
@@ -3512,9 +3512,9 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                                     Box(Modifier.size(22.dp).clip(CircleShape).background(preset.accent))
                                     Column(Modifier.padding(start = 8.dp).weight(1f)) {
                                         Text(preset.name, color = ThemeText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                                        Text(if (preset.id == appliedThemeId) "Sedang digunakan" else "Pilih", color = MutedText, fontSize = 9.sp)
+                                        Text(if (preset.id == appliedThemeId) localizedText(appLanguage, "Sedang digunakan", "Currently in use") else localizedText(appLanguage, "Pilih", "Select"), color = MutedText, fontSize = 9.sp)
                                     }
-                                    if (draftThemeId == preset.id) Icon(Icons.Default.Check, contentDescription = "Dipilih", tint = preset.accent, modifier = Modifier.size(16.dp))
+                                    if (draftThemeId == preset.id) Icon(Icons.Default.Check, contentDescription = localizedText(appLanguage, "Dipilih", "Selected"), tint = preset.accent, modifier = Modifier.size(16.dp))
                                 }
                             }
                             if (pair.size == 1) Spacer(Modifier.weight(1f))
@@ -3531,12 +3531,12 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                         enabled = draftThemeId != appliedThemeId,
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = AccentColor)
-                    ) { Text("Guna Tema", color = ThemeText) }
+                    ) { Text(localizedText(appLanguage, "Guna Tema", "Apply theme"), color = ThemeText) }
                     OutlinedButton(
                         onClick = { draftThemeId = appliedThemeId },
                         enabled = draftThemeId != appliedThemeId,
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Batal pratonton", color = ThemeText) }
+                    ) { Text(localizedText(appLanguage, "Batal pratonton", "Cancel preview"), color = ThemeText) }
                 }
             } else if (activeTopic == "Appearance") {
                 val appearancePrefs = remember { context.getSharedPreferences("ntchat_appearance", android.content.Context.MODE_PRIVATE) }
@@ -3547,7 +3547,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text("Appearance", color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("Pilih paparan cerah atau gelap untuk keseluruhan aplikasi.", color = MutedText, fontSize = 12.sp)
+                    Text(localizedText(appLanguage, "Pilih paparan cerah atau gelap untuk keseluruhan aplikasi.", "Choose a light or dark appearance for the entire app."), color = MutedText, fontSize = 12.sp)
                     listOf("light" to "Light · Cerah", "dark" to "Dark · Gelap").forEach { option ->
                         Row(
                             Modifier.fillMaxWidth()
@@ -3558,9 +3558,9 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text(option.second, color = ThemeText, fontWeight = FontWeight.SemiBold)
-                                Text(if (option.first == "light") "Latar putih dan panel cerah" else "Latar gelap dan panel redup", color = MutedText, fontSize = 11.sp)
+                                Text(if (option.first == "light") localizedText(appLanguage, "Latar putih dan panel cerah", "Light background and panels") else localizedText(appLanguage, "Latar gelap dan panel redup", "Dark background and dimmed panels"), color = MutedText, fontSize = 11.sp)
                             }
-                            if (selectedMode == option.first) Icon(Icons.Default.Check, contentDescription = "Dipilih", tint = AccentColor)
+                            if (selectedMode == option.first) Icon(Icons.Default.Check, contentDescription = localizedText(appLanguage, "Dipilih", "Selected"), tint = AccentColor)
                         }
                     }
                     Button(
@@ -3573,7 +3573,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                         enabled = selectedMode != (if (IsLightAppearance) "light" else "dark"),
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = AccentColor)
-                    ) { Text("Guna Paparan", color = ThemeText) }
+                    ) { Text(localizedText(appLanguage, "Guna Paparan", "Apply appearance"), color = ThemeText) }
                 }
             } else if (activeTopic == "Last Seen") {
                 val privacy by TdLibEngine.lastSeenPrivacyState
@@ -3581,8 +3581,8 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                 val privacyMessage by TdLibEngine.lastSeenPrivacyMessageState
                 var selectedPrivacy by remember(privacy) { mutableStateOf(privacy) }
                 Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text("Last Seen & Online", color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("Pilih siapa yang boleh melihat masa terakhir anda aktif dan status dalam talian.", color = MutedText, fontSize = 13.sp)
+                    Text(localizedText(appLanguage, "Last Seen & Online", "Last seen & online"), color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(localizedText(appLanguage, "Pilih siapa yang boleh melihat masa terakhir anda aktif dan status dalam talian.", "Choose who can see your last seen time and online status."), color = MutedText, fontSize = 13.sp)
                     listOf("Everyone" to "Semua orang", "Contacts" to "Kenalan saya", "Nobody" to "Tiada siapa").forEach { option ->
                         Row(
                             Modifier.fillMaxWidth()
@@ -3595,12 +3595,12 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                                 Text(option.second, color = ThemeText, fontWeight = FontWeight.SemiBold)
                                 Text(option.first, color = MutedText, fontSize = 11.sp)
                             }
-                            if (selectedPrivacy == option.first) Icon(Icons.Default.Check, contentDescription = "Dipilih", tint = AccentColor)
+                            if (selectedPrivacy == option.first) Icon(Icons.Default.Check, contentDescription = localizedText(appLanguage, "Dipilih", "Selected"), tint = AccentColor)
                         }
                     }
-                    Button(onClick = { TdLibEngine.updateLastSeenPrivacy(selectedPrivacy) }, enabled = !privacyLoading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = AccentColor)) { Text(if (privacyLoading) "Memuatkan..." else "Simpan tetapan", color = ThemeText) }
+                    Button(onClick = { TdLibEngine.updateLastSeenPrivacy(selectedPrivacy) }, enabled = !privacyLoading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = AccentColor)) { Text(if (privacyLoading) localizedText(appLanguage, "Memuatkan...", "Loading...") else localizedText(appLanguage, "Simpan tetapan", "Save settings"), color = ThemeText) }
                     if (privacyMessage.isNotBlank()) Text(privacyMessage, color = if (privacyMessage.startsWith("Gagal")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
-                    Text("Nota: Tetapan ini mengubah peraturan asas dan akan menggantikan pengecualian khusus yang sedia ada.", color = MutedText, fontSize = 11.sp)
+                    Text(localizedText(appLanguage, "Nota: Tetapan ini mengubah peraturan asas dan akan menggantikan pengecualian khusus yang sedia ada.", "Note: This changes the basic privacy rule and replaces any existing exceptions."), color = MutedText, fontSize = 11.sp)
                 }
             } else if (activeTopic == "Devices") {
                 var scannedQrLink by remember { mutableStateOf<String?>(null) }
@@ -3613,11 +3613,11 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                 Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Peranti yang disambungkan", color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                            Text("Semak semua sesi Telegram yang sedang log masuk ke akaun anda.", color = MutedText, fontSize = 12.sp)
+                            Text(localizedText(appLanguage, "Peranti yang disambungkan", "Connected devices"), color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text(localizedText(appLanguage, "Semak semua sesi Telegram yang sedang log masuk ke akaun anda.", "Review all Telegram sessions currently signed in to your account."), color = MutedText, fontSize = 12.sp)
                         }
                         IconButton(onClick = { TdLibEngine.loadActiveSessions() }, enabled = !loadingSessions) {
-                            Icon(Icons.Default.Refresh, contentDescription = "Muat semula", tint = AccentColor)
+                            Icon(Icons.Default.Refresh, contentDescription = localizedText(appLanguage, "Muat semula", "Refresh"), tint = AccentColor)
                         }
                     }
                     Button(
@@ -3658,8 +3658,8 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                     sessions.forEach { session ->
                         Column(Modifier.fillMaxWidth().background(ThemePanelAlt, RoundedCornerShape(12.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(session.deviceModel.ifBlank { session.applicationName.ifBlank { "Peranti tidak diketahui" } }, color = ThemeText, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                                if (session.isCurrent) Text("PERANTI INI", color = AccentColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text(session.deviceModel.ifBlank { session.applicationName.ifBlank { localizedText(appLanguage, "Peranti tidak diketahui", "Unknown device") } }, color = ThemeText, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                if (session.isCurrent) Text(localizedText(appLanguage, "PERANTI INI", "THIS DEVICE"), color = AccentColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             }
                             Text(listOf(session.applicationName, session.applicationVersion).filter { it.isNotBlank() }.joinToString(" · "), color = MutedText, fontSize = 12.sp)
                             Text(listOf(session.platform, session.systemVersion).filter { it.isNotBlank() }.joinToString(" "), color = MutedText, fontSize = 12.sp)
@@ -3667,41 +3667,41 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                             if (session.ipAddress.isNotBlank()) Text("IP: ${session.ipAddress}", color = MutedText, fontSize = 11.sp)
                             if (session.lastActiveDate > 0) Text("Aktif terakhir: ${SimpleDateFormat("dd/MM/yyyy, HH:mm", java.util.Locale.getDefault()).format(Date(session.lastActiveDate.toLong() * 1000L))}", color = MutedText, fontSize = 11.sp)
                             if (!session.isCurrent) {
-                                TextButton(onClick = { sessionToClose = session }, enabled = !loadingSessions) { Text("Tamatkan sesi", color = Color(0xFFFF8A80)) }
+                                TextButton(onClick = { sessionToClose = session }, enabled = !loadingSessions) { Text(localizedText(appLanguage, "Tamatkan sesi", "Terminate session"), color = Color(0xFFFF8A80)) }
                             }
                         }
                     }
                     if (sessionsMessage.isNotBlank()) Text(sessionsMessage, color = if (sessionsMessage.startsWith("Gagal") || sessionsMessage.startsWith("Tidak dapat")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
-                    if (sessions.isNotEmpty()) Text("Jika anda tidak mengenali sesuatu sesi, tamatkan sesi tersebut untuk log keluar dari peranti berkenaan.", color = MutedText, fontSize = 11.sp)
+                    if (sessions.isNotEmpty()) Text(localizedText(appLanguage, "Jika anda tidak mengenali sesuatu sesi, tamatkan sesi tersebut untuk log keluar dari peranti berkenaan.", "If you don't recognize a session, terminate it to sign out that device."), color = MutedText, fontSize = 11.sp)
                 }
                 if (scannedQrLink != null) {
                     AlertDialog(
                         onDismissRequest = { scannedQrLink = null },
-                        title = { Text("Tambah peranti baharu?") },
-                        text = { Text("Pautan QR Telegram dikesan. Jika anda meneruskan, peranti yang memaparkan kod ini akan dibenarkan log masuk ke akaun Telegram anda.") },
+                        title = { Text(localizedText(appLanguage, "Tambah peranti baharu?", "Add a new device?")) },
+                        text = { Text(localizedText(appLanguage, "Pautan QR Telegram dikesan. Jika anda meneruskan, peranti yang memaparkan kod ini akan dibenarkan log masuk ke akaun Telegram anda.", "A Telegram QR link was detected. If you continue, the device displaying this code will be allowed to sign in to your Telegram account.")) },
                         confirmButton = {
                             TextButton(onClick = {
                                 val link = scannedQrLink
                                 scannedQrLink = null
                                 if (link != null) TdLibEngine.confirmQrCodeAuthentication(link)
-                            }) { Text("Benarkan", color = AccentColor) }
+                            }) { Text(localizedText(appLanguage, "Benarkan", "Allow"), color = AccentColor) }
                         },
-                        dismissButton = { TextButton(onClick = { scannedQrLink = null }) { Text("Batal") } }
+                        dismissButton = { TextButton(onClick = { scannedQrLink = null }) { Text(localizedText(appLanguage, "Batal", "Cancel")) } }
                     )
                 }
                 if (sessionToClose != null) {
                     AlertDialog(
                         onDismissRequest = { sessionToClose = null },
-                        title = { Text("Tamatkan sesi ini?") },
-                        text = { Text("Peranti ini akan dilog keluar daripada akaun Telegram anda.") },
+                        title = { Text(localizedText(appLanguage, "Tamatkan sesi ini?", "Terminate this session?")) },
+                        text = { Text(localizedText(appLanguage, "Peranti ini akan dilog keluar daripada akaun Telegram anda.", "This device will be signed out of your Telegram account.")) },
                         confirmButton = {
                             TextButton(onClick = {
                                 val id = sessionToClose?.id
                                 sessionToClose = null
                                 if (id != null) TdLibEngine.terminateActiveSession(id)
-                            }) { Text("Tamatkan", color = Color(0xFFFF8A80)) }
+                            }) { Text(localizedText(appLanguage, "Tamatkan", "Terminate"), color = Color(0xFFFF8A80)) }
                         },
-                        dismissButton = { TextButton(onClick = { sessionToClose = null }) { Text("Batal") } }
+                        dismissButton = { TextButton(onClick = { sessionToClose = null }) { Text(localizedText(appLanguage, "Batal", "Cancel")) } }
                     )
                 }
             } else if (activeTopic == "Account") {
@@ -3724,17 +3724,17 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                                     if (account!!.profilePhotoPath.isNotBlank()) BitmapFactory.decodeFile(account!!.profilePhotoPath)?.asImageBitmap() else null
                                 }
                                 Box(Modifier.size(96.dp).clip(CircleShape).background(ThemeAvatar), contentAlignment = Alignment.Center) {
-                                    if (profileBitmap != null) Image(bitmap = profileBitmap, contentDescription = "Gambar profil", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                    if (profileBitmap != null) Image(bitmap = profileBitmap, contentDescription = localizedText(appLanguage, "Gambar profil", "Profile photo"), modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                     else Icon(Icons.Default.Person, contentDescription = null, tint = AccentColor, modifier = Modifier.size(48.dp))
                                 }
-                                Text(account!!.name.ifBlank { "Nama belum ditetapkan" }, color = ThemeText, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
-                                Text(account!!.username.takeIf { it.isNotBlank() }?.let { "@$it" } ?: "Username belum ditetapkan", color = AccentColor, fontSize = 14.sp)
+                                Text(account!!.name.ifBlank { localizedText(appLanguage, "Nama belum ditetapkan", "Name not set") }, color = ThemeText, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
+                                Text(account!!.username.takeIf { it.isNotBlank() }?.let { "@$it" } ?: localizedText(appLanguage, "Username belum ditetapkan", "Username not set"), color = AccentColor, fontSize = 14.sp)
                             }
                             HorizontalDivider(color = ThemeDivider)
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("NOMBOR TELEFON", color = MutedText, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                Text(account!!.phoneNumber.ifBlank { "Tidak dipaparkan" }, color = ThemeText, fontSize = 15.sp)
-                                Text("Tukar nombor telefon akan menggunakan kod pengesahan Telegram.", color = MutedText, fontSize = 11.sp)
+                                Text(localizedText(appLanguage, "NOMBOR TELEFON", "PHONE NUMBER"), color = MutedText, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text(account!!.phoneNumber.ifBlank { localizedText(appLanguage, "Tidak dipaparkan", "Not available") }, color = ThemeText, fontSize = 15.sp)
+                                Text(localizedText(appLanguage, "Tukar nombor telefon akan menggunakan kod pengesahan Telegram.", "Changing your phone number requires a Telegram verification code."), color = MutedText, fontSize = 11.sp)
                                 if (phoneChangeMode) {
                                     val changeStep by TdLibEngine.phoneChangeStepState
                                     val changeLoading by TdLibEngine.phoneChangeLoadingState
@@ -3745,14 +3745,14 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                                         Modifier.fillMaxWidth().padding(top = 10.dp).background(ThemePanelAlt, RoundedCornerShape(12.dp)).padding(12.dp),
                                         verticalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
-                                        Text("Tukar nombor telefon", color = ThemeText, fontWeight = FontWeight.SemiBold)
+                                        Text(localizedText(appLanguage, "Tukar nombor telefon", "Change phone number"), color = ThemeText, fontWeight = FontWeight.SemiBold)
                                         if (changeStep == "idle") {
                                             OutlinedTextField(
                                                 value = newPhone,
                                                 onValueChange = { newPhone = it },
                                                 modifier = Modifier.fillMaxWidth(),
                                                 singleLine = true,
-                                                label = { Text("Nombor baharu") },
+                                                label = { Text(localizedText(appLanguage, "Nombor baharu", "New number")) },
                                                 placeholder = { Text("+60123456789") },
                                                 colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = ThemeOutline)
                                             )
@@ -3761,15 +3761,15 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                                                 enabled = !changeLoading,
                                                 modifier = Modifier.fillMaxWidth(),
                                                 colors = ButtonDefaults.buttonColors(containerColor = AccentColor)
-                                            ) { Text(if (changeLoading) "Meminta kod..." else "Hantar kod pengesahan", color = ThemeText) }
+                                            ) { Text(if (changeLoading) localizedText(appLanguage, "Meminta kod...", "Requesting code...") else localizedText(appLanguage, "Hantar kod pengesahan", "Send verification code"), color = ThemeText) }
                                         } else {
-                                            Text("Masukkan kod yang dihantar Telegram ke nombor baharu.", color = MutedText, fontSize = 12.sp)
+                                            Text(localizedText(appLanguage, "Masukkan kod yang dihantar Telegram ke nombor baharu.", "Enter the code Telegram sent to your new number."), color = MutedText, fontSize = 12.sp)
                                             OutlinedTextField(
                                                 value = verificationCode,
                                                 onValueChange = { verificationCode = it.filter(Char::isDigit).take(8) },
                                                 modifier = Modifier.fillMaxWidth(),
                                                 singleLine = true,
-                                                label = { Text("Kod pengesahan") },
+                                                label = { Text(localizedText(appLanguage, "Kod pengesahan", "Verification code")) },
                                                 colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = ThemeOutline)
                                             )
                                             Button(
@@ -3777,41 +3777,41 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                                                 enabled = !changeLoading,
                                                 modifier = Modifier.fillMaxWidth(),
                                                 colors = ButtonDefaults.buttonColors(containerColor = AccentColor)
-                                            ) { Text(if (changeLoading) "Mengesahkan..." else "Sahkan nombor baharu", color = ThemeText) }
+                                            ) { Text(if (changeLoading) localizedText(appLanguage, "Mengesahkan...", "Verifying...") else localizedText(appLanguage, "Sahkan nombor baharu", "Verify new number"), color = ThemeText) }
                                         }
                                         if (changeMessage.isNotBlank()) Text(changeMessage, color = if (changeMessage.startsWith("Telegram tidak") || changeMessage.startsWith("Kod tidak") || changeMessage.startsWith("Gagal") || changeMessage.startsWith("Masukkan")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
-                                        TextButton(onClick = { phoneChangeMode = false; TdLibEngine.resetPhoneChange() }) { Text("Tutup", color = MutedText) }
+                                        TextButton(onClick = { phoneChangeMode = false; TdLibEngine.resetPhoneChange() }) { Text(localizedText(appLanguage, "Tutup", "Close"), color = MutedText) }
                                     }
                                 }
                             }
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("BIO", color = MutedText, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                Text(account!!.bio.ifBlank { "Tiada bio" }, color = ThemeText, fontSize = 14.sp)
+                                Text(localizedText(appLanguage, "BIO", "BIO"), color = MutedText, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text(account!!.bio.ifBlank { localizedText(appLanguage, "Tiada bio", "No bio") }, color = ThemeText, fontSize = 14.sp)
                             }
                         } else {
                             Text("Edit Profile", color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                            Text("Nama", color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            OutlinedTextField(value = editName, onValueChange = { editName = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Nama paparan") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = ThemeOutline))
+                            Text(localizedText(appLanguage, "Nama", "Name"), color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            OutlinedTextField(value = editName, onValueChange = { editName = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(localizedText(appLanguage, "Nama paparan", "Display name")) }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = ThemeOutline))
                             Text("Username", color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            OutlinedTextField(value = editUsername, onValueChange = { editUsername = it.removePrefix("@") }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Username tanpa @") }, placeholder = { Text("contoh_username") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = ThemeOutline))
-                            Text("Telegram akan menyemak ketersediaan username semasa disimpan.", color = MutedText, fontSize = 11.sp)
+                            OutlinedTextField(value = editUsername, onValueChange = { editUsername = it.removePrefix("@") }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(localizedText(appLanguage, "Username tanpa @", "Username without @")) }, placeholder = { Text(localizedText(appLanguage, "contoh_username", "example_username")) }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = ThemeOutline))
+                            Text(localizedText(appLanguage, "Telegram akan menyemak ketersediaan username semasa disimpan.", "Telegram will check username availability when you save."), color = MutedText, fontSize = 11.sp)
                             Text("Bio", color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             OutlinedTextField(value = editBio, onValueChange = { editBio = it.take(70) }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 3, label = { Text("Bio (maksimum 70 aksara)") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = ThemeOutline))
                             Text("${editBio.length}/70", color = MutedText, fontSize = 10.sp)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                OutlinedButton(onClick = { profileEditMode = false }, modifier = Modifier.weight(1f)) { Text("Batal", color = MutedText) }
+                                OutlinedButton(onClick = { profileEditMode = false }, modifier = Modifier.weight(1f)) { Text(localizedText(appLanguage, "Batal", "Cancel"), color = MutedText) }
                                 Button(onClick = {
                                     TdLibEngine.updateAccountName(editName)
                                     TdLibEngine.updateAccountUsername(editUsername)
                                     TdLibEngine.updateAccountBio(editBio)
                                     profileEditMode = false
-                                }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = AccentColor)) { Text("Simpan", color = ThemeText) }
+                                }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = AccentColor)) { Text(localizedText(appLanguage, "Simpan", "Save"), color = ThemeText) }
                             }
                         }
                     }
                     if (error.isNotBlank()) Text(error, color = Color(0xFFFF8A80), fontSize = 12.sp)
                     if (actionMessage.isNotBlank()) Text(actionMessage, color = if (actionMessage.startsWith("Gagal") || actionMessage.startsWith("Username tidak")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
-                    TextButton(onClick = { TdLibEngine.loadAccountInfo() }, enabled = !loading) { Text(if (loading) "Memuatkan..." else "Muat semula profil", color = AccentColor) }
+                    TextButton(onClick = { TdLibEngine.loadAccountInfo() }, enabled = !loading) { Text(if (loading) localizedText(appLanguage, "Memuatkan...", "Loading...") else localizedText(appLanguage, "Muat semula profil", "Refresh profile"), color = AccentColor) }
                 }
             } else {
                 val entries = topics.firstOrNull { it.first == selectedTopic }?.second.orEmpty()
@@ -3911,8 +3911,8 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                     }
                     if (activeCategory == null) {
                         Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Bunyi notifikasi", color = ThemeText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                            Text("Pilih kategori untuk menetapkan bunyi seperti Telegram.", color = MutedText, fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp))
+                            Text(localizedText(appLanguage, "Bunyi notifikasi", "Notification sounds"), color = ThemeText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            Text(localizedText(appLanguage, "Pilih kategori untuk menetapkan bunyi seperti Telegram.", "Choose a category to set its notification sound, just like Telegram."), color = MutedText, fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp))
                             soundCategories.forEachIndexed { index, item ->
                                 val saved = currentSound(item.second)
                                 soundRefresh
@@ -3928,7 +3928,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                                         Text(item.third, color = MutedText, fontSize = 11.sp, modifier = Modifier.padding(top = 3.dp))
                                     }
                                     Text(soundLabel(saved), color = AccentColor, fontSize = 11.sp, modifier = Modifier.padding(end = 8.dp))
-                                    Icon(Icons.Default.ArrowBack, contentDescription = "Buka", tint = MutedText, modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = 180f })
+                                    Icon(Icons.Default.ArrowBack, contentDescription = localizedText(appLanguage, "Buka", "Open"), tint = MutedText, modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = 180f })
                                 }
                                 if (index != soundCategories.lastIndex) HorizontalDivider(color = ThemeDivider, thickness = 0.7.dp)
                             }
@@ -3942,11 +3942,11 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                                     try { playingRingtone?.stop() } catch (_: Exception) { }
                                     soundPageCategory = null
                                 }, modifier = Modifier.size(36.dp)) {
-                                    Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = AccentColor)
+                                    Icon(Icons.Default.ArrowBack, contentDescription = localizedText(appLanguage, "Kembali", "Back"), tint = AccentColor)
                                 }
                                 Column(Modifier.weight(1f)) {
                                     Text(activeCategory.first, color = ThemeText, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                                    Text("Pilih dan dengar bunyi", color = MutedText, fontSize = 11.sp)
+                                    Text(localizedText(appLanguage, "Pilih dan dengar bunyi", "Select and preview a sound"), color = MutedText, fontSize = 11.sp)
                                 }
                             }
                             HorizontalDivider(color = ThemeDivider)
@@ -3962,13 +3962,13 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                                 ) {
                                     Icon(
                                         if (selected) Icons.Default.CheckCircle else Icons.Default.VolumeUp,
-                                        contentDescription = if (selected) "Bunyi dipilih" else "Pilih bunyi",
+                                        contentDescription = if (selected) localizedText(appLanguage, "Bunyi dipilih", "Sound selected") else localizedText(appLanguage, "Pilih bunyi", "Select sound"),
                                         tint = if (selected) AccentColor else MutedText,
                                         modifier = Modifier.size(22.dp)
                                     )
                                     Text(item.first, color = ThemeText, fontSize = 13.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
                                     if (selected) {
-                                        Text("Dipilih", color = AccentColor, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 4.dp))
+                                        Text(localizedText(appLanguage, "Dipilih", "Selected"), color = AccentColor, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 4.dp))
                                     }
                                     IconButton(
                                         onClick = { previewSound(item.second) },
@@ -3997,7 +3997,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                             ) {
                                 Icon(Icons.Default.Settings, contentDescription = null, tint = AccentColor)
                                 Spacer(Modifier.width(8.dp))
-                                Text("Pilih dari telefon", color = AccentColor)
+                                Text(localizedText(appLanguage, "Pilih dari telefon", "Choose from phone"), color = AccentColor)
                             }
                         }
                     }
@@ -4008,8 +4008,8 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                     var callsEnabled by remember { mutableStateOf(notificationPrefs.getBoolean("calls_enabled", true)) }
                     var badgesEnabled by remember { mutableStateOf(notificationPrefs.getBoolean("badges_enabled", true)) }
                     Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Notifikasi", color = ThemeText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                        Text("Hidupkan atau matikan kategori notifikasi NT-CHAT.", color = MutedText, fontSize = 12.sp)
+                        Text(localizedText(appLanguage, "Notifikasi", "Notifications"), color = ThemeText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text(localizedText(appLanguage, "Hidupkan atau matikan kategori notifikasi NT-CHAT.", "Enable or disable NT-CHAT notification categories."), color = MutedText, fontSize = 12.sp)
                         @Composable fun notificationSwitch(title: String, description: String, checked: Boolean, onChange: (Boolean) -> Unit) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
@@ -4034,7 +4034,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                             } catch (_: Exception) {
                                 android.widget.Toast.makeText(context, "Tetapan notifikasi Android tidak dapat dibuka.", android.widget.Toast.LENGTH_SHORT).show()
                             }
-                        }, modifier = Modifier.fillMaxWidth()) { Text("Tetapan notifikasi Android", color = AccentColor) }
+                        }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, "Tetapan notifikasi Android", "Android notification settings"), color = AccentColor) }
                     }
                 } else if (selectedTopic == "Data and Storage") {
                     val dataPrefs = remember { context.getSharedPreferences("ntchat_data_storage", android.content.Context.MODE_PRIVATE) }
@@ -4059,43 +4059,43 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                         }
                     }
                     Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Penggunaan storan", color = ThemeText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                        Text("Cache aplikasi", color = MutedText, fontSize = 12.sp)
+                        Text(localizedText(appLanguage, "Penggunaan storan", "Storage usage"), color = ThemeText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text(localizedText(appLanguage, "Cache aplikasi", "App cache"), color = MutedText, fontSize = 12.sp)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(String.format(Locale.getDefault(), "%.1f MB", cacheBytes / 1048576.0), color = ThemeText, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            TextButton(onClick = { refreshStorage() }) { Text("Kira semula", color = AccentColor) }
+                            TextButton(onClick = { refreshStorage() }) { Text(localizedText(appLanguage, "Kira semula", "Recalculate"), color = AccentColor) }
                         }
-                        OutlinedButton(onClick = { showClearCache = true }, modifier = Modifier.fillMaxWidth()) { Text("Kosongkan cache", color = Color(0xFFFF8A80)) }
+                        OutlinedButton(onClick = { showClearCache = true }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, "Kosongkan cache", "Clear cache"), color = Color(0xFFFF8A80)) }
                         HorizontalDivider(color = ThemeDivider)
-                        Text("Muat turun automatik melalui Wi-Fi", color = ThemeText, fontWeight = FontWeight.SemiBold)
+                        Text(localizedText(appLanguage, "Muat turun automatik melalui Wi-Fi", "Automatic downloads over Wi-Fi"), color = ThemeText, fontWeight = FontWeight.SemiBold)
                         storageSwitch("Foto", autoPhotoWifi) { autoPhotoWifi = it; dataPrefs.edit().putBoolean("auto_photo_wifi", it).apply() ; TdLibEngine.syncAutoDownloadSettings() }
                         storageSwitch("Video", autoVideoWifi) { autoVideoWifi = it; dataPrefs.edit().putBoolean("auto_video_wifi", it).apply() ; TdLibEngine.syncAutoDownloadSettings() }
                         storageSwitch("Fail", autoFileWifi) { autoFileWifi = it; dataPrefs.edit().putBoolean("auto_file_wifi", it).apply() ; TdLibEngine.syncAutoDownloadSettings() }
                         HorizontalDivider(color = ThemeDivider)
-                        Text("Muat turun automatik melalui data mudah alih", color = ThemeText, fontWeight = FontWeight.SemiBold)
+                        Text(localizedText(appLanguage, "Muat turun automatik melalui data mudah alih", "Automatic downloads over mobile data"), color = ThemeText, fontWeight = FontWeight.SemiBold)
                         storageSwitch("Foto", autoPhotoMobile) { autoPhotoMobile = it; dataPrefs.edit().putBoolean("auto_photo_mobile", it).apply() ; TdLibEngine.syncAutoDownloadSettings() }
                         storageSwitch("Video", autoVideoMobile) { autoVideoMobile = it; dataPrefs.edit().putBoolean("auto_video_mobile", it).apply() ; TdLibEngine.syncAutoDownloadSettings() }
                         storageSwitch("Fail", autoFileMobile) { autoFileMobile = it; dataPrefs.edit().putBoolean("auto_file_mobile", it).apply() ; TdLibEngine.syncAutoDownloadSettings() }
-                        Text("Muat turun automatik kini disambungkan kepada TDLib. Had saiz: foto 20 MB, video 50 MB dan fail 25 MB melalui Wi-Fi; had lebih rendah digunakan untuk data mudah alih.", color = MutedText, fontSize = 11.sp)
+                        Text(localizedText(appLanguage, "Muat turun automatik kini disambungkan kepada TDLib. Had saiz: foto 20 MB, video 50 MB dan fail 25 MB melalui Wi-Fi; had lebih rendah digunakan untuk data mudah alih.", "Automatic downloads are now managed by TDLib. Size limits: photos 20 MB, videos 50 MB and files 25 MB over Wi-Fi; lower limits apply to mobile data."), color = MutedText, fontSize = 11.sp)
                     }
                     if (showClearCache) {
                         AlertDialog(
                             onDismissRequest = { showClearCache = false },
-                            title = { Text("Kosongkan cache?") },
-                            text = { Text("Fail sementara dalam cache NT-CHAT akan dipadam. Mesej dan media dalam akaun Telegram tidak akan dipadam.") },
+                            title = { Text(localizedText(appLanguage, "Kosongkan cache?", "Clear cache?")) },
+                            text = { Text(localizedText(appLanguage, "Fail sementara dalam cache NT-CHAT akan dipadam. Mesej dan media dalam akaun Telegram tidak akan dipadam.", "Temporary files in the NT-CHAT cache will be deleted. Messages and media in your Telegram account will not be deleted.")) },
                             confirmButton = {
                                 TextButton(onClick = {
                                     showClearCache = false
                                     try {
                                         context.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
                                         refreshStorage()
-                                        android.widget.Toast.makeText(context, "Cache berjaya dikosongkan.", android.widget.Toast.LENGTH_SHORT).show()
+                                        android.widget.Toast.makeText(context, localizedText(appLanguage, "Cache berjaya dikosongkan.", "Cache cleared successfully."), android.widget.Toast.LENGTH_SHORT).show()
                                     } catch (error: Exception) {
                                         android.widget.Toast.makeText(context, "Gagal kosongkan cache: ${error.message ?: "ralat"}", android.widget.Toast.LENGTH_LONG).show()
                                     }
-                                }) { Text("Kosongkan", color = Color(0xFFFF8A80)) }
+                                }) { Text(localizedText(appLanguage, "Kosongkan", "Clear"), color = Color(0xFFFF8A80)) }
                             },
-                            dismissButton = { TextButton(onClick = { showClearCache = false }) { Text("Batal", color = MutedText) } }
+                            dismissButton = { TextButton(onClick = { showClearCache = false }) { Text(localizedText(appLanguage, "Batal", "Cancel"), color = MutedText) } }
                         )
                     }
                 } else if (selectedTopic == "Power Saving") {
@@ -4111,12 +4111,12 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                     val autoActive = autoSaver && ((batteryPercent >= 0 && batteryPercent <= threshold.toInt()) || systemPowerSave)
                     val powerActive = saverEnabled || autoActive
                     Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Text("Penjimatan kuasa", color = ThemeText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                        Text("Kurangkan aktiviti muat turun media automatik untuk menjimatkan bateri. Mesej dan panggilan kekal berfungsi.", color = MutedText, fontSize = 12.sp)
+                        Text(localizedText(appLanguage, "Penjimatan kuasa", "Power saving"), color = ThemeText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text(localizedText(appLanguage, "Kurangkan aktiviti muat turun media automatik untuk menjimatkan bateri. Mesej dan panggilan kekal berfungsi.", "Reduce automatic media downloads to save battery. Messages and calls will continue to work."), color = MutedText, fontSize = 12.sp)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("Aktifkan jimat kuasa", color = ThemeText, fontWeight = FontWeight.SemiBold)
-                                Text("Hentikan muat turun media automatik selagi mod ini aktif", color = MutedText, fontSize = 11.sp)
+                                Text(localizedText(appLanguage, "Aktifkan jimat kuasa", "Enable power saving"), color = ThemeText, fontWeight = FontWeight.SemiBold)
+                                Text(localizedText(appLanguage, "Hentikan muat turun media automatik selagi mod ini aktif", "Pause automatic media downloads while this mode is active"), color = MutedText, fontSize = 11.sp)
                             }
                             Switch(checked = saverEnabled, onCheckedChange = {
                                 saverEnabled = it
@@ -4127,8 +4127,8 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                         HorizontalDivider(color = ThemeDivider)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("Aktif secara automatik", color = ThemeText, fontWeight = FontWeight.SemiBold)
-                                Text("Aktif apabila bateri rendah atau mod penjimatan Android hidup", color = MutedText, fontSize = 11.sp)
+                                Text(localizedText(appLanguage, "Aktif secara automatik", "Enable automatically"), color = ThemeText, fontWeight = FontWeight.SemiBold)
+                                Text(localizedText(appLanguage, "Aktif apabila bateri rendah atau mod penjimatan Android hidup", "Enable when the battery is low or Android Battery Saver is on"), color = MutedText, fontSize = 11.sp)
                             }
                             Switch(checked = autoSaver, onCheckedChange = {
                                 autoSaver = it
@@ -4138,7 +4138,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Paras bateri", color = ThemeText, modifier = Modifier.weight(1f))
+                                Text(localizedText(appLanguage, "Paras bateri", "Battery level"), color = ThemeText, modifier = Modifier.weight(1f))
                                 Text("${threshold.toInt()}%", color = AccentColor, fontWeight = FontWeight.Bold)
                             }
                             Slider(value = threshold, onValueChange = { threshold = it }, onValueChangeFinished = {
