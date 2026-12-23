@@ -3983,7 +3983,7 @@ private fun ColumnScope.SettingsScreen() {
                     val powerPrefs = remember { context.getSharedPreferences("ntchat_power_saving", android.content.Context.MODE_PRIVATE) }
                     var saverEnabled by remember { mutableStateOf(powerPrefs.getBoolean("enabled", false)) }
                     var autoSaver by remember { mutableStateOf(powerPrefs.getBoolean("auto", true)) }
-                    var threshold by remember { mutableFloatStateOf(powerPrefs.getInt("threshold", 20).toFloat()) }
+                    var threshold by remember { mutableStateOf(powerPrefs.getInt("threshold", 20).toFloat()) }
                     val batteryIntent = remember { context.registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED)) }
                     val batteryLevel = batteryIntent?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
                     val batteryScale = batteryIntent?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100) ?: 100
