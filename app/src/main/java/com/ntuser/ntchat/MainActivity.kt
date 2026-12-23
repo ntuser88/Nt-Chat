@@ -2587,6 +2587,7 @@ private fun ColumnScope.ChatScreen(
                         ) {
                             Text(localizedText(appLanguage, "Tutup", "Close"), color = AccentColor, fontSize = 14.sp)
                         }
+                        }
                     }
                     }
                 }
