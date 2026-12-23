@@ -27,6 +27,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -1828,37 +1829,57 @@ private fun ColumnScope.ChatScreen(
                                     val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, mediaPath) {
                                         value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(mediaPath) }
                                     }
+                                    val mediaRevealDuration = when (AnimationMode) {
+                                        "off" -> 0
+                                        "subtle" -> 160
+                                        "dynamic" -> 320
+                                        else -> 220
+                                    }
+                                    val mediaReveal by androidx.compose.animation.core.animateFloatAsState(
+                                        targetValue = if (bitmap != null) 1f else 0f,
+                                        animationSpec = tween(mediaRevealDuration),
+                                        label = "photoReveal"
+                                    )
                                     if (bitmap != null) {
                                         Image(
                                             bitmap = bitmap!!.asImageBitmap(),
                                             contentDescription = "Gambar Telegram",
-                                            modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp).clip(RoundedCornerShape(10.dp)).clickable {
-                                                expandedMedia = messages.filter { (it.mediaType == "photo" || it.mediaType == "video") && !it.mediaPath.isNullOrBlank() }
-                                                expandedMediaIndex = expandedMedia.indexOfFirst { it.id == message.id }.coerceAtLeast(0)
-                                            },
+                                            modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp)
+                                                .graphicsLayer { alpha = mediaReveal; scaleX = 0.96f + (0.04f * mediaReveal); scaleY = 0.96f + (0.04f * mediaReveal) }
+                                                .clip(RoundedCornerShape(10.dp)).clickable {
+                                                    expandedMedia = messages.filter { (it.mediaType == "photo" || it.mediaType == "video") && !it.mediaPath.isNullOrBlank() }
+                                                    expandedMediaIndex = expandedMedia.indexOfFirst { it.id == message.id }.coerceAtLeast(0)
+                                                },
                                             contentScale = ContentScale.Crop
                                         )
                                     }
                                 } else if (message.mediaType == "video") {
-                                    AndroidView(
-                                        modifier = Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(10.dp)).clickable {
-                                            expandedMedia = messages.filter { (it.mediaType == "photo" || it.mediaType == "video") && !it.mediaPath.isNullOrBlank() }
-                                            expandedMediaIndex = expandedMedia.indexOfFirst { it.id == message.id }.coerceAtLeast(0)
-                                        },
-                                        factory = { viewContext ->
-                                            VideoView(viewContext).apply {
-                                                tag = mediaPath
-                                                setMediaController(MediaController(viewContext))
-                                                setVideoPath(mediaPath)
+                                    AnimatedVisibility(
+                                        visible = true,
+                                        enter = if (AnimationMode == "off") fadeIn(tween(0)) else fadeIn(tween(
+                                            when (AnimationMode) { "subtle" -> 160; "dynamic" -> 320; else -> 220 }
+                                        ))
+                                    ) {
+                                        AndroidView(
+                                            modifier = Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(10.dp)).clickable {
+                                                expandedMedia = messages.filter { (it.mediaType == "photo" || it.mediaType == "video") && !it.mediaPath.isNullOrBlank() }
+                                                expandedMediaIndex = expandedMedia.indexOfFirst { it.id == message.id }.coerceAtLeast(0)
+                                            },
+                                            factory = { viewContext ->
+                                                VideoView(viewContext).apply {
+                                                    tag = mediaPath
+                                                    setMediaController(MediaController(viewContext))
+                                                    setVideoPath(mediaPath)
+                                                }
+                                            },
+                                            update = { videoView ->
+                                                if (videoView.tag != mediaPath) {
+                                                    videoView.tag = mediaPath
+                                                    videoView.setVideoPath(mediaPath)
+                                                }
                                             }
-                                        },
-                                        update = { videoView ->
-                                            if (videoView.tag != mediaPath) {
-                                                videoView.tag = mediaPath
-                                                videoView.setVideoPath(mediaPath)
-                                            }
-                                        }
-                                    )
+                                        )
+                                    }
                                 } else {
                                     VoiceNotePlayer(mediaPath, message.waveform)
                                 }
