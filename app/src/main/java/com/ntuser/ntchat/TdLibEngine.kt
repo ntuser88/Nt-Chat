@@ -1066,7 +1066,7 @@ object TdLibEngine {
         val request: TdApi.Function<*> = if (currentMessage?.content is TdApi.MessageText) {
             TdApi.EditMessageText(chatId, messageId, null, content)
         } else {
-            TdApi.EditMessageCaption(chatId, messageId, null, TdApi.FormattedText(value, emptyArray()))
+            TdApi.EditMessageCaption(chatId, messageId, null, TdApi.FormattedText(value, emptyArray()), false)
         }
         client?.send(request) { result ->
             if (result is TdApi.Message) {
