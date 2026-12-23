@@ -199,6 +199,7 @@ object TdLibEngine {
                                         if (result is TdApi.Error && result.code != 404) showError(result)
                                     }
                                     registerSavedPushToken()
+                                    syncAutoDownloadSettings()
                                 }
                                 is TdApi.AuthorizationStateLoggingOut -> statusState.value = "Sedang log keluar..."
                                 is TdApi.AuthorizationStateClosing -> statusState.value = "TDLib sedang ditutup..."
@@ -237,7 +238,6 @@ object TdLibEngine {
                             val message = update.message
                             if (message.isOutgoing && isMediaMessage(message)) rememberLocalOutgoing(message)
                             if (!message.isOutgoing) {
-                                autoDownloadIncomingMedia(message)
                                 notifyIncomingMessage(message)
                             }
                             if (message.chatId == activeChatIdState.value) {
@@ -1112,77 +1112,33 @@ object TdLibEngine {
         }
     }
 
-    private val autoDownloadRequests = ConcurrentHashMap.newKeySet<Int>()
-
-    private fun autoDownloadIncomingMedia(message: TdApi.Message) {
+    /** Selaraskan suis Data & Storage dengan auto-download asli TDLib. */
+    fun syncAutoDownloadSettings() {
         val context = appContext ?: return
         val prefs = context.getSharedPreferences("ntchat_data_storage", Context.MODE_PRIVATE)
-        val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
-            ?: return
-        val network = connectivity.activeNetwork ?: run {
-            android.util.Log.d("NTCHAT_DOWNLOAD", "Tiada rangkaian aktif; auto-download ditangguhkan.")
-            return
+        val tdClient = client ?: return
+        fun settings(wifi: Boolean): TdApi.AutoDownloadSettings {
+            val photoEnabled = prefs.getBoolean(if (wifi) "auto_photo_wifi" else "auto_photo_mobile", true)
+            val videoEnabled = prefs.getBoolean(if (wifi) "auto_video_wifi" else "auto_video_mobile", wifi)
+            val fileEnabled = prefs.getBoolean(if (wifi) "auto_file_wifi" else "auto_file_mobile", false)
+            val photoLimit = if (!photoEnabled) 0 else if (wifi) 20 * 1024 * 1024 else 5 * 1024 * 1024
+            val videoLimit = if (!videoEnabled) 0L else if (wifi) 50L * 1024L * 1024L else 15L * 1024L * 1024L
+            val fileLimit = if (!fileEnabled) 0L else if (wifi) 25L * 1024L * 1024L else 8L * 1024L * 1024L
+            val enabled = photoLimit > 0 || videoLimit > 0L || fileLimit > 0L
+            return TdApi.AutoDownloadSettings(enabled, photoLimit, videoLimit, fileLimit, 0, false, false, false, false)
         }
-        val capabilities = connectivity.getNetworkCapabilities(network)
-        val metered = try { connectivity.isActiveNetworkMetered } catch (_: Exception) { true }
-        val onWifi = capabilities?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true ||
-            (capabilities?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) != true && !metered)
-        val onMobile = capabilities?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) == true || metered
-        if (!onWifi && !onMobile) {
-            android.util.Log.d("NTCHAT_DOWNLOAD", "Jenis rangkaian tidak disokong; auto-download diabaikan.")
-            return
+        val wifiSettings = settings(true)
+        val mobileSettings = settings(false)
+        tdClient.send(TdApi.SetAutoDownloadSettings(wifiSettings, TdApi.NetworkTypeWiFi())) { result ->
+            if (result is TdApi.Error) android.util.Log.e("NTCHAT_DOWNLOAD", "Auto-download Wi-Fi gagal: " + result.code + " " + result.message)
+            else android.util.Log.i("NTCHAT_DOWNLOAD", "Tetapan auto-download Wi-Fi diselaraskan.")
         }
-
-        val file: TdApi.File
-        val enabled: Boolean
-        val maxBytes: Long
-        val mediaType: String
-        when (val content = message.content) {
-            is TdApi.MessagePhoto -> {
-                mediaType = "foto"
-                enabled = prefs.getBoolean(if (onWifi) "auto_photo_wifi" else "auto_photo_mobile", true)
-                file = content.photo.sizes.maxByOrNull { it.width.toLong() * it.height.toLong() }?.photo ?: return
-                maxBytes = if (onWifi) 20L * 1024L * 1024L else 5L * 1024L * 1024L
-            }
-            is TdApi.MessageVideo -> {
-                mediaType = "video"
-                enabled = prefs.getBoolean(if (onWifi) "auto_video_wifi" else "auto_video_mobile", onWifi)
-                file = content.video.video
-                maxBytes = if (onWifi) 50L * 1024L * 1024L else 15L * 1024L * 1024L
-            }
-            is TdApi.MessageDocument -> {
-                mediaType = "fail"
-                enabled = prefs.getBoolean(if (onWifi) "auto_file_wifi" else "auto_file_mobile", false)
-                file = content.document.document
-                maxBytes = if (onWifi) 25L * 1024L * 1024L else 8L * 1024L * 1024L
-            }
-            else -> return
+        tdClient.send(TdApi.SetAutoDownloadSettings(mobileSettings, TdApi.NetworkTypeMobile())) { result ->
+            if (result is TdApi.Error) android.util.Log.e("NTCHAT_DOWNLOAD", "Auto-download mobile gagal: " + result.code + " " + result.message)
+            else android.util.Log.i("NTCHAT_DOWNLOAD", "Tetapan auto-download mobile diselaraskan.")
         }
-
-        if (!enabled) {
-            android.util.Log.d("NTCHAT_DOWNLOAD", "Auto-download $mediaType dimatikan dalam tetapan.")
-            return
-        }
-        if (file.local?.isDownloadingCompleted == true) return
-        if (file.size > maxBytes) {
-            android.util.Log.d("NTCHAT_DOWNLOAD", "Auto-download $mediaType melebihi had: ${file.size} > $maxBytes.")
-            return
-        }
-        if (!autoDownloadRequests.add(file.id)) return
-
-        val tdClient = client
-        if (tdClient == null) {
-            autoDownloadRequests.remove(file.id)
-            return
-        }
-        android.util.Log.i("NTCHAT_DOWNLOAD", "Mula auto-download $mediaType; fileId=${file.id}, size=${file.size}, wifi=$onWifi.")
-        tdClient.send(TdApi.DownloadFile(file.id, 16, 0L, 0L, false)) { downloadResult ->
-            autoDownloadRequests.remove(file.id)
-            if (downloadResult is TdApi.Error) {
-                android.util.Log.w("NTCHAT_DOWNLOAD", "Auto-download $mediaType gagal (${downloadResult.code}): ${downloadResult.message}")
-            } else if (downloadResult is TdApi.File) {
-                android.util.Log.i("NTCHAT_DOWNLOAD", "Permintaan auto-download $mediaType diterima; fileId=${downloadResult.id}.")
-            }
+        tdClient.send(TdApi.SetAutoDownloadSettings(mobileSettings, TdApi.NetworkTypeMobileRoaming())) { result ->
+            if (result is TdApi.Error) android.util.Log.w("NTCHAT_DOWNLOAD", "Auto-download roaming gagal: " + result.code + " " + result.message)
         }
     }
 
