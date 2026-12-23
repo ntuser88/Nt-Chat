@@ -1036,7 +1036,6 @@ private fun ColumnScope.ChatScreen(
     val pendingMessageRemovalIds = remember { mutableStateListOf<Long>() }
     var showBulkDeleteConfirm by remember { mutableStateOf(false) }
     var showBulkForwardPicker by remember { mutableStateOf(false) }
-    var reactionTarget by remember { mutableStateOf<TelegramMessageRow?>(null) }
     var editingMessage by remember { mutableStateOf<TelegramMessageRow?>(null) }
     var editDraft by remember { mutableStateOf("") }
     var deletingMessage by remember { mutableStateOf<TelegramMessageRow?>(null) }
@@ -2447,12 +2446,33 @@ private fun ColumnScope.ChatScreen(
                             )
                     ) {
                     Column(
-                        Modifier.widthIn(max = 220.dp)
-                            .padding(end = 12.dp, bottom = 112.dp)
-                            .background(PanelColor, RoundedCornerShape(14.dp))
-                            .padding(horizontal = 8.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(0.dp)
+                        Modifier.padding(end = 12.dp, bottom = 112.dp),
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        Row(
+                            modifier = Modifier.widthIn(max = 220.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            listOf("👍", "❤️", "😂", "😮", "😢", "🔥", "👏").forEach { emoji ->
+                                Text(
+                                    text = emoji,
+                                    fontSize = 21.sp,
+                                    modifier = Modifier.size(29.dp).clickable {
+                                        TdLibEngine.toggleMessageReaction(selected.id, emoji)
+                                        selectedForActions = null
+                                    },
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                        Column(
+                            Modifier.widthIn(max = 220.dp)
+                                .background(PanelColor, RoundedCornerShape(14.dp))
+                                .padding(horizontal = 8.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(0.dp)
+                        ) {
                         TextButton(
                             onClick = {
                                 replyingTo = selected
@@ -2480,19 +2500,6 @@ private fun ColumnScope.ChatScreen(
                                     Text("✏️", fontSize = 14.sp)
                                     Text(localizedText(appLanguage, "Edit", "Edit"), color = ThemeText, fontSize = 14.sp)
                                 }
-                            }
-                        }
-                        TextButton(
-                            onClick = {
-                                reactionTarget = selected
-                                selectedForActions = null
-                            },
-                            modifier = Modifier.fillMaxWidth().height(36.dp),
-                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
-                        ) {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("😀", fontSize = 15.sp)
-                                Text(localizedText(appLanguage, "Tambah reaction", "Add reaction"), color = ThemeText, fontSize = 14.sp)
                             }
                         }
                         if (selected.text.isNotBlank()) {
@@ -2584,39 +2591,6 @@ private fun ColumnScope.ChatScreen(
                     }
                 }
             }
-        }
-        if (reactionTarget != null) {
-            val target = reactionTarget!!
-            val reactionOptions = listOf("👍", "❤️", "😂", "😮", "😢", "🔥", "👏", "🎉", "🙏", "💯", "🤔", "🥰")
-            AlertDialog(
-                onDismissRequest = { reactionTarget = null },
-                containerColor = PanelColor,
-                title = { Text("Pilih reaction", color = ThemeText) },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        reactionOptions.chunked(4).forEach { rowOptions ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceEvenly
-                            ) {
-                                rowOptions.forEach { emoji ->
-                                    TextButton(onClick = {
-                                        TdLibEngine.toggleMessageReaction(target.id, emoji)
-                                        reactionTarget = null
-                                    }) {
-                                        Text(emoji, fontSize = 25.sp)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                },
-                confirmButton = {
-                    TextButton(onClick = { reactionTarget = null }) {
-                        Text("Tutup", color = AccentColor)
-                    }
-                }
-            )
         }
         if (editingMessage != null) {
             AlertDialog(
