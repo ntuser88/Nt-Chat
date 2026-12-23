@@ -257,12 +257,12 @@ private fun NtChatApp(
     val tdlibStatus by TdLibEngine.statusState
     val authStep by TdLibEngine.authStepState
     val authError by TdLibEngine.errorState
+    val appContext = LocalContext.current
     var selectedTab by remember { mutableIntStateOf(0) }
     val languagePrefs = remember { appContext.getSharedPreferences("ntchat_language", android.content.Context.MODE_PRIVATE) }
     var appLanguage by remember { mutableStateOf(languagePrefs.getString("language", "ms") ?: "ms") }
     var openChatId by remember { mutableStateOf<Long?>(null) }
     val incomingCall by TdLibEngine.voiceCallState
-    val appContext = LocalContext.current
     val themePrefs = remember { appContext.getSharedPreferences("ntchat_appearance", android.content.Context.MODE_PRIVATE) }
     LaunchedEffect(Unit) {
         val savedTheme = themePrefs.getString("theme_preset", "ocean")
@@ -4060,10 +4060,10 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                             ) {
                                 Text(option.second, color = ThemeText, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
                                 RadioButton(selected = appLanguage == option.first, onClick = {
-                                    appLanguage = option.first
+                                    onLanguageChange(option.first)
                                     languagePrefs.edit().putString("language", option.first).apply()
                                     java.util.Locale.setDefault(java.util.Locale(option.first))
-                                    android.widget.Toast.makeText(context, "Pilihan bahasa disimpan. Terjemahan penuh akan dilengkapkan berperingkat.", android.widget.Toast.LENGTH_LONG).show()
+                                    android.widget.Toast.makeText(context, localizedText(option.first, "Pilihan bahasa disimpan.", "Language preference saved."), android.widget.Toast.LENGTH_SHORT).show()
                                 })
                             }
                         }
