@@ -1915,7 +1915,7 @@ private fun ColumnScope.ChatScreen(
                                 currentChatId?.let { TdLibEngine.loadMessageActions(it, message.id) }
                             }
                         },
-                        horizontalArrangement = if (message.outgoing) Arrangement.End else Arrangement.Start
+                        horizontalArrangement = if (message.isServiceMessage) Arrangement.Center else if (message.outgoing) Arrangement.End else Arrangement.Start
                     ) {
                         Column(
                             Modifier.widthIn(max = 320.dp)
@@ -1951,6 +1951,15 @@ private fun ColumnScope.ChatScreen(
                                     vertical = if (message.mediaType == "voice") 2.dp else chatBubbleVerticalPadding
                                 )
                         ) {
+                            if (message.isServiceMessage) {
+                                Text(
+                                    message.text,
+                                    color = MutedText,
+                                    fontSize = 12.sp,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
+                                )
+                            } else {
                             if (isMessageSelected) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                     Icon(Icons.Default.CheckCircle, contentDescription = "Dipilih", tint = AccentColor, modifier = Modifier.size(16.dp))
@@ -2146,7 +2155,8 @@ private fun ColumnScope.ChatScreen(
                             if (!(message.mediaType == "photo" && message.text == "📷 Foto") &&
                                 !(message.mediaType == "video" && message.text == "🎥 Video") &&
                                 message.mediaType != "document" &&
-                                message.mediaType != "call") {
+                                message.mediaType != "call" &&
+                                message.mediaType != "service") {
                                 val annotatedMessage = buildAnnotatedString {
                                     val linkPattern = Regex("(https?://\\S+|www\\.\\S+)", RegexOption.IGNORE_CASE)
                                     var lastIndex = 0
@@ -2223,6 +2233,7 @@ private fun ColumnScope.ChatScreen(
                                         }
                                     }
                                 }
+                            }
                             }
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(top = if (message.mediaType == "voice") 0.dp else 4.dp),
