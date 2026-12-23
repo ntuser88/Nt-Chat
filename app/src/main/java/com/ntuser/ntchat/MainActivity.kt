@@ -36,6 +36,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -154,6 +156,48 @@ private val NtChatThemePresets = listOf(
     NtChatThemePreset("teal", "Teal", Color(0xFF42D2C5), Color(0xFF0D191D), Color(0xFF192B30), Color(0xFF263E43)),
     NtChatThemePreset("amoled", "AMOLED Black", Color(0xFF42BFFF), Color(0xFF000000), Color(0xFF101010), Color(0xFF1B1B1B))
 )
+
+
+@Composable
+private fun AnimatedPressIconButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val duration = when (AnimationMode) {
+        "off" -> 0
+        "subtle" -> 90
+        "dynamic" -> 190
+        else -> 140
+    }
+    val pressedScale = when (AnimationMode) {
+        "off" -> 1f
+        "subtle" -> 0.96f
+        "dynamic" -> 0.88f
+        else -> 0.92f
+    }
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && enabled) pressedScale else 1f,
+        animationSpec = tween(durationMillis = duration),
+        label = "iconButtonPressScale"
+    )
+    IconButton(
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        interactionSource = interactionSource
+    ) {
+        Box(Modifier.graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }) {
+            content()
+        }
+    }
+}
 
 private fun applyNtChatTheme(preset: NtChatThemePreset, lightMode: Boolean = IsLightAppearance) {
     IsLightAppearance = lightMode
@@ -528,7 +572,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Cari", tint = MutedText) },
             trailingIcon = {
                 if (searchQuery.isNotEmpty()) {
-                    IconButton(onClick = { searchQuery = "" }) {
+                    AnimatedPressIconButton(onClick = { searchQuery = "" }) {
                         Icon(Icons.Default.Close, contentDescription = "Kosongkan carian", tint = MutedText)
                     }
                 }
