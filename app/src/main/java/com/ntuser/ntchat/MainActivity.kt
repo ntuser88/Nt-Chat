@@ -3277,7 +3277,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text("⠿", color = AccentColor, fontSize = 23.sp)
-                                Text(label, color = ThemeText, modifier = Modifier.weight(1f).padding(start = 10.dp))
+                                Text(if (item.startsWith("C:")) localizedText(appLanguage, when (label) { "Semua" -> "Semua"; "Peribadi" -> "Peribadi"; "Kumpulan" -> "Kumpulan"; "Saluran" -> "Saluran"; else -> label }, when (label) { "Semua" -> "All"; "Peribadi" -> "Personal"; "Kumpulan" -> "Groups"; "Saluran" -> "Channels"; else -> label }) else label, color = ThemeText, modifier = Modifier.weight(1f).padding(start = 10.dp))
                                 Text(if (isFolder) localizedText(appLanguage, "Folder", "Folder") else localizedText(appLanguage, "Penapis", "Filter"), color = MutedText, fontSize = 10.sp)
                                 TextButton(enabled = index > 0, onClick = { move(item, -1) }) { Text("↑") }
                                 TextButton(enabled = index < order.lastIndex, onClick = { move(item, 1) }) { Text("↓") }
@@ -3289,7 +3289,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                                         if (p.size == 2 && p[1] != label) p[0].toLongOrNull()?.let { it to p[1] } else null
                                     }.toMap()
                                     prefs.edit().putString("assignments", updated.entries.joinToString("\n") { "${it.key}|${it.value}" }).apply()
-                                    message = "Folder '$label' dipadam."
+                                    message = localizedText(appLanguage, "Folder '$label' dipadam.", "Folder '$label' deleted.")
                                 }) { Text(localizedText(appLanguage, "Padam", "Delete"), color = Color(0xFFFF8A80)) }
                             }
                         }
@@ -3380,7 +3380,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                     Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Text("Chat Appearance", color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(localizedText(appLanguage, "Penampilan chat", "Chat appearance"), color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Text(localizedText(appLanguage, "Ubah paparan mesej dalam semua perbualan Nt-Chat. Perubahan hanya digunakan selepas tekan Guna.", "Customize message appearance in all NT-CHAT conversations. Changes take effect after you tap Apply."), color = MutedText, fontSize = 12.sp)
                     Text(localizedText(appLanguage, "Pratonton", "Preview"), color = ThemeText, fontWeight = FontWeight.SemiBold)
                     Column(
@@ -3399,7 +3399,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                         }
                     }
                     Text(localizedText(appLanguage, "Saiz teks", "Text size"), color = ThemeText, fontWeight = FontWeight.SemiBold)
-                    listOf("small" to "Kecil", "medium" to "Sederhana", "large" to "Besar").forEach { option ->
+                    listOf("small" to localizedText(appLanguage, "Kecil", "Small"), "medium" to localizedText(appLanguage, "Sederhana", "Medium"), "large" to localizedText(appLanguage, "Besar", "Large")).forEach { option ->
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
                                 .background(if (draftTextSize == option.first) AccentColor.copy(alpha = 0.15f) else ThemePanelAlt)
@@ -3411,7 +3411,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                         }
                     }
                     Text(localizedText(appLanguage, "Bentuk gelembung mesej", "Message bubble shape"), color = ThemeText, fontWeight = FontWeight.SemiBold)
-                    listOf("classic" to "Klasik", "soft" to "Bulat lembut", "square" to "Petak lembut").forEach { option ->
+                    listOf("classic" to localizedText(appLanguage, "Klasik", "Classic"), "soft" to localizedText(appLanguage, "Bulat lembut", "Rounded"), "square" to localizedText(appLanguage, "Petak lembut", "Soft square")).forEach { option ->
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
                                 .background(if (draftBubbleStyle == option.first) AccentColor.copy(alpha = 0.15f) else ThemePanelAlt)
@@ -3423,7 +3423,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                         }
                     }
                     Text(localizedText(appLanguage, "Jarak antara mesej", "Message spacing"), color = ThemeText, fontWeight = FontWeight.SemiBold)
-                    listOf("compact" to "Rapat", "comfortable" to "Selesa").forEach { option ->
+                    listOf("compact" to localizedText(appLanguage, "Rapat", "Compact"), "comfortable" to localizedText(appLanguage, "Selesa", "Comfortable")).forEach { option ->
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
                                 .background(if (draftSpacing == option.first) AccentColor.copy(alpha = 0.15f) else ThemePanelAlt)
@@ -3449,7 +3449,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                         enabled = draftTextSize != appliedTextSize || draftBubbleStyle != appliedBubbleStyle || draftSpacing != appliedSpacing,
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = AccentColor)
-                    ) { Text(localizedText(appLanguage, localizedText(appLanguage, "Guna", "Apply"), "Apply"), color = Color.White) }
+                    ) { Text(localizedText(appLanguage, "Guna", "Apply"), color = Color.White) }
                     OutlinedButton(
                         onClick = {
                             draftTextSize = appliedTextSize
@@ -3583,7 +3583,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                 Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Text(localizedText(appLanguage, "Last Seen & Online", "Last seen & online"), color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Text(localizedText(appLanguage, "Pilih siapa yang boleh melihat masa terakhir anda aktif dan status dalam talian.", "Choose who can see your last seen time and online status."), color = MutedText, fontSize = 13.sp)
-                    listOf("Everyone" to "Semua orang", "Contacts" to "Kenalan saya", "Nobody" to "Tiada siapa").forEach { option ->
+                    listOf("Everyone" to localizedText(appLanguage, "Semua orang", "Everyone"), "Contacts" to localizedText(appLanguage, "Kenalan saya", "My contacts"), "Nobody" to localizedText(appLanguage, "Tiada siapa", "Nobody")).forEach { option ->
                         Row(
                             Modifier.fillMaxWidth()
                                 .background(if (selectedPrivacy == option.first) Color(0xFF173B55) else ThemePanelAlt, RoundedCornerShape(12.dp))
