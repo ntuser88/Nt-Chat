@@ -7,6 +7,9 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 
 object IncomingCallNotifier {
@@ -22,7 +25,9 @@ object IncomingCallNotifier {
             cancel(context)
             return
         }
-        createChannel(context)
+        val soundUri = notificationPrefs.getString("sound_calls", "") ?: ""
+        val channelId = "ntchat_incoming_calls_" + soundUri.hashCode().toUInt().toString(16)
+        createChannel(context, channelId, soundUri)
         val openIntent = Intent(context, MainActivity::class.java).apply {
             action = ACTION_SHOW
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or
@@ -56,10 +61,10 @@ object IncomingCallNotifier {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Notification.Builder(context, CHANNEL_ID)
+            Notification.Builder(context, channelId)
         } else {
             @Suppress("DEPRECATION")
-            Notification.Builder(context)
+            Notification.Builder(context).setSound(resolveSound(soundUri))
         }
         val notification = builder
             .setSmallIcon(android.R.drawable.stat_sys_phone_call)
@@ -87,15 +92,22 @@ object IncomingCallNotifier {
         manager.cancel(NOTIFICATION_ID)
     }
 
-    private fun createChannel(context: Context) {
+    private fun resolveSound(soundUri: String): Uri? = when (soundUri) {
+        "silent" -> null
+        "" -> RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        else -> Uri.parse(soundUri)
+    }
+
+    private fun createChannel(context: Context, channelId: String, soundUri: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
-                CHANNEL_ID,
+                channelId,
                 "Panggilan masuk",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
                 description = "Notifikasi panggilan suara dan video NT-CHAT."
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                setSound(resolveSound(soundUri), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).build())
             }
             (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
                 .createNotificationChannel(channel)
