@@ -1991,16 +1991,40 @@ private fun ColumnScope.ChatScreen(
                                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
                                     message.reactions.forEach { reaction ->
-                                        Text(
-                                            "${reaction.emoji} ${reaction.count}",
+                                        val reactionDuration = when (AnimationMode) { "off" -> 0; "subtle" -> 120; "dynamic" -> 280; else -> 200 }
+                                        val reactionBackground by androidx.compose.animation.animateColorAsState(
+                                            targetValue = if (reaction.chosen) ThemeSelected else ThemePanelAlt,
+                                            animationSpec = tween(reactionDuration),
+                                            label = "reactionBackground"
+                                        )
+                                        val reactionTextColor by androidx.compose.animation.animateColorAsState(
+                                            targetValue = if (reaction.chosen) Color(0xFFFFE082) else Color.White,
+                                            animationSpec = tween(reactionDuration),
+                                            label = "reactionTextColor"
+                                        )
+                                        Row(
                                             modifier = Modifier
+                                                .animateContentSize(animationSpec = tween(reactionDuration))
                                                 .clip(RoundedCornerShape(12.dp))
-                                                .background(if (reaction.chosen) ThemeSelected else ThemePanelAlt)
+                                                .background(reactionBackground)
                                                 .clickable { TdLibEngine.toggleMessageReaction(message.id, reaction.emoji) }
                                                 .padding(horizontal = 8.dp, vertical = 3.dp),
-                                            color = if (reaction.chosen) Color(0xFFFFE082) else Color.White,
-                                            fontSize = 12.sp
-                                        )
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(reaction.emoji, color = reactionTextColor, fontSize = 12.sp)
+                                            androidx.compose.animation.AnimatedContent(
+                                                targetState = reaction.count,
+                                                transitionSpec = {
+                                                    (androidx.compose.animation.fadeIn(tween(reactionDuration)) +
+                                                        androidx.compose.animation.slideInVertically(tween(reactionDuration)) { it / 2 }) togetherWith
+                                                        (androidx.compose.animation.fadeOut(tween(reactionDuration)) +
+                                                            androidx.compose.animation.slideOutVertically(tween(reactionDuration)) { -it / 2 })
+                                                },
+                                                label = "reactionCount"
+                                            ) { count ->
+                                                Text(" $count", color = reactionTextColor, fontSize = 12.sp)
+                                            }
+                                        }
                                     }
                                 }
                             }
