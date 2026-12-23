@@ -3009,6 +3009,78 @@ private fun LanguageSettingsContent(
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
+
+private fun settingsEntryTitle(language: String, key: String): String {
+    val malay = when (key) {
+        "Number" -> "Nombor telefon"
+        "Username" -> "Nama pengguna"
+        "Bio" -> "Bio"
+        "Wallpaper" -> "Kertas dinding"
+        "Chat Appearance" -> "Penampilan chat"
+        "Theme" -> "Tema"
+        "Appearance" -> "Paparan"
+        "Animations" -> "Animasi"
+        "Last Seen" -> "Kali terakhir dilihat"
+        "Sounds" -> "Bunyi"
+        "Calls" -> "Panggilan"
+        "Badges" -> "Lencana"
+        "Storage Usage" -> "Penggunaan storan"
+        "Automatic Media Download" -> "Muat turun media automatik"
+        "Manage folders and filters" -> "Urus folder dan penapis"
+        "Manage connected devices" -> "Urus peranti yang disambungkan"
+        "Reduce power usage on low charge" -> "Kurangkan penggunaan kuasa"
+        "App language" -> "Bahasa aplikasi"
+        else -> key
+    }
+    val english = when (key) {
+        "Number" -> "Phone number"
+        "Username" -> "Username"
+        "Bio" -> "Bio"
+        "Wallpaper" -> "Wallpaper"
+        "Chat Appearance" -> "Chat appearance"
+        "Theme" -> "Theme"
+        "Appearance" -> "Appearance"
+        "Animations" -> "Animations"
+        "Last Seen" -> "Last seen"
+        "Sounds" -> "Sounds"
+        "Calls" -> "Calls"
+        "Badges" -> "Badges"
+        "Storage Usage" -> "Storage usage"
+        "Automatic Media Download" -> "Automatic media download"
+        "Manage folders and filters" -> "Manage folders and filters"
+        "Manage connected devices" -> "Manage connected devices"
+        "Reduce power usage on low charge" -> "Reduce power usage when the battery is low"
+        "App language" -> "App language"
+        else -> key
+    }
+    return localizedText(language, malay, english)
+}
+
+private fun settingsEntryDescription(language: String, key: String, malay: String): String {
+    val english = when (key) {
+        "Number" -> "Telegram account phone number"
+        "Username" -> "Your Telegram username"
+        "Bio" -> "Short profile information"
+        "Wallpaper" -> "Change the chat background"
+        "Chat Appearance" -> "Text size, bubble shape and message spacing"
+        "Theme" -> "Main colors throughout the app"
+        "Appearance" -> "Light or dark background"
+        "Animations" -> "Animation effects in the app"
+        "Last Seen" -> "Control who can see your last seen status"
+        "Sounds" -> "Message and notification sounds"
+        "Calls" -> "Call notification settings"
+        "Badges" -> "Unread message count badge"
+        "Storage Usage" -> "Check storage usage and clear the cache"
+        "Automatic Media Download" -> "Automatic media download settings"
+        "Manage folders and filters" -> "Arrange chat folders and filters in one list"
+        "Manage connected devices" -> "Manage connected devices and sessions"
+        "Reduce power usage on low charge" -> "Reduce power usage when the battery is low"
+        "App language" -> "Choose the NT-CHAT display language"
+        else -> malay
+    }
+    return localizedText(language, malay, english)
+}
+
 private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (String) -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("ntchat_folders", android.content.Context.MODE_PRIVATE) }
@@ -3755,71 +3827,11 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                             ) {
                                 Column(Modifier.weight(1f)) {
                                     Text(
-                                        localizedText(appLanguage, when (entry.first) {
-                                            "Number" -> "Nombor telefon"
-                                            "Username" -> "Nama pengguna"
-                                            "Bio" -> "Bio"
-                                            "Wallpaper" -> "Kertas dinding"
-                                            "Chat Appearance" -> "Penampilan chat"
-                                            "Theme" -> "Tema"
-                                            "Appearance" -> "Paparan"
-                                            "Animations" -> "Animasi"
-                                            "Last Seen" -> "Kali terakhir dilihat"
-                                            "Sounds" -> "Bunyi"
-                                            "Calls" -> "Panggilan"
-                                            "Badges" -> "Lencana"
-                                            "Storage Usage" -> "Penggunaan storan"
-                                            "Automatic Media Download" -> "Muat turun media automatik"
-                                            "Manage folders and filters" -> "Urus folder dan penapis"
-                                            "Manage connected devices" -> "Urus peranti yang disambungkan"
-                                            "Reduce power usage on low charge" -> "Kurangkan penggunaan kuasa"
-                                            "App language" -> "Bahasa aplikasi"
-                                            else -> entry.first
-                                        }, when (entry.first) {
-                                            "Number" -> "Phone number"
-                                            "Username" -> "Username"
-                                            "Bio" -> "Bio"
-                                            "Wallpaper" -> "Wallpaper"
-                                            "Chat Appearance" -> "Chat appearance"
-                                            "Theme" -> "Theme"
-                                            "Appearance" -> "Appearance"
-                                            "Animations" -> "Animations"
-                                            "Last Seen" -> "Last seen"
-                                            "Sounds" -> "Sounds"
-                                            "Calls" -> "Calls"
-                                            "Badges" -> "Badges"
-                                            "Storage Usage" -> "Storage usage"
-                                            "Automatic Media Download" -> "Automatic media download"
-                                            "Manage folders and filters" -> "Manage folders and filters"
-                                            "Manage connected devices" -> "Manage connected devices"
-                                            "Reduce power usage on low charge" -> "Reduce power usage when the battery is low"
-                                            "App language" -> "App language"
-                                            else -> entry.first
-                                        }),
+                                        settingsEntryTitle(appLanguage, entry.first),
                                         color = ThemeText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold
                                     )
                                     Text(
-                                        localizedText(appLanguage, entry.second, when (entry.first) {
-                                            "Number" -> "Telegram account phone number"
-                                            "Username" -> "Your Telegram username"
-                                            "Bio" -> "Short profile information"
-                                            "Wallpaper" -> "Change the chat background"
-                                            "Chat Appearance" -> "Text size, bubble shape and message spacing"
-                                            "Theme" -> "Main colors throughout the app"
-                                            "Appearance" -> "Light or dark background"
-                                            "Animations" -> "Animation effects in the app"
-                                            "Last Seen" -> "Control who can see your last seen status"
-                                            "Sounds" -> "Message and notification sounds"
-                                            "Calls" -> "Call notification settings"
-                                            "Badges" -> "Unread message count badge"
-                                            "Storage Usage" -> "Check storage usage and clear the cache"
-                                            "Automatic Media Download" -> "Automatic media download settings"
-                                            "Manage folders and filters" -> "Arrange chat folders and filters in one list"
-                                            "Manage connected devices" -> "Manage connected devices and sessions"
-                                            "Reduce power usage on low charge" -> "Reduce power usage when the battery is low"
-                                            "App language" -> "Choose the NT-CHAT display language"
-                                            else -> entry.second
-                                        }),
+                                        settingsEntryDescription(appLanguage, entry.first, entry.second),
                                         color = MutedText, fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp)
                                     )
                                 }
