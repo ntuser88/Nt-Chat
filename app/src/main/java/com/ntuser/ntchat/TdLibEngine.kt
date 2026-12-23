@@ -236,6 +236,7 @@ object TdLibEngine {
                         is TdApi.UpdateNewMessage -> {
                             val message = update.message
                             if (message.isOutgoing && isMediaMessage(message)) rememberLocalOutgoing(message)
+                            if (!message.isOutgoing) autoDownloadIncomingMedia(message)
                             if (message.chatId == activeChatIdState.value) {
                                 messages[message.id] = message
                                 publishMessages()
@@ -1064,6 +1065,64 @@ object TdLibEngine {
                 messageErrorState.value = ""
             }
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+    }
+
+    private val autoDownloadRequests = ConcurrentHashMap.newKeySet<Int>()
+
+    private fun autoDownloadIncomingMedia(message: TdApi.Message) {
+        val context = appContext ?: return
+        val prefs = context.getSharedPreferences("ntchat_data_storage", Context.MODE_PRIVATE)
+        val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+            ?: return
+        val network = connectivity.activeNetwork ?: return
+        val capabilities = connectivity.getNetworkCapabilities(network) ?: return
+        val onWifi = capabilities.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)
+        val onMobile = capabilities.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR)
+        if (!onWifi && !onMobile) return
+
+        val file: TdApi.File
+        val enabled: Boolean
+        val maxBytes: Long
+        when (val content = message.content) {
+            is TdApi.MessagePhoto -> {
+                enabled = prefs.getBoolean(if (onWifi) "auto_photo_wifi" else "auto_photo_mobile", onWifi)
+                file = content.photo?.sizes?.maxByOrNull { it.width.toLong() * it.height.toLong() }?.photo ?: return
+                maxBytes = if (onWifi) 20L * 1024L * 1024L else 5L * 1024L * 1024L
+            }
+            is TdApi.MessageVideo -> {
+                enabled = prefs.getBoolean(if (onWifi) "auto_video_wifi" else "auto_video_mobile", onWifi)
+                file = content.video?.video ?: return
+                maxBytes = if (onWifi) 50L * 1024L * 1024L else 15L * 1024L * 1024L
+            }
+            is TdApi.MessageDocument -> {
+                enabled = prefs.getBoolean(if (onWifi) "auto_file_wifi" else "auto_file_mobile", false)
+                file = content.document?.document ?: return
+                maxBytes = if (onWifi) 25L * 1024L * 1024L else 8L * 1024L * 1024L
+            }
+            else -> return
+        }
+        if (!enabled || file.size > maxBytes || file.local?.isDownloadingCompleted == true) return
+
+        fun beginDownload() {
+            if (!autoDownloadRequests.add(file.id)) return
+            client?.send(TdApi.DownloadFile(file.id, 16, 0L, 0L, false)) { downloadResult ->
+                autoDownloadRequests.remove(file.id)
+                if (downloadResult is TdApi.Error) {
+                    android.util.Log.w("NTCHAT_DOWNLOAD", "Auto-download gagal (\${downloadResult.code}): \${downloadResult.message}")
+                }
+            } ?: autoDownloadRequests.remove(file.id)
+        }
+
+        if (chats.containsKey(message.chatId)) {
+            beginDownload()
+        } else {
+            client?.send(TdApi.GetChat(message.chatId)) { chatResult ->
+                if (chatResult is TdApi.Chat) {
+                    chats[chatResult.id] = chatResult
+                    beginDownload()
+                }
+            }
+        }
     }
 
     private fun mediaFileFor(message: TdApi.Message): TdApi.File? {
