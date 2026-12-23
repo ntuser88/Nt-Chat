@@ -939,19 +939,24 @@ private fun ColumnScope.ChatScreen(
         onHandled = onAutoAnswerHandled
     )
 
-    val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
-        if (uri != null) {
+    val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris: List<Uri> ->
+        if (uris.isNotEmpty()) {
             try {
-                val mime = context.contentResolver.getType(uri) ?: ""
-                val isVideo = mime.startsWith("video/")
-                if (!mime.startsWith("image/") && !isVideo) {
-                    TdLibEngine.reportMediaError("Pilih fail gambar atau video sahaja.")
-                } else {
-                    val file = java.io.File.createTempFile("ntchat_media_", if (isVideo) ".mp4" else ".jpg", context.cacheDir)
+                val selectedMedia = uris.mapNotNull { uri ->
+                    val mime = context.contentResolver.getType(uri) ?: ""
+                    val isVideo = mime.startsWith("video/")
+                    if (!mime.startsWith("image/") && !isVideo) return@mapNotNull null
+                    val extension = if (isVideo) ".mp4" else ".jpg"
+                    val file = java.io.File.createTempFile("ntchat_media_", extension, context.cacheDir)
                     context.contentResolver.openInputStream(uri)?.use { input ->
                         file.outputStream().use { output -> input.copyTo(output) }
                     } ?: throw IllegalStateException("Fail tidak dapat dibaca.")
-                    TdLibEngine.sendMedia(file.absolutePath, isVideo)
+                    file.absolutePath to isVideo
+                }
+                when {
+                    selectedMedia.isEmpty() -> TdLibEngine.reportMediaError("Pilih fail gambar atau video sahaja.")
+                    selectedMedia.size == 1 -> TdLibEngine.sendMedia(selectedMedia.first().first, selectedMedia.first().second)
+                    else -> TdLibEngine.sendMediaAlbum(selectedMedia)
                 }
             } catch (error: Exception) {
                 TdLibEngine.reportMediaError("Gagal membaca media: ${error.message ?: "ralat"}")
