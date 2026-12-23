@@ -321,7 +321,7 @@ private fun NtChatApp(
                     )
                 } else {
                     when (selectedTab) {
-                        0 -> ChatsScreen(onChatClick = { chat ->
+                        0 -> ChatsScreen(appLanguage = appLanguage, onChatClick = { chat ->
                             openChatId = chat.id
                             TdLibEngine.openChat(chat.id)
                         })
@@ -400,7 +400,7 @@ private fun LoginScreen(step: String, error: String) {
 
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
+private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramChatRow) -> Unit) {
     val chats by TdLibEngine.chatsState
     var searchQuery by remember { mutableStateOf("") }
     var selectedChatForMute by remember { mutableStateOf<TelegramChatRow?>(null) }
@@ -472,7 +472,7 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
                     displayOrder.forEach { item ->
                         if (item.startsWith("C:")) {
                             val category = item.drop(2)
-                            FilterChip(selected = selectedCategory == category && selectedFolder.isBlank(), onClick = { selectedCategory = category; selectedFolder = "" }, label = { Text(category, maxLines = 1) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AccentColor, selectedLabelColor = Color.White, labelColor = MutedText))
+                            val categoryLabel = when (category) {\n                                "Semua" -> localizedText(appLanguage, "Semua", "All")\n                                "Peribadi" -> localizedText(appLanguage, "Peribadi", "Private")\n                                "Kumpulan" -> localizedText(appLanguage, "Kumpulan", "Groups")\n                                "Saluran" -> localizedText(appLanguage, "Saluran", "Channels")\n                                else -> category\n                            }\n                            FilterChip(selected = selectedCategory == category && selectedFolder.isBlank(), onClick = { selectedCategory = category; selectedFolder = "" }, label = { Text(categoryLabel, maxLines = 1) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AccentColor, selectedLabelColor = Color.White, labelColor = MutedText))
                         } else if (item.startsWith("F:")) {
                             val folder = item.drop(2)
                             FilterChip(selected = selectedFolder == folder, onClick = { selectedFolder = if (selectedFolder == folder) "" else folder }, label = { Text(folder, maxLines = 1, softWrap = false) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AccentColor, selectedLabelColor = Color.White, labelColor = MutedText))
