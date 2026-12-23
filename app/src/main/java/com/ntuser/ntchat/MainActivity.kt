@@ -1533,27 +1533,32 @@ private fun ColumnScope.ChatScreen(
                                     }
                                 }
                             }
-                            if (message.outgoing) {
-                                val statusText = message.sendingStatus ?: if (message.isRead) "✓✓" else "✓"
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(top = if (message.mediaType == "voice") 0.dp else 4.dp),
+                                horizontalArrangement = Arrangement.End,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (message.outgoing) {
+                                    val statusText = message.sendingStatus ?: if (message.isRead) "✓✓" else "✓"
+                                    Text(
+                                        statusText,
+                                        color = when {
+                                            statusText.startsWith("Gagal:") -> Color(0xFFFF8A80)
+                                            statusText == "✓✓" -> Color(0xFF65D6FF)
+                                            statusText == "✓" -> MutedText
+                                            else -> Color(0xFFFFD180)
+                                        },
+                                        fontSize = if (statusText.startsWith("Gagal:") || statusText.startsWith("Menghantar")) 9.sp else 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                                 Text(
-                                    statusText,
-                                    Modifier.align(Alignment.End).padding(top = 4.dp),
-                                    color = when {
-                                        statusText.startsWith("Gagal:") -> Color(0xFFFF8A80)
-                                        statusText == "✓✓" -> Color(0xFF65D6FF)
-                                        statusText == "✓" -> MutedText
-                                        else -> Color(0xFFFFD180)
-                                    },
-                                    fontSize = if (statusText.startsWith("Gagal:") || statusText.startsWith("Menghantar")) 10.sp else 13.sp,
-                                    fontWeight = FontWeight.Bold
+                                    SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(message.date * 1000L)),
+                                    color = MutedText,
+                                    fontSize = 10.sp,
+                                    modifier = Modifier.padding(start = if (message.outgoing) 4.dp else 0.dp)
                                 )
                             }
-                            Text(
-                                SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(message.date * 1000L)),
-                                Modifier.align(Alignment.End).padding(top = 4.dp),
-                                color = MutedText,
-                                fontSize = 10.sp
-                            )
                         }
                     }
                         }
