@@ -2477,7 +2477,7 @@ private fun ColumnScope.ChatScreen(
                                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                             ) {
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Icon(Icons.Default.Edit, contentDescription = null, tint = AccentColor, modifier = Modifier.size(15.dp))
+                                    Icon(Icons.Default.Create, contentDescription = null, tint = AccentColor, modifier = Modifier.size(15.dp))
                                     Text(localizedText(appLanguage, "Edit", "Edit"), color = ThemeText, fontSize = 14.sp)
                                 }
                             }
