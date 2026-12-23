@@ -3612,26 +3612,49 @@ private fun ColumnScope.GroupsScreen(onChatClick: (TelegramChatRow) -> Unit) {
                         else -> {
                             LazyColumn(Modifier.weight(1f, fill = false)) {
                                 items(contacts, key = { it.userId }) { contact ->
+                                    val createGroupAnimationDuration = when (AnimationMode) {
+                                        "off" -> 0
+                                        "subtle" -> 110
+                                        "dynamic" -> 240
+                                        else -> 170
+                                    }
+                                    val isCreateMemberSelected = selectedUserIds.contains(contact.userId)
+                                    val createMemberScale by androidx.compose.animation.core.animateFloatAsState(
+                                        targetValue = if (isCreateMemberSelected) 1.12f else 1f,
+                                        animationSpec = tween(createGroupAnimationDuration),
+                                        label = "createMemberSelectionScale"
+                                    )
                                     Row(
-                                        Modifier.fillMaxWidth().clickable {
-                                            if (selectedUserIds.contains(contact.userId)) selectedUserIds.remove(contact.userId)
-                                            else if (selectedUserIds.size < 20) selectedUserIds.add(contact.userId)
-                                        }.padding(vertical = 4.dp),
+                                        Modifier.fillMaxWidth().animateContentSize(animationSpec = tween(createGroupAnimationDuration))
+                                            .clickable {
+                                                if (selectedUserIds.contains(contact.userId)) selectedUserIds.remove(contact.userId)
+                                                else if (selectedUserIds.size < 20) selectedUserIds.add(contact.userId)
+                                            }.padding(vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Checkbox(
-                                            checked = selectedUserIds.contains(contact.userId),
+                                            checked = isCreateMemberSelected,
                                             onCheckedChange = { checked ->
                                                 if (checked && selectedUserIds.size < 20) selectedUserIds.add(contact.userId)
                                                 else if (!checked) selectedUserIds.remove(contact.userId)
                                             },
+                                            modifier = Modifier.graphicsLayer { scaleX = createMemberScale; scaleY = createMemberScale },
                                             colors = CheckboxDefaults.colors(checkedColor = AccentColor)
                                         )
                                         Text(contact.name, color = ThemeText, modifier = Modifier.weight(1f))
                                     }
                                 }
                             }
-                            Text("${selectedUserIds.size}/20 ahli dipilih", color = MutedText, fontSize = 11.sp)
+                            AnimatedContent(
+                                targetState = selectedUserIds.size,
+                                transitionSpec = {
+                                    (fadeIn(tween(140)) + slideInVertically(tween(140)) { it / 2 })
+                                        .togetherWith(fadeOut(tween(100)) + slideOutVertically(tween(100)) { -it / 2 })
+                                },
+                                label = "createGroupSelectedCount"
+                            ) { count ->
+                                Text("$count/20 ahli dipilih", color = MutedText, fontSize = 11.sp)
+                            }
                         }
                     }
                     if (createMessage.isNotBlank()) Text(createMessage, color = if (createMessage.startsWith("Kumpulan berjaya") || createMessage.startsWith("Kumpulan dicipta")) Color(0xFF75D69A) else Color(0xFFFF8A80), fontSize = 12.sp)
