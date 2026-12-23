@@ -3754,8 +3754,54 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(entry.first, color = ThemeText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                                    Text(entry.second, color = MutedText, fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp))
+                                    Text(
+                                        localizedText(appLanguage, entry.first, when (entry.first) {
+                                            "Number" -> "Phone number"
+                                            "Username" -> "Username"
+                                            "Bio" -> "Bio"
+                                            "Wallpaper" -> "Wallpaper"
+                                            "Chat Appearance" -> "Chat appearance"
+                                            "Theme" -> "Theme"
+                                            "Appearance" -> "Appearance"
+                                            "Animations" -> "Animations"
+                                            "Last Seen" -> "Last seen"
+                                            "Sounds" -> "Sounds"
+                                            "Calls" -> "Calls"
+                                            "Badges" -> "Badges"
+                                            "Storage Usage" -> "Storage usage"
+                                            "Automatic Media Download" -> "Automatic media download"
+                                            "Manage folders and filters" -> "Manage folders and filters"
+                                            "Manage connected devices" -> "Manage connected devices"
+                                            "Reduce power usage on low charge" -> "Reduce power usage when the battery is low"
+                                            "App language" -> "App language"
+                                            else -> entry.first
+                                        }),
+                                        color = ThemeText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        localizedText(appLanguage, entry.second, when (entry.first) {
+                                            "Number" -> "Telegram account phone number"
+                                            "Username" -> "Your Telegram username"
+                                            "Bio" -> "Short profile information"
+                                            "Wallpaper" -> "Change the chat background"
+                                            "Chat Appearance" -> "Text size, bubble shape and message spacing"
+                                            "Theme" -> "Main colors throughout the app"
+                                            "Appearance" -> "Light or dark background"
+                                            "Animations" -> "Animation effects in the app"
+                                            "Last Seen" -> "Control who can see your last seen status"
+                                            "Sounds" -> "Message and notification sounds"
+                                            "Calls" -> "Call notification settings"
+                                            "Badges" -> "Unread message count badge"
+                                            "Storage Usage" -> "Check storage usage and clear the cache"
+                                            "Automatic Media Download" -> "Automatic media download settings"
+                                            "Manage folders and filters" -> "Arrange chat folders and filters in one list"
+                                            "Manage connected devices" -> "Manage connected devices and sessions"
+                                            "Reduce power usage on low charge" -> "Reduce power usage when the battery is low"
+                                            "App language" -> "Choose the NT-CHAT display language"
+                                            else -> entry.second
+                                        }),
+                                        color = MutedText, fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp)
+                                    )
                                 }
                                 Icon(Icons.Default.ArrowBack, contentDescription = null, tint = MutedText, modifier = Modifier.size(17.dp).graphicsLayer { rotationZ = 180f })
                             }
