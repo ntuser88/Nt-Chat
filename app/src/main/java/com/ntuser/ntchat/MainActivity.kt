@@ -73,6 +73,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
 import androidx.compose.material.icons.filled.VolumeUp
@@ -1944,7 +1945,7 @@ private fun ColumnScope.ChatScreen(
                             contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                         ) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Icon(Icons.Default.Chat, contentDescription = null, tint = AccentColor, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Default.Chat, contentDescription = null, tint = AccentColor, modifier = Modifier.size(15.dp))
                                 Text(localizedText(appLanguage, "Balas", "Reply"), color = ThemeText, fontSize = 12.sp)
                             }
                         }
@@ -1953,14 +1954,14 @@ private fun ColumnScope.ChatScreen(
                                 onClick = {
                                     val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
                                     clipboard.setPrimaryClip(ClipData.newPlainText("NT-CHAT", selected.text))
-                                    android.widget.Toast.makeText(context, "Mesej disalin.", android.widget.Toast.LENGTH_SHORT).show()
+                                    android.widget.Toast.makeText(context, localizedText(appLanguage, "Mesej disalin.", "Message copied."), android.widget.Toast.LENGTH_SHORT).show()
                                     selectedForActions = null
                                 },
                                 modifier = Modifier.fillMaxWidth().height(28.dp),
                                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                             ) {
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Icon(Icons.Default.Check, contentDescription = null, tint = AccentColor, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Default.Check, contentDescription = null, tint = AccentColor, modifier = Modifier.size(15.dp))
                                     Text(localizedText(appLanguage, "Salin", "Copy"), color = ThemeText, fontSize = 12.sp)
                                 }
                             }
@@ -1970,12 +1971,12 @@ private fun ColumnScope.ChatScreen(
                                 forwardingTo = selected
                                 selectedForActions = null
                             },
-                            modifier = Modifier.fillMaxWidth().height(34.dp),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                            modifier = Modifier.fillMaxWidth().height(26.dp),
+                            contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
                         ) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Icon(Icons.Default.Send, contentDescription = null, tint = AccentColor, modifier = Modifier.size(18.dp))
-                                Text(localizedText(appLanguage, "Maju", "Forward"), color = ThemeText, fontSize = 12.sp)
+                                Icon(Icons.Default.Send, contentDescription = null, tint = AccentColor, modifier = Modifier.size(15.dp))
+                                Text(localizedText(appLanguage, "Majukan", "Forward"), color = ThemeText, fontSize = 12.sp)
                             }
                         }
                         if (available.canPin) {
@@ -1984,11 +1985,11 @@ private fun ColumnScope.ChatScreen(
                                     currentChatId?.let { TdLibEngine.setMessagePinned(it, selected.id, !selected.isPinned) }
                                     selectedForActions = null
                                 },
-                                modifier = Modifier.fillMaxWidth().height(34.dp),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                                modifier = Modifier.fillMaxWidth().height(26.dp),
+                                contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
                             ) {
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Icon(Icons.Default.Lock, contentDescription = null, tint = AccentColor, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Default.Lock, contentDescription = null, tint = AccentColor, modifier = Modifier.size(15.dp))
                                     Text(if (selected.isPinned) localizedText(appLanguage, "Nyahpin", "Unpin") else "Pin", color = ThemeText, fontSize = 12.sp)
                                 }
                             }
@@ -1998,7 +1999,7 @@ private fun ColumnScope.ChatScreen(
                                 onClick = {
                                     currentChatId?.let { chatId ->
                                         TdLibEngine.reportMessage(chatId, selected.id)
-                                        android.widget.Toast.makeText(context, localizedText(appLanguage, "Mesej dilaporkan.", "Message reported."), android.widget.Toast.LENGTH_SHORT).show()
+                                        android.widget.Toast.makeText(context, localizedText(appLanguage, "Menghantar laporan...", "Sending report..."), android.widget.Toast.LENGTH_SHORT).show()
                                     }
                                     selectedForActions = null
                                 },
@@ -2006,7 +2007,7 @@ private fun ColumnScope.ChatScreen(
                                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                             ) {
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Icon(Icons.Default.Close, contentDescription = null, tint = Color(0xFFFFA726), modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Default.Flag, contentDescription = null, tint = Color(0xFFFFA726), modifier = Modifier.size(15.dp))
                                     Text(localizedText(appLanguage, "Laporkan", "Report"), color = Color(0xFFFFA726), fontSize = 12.sp)
                                 }
                             }
@@ -2017,18 +2018,18 @@ private fun ColumnScope.ChatScreen(
                                     deletingMessage = selected
                                     selectedForActions = null
                                 },
-                                modifier = Modifier.fillMaxWidth().height(34.dp),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                                modifier = Modifier.fillMaxWidth().height(26.dp),
+                                contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
                             ) {
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Icon(Icons.Default.Close, contentDescription = null, tint = Color(0xFFFF8A80), modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Default.Close, contentDescription = null, tint = Color(0xFFFF8A80), modifier = Modifier.size(15.dp))
                                     Text(localizedText(appLanguage, "Padam", "Delete"), color = Color(0xFFFF8A80), fontSize = 12.sp)
                                 }
                             }
                         }
                     }
                 },
-                confirmButton = { TextButton(onClick = { selectedForActions = null }) { Text("Batal", color = AccentColor) } }
+                confirmButton = { TextButton(onClick = { selectedForActions = null }) { Text(localizedText(appLanguage, "Tutup", "Close"), color = AccentColor) } }
             )
         }
         if (reactionTarget != null) {
