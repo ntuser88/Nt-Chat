@@ -3503,7 +3503,7 @@ private fun ColumnScope.SettingsScreen() {
                         return if (file.isFile) file.length() else file.listFiles()?.sumOf { directoryBytes(it) } ?: 0L
                     }
                     fun refreshStorage() { cacheBytes = directoryBytes(context.cacheDir) }
-                    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { refreshStorage() } }
+                    LaunchedEffect(Unit) { cacheBytes = withContext(Dispatchers.IO) { directoryBytes(context.cacheDir) } }
                     @Composable fun storageSwitch(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(title, color = ThemeText, modifier = Modifier.weight(1f), fontSize = 13.sp)
