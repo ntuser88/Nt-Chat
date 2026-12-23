@@ -53,7 +53,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.animateItemPlacement
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -627,7 +626,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                 items(filteredChats, key = { it.id }) { chat ->
                     Row(
                         Modifier
-                            .animateItemPlacement(animationSpec = tween(when (AnimationMode) { "off" -> 0; "subtle" -> 120; "dynamic" -> 280; else -> 200 }))
+                            .animateContentSize(animationSpec = tween(when (AnimationMode) { "off" -> 0; "subtle" -> 120; "dynamic" -> 280; else -> 200 }))
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 7.dp)
                             .clip(RoundedCornerShape(14.dp))
@@ -1511,7 +1510,7 @@ private fun ColumnScope.ChatScreen(
                 else -> LazyColumn(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp)) {
                     items(searchResults, key = { it.id }) { result ->
                         Column(
-                            Modifier.animateItemPlacement(animationSpec = tween(when (AnimationMode) { "off" -> 0; "subtle" -> 120; "dynamic" -> 280; else -> 200 }))
+                            Modifier.animateContentSize(animationSpec = tween(when (AnimationMode) { "off" -> 0; "subtle" -> 120; "dynamic" -> 280; else -> 200 }))
                                 .fillMaxWidth().padding(vertical = 5.dp)
                                 .clip(RoundedCornerShape(12.dp)).background(PanelColor)
                                 .clickable {
