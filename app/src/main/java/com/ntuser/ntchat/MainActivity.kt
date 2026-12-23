@@ -700,6 +700,17 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                         "dynamic" -> 280
                         else -> 200
                     }
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = true,
+                        enter = androidx.compose.animation.fadeIn(animationSpec = tween(chatItemAnimationDuration)) +
+                            androidx.compose.animation.slideInVertically(
+                                initialOffsetY = { if (AnimationMode == "dynamic") it / 3 else it / 6 },
+                                animationSpec = tween(chatItemAnimationDuration)
+                            ) +
+                            androidx.compose.animation.expandVertically(animationSpec = tween(chatItemAnimationDuration)),
+                        exit = androidx.compose.animation.fadeOut(animationSpec = tween(chatItemAnimationDuration)) +
+                            androidx.compose.animation.shrinkVertically(animationSpec = tween(chatItemAnimationDuration))
+                    ) {
                     Row(
                         Modifier
                             .animateItemPlacement(animationSpec = tween(chatItemAnimationDuration))
@@ -739,6 +750,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                                 }
                             }
                         }
+                    }
                     }
                 }
             }
