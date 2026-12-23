@@ -2119,6 +2119,11 @@ private fun ColumnScope.ChatScreen(
             val currentMedia = expandedMedia.getOrNull(expandedMediaIndex)
             val mediaPath = currentMedia?.mediaPath.orEmpty()
             Dialog(onDismissRequest = { expandedMedia = emptyList() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                AnimatedVisibility(
+                    visible = true,
+                    enter = fadeIn(tween(when (AnimationMode) { "off" -> 0; "subtle" -> 120; "dynamic" -> 280; else -> 190 })) +
+                        androidx.compose.animation.scaleIn(initialScale = 0.92f, animationSpec = tween(when (AnimationMode) { "off" -> 0; "subtle" -> 120; "dynamic" -> 280; else -> 190 }))
+                ) {
                 Box(
                     Modifier.fillMaxWidth().fillMaxHeight(0.92f).background(Color.Black)
                         .pointerInput(expandedMediaIndex, expandedMedia.size) {
@@ -2154,6 +2159,7 @@ private fun ColumnScope.ChatScreen(
                     }
                     if (expandedMediaIndex > 0) AnimatedPressIconButton(onClick = { expandedMediaIndex-- }, modifier = Modifier.align(Alignment.CenterStart)) { Icon(Icons.Default.ArrowBack, contentDescription = "Sebelumnya", tint = Color.White) }
                     if (expandedMediaIndex < expandedMedia.lastIndex) AnimatedPressIconButton(onClick = { expandedMediaIndex++ }, modifier = Modifier.align(Alignment.CenterEnd)) { Icon(Icons.Default.ArrowBack, contentDescription = "Seterusnya", tint = Color.White, modifier = Modifier.graphicsLayer(rotationZ = 180f)) }
+                }
                 }
             }
         }
