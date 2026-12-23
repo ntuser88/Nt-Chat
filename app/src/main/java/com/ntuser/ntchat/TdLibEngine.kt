@@ -2,6 +2,8 @@ package com.ntuser.ntchat
 
 import android.content.Context
 import android.os.Build
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.compose.runtime.mutableStateOf
 import org.drinkless.tdlib.Client
 import org.drinkless.tdlib.TdApi
@@ -243,6 +245,7 @@ object TdLibEngine {
                             )
                             if (message.isOutgoing && isMediaMessage(message)) rememberLocalOutgoing(message)
                             if (!message.isOutgoing) {
+                                autoDownloadIncomingMedia(message)
                                 notifyIncomingMessage(message)
                             }
                             if (message.chatId == activeChatIdState.value) {
@@ -253,6 +256,7 @@ object TdLibEngine {
                         is TdApi.UpdateFile -> {
                             val file = update.file
                             if (file.local != null && file.local.isDownloadingCompleted && file.local.path.isNotBlank()) {
+                                android.util.Log.i("NTCHAT_DOWNLOAD", "Download selesai fileId=${file.id} path=${file.local.path}")
                                 mediaPaths[file.id] = file.local.path
                                 if (messages.values.any { mediaFileFor(it)?.id == file.id }) publishMessages()
                             }
@@ -1153,10 +1157,57 @@ object TdLibEngine {
         setAndRead(TdApi.NetworkTypeMobileRoaming(), "Roaming", mobileSettings)
     }
 
+    /** Fallback auto-download untuk mesej masuk; ikut suis Data & Storage dan jenis rangkaian Android. */
+    private fun autoDownloadIncomingMedia(message: TdApi.Message) {
+        val context = appContext ?: return
+        val file = mediaFileFor(message) ?: return
+        val local = file.local ?: return
+        if (local.isDownloadingCompleted || local.isDownloadingActive) return
+
+        val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+        val network = connectivity.activeNetwork ?: return
+        val capabilities = connectivity.getNetworkCapabilities(network) ?: return
+        val wifi = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+        val prefs = context.getSharedPreferences("ntchat_data_storage", Context.MODE_PRIVATE)
+        val content = message.content
+        val enabled: Boolean
+        val limit: Long
+        when (content) {
+            is TdApi.MessagePhoto -> {
+                enabled = prefs.getBoolean(if (wifi) "auto_photo_wifi" else "auto_photo_mobile", true)
+                limit = if (wifi) 20L * 1024L * 1024L else 5L * 1024L * 1024L
+            }
+            is TdApi.MessageVideo -> {
+                enabled = prefs.getBoolean(if (wifi) "auto_video_wifi" else "auto_video_mobile", wifi)
+                limit = if (wifi) 50L * 1024L * 1024L else 15L * 1024L * 1024L
+            }
+            is TdApi.MessageDocument, is TdApi.MessageAnimation -> {
+                enabled = prefs.getBoolean(if (wifi) "auto_file_wifi" else "auto_file_mobile", false)
+                limit = if (wifi) 25L * 1024L * 1024L else 8L * 1024L * 1024L
+            }
+            else -> return
+        }
+        if (!enabled || file.size <= 0L || file.size > limit) {
+            android.util.Log.i("NTCHAT_DOWNLOAD", "Auto-download skip fileId=${file.id} wifi=$wifi enabled=$enabled size=${file.size} limit=$limit")
+            return
+        }
+        android.util.Log.i("NTCHAT_DOWNLOAD", "Auto-download start chat=${message.chatId} message=${message.id} fileId=${file.id} wifi=$wifi size=${file.size} limit=$limit")
+        client?.send(TdApi.DownloadFile(file.id, 20, 0L, 0L, false)) { result ->
+            if (result is TdApi.Error) {
+                android.util.Log.e("NTCHAT_DOWNLOAD", "Auto-download ERROR fileId=${file.id}: ${result.code} ${result.message}")
+            } else {
+                android.util.Log.i("NTCHAT_DOWNLOAD", "Auto-download request OK fileId=${file.id}: $result")
+            }
+        }
+    }
+
     private fun mediaFileFor(message: TdApi.Message): TdApi.File? {
         return when (val content = message.content) {
             is TdApi.MessagePhoto -> content.photo?.sizes?.maxByOrNull { it.width.toLong() * it.height.toLong() }?.photo
             is TdApi.MessageVideo -> content.video?.video
+            is TdApi.MessageDocument -> content.document?.document
+            is TdApi.MessageAnimation -> content.animation?.animation
             is TdApi.MessageVoiceNote -> content.voiceNote?.voice
             else -> null
         }
