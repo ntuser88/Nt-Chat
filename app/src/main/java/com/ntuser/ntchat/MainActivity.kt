@@ -1932,8 +1932,9 @@ private fun ColumnScope.ChatScreen(
             val available = messageActions!!
             AlertDialog(
                 onDismissRequest = { selectedForActions = null },
+                modifier = Modifier.widthIn(max = 220.dp),
                 containerColor = PanelColor,
-                title = { Text("Tindakan mesej", color = ThemeText) },
+                title = { Text("Tindakan", color = ThemeText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
                         TextButton(
@@ -1942,11 +1943,11 @@ private fun ColumnScope.ChatScreen(
                                 selectedForActions = null
                             },
                             modifier = Modifier.fillMaxWidth().height(28.dp),
-                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp)
                         ) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Icon(Icons.Default.Chat, contentDescription = null, tint = AccentColor, modifier = Modifier.size(15.dp))
-                                Text(localizedText(appLanguage, "Balas", "Reply"), color = ThemeText, fontSize = 12.sp)
+                                Text(localizedText(appLanguage, "Balas", "Reply"), color = ThemeText, fontSize = 13.sp)
                             }
                         }
                         if (selected.text.isNotBlank()) {
@@ -1972,7 +1973,7 @@ private fun ColumnScope.ChatScreen(
                                 selectedForActions = null
                             },
                             modifier = Modifier.fillMaxWidth().height(26.dp),
-                            contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
+                            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp)
                         ) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Icon(Icons.Default.Send, contentDescription = null, tint = AccentColor, modifier = Modifier.size(15.dp))
