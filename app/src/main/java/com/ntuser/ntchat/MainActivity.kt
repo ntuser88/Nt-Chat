@@ -1955,7 +1955,6 @@ private fun ColumnScope.ChatScreen(
                             }, modifier = Modifier.fillMaxWidth()) { Text("Delete", color = Color(0xFFFF8A80)) }
                         }
                     }
-                    }
                 },
                 confirmButton = { TextButton(onClick = { selectedForActions = null }) { Text("Batal", color = AccentColor) } }
             )
