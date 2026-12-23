@@ -607,10 +607,26 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                                 "Saluran" -> localizedText(appLanguage, "Saluran", "Channels")
                                 else -> category
                             }
-                            FilterChip(selected = selectedCategory == category && selectedFolder.isBlank(), onClick = { selectedCategory = category; selectedFolder = "" }, label = { Text(categoryLabel, maxLines = 1) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AccentColor, selectedLabelColor = Color.White, labelColor = MutedText))
+                            val isSelected = selectedCategory == category && selectedFolder.isBlank()
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = { selectedCategory = category; selectedFolder = "" },
+                                modifier = Modifier.animateContentSize(animationSpec = tween(when (AnimationMode) { "off" -> 0; "subtle" -> 120; "dynamic" -> 280; else -> 200 })),
+                                leadingIcon = if (isSelected) ({ Text("✓", fontSize = 11.sp, fontWeight = FontWeight.Bold) }) else null,
+                                label = { Text(categoryLabel, maxLines = 1) },
+                                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AccentColor, selectedLabelColor = Color.White, labelColor = MutedText)
+                            )
                         } else if (item.startsWith("F:")) {
                             val folder = item.drop(2)
-                            FilterChip(selected = selectedFolder == folder, onClick = { selectedFolder = if (selectedFolder == folder) "" else folder }, label = { Text(folder, maxLines = 1, softWrap = false) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AccentColor, selectedLabelColor = Color.White, labelColor = MutedText))
+                            val isSelected = selectedFolder == folder
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = { selectedFolder = if (isSelected) "" else folder },
+                                modifier = Modifier.animateContentSize(animationSpec = tween(when (AnimationMode) { "off" -> 0; "subtle" -> 120; "dynamic" -> 280; else -> 200 })),
+                                leadingIcon = if (isSelected) ({ Text("✓", fontSize = 11.sp, fontWeight = FontWeight.Bold) }) else null,
+                                label = { Text(folder, maxLines = 1, softWrap = false) },
+                                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AccentColor, selectedLabelColor = Color.White, labelColor = MutedText)
+                            )
                         }
                     }
                 }
