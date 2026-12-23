@@ -856,6 +856,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun ColumnScope.CallHistoryScreen(appLanguage: String) {
     var missedOnly by remember { mutableStateOf(false) }
@@ -880,16 +881,37 @@ private fun ColumnScope.CallHistoryScreen(appLanguage: String) {
             else -> LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
                 items(calls, key = { it.chatId.toString() + "_" + it.date.toString() + "_" + it.outgoing.toString() }) { call ->
                     val time = remember(call.date) { SimpleDateFormat("dd MMM, HH:mm", Locale.getDefault()).format(Date(call.date * 1000L)) }
-                    Row(Modifier.fillMaxWidth().clickable { TdLibEngine.startVoiceCallToChat(call.chatId) }.padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(48.dp).clip(CircleShape).background(PanelColor), contentAlignment = Alignment.Center) { Icon(if (call.missed) Icons.Default.CallEnd else Icons.Default.Call, contentDescription = null, tint = if (call.missed) Color(0xFFFF7777) else Color(0xFF69D99A)) }
-                        Column(Modifier.weight(1f).padding(start = 13.dp)) {
-                            Text(call.title, color = ThemeText, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                            Text(when { call.missed && !call.outgoing -> localizedText(appLanguage, "Panggilan tidak dijawab", "Missed call"); call.missed && call.outgoing -> localizedText(appLanguage, "Panggilan dibatalkan", "Cancelled call"); call.outgoing -> localizedText(appLanguage, "Panggilan keluar", "Outgoing call"); else -> localizedText(appLanguage, "Panggilan masuk", "Incoming call") }, color = if (call.missed) Color(0xFFFF8A80) else MutedText, fontSize = 12.sp)
-                            Text(time, color = MutedText, fontSize = 11.sp)
-                        }
-                        Text(if (call.durationSeconds > 0) String.format(Locale.getDefault(), "%d:%02d", call.durationSeconds / 60, call.durationSeconds % 60) else if (call.missed) "—" else "0:00", color = MutedText, fontSize = 12.sp)
+                    val callAnimationDuration = when (AnimationMode) {
+                        "off" -> 0
+                        "subtle" -> 110
+                        "dynamic" -> 240
+                        else -> 170
                     }
-                    HorizontalDivider(color = PanelColor, thickness = 0.7.dp)
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = true,
+                        enter = androidx.compose.animation.fadeIn(tween(callAnimationDuration)) +
+                            androidx.compose.animation.slideInVertically(tween(callAnimationDuration)) { it / 5 } +
+                            androidx.compose.animation.expandVertically(tween(callAnimationDuration)),
+                        exit = androidx.compose.animation.fadeOut(tween(callAnimationDuration)) +
+                            androidx.compose.animation.shrinkVertically(tween(callAnimationDuration))
+                    ) {
+                        Column(
+                            Modifier.fillMaxWidth()
+                                .animateItemPlacement(animationSpec = tween(callAnimationDuration))
+                                .animateContentSize(animationSpec = tween(callAnimationDuration))
+                        ) {
+                            Row(Modifier.fillMaxWidth().clickable { TdLibEngine.startVoiceCallToChat(call.chatId) }.padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(48.dp).clip(CircleShape).background(PanelColor), contentAlignment = Alignment.Center) { Icon(if (call.missed) Icons.Default.CallEnd else Icons.Default.Call, contentDescription = null, tint = if (call.missed) Color(0xFFFF7777) else Color(0xFF69D99A)) }
+                                Column(Modifier.weight(1f).padding(start = 13.dp)) {
+                                    Text(call.title, color = ThemeText, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                    Text(when { call.missed && !call.outgoing -> localizedText(appLanguage, "Panggilan tidak dijawab", "Missed call"); call.missed && call.outgoing -> localizedText(appLanguage, "Panggilan dibatalkan", "Cancelled call"); call.outgoing -> localizedText(appLanguage, "Panggilan keluar", "Outgoing call"); else -> localizedText(appLanguage, "Panggilan masuk", "Incoming call") }, color = if (call.missed) Color(0xFFFF8A80) else MutedText, fontSize = 12.sp)
+                                    Text(time, color = MutedText, fontSize = 11.sp)
+                                }
+                                Text(if (call.durationSeconds > 0) String.format(Locale.getDefault(), "%d:%02d", call.durationSeconds / 60, call.durationSeconds % 60) else if (call.missed) "—" else "0:00", color = MutedText, fontSize = 12.sp)
+                            }
+                            HorizontalDivider(color = PanelColor, thickness = 0.7.dp)
+                        }
+                    }
                 }
             }
         }
