@@ -2969,6 +2969,36 @@ private fun ColumnScope.GroupsScreen(onChatClick: (TelegramChatRow) -> Unit) {
 
 private fun localizedText(language: String, malay: String, english: String): String = if (language == "en") english else malay
 
+
+@Composable
+private fun LanguageSettingsContent(
+    appLanguage: String,
+    onLanguageChange: (String) -> Unit,
+    context: android.content.Context
+) {
+    val languagePrefs = remember { context.getSharedPreferences("ntchat_language", android.content.Context.MODE_PRIVATE) }
+    fun selectLanguage(language: String) {
+        onLanguageChange(language)
+        languagePrefs.edit().putString("language", language).apply()
+        java.util.Locale.setDefault(java.util.Locale(language))
+        android.widget.Toast.makeText(context, localizedText(language, "Pilihan bahasa disimpan.", "Language preference saved."), android.widget.Toast.LENGTH_SHORT).show()
+    }
+    Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(localizedText(appLanguage, "Bahasa aplikasi", "App language"), color = ThemeText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Text(localizedText(appLanguage, "Pilih bahasa pilihan untuk NT-CHAT.", "Choose your preferred language for NT-CHAT."), color = MutedText, fontSize = 12.sp)
+        listOf("ms" to "Bahasa Melayu", "en" to "English").forEach { option ->
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { selectLanguage(option.first) }.padding(vertical = 12.dp, horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(option.second, color = ThemeText, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                RadioButton(selected = appLanguage == option.first, onClick = { selectLanguage(option.first) })
+            }
+        }
+        Text(localizedText(appLanguage, "Nota: terjemahan akan dilengkapkan secara berperingkat.", "Note: translation coverage will be expanded in stages."), color = MutedText, fontSize = 11.sp)
+    }
+}
+
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (String) -> Unit) {
@@ -4044,31 +4074,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                         )
                     }
                 } else if (selectedTopic == "Language") {
-                    val languagePrefs = remember { context.getSharedPreferences("ntchat_language", android.content.Context.MODE_PRIVATE) }
-                    Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(localizedText(appLanguage, "Bahasa aplikasi", "App language"), color = ThemeText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                        Text(localizedText(appLanguage, "Pilih bahasa pilihan untuk NT-CHAT.", "Choose your preferred language for NT-CHAT."), color = MutedText, fontSize = 12.sp)
-                        listOf("ms" to "Bahasa Melayu", "en" to "English").forEach { option ->
-                            Row(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable {
-                                    onLanguageChange(option.first)
-                                    languagePrefs.edit().putString("language", option.first).apply()
-                                    java.util.Locale.setDefault(java.util.Locale(option.first))
-                                    android.widget.Toast.makeText(context, localizedText(option.first, "Pilihan bahasa disimpan.", "Language preference saved."), android.widget.Toast.LENGTH_SHORT).show()
-                                }.padding(vertical = 12.dp, horizontal = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(option.second, color = ThemeText, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
-                                RadioButton(selected = appLanguage == option.first, onClick = {
-                                    onLanguageChange(option.first)
-                                    languagePrefs.edit().putString("language", option.first).apply()
-                                    java.util.Locale.setDefault(java.util.Locale(option.first))
-                                    android.widget.Toast.makeText(context, localizedText(option.first, "Pilihan bahasa disimpan.", "Language preference saved."), android.widget.Toast.LENGTH_SHORT).show()
-                                })
-                            }
-                        }
-                        Text(localizedText(appLanguage, "Nota: terjemahan akan dilengkapkan secara berperingkat.", "Note: translation coverage will be expanded in stages."), color = MutedText, fontSize = 11.sp)
-                    }
+                    LanguageSettingsContent(appLanguage, onLanguageChange, context)
                 } else {
                     Text("Tetapan ${selectedSubtopic.orEmpty()} akan dipaparkan di sini.", color = MutedText, fontSize = 13.sp)
                 }
