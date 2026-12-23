@@ -258,6 +258,8 @@ private fun NtChatApp(
     val authStep by TdLibEngine.authStepState
     val authError by TdLibEngine.errorState
     var selectedTab by remember { mutableIntStateOf(0) }
+    val languagePrefs = remember { appContext.getSharedPreferences("ntchat_language", android.content.Context.MODE_PRIVATE) }
+    var appLanguage by remember { mutableStateOf(languagePrefs.getString("language", "ms") ?: "ms") }
     var openChatId by remember { mutableStateOf<Long?>(null) }
     val incomingCall by TdLibEngine.voiceCallState
     val appContext = LocalContext.current
@@ -336,14 +338,14 @@ private fun NtChatApp(
                             TdLibEngine.openChat(chat.id)
                         })
                         3 -> CallHistoryScreen()
-                        else -> SettingsScreen()
+                        else -> SettingsScreen(appLanguage, onLanguageChange = { appLanguage = it })
                     }
                     NavigationBar(containerColor = PanelColor) {
-                        NavigationBarItem(selectedTab == 0, { selectedTab = 0 }, icon = { Icon(Icons.Default.Chat, null) }, label = { Text("Chats") })
-                        NavigationBarItem(selectedTab == 1, { selectedTab = 1 }, icon = { Icon(Icons.Default.Person, null) }, label = { Text("Contacts") })
-                        NavigationBarItem(selectedTab == 2, { selectedTab = 2 }, icon = { Icon(Icons.Default.Groups, null) }, label = { Text("Groups") })
-                        NavigationBarItem(selectedTab == 3, { selectedTab = 3 }, icon = { Icon(Icons.Default.Call, null) }, label = { Text("Calls") })
-                        NavigationBarItem(selectedTab == 4, { selectedTab = 4 }, icon = { Icon(Icons.Default.Settings, null) }, label = { Text("Settings") })
+                        NavigationBarItem(selectedTab == 0, { selectedTab = 0 }, icon = { Icon(Icons.Default.Chat, null) }, label = { Text(localizedText(appLanguage, "Chats", "Chats")) })
+                        NavigationBarItem(selectedTab == 1, { selectedTab = 1 }, icon = { Icon(Icons.Default.Person, null) }, label = { Text(localizedText(appLanguage, "Contacts", "Contacts")) })
+                        NavigationBarItem(selectedTab == 2, { selectedTab = 2 }, icon = { Icon(Icons.Default.Groups, null) }, label = { Text(localizedText(appLanguage, "Groups", "Groups")) })
+                        NavigationBarItem(selectedTab == 3, { selectedTab = 3 }, icon = { Icon(Icons.Default.Call, null) }, label = { Text(localizedText(appLanguage, "Panggilan", "Calls")) })
+                        NavigationBarItem(selectedTab == 4, { selectedTab = 4 }, icon = { Icon(Icons.Default.Settings, null) }, label = { Text(localizedText(appLanguage, "Tetapan", "Settings")) })
                     }
                 }
             }
@@ -2965,9 +2967,11 @@ private fun ColumnScope.GroupsScreen(onChatClick: (TelegramChatRow) -> Unit) {
     }
 }
 
+private fun localizedText(language: String, malay: String, english: String): String = if (language == "en") english else malay
+
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun ColumnScope.SettingsScreen() {
+private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (String) -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("ntchat_folders", android.content.Context.MODE_PRIVATE) }
     var selectedWallpaperPath by remember {
@@ -3022,7 +3026,7 @@ private fun ColumnScope.SettingsScreen() {
 
     Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (selectedTopic == null) {
-            Text("Tetapan", color = ThemeText, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text(localizedText(appLanguage, "Tetapan", "Settings"), color = ThemeText, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             topics.forEach { topic ->
                 Row(
                     Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp))
@@ -3030,7 +3034,7 @@ private fun ColumnScope.SettingsScreen() {
                         .padding(horizontal = 16.dp, vertical = 18.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(topic.first, color = ThemeText, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text(localizedText(appLanguage, when (topic.first) { "Account" -> "Akaun"; "Chat Settings" -> "Tetapan Chat"; "Privacy & Security" -> "Privasi & Keselamatan"; "Notifications" -> "Notifikasi"; "Data and Storage" -> "Data dan Storan"; "Folders & Filters" -> "Folder & Penapis"; "Devices" -> "Peranti"; "Power Saving" -> "Penjimatan Kuasa"; else -> "Bahasa" }, topic.first), color = ThemeText, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     Icon(Icons.Default.ArrowBack, contentDescription = null, tint = MutedText, modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = 180f })
                 }
             }
@@ -3042,7 +3046,7 @@ private fun ColumnScope.SettingsScreen() {
                 IconButton(onClick = { if (selectedSubtopic != null) selectedSubtopic = null else selectedTopic = null }) {
                     Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = AccentColor)
                 }
-                Text(activeTopic.orEmpty(), color = ThemeText, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(localizedText(appLanguage, when (activeTopic) { "Account" -> "Akaun"; "Chat Settings" -> "Tetapan Chat"; "Privacy & Security" -> "Privasi & Keselamatan"; "Notifications" -> "Notifikasi"; "Data and Storage" -> "Data dan Storan"; "Folders & Filters" -> "Folder & Penapis"; "Devices" -> "Peranti"; "Power Saving" -> "Penjimatan Kuasa"; "Language" -> "Bahasa"; else -> activeTopic.orEmpty() }, activeTopic.orEmpty()), color = ThemeText, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 if (activeTopic == "Account") {
                     Box {
                         IconButton(onClick = { profileMenuExpanded = true }) {
@@ -4041,17 +4045,16 @@ private fun ColumnScope.SettingsScreen() {
                     }
                 } else if (selectedTopic == "Language") {
                     val languagePrefs = remember { context.getSharedPreferences("ntchat_language", android.content.Context.MODE_PRIVATE) }
-                    var appLanguage by remember { mutableStateOf(languagePrefs.getString("language", "ms") ?: "ms") }
                     Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Bahasa aplikasi", color = ThemeText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                        Text("Pilih bahasa pilihan untuk NT-CHAT.", color = MutedText, fontSize = 12.sp)
+                        Text(localizedText(appLanguage, "Bahasa aplikasi", "App language"), color = ThemeText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text(localizedText(appLanguage, "Pilih bahasa pilihan untuk NT-CHAT.", "Choose your preferred language for NT-CHAT."), color = MutedText, fontSize = 12.sp)
                         listOf("ms" to "Bahasa Melayu", "en" to "English").forEach { option ->
                             Row(
                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable {
-                                    appLanguage = option.first
+                                    onLanguageChange(option.first)
                                     languagePrefs.edit().putString("language", option.first).apply()
                                     java.util.Locale.setDefault(java.util.Locale(option.first))
-                                    android.widget.Toast.makeText(context, "Pilihan bahasa disimpan. Terjemahan penuh akan dilengkapkan berperingkat.", android.widget.Toast.LENGTH_LONG).show()
+                                    android.widget.Toast.makeText(context, localizedText(option.first, "Pilihan bahasa disimpan.", "Language preference saved."), android.widget.Toast.LENGTH_SHORT).show()
                                 }.padding(vertical = 12.dp, horizontal = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -4064,7 +4067,7 @@ private fun ColumnScope.SettingsScreen() {
                                 })
                             }
                         }
-                        Text("Nota: sebahagian teks aplikasi masih menggunakan teks asal dan memerlukan proses terjemahan.", color = MutedText, fontSize = 11.sp)
+                        Text(localizedText(appLanguage, "Nota: terjemahan akan dilengkapkan secara berperingkat.", "Note: translation coverage will be expanded in stages."), color = MutedText, fontSize = 11.sp)
                     }
                 } else {
                     Text("Tetapan ${selectedSubtopic.orEmpty()} akan dipaparkan di sini.", color = MutedText, fontSize = 13.sp)
