@@ -1534,6 +1534,9 @@ private fun ColumnScope.ChatScreen(
                                     onClick = {
                                         if (selectedMessageIds.isNotEmpty()) {
                                             if (selectedMessageIds.contains(message.id)) selectedMessageIds.remove(message.id) else selectedMessageIds.add(message.id)
+                                        } else if (message.mediaType == "text" || (message.mediaType.isBlank() && message.text.isNotBlank())) {
+                                            selectedForActions = message
+                                            currentChatId?.let { TdLibEngine.loadMessageActions(it, message.id) }
                                         }
                                     },
                                     onLongClick = {
@@ -1789,6 +1792,17 @@ private fun ColumnScope.ChatScreen(
                                 )
                             }
                         }
+                        if (message.mediaType == "photo" || message.mediaType == "video" || message.mediaType == "document") {
+                            IconButton(
+                                onClick = {
+                                    selectedForActions = message
+                                    currentChatId?.let { TdLibEngine.loadMessageActions(it, message.id) }
+                                },
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Icon(Icons.Default.MoreVert, contentDescription = "Tindakan mesej", tint = MutedText)
+                            }
+                        }
                     }
                         }
                     }
@@ -1889,46 +1903,36 @@ private fun ColumnScope.ChatScreen(
                 containerColor = PanelColor,
                 title = { Text("Tindakan mesej", color = ThemeText) },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        TextButton(onClick = {
+                            replyingTo = selected
+                            selectedForActions = null
+                        }, modifier = Modifier.fillMaxWidth()) { Text("Reply", color = ThemeText) }
+                        if (selected.text.isNotBlank()) {
+                            TextButton(onClick = {
+                                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                clipboard.setPrimaryClip(ClipData.newPlainText("NT-CHAT", selected.text))
+                                android.widget.Toast.makeText(context, "Mesej disalin.", android.widget.Toast.LENGTH_SHORT).show()
+                                selectedForActions = null
+                            }, modifier = Modifier.fillMaxWidth()) { Text("Copy", color = ThemeText) }
+                        }
+                        TextButton(onClick = {
+                            forwardingTo = selected
+                            selectedForActions = null
+                        }, modifier = Modifier.fillMaxWidth()) { Text("Forward", color = ThemeText) }
                         if (available.canPin) {
                             TextButton(onClick = {
                                 currentChatId?.let { TdLibEngine.setMessagePinned(it, selected.id, !selected.isPinned) }
                                 selectedForActions = null
-                            }) { Text(if (selected.isPinned) "📌 Nyahpin mesej" else "📌 Pin mesej", color = ThemeText) }
+                            }, modifier = Modifier.fillMaxWidth()) { Text(if (selected.isPinned) "Unpin" else "Pin", color = ThemeText) }
                         }
-                        if (selected.text.isNotBlank()) {
-                            TextButton(onClick = {
-                                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                clipboard.setPrimaryClip(ClipData.newPlainText("Nt-Chat", selected.text))
-                                android.widget.Toast.makeText(context, "Mesej disalin.", android.widget.Toast.LENGTH_SHORT).show()
-                                selectedForActions = null
-                            }) { Text("📋 Salin mesej", color = ThemeText) }
-                        }
-                        if (available.canEdit && selected.isText) {
-                            TextButton(onClick = {
-                                editingMessage = selected
-                                editDraft = selected.text
-                                selectedForActions = null
-                            }) { Text("Edit mesej", color = ThemeText) }
-                        }
-                        TextButton(onClick = {
-                            replyingTo = selected
-                            selectedForActions = null
-                        }) { Text("↩ Balas mesej", color = ThemeText) }
-                        TextButton(onClick = {
-                            reactionTarget = selected
-                            selectedForActions = null
-                        }) { Text("😊 Tambah reaction", color = ThemeText) }
-                        TextButton(onClick = {
-                            forwardingTo = selected
-                            selectedForActions = null
-                        }) { Text("Forward mesej", color = ThemeText) }
                         if (available.canDeleteForAll || available.canDeleteForSelf) {
                             TextButton(onClick = {
                                 deletingMessage = selected
                                 selectedForActions = null
-                            }) { Text("Padam mesej", color = Color(0xFFFF8A80)) }
+                            }, modifier = Modifier.fillMaxWidth()) { Text("Delete", color = Color(0xFFFF8A80)) }
                         }
+                    }
                     }
                 },
                 confirmButton = { TextButton(onClick = { selectedForActions = null }) { Text("Batal", color = AccentColor) } }
