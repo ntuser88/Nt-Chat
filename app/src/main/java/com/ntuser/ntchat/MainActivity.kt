@@ -2099,17 +2099,27 @@ private fun ColumnScope.ChatScreen(
                             ) {
                                 if (message.outgoing) {
                                     val statusText = message.sendingStatus ?: if (message.isRead) "✓✓" else "✓"
-                                    Text(
-                                        statusText,
-                                        color = when {
-                                            statusText.startsWith("Gagal:") -> Color(0xFFFF8A80)
-                                            statusText == "✓✓" -> Color(0xFF65D6FF)
-                                            statusText == "✓" -> MutedText
-                                            else -> Color(0xFFFFD180)
+                                    androidx.compose.animation.AnimatedContent(
+                                        targetState = statusText,
+                                        transitionSpec = {
+                                            (androidx.compose.animation.fadeIn(tween(when (AnimationMode) { "off" -> 0; "subtle" -> 100; "dynamic" -> 220; else -> 160 })) +
+                                                androidx.compose.animation.scaleIn(initialScale = 0.75f, animationSpec = tween(when (AnimationMode) { "off" -> 0; "subtle" -> 100; "dynamic" -> 220; else -> 160 }))) togetherWith
+                                                androidx.compose.animation.fadeOut(tween(when (AnimationMode) { "off" -> 0; "subtle" -> 80; "dynamic" -> 180; else -> 130 }))
                                         },
-                                        fontSize = if (statusText.startsWith("Gagal:") || statusText.startsWith("Menghantar")) 9.sp else 11.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
+                                        label = "messageDeliveryStatus"
+                                    ) { animatedStatus ->
+                                        Text(
+                                            animatedStatus,
+                                            color = when {
+                                                animatedStatus.startsWith("Gagal:") -> Color(0xFFFF8A80)
+                                                animatedStatus == "✓✓" -> Color(0xFF65D6FF)
+                                                animatedStatus == "✓" -> MutedText
+                                                else -> Color(0xFFFFD180)
+                                            },
+                                            fontSize = if (animatedStatus.startsWith("Gagal:") || animatedStatus.startsWith("Menghantar")) 9.sp else 11.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
                                 }
                                 Text(
                                     SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(message.date * 1000L)),
