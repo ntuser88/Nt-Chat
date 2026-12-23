@@ -3758,7 +3758,12 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                     } catch (_: Exception) { }
                     haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                 }
-                Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    Modifier.fillMaxWidth()
+                        .animateContentSize(animationSpec = tween(when (AnimationMode) { "off" -> 0; "subtle" -> 120; "dynamic" -> 300; else -> 210 }))
+                        .background(PanelColor, RoundedCornerShape(14.dp)).padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Text(localizedText(appLanguage, "Seret penapis dan folder dalam satu senarai untuk menyusun semuanya, termasuk merentas jenis.", "Drag filters and folders in one list to arrange them, including across item types."), color = MutedText, fontSize = 12.sp)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(value = newName, onValueChange = { newName = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text(localizedText(appLanguage, "Nama folder", "Folder name")) }, placeholder = { Text(localizedText(appLanguage, "Contoh: Keluarga", "Example: Family")) }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = ThemeOutline))
@@ -3779,12 +3784,17 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                         val isFolder = item.startsWith("F:")
                         val label = item.drop(2)
                         val active = dragging == item
-                        val scale by androidx.compose.animation.core.animateFloatAsState(if (active) 1.035f else 1f, label = "reorderScale")
+                        val reorderDuration = when (AnimationMode) { "off" -> 0; "subtle" -> 120; "dynamic" -> 300; else -> 210 }
+                        val scale by androidx.compose.animation.core.animateFloatAsState(if (active) 1.045f else 1f, animationSpec = tween(reorderDuration), label = "reorderScale")
+                        val rowColor by androidx.compose.animation.animateColorAsState(if (active) ThemeSelected else ThemePanelAlt, animationSpec = tween(reorderDuration), label = "reorderColor")
+                        val rowElevation by androidx.compose.animation.core.animateDpAsState(if (active) 14.dp else 0.dp, animationSpec = tween(reorderDuration), label = "reorderElevation")
                         key(item) {
                             Row(
-                                Modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }
-                                    .shadow(if (active) 14.dp else 0.dp, RoundedCornerShape(12.dp))
-                                    .background(if (active) ThemeSelected else ThemePanelAlt, RoundedCornerShape(12.dp))
+                                Modifier.fillMaxWidth()
+                                    .animateContentSize(animationSpec = tween(reorderDuration))
+                                    .graphicsLayer { scaleX = scale; scaleY = scale }
+                                    .shadow(rowElevation, RoundedCornerShape(12.dp))
+                                    .background(rowColor, RoundedCornerShape(12.dp))
                                     .then(if (active) Modifier.border(2.dp, AccentColor, RoundedCornerShape(12.dp)) else Modifier)
                                     .pointerInput(item) {
                                         var distance = 0f
