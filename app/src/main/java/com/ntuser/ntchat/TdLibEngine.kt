@@ -1614,12 +1614,43 @@ object TdLibEngine {
         }
     }
 
+    private val cachedUserNames = ConcurrentHashMap<Long, String>()
+    private val pendingUserNameLoads = ConcurrentHashMap.newKeySet<Long>()
+
     private fun userDisplayName(userId: Long): String {
+        cachedUserNames[userId]?.takeIf { it.isNotBlank() }?.let { return it }
+
         val contactName = contactsState.value.firstOrNull { it.userId == userId }?.name
         val memberName = groupInfoState.value?.members?.firstOrNull { it.userId == userId }?.name
-        return contactName?.takeIf { it.isNotBlank() }
+        val knownName = contactName?.takeIf { it.isNotBlank() }
             ?: memberName?.takeIf { it.isNotBlank() }
-            ?: "Ahli"
+
+        if (knownName != null) {
+            cachedUserNames[userId] = knownName
+            return knownName
+        }
+
+        // Service messages can reference users outside the local contacts/member list.
+        // Fetch their Telegram profile so add/remove notices show real names.
+        if (pendingUserNameLoads.add(userId)) {
+            val activeClient = client
+            if (activeClient == null) {
+                pendingUserNameLoads.remove(userId)
+            } else {
+                activeClient.send(TdApi.GetUser(userId)) { result ->
+                    if (result is TdApi.User) {
+                        val fetchedName = listOf(result.firstName, result.lastName)
+                            .filter { it.isNotBlank() }
+                            .joinToString(" ")
+                            .ifBlank { result.username.takeIf { it.isNotBlank() } ?: "Pengguna Telegram" }
+                        cachedUserNames[userId] = fetchedName
+                        publishMessages()
+                    }
+                    pendingUserNameLoads.remove(userId)
+                }
+            }
+        }
+        return "Pengguna Telegram"
     }
 
     private fun publishChats() {
