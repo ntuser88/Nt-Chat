@@ -976,6 +976,13 @@ private fun ColumnScope.ChatScreen(
     val searchResults by TdLibEngine.searchResultsState
     val searchLoading by TdLibEngine.searchLoadingState
     val listState = rememberLazyListState()
+    val showScrollToBottom by remember(listState) {
+        androidx.compose.runtime.derivedStateOf {
+            val layoutInfo = listState.layoutInfo
+            val lastVisibleIndex = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+            layoutInfo.totalItemsCount > 0 && lastVisibleIndex < layoutInfo.totalItemsCount - 2
+        }
+    }
     val context = LocalContext.current
     val wallpaperPrefs = remember { context.getSharedPreferences("ntchat_chat_settings", android.content.Context.MODE_PRIVATE) }
     val wallpaperPath = wallpaperPrefs.getString("wallpaper_path", null)
@@ -2034,6 +2041,27 @@ private fun ColumnScope.ChatScreen(
                         }
                     }
                         }
+                    }
+                }
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = showScrollToBottom,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+                    enter = androidx.compose.animation.fadeIn(tween(when (AnimationMode) { "off" -> 0; "subtle" -> 100; "dynamic" -> 220; else -> 160 })) +
+                        androidx.compose.animation.scaleIn(initialScale = 0.75f, animationSpec = tween(when (AnimationMode) { "off" -> 0; "subtle" -> 100; "dynamic" -> 220; else -> 160 })),
+                    exit = androidx.compose.animation.fadeOut(tween(when (AnimationMode) { "off" -> 0; "subtle" -> 80; "dynamic" -> 180; else -> 130 }))
+                ) {
+                    Box(
+                        Modifier.size(44.dp).clip(CircleShape).background(AccentColor)
+                            .clickable {
+                                if (messages.isNotEmpty()) {
+                                    kotlinx.coroutines.CoroutineScope(Dispatchers.Main).launch {
+                                        listState.animateScrollToItem(messages.lastIndex)
+                                    }
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("↓", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
