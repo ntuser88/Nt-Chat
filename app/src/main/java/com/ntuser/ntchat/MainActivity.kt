@@ -2030,7 +2030,6 @@ private fun ColumnScope.ChatScreen(
                                 }
                             }
                         }
-                    }
                         TextButton(
                             onClick = { selectedForActions = null },
                             modifier = Modifier.fillMaxWidth().height(34.dp),
