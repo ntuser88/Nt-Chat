@@ -326,6 +326,7 @@ private fun NtChatApp(
                             TdLibEngine.openChat(chat.id)
                         })
                         1 -> ContactsScreen(
+                            appLanguage = appLanguage,
                             onContactClick = { contact ->
                                 TdLibEngine.openPrivateChat(contact.userId) { chatId ->
                                     openChatId = chatId
@@ -337,7 +338,7 @@ private fun NtChatApp(
                             openChatId = chat.id
                             TdLibEngine.openChat(chat.id)
                         })
-                        3 -> CallHistoryScreen()
+                        3 -> CallHistoryScreen(appLanguage)
                         else -> SettingsScreen(appLanguage, onLanguageChange = { appLanguage = it })
                     }
                     NavigationBar(containerColor = PanelColor) {
@@ -657,7 +658,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
 }
 
 @Composable
-private fun ColumnScope.CallHistoryScreen() {
+private fun ColumnScope.CallHistoryScreen(appLanguage: String) {
     var missedOnly by remember { mutableStateOf(false) }
     val calls by TdLibEngine.callHistoryState
     val loading by TdLibEngine.callHistoryLoadingState
@@ -665,18 +666,18 @@ private fun ColumnScope.CallHistoryScreen() {
     LaunchedEffect(missedOnly) { TdLibEngine.loadCallHistory(missedOnly) }
     Column(Modifier.fillMaxWidth().weight(1f)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Sejarah panggilan", color = ThemeText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+            Text(localizedText(appLanguage, "Sejarah panggilan", "Call history"), color = ThemeText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.weight(1f))
-            IconButton(onClick = { TdLibEngine.loadCallHistory(missedOnly) }) { Icon(Icons.Default.Refresh, contentDescription = "Muat semula", tint = AccentColor) }
+            IconButton(onClick = { TdLibEngine.loadCallHistory(missedOnly) }) { Icon(Icons.Default.Refresh, contentDescription = localizedText(appLanguage, "Muat semula", "Refresh"), tint = AccentColor) }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = !missedOnly, onClick = { missedOnly = false }, label = { Text("Semua") })
-            FilterChip(selected = missedOnly, onClick = { missedOnly = true }, label = { Text("Tidak dijawab") })
+            FilterChip(selected = !missedOnly, onClick = { missedOnly = false }, label = { Text(localizedText(appLanguage, "Semua", "All")) })
+            FilterChip(selected = missedOnly, onClick = { missedOnly = true }, label = { Text(localizedText(appLanguage, "Tidak dijawab", "Missed")) })
         }
         when {
             loading && calls.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AccentColor) }
             error.isNotBlank() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { Text(error, color = Color(0xFFFF8A80), modifier = Modifier.padding(20.dp)) }
-            calls.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { Text(if (missedOnly) "Tiada panggilan tidak dijawab." else "Belum ada sejarah panggilan.", color = MutedText) }
+            calls.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { Text(if (missedOnly) localizedText(appLanguage, "Tiada panggilan tidak dijawab.", "No missed calls.") else localizedText(appLanguage, "Belum ada sejarah panggilan.", "No call history yet."), color = MutedText) }
             else -> LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
                 items(calls, key = { it.chatId.toString() + "_" + it.date.toString() + "_" + it.outgoing.toString() }) { call ->
                     val time = remember(call.date) { SimpleDateFormat("dd MMM, HH:mm", Locale.getDefault()).format(Date(call.date * 1000L)) }
@@ -684,7 +685,7 @@ private fun ColumnScope.CallHistoryScreen() {
                         Box(Modifier.size(48.dp).clip(CircleShape).background(PanelColor), contentAlignment = Alignment.Center) { Icon(if (call.missed) Icons.Default.CallEnd else Icons.Default.Call, contentDescription = null, tint = if (call.missed) Color(0xFFFF7777) else Color(0xFF69D99A)) }
                         Column(Modifier.weight(1f).padding(start = 13.dp)) {
                             Text(call.title, color = ThemeText, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                            Text(when { call.missed && !call.outgoing -> "Panggilan tidak dijawab"; call.missed && call.outgoing -> "Panggilan dibatalkan"; call.outgoing -> "Panggilan keluar"; else -> "Panggilan masuk" }, color = if (call.missed) Color(0xFFFF8A80) else MutedText, fontSize = 12.sp)
+                            Text(when { call.missed && !call.outgoing -> localizedText(appLanguage, "Panggilan tidak dijawab", "Missed call"); call.missed && call.outgoing -> localizedText(appLanguage, "Panggilan dibatalkan", "Cancelled call"); call.outgoing -> localizedText(appLanguage, "Panggilan keluar", "Outgoing call"); else -> localizedText(appLanguage, "Panggilan masuk", "Incoming call") }, color = if (call.missed) Color(0xFFFF8A80) else MutedText, fontSize = 12.sp)
                             Text(time, color = MutedText, fontSize = 11.sp)
                         }
                         Text(if (call.durationSeconds > 0) String.format(Locale.getDefault(), "%d:%02d", call.durationSeconds / 60, call.durationSeconds % 60) else if (call.missed) "—" else "0:00", color = MutedText, fontSize = 12.sp)
@@ -2723,7 +2724,7 @@ private fun NotificationAutoAnswer(
 }
 
 @Composable
-private fun ColumnScope.ContactsScreen(onContactClick: (TelegramContactRow) -> Unit) {
+private fun ColumnScope.ContactsScreen(appLanguage: String, onContactClick: (TelegramContactRow) -> Unit) {
     val contacts by TdLibEngine.contactsState
     val loading by TdLibEngine.contactsLoadingState
     val error by TdLibEngine.contactsErrorState
@@ -2740,13 +2741,13 @@ private fun ColumnScope.ContactsScreen(onContactClick: (TelegramContactRow) -> U
     }
     Column(Modifier.fillMaxWidth().weight(1f)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Kenalan Telegram", color = ThemeText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+            Text(localizedText(appLanguage, "Kenalan Telegram", "Telegram Contacts"), color = ThemeText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.weight(1f))
             IconButton(onClick = { showAddDialog = true; addContactMessage = "" }) {
-                Icon(Icons.Default.Person, contentDescription = "Tambah kenalan", tint = AccentColor)
+                Icon(Icons.Default.Person, contentDescription = localizedText(appLanguage, "Tambah kenalan", "Add contact"), tint = AccentColor)
             }
             IconButton(onClick = { TdLibEngine.loadContacts() }) {
-                Icon(Icons.Default.Refresh, contentDescription = "Muat semula kenalan", tint = AccentColor)
+                Icon(Icons.Default.Refresh, contentDescription = localizedText(appLanguage, "Muat semula kenalan", "Refresh contacts"), tint = AccentColor)
             }
         }
         OutlinedTextField(
