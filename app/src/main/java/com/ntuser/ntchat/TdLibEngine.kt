@@ -1536,7 +1536,8 @@ object TdLibEngine {
                         is TdApi.MessageSticker -> "sticker"
                         is TdApi.MessageChatAddMembers,
                         is TdApi.MessageChatDeleteMember,
-                        is TdApi.MessageChatCreate,
+                        is TdApi.MessageBasicGroupChatCreate,
+                        is TdApi.MessageSupergroupChatCreate,
                         is TdApi.MessageChatChangeTitle,
                         is TdApi.MessageChatChangePhoto,
                         is TdApi.MessageChatDeletePhoto,
@@ -1567,7 +1568,8 @@ object TdLibEngine {
                     isPinned = message.isPinned,
                     isServiceMessage = message.content is TdApi.MessageChatAddMembers ||
                         message.content is TdApi.MessageChatDeleteMember ||
-                        message.content is TdApi.MessageChatCreate ||
+                        message.content is TdApi.MessageBasicGroupChatCreate ||
+                        message.content is TdApi.MessageSupergroupChatCreate ||
                         message.content is TdApi.MessageChatChangeTitle ||
                         message.content is TdApi.MessageChatChangePhoto ||
                         message.content is TdApi.MessageChatDeletePhoto ||
@@ -1610,7 +1612,8 @@ object TdLibEngine {
             is TdApi.MessageLocation -> "Lokasi"
             is TdApi.MessageContact -> "Kenalan"
             is TdApi.MessagePoll -> "Undian"
-            is TdApi.MessageChatCreate -> "Kumpulan ${content.title}" + " telah diwujudkan"
+            is TdApi.MessageBasicGroupChatCreate -> "Kumpulan \"${content.title}\" telah diwujudkan"
+            is TdApi.MessageSupergroupChatCreate -> "Kumpulan \"${content.title}\" telah diwujudkan"
             is TdApi.MessageChatChangeTitle -> {
                 val actorId = (message.senderId as? TdApi.MessageSenderUser)?.userId
                 val actor = actorId?.let { userDisplayName(it) } ?: "Ahli"
