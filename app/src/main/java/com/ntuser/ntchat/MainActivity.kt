@@ -366,17 +366,33 @@ private fun NtChatApp(
                         Text(localizedText(appLanguage, tdlibStatus, if (tdlibStatus == "Telegram berjaya disambungkan") "Telegram connected successfully" else tdlibStatus), fontSize = 10.sp, color = AccentColor)
                     }
                 }
-                if (openChatId != null) {
-                    ChatScreen(
-                        appLanguage = appLanguage,
-                        onBack = {
-                            TdLibEngine.closeChat()
-                            openChatId = null
-                        },
-                        autoAnswerCallId = autoAnswerCallId,
-                        onAutoAnswerHandled = onAutoAnswerHandled
-                    )
-                } else {
+                AnimatedContent(
+                    targetState = openChatId,
+                    modifier = Modifier.weight(1f),
+                    transitionSpec = {
+                        val duration = when (AnimationMode) {
+                            "off" -> 0
+                            "subtle" -> 120
+                            "dynamic" -> 280
+                            else -> 200
+                        }
+                        (fadeIn(tween(duration)) + slideInHorizontally(tween(duration)) { it / 10 }) togetherWith
+                            (fadeOut(tween(duration)) + slideOutHorizontally(tween(duration)) { -it / 10 })
+                    },
+                    label = "chatNavigationAnimation"
+                ) { chatId ->
+                    if (chatId != null) {
+                        ChatScreen(
+                            appLanguage = appLanguage,
+                            onBack = {
+                                TdLibEngine.closeChat()
+                                openChatId = null
+                            },
+                            autoAnswerCallId = autoAnswerCallId,
+                            onAutoAnswerHandled = onAutoAnswerHandled
+                        )
+                    } else {
+                    Column(Modifier.fillMaxSize()) {
                     AnimatedContent(
                         targetState = selectedTab,
                         modifier = Modifier.weight(1f),
@@ -422,6 +438,8 @@ private fun NtChatApp(
                         NavigationBarItem(selectedTab == 2, { selectedTab = 2 }, icon = { Icon(Icons.Default.Groups, null) }, label = { Text(localizedText(appLanguage, "Groups", "Groups")) })
                         NavigationBarItem(selectedTab == 3, { selectedTab = 3 }, icon = { Icon(Icons.Default.Call, null) }, label = { Text(localizedText(appLanguage, "Panggilan", "Calls")) })
                         NavigationBarItem(selectedTab == 4, { selectedTab = 4 }, icon = { Icon(Icons.Default.Settings, null) }, label = { Text(localizedText(appLanguage, "Tetapan", "Settings")) })
+                    }
+                    }
                     }
                 }
             }
