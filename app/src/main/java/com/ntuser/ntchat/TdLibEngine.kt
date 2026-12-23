@@ -1130,7 +1130,7 @@ object TdLibEngine {
         val maxBytes: Long
         when (val content = message.content) {
             is TdApi.MessagePhoto -> {
-                enabled = prefs.getBoolean(if (onWifi) "auto_photo_wifi" else "auto_photo_mobile", onWifi)
+                enabled = prefs.getBoolean(if (onWifi) "auto_photo_wifi" else "auto_photo_mobile", true)
                 file = content.photo?.sizes?.maxByOrNull { it.width.toLong() * it.height.toLong() }?.photo ?: return
                 maxBytes = if (onWifi) 20L * 1024L * 1024L else 5L * 1024L * 1024L
             }
