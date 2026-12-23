@@ -17,6 +17,11 @@ object IncomingCallNotifier {
     const val ACTION_DECLINE = "com.ntuser.ntchat.ACTION_DECLINE_CALL"
 
     fun show(context: Context, callId: Int, caller: String, isVideo: Boolean) {
+        val notificationPrefs = context.getSharedPreferences("ntchat_notifications", Context.MODE_PRIVATE)
+        if (!notificationPrefs.getBoolean("calls_enabled", true)) {
+            cancel(context)
+            return
+        }
         createChannel(context)
         val openIntent = Intent(context, MainActivity::class.java).apply {
             action = ACTION_SHOW
