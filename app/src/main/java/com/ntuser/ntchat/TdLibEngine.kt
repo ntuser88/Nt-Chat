@@ -47,7 +47,8 @@ data class TelegramChatRow(
     val isArchived: Boolean = false,
     val isMarkedAsUnread: Boolean = false,
     val isPinned: Boolean = false,
-    val mediaAlbumId: Long = 0L
+    val mediaAlbumId: Long = 0L,
+    val isServiceMessage: Boolean = false
 )
 
 data class TelegramContactRow(
@@ -1533,6 +1534,7 @@ object TdLibEngine {
                         is TdApi.MessageAudio -> "audio"
                         is TdApi.MessageVideoNote -> "video_note"
                         is TdApi.MessageSticker -> "sticker"
+                        is TdApi.MessageChatAddMembers, is TdApi.MessageChatDeleteMember -> "service"
                         else -> null
                     },
                     mediaAlbumId = message.mediaAlbumId,
@@ -1554,7 +1556,9 @@ object TdLibEngine {
                         } ?: emptyList(),
                     isRead = message.isOutgoing &&
                         message.id <= (chats[message.chatId]?.lastReadOutboxMessageId ?: 0L),
-                    isPinned = message.isPinned
+                    isPinned = message.isPinned,
+                    isServiceMessage = message.content is TdApi.MessageChatAddMembers ||
+                        message.content is TdApi.MessageChatDeleteMember
                 )
             }
     }
@@ -1591,8 +1595,31 @@ object TdLibEngine {
             is TdApi.MessageLocation -> "Lokasi"
             is TdApi.MessageContact -> "Kenalan"
             is TdApi.MessagePoll -> "Undian"
+            is TdApi.MessageChatAddMembers -> {
+                val actorId = (message.senderId as? TdApi.MessageSenderUser)?.userId
+                val actor = actorId?.let { userDisplayName(it) } ?: "Ahli"
+                val added = content.memberUserIds.map { userDisplayName(it) }
+                if (added.isEmpty()) "$actor telah menambah ahli ke group"
+                else if (added.size == 1) "$actor telah menambah ${added.first()} ke group"
+                else "$actor telah menambah ${added.size} ahli ke group: ${added.joinToString(", ")}"
+            }
+            is TdApi.MessageChatDeleteMember -> {
+                val actorId = (message.senderId as? TdApi.MessageSenderUser)?.userId
+                val actor = actorId?.let { userDisplayName(it) } ?: "Ahli"
+                val removed = userDisplayName(content.userId)
+                if (actorId == content.userId) "$removed telah keluar dari group"
+                else "$actor telah membuang $removed dari group"
+            }
             else -> "Mesej"
         }
+    }
+
+    private fun userDisplayName(userId: Long): String {
+        val contactName = contactsState.value.firstOrNull { it.userId == userId }?.name
+        val memberName = groupInfoState.value?.members?.firstOrNull { it.userId == userId }?.name
+        return contactName?.takeIf { it.isNotBlank() }
+            ?: memberName?.takeIf { it.isNotBlank() }
+            ?: "Ahli"
     }
 
     private fun publishChats() {
