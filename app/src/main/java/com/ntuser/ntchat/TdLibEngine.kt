@@ -1165,7 +1165,8 @@ object TdLibEngine {
                 messageId = message.id,
                 title = chat.title.ifBlank { "Telegram" },
                 body = body,
-                unreadCount = chat.unreadCount
+                unreadCount = chat.unreadCount,
+                isPrivate = isPrivate
             )
         }
 
