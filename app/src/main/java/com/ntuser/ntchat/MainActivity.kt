@@ -3520,14 +3520,14 @@ private fun ColumnScope.SettingsScreen() {
                         OutlinedButton(onClick = { showClearCache = true }, modifier = Modifier.fillMaxWidth()) { Text("Kosongkan cache", color = Color(0xFFFF8A80)) }
                         HorizontalDivider(color = ThemeDivider)
                         Text("Muat turun automatik melalui Wi-Fi", color = ThemeText, fontWeight = FontWeight.SemiBold)
-                        storageSwitch("Foto", autoPhotoWifi) { autoPhotoWifi = it; dataPrefs.edit().putBoolean("auto_photo_wifi", it).apply() }
-                        storageSwitch("Video", autoVideoWifi) { autoVideoWifi = it; dataPrefs.edit().putBoolean("auto_video_wifi", it).apply() }
-                        storageSwitch("Fail", autoFileWifi) { autoFileWifi = it; dataPrefs.edit().putBoolean("auto_file_wifi", it).apply() }
+                        storageSwitch("Foto", autoPhotoWifi) { autoPhotoWifi = it; dataPrefs.edit().putBoolean("auto_photo_wifi", it).apply() ; TdLibEngine.syncAutoDownloadSettings() }
+                        storageSwitch("Video", autoVideoWifi) { autoVideoWifi = it; dataPrefs.edit().putBoolean("auto_video_wifi", it).apply() ; TdLibEngine.syncAutoDownloadSettings() }
+                        storageSwitch("Fail", autoFileWifi) { autoFileWifi = it; dataPrefs.edit().putBoolean("auto_file_wifi", it).apply() ; TdLibEngine.syncAutoDownloadSettings() }
                         HorizontalDivider(color = ThemeDivider)
                         Text("Muat turun automatik melalui data mudah alih", color = ThemeText, fontWeight = FontWeight.SemiBold)
-                        storageSwitch("Foto", autoPhotoMobile) { autoPhotoMobile = it; dataPrefs.edit().putBoolean("auto_photo_mobile", it).apply() }
-                        storageSwitch("Video", autoVideoMobile) { autoVideoMobile = it; dataPrefs.edit().putBoolean("auto_video_mobile", it).apply() }
-                        storageSwitch("Fail", autoFileMobile) { autoFileMobile = it; dataPrefs.edit().putBoolean("auto_file_mobile", it).apply() }
+                        storageSwitch("Foto", autoPhotoMobile) { autoPhotoMobile = it; dataPrefs.edit().putBoolean("auto_photo_mobile", it).apply() ; TdLibEngine.syncAutoDownloadSettings() }
+                        storageSwitch("Video", autoVideoMobile) { autoVideoMobile = it; dataPrefs.edit().putBoolean("auto_video_mobile", it).apply() ; TdLibEngine.syncAutoDownloadSettings() }
+                        storageSwitch("Fail", autoFileMobile) { autoFileMobile = it; dataPrefs.edit().putBoolean("auto_file_mobile", it).apply() ; TdLibEngine.syncAutoDownloadSettings() }
                         Text("Muat turun automatik kini disambungkan kepada TDLib. Had saiz: foto 20 MB, video 50 MB dan fail 25 MB melalui Wi-Fi; had lebih rendah digunakan untuk data mudah alih.", color = MutedText, fontSize = 11.sp)
                     }
                     if (showClearCache) {
