@@ -2180,14 +2180,21 @@ private fun ColumnScope.ChatScreen(
                                     text = annotatedMessage,
                                     style = androidx.compose.ui.text.TextStyle(color = ThemeText, fontSize = chatTextSize),
                                     onClick = { offset ->
-                                        annotatedMessage.getStringAnnotations("URL", offset, offset)
-                                            .firstOrNull()?.let { annotation ->
-                                                try {
-                                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(annotation.item)))
-                                                } catch (_: Exception) {
-                                                    android.widget.Toast.makeText(context, "Pautan tidak dapat dibuka.", android.widget.Toast.LENGTH_SHORT).show()
-                                                }
+                                        val link = annotatedMessage.getStringAnnotations("URL", offset, offset)
+                                            .firstOrNull()
+                                        if (link != null) {
+                                            try {
+                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link.item)))
+                                            } catch (_: Exception) {
+                                                android.widget.Toast.makeText(context, "Pautan tidak dapat dibuka.", android.widget.Toast.LENGTH_SHORT).show()
                                             }
+                                        } else if (selectedMessageIds.isNotEmpty()) {
+                                            if (selectedMessageIds.contains(message.id)) selectedMessageIds.remove(message.id)
+                                            else selectedMessageIds.add(message.id)
+                                        } else {
+                                            selectedForActions = message
+                                            currentChatId?.let { TdLibEngine.loadMessageActions(it, message.id) }
+                                        }
                                     }
                                 )
                             }
