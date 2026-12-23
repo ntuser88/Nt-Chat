@@ -1934,7 +1934,7 @@ private fun ColumnScope.ChatScreen(
                 onDismissRequest = { selectedForActions = null },
                 modifier = Modifier.widthIn(max = 220.dp),
                 containerColor = PanelColor,
-                title = { Text("Tindakan", color = ThemeText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) },
+                title = null,
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
                         TextButton(
