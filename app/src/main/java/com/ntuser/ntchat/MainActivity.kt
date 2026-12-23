@@ -1624,7 +1624,10 @@ private fun ColumnScope.ChatScreen(
                                     }
                                 } else if (message.mediaType == "video") {
                                     AndroidView(
-                                        modifier = Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(10.dp)),
+                                        modifier = Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(10.dp)).clickable {
+                                            expandedMedia = messages.filter { (it.mediaType == "photo" || it.mediaType == "video") && !it.mediaPath.isNullOrBlank() }
+                                            expandedMediaIndex = expandedMedia.indexOfFirst { it.id == message.id }.coerceAtLeast(0)
+                                        },
                                         factory = { viewContext ->
                                             VideoView(viewContext).apply {
                                                 tag = mediaPath
@@ -1679,7 +1682,26 @@ private fun ColumnScope.ChatScreen(
                                 }
                                 Row(
                                     Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                                        .background(ThemePanelAlt).padding(10.dp),
+                                        .background(ThemePanelAlt).clickable {
+                                            val path = message.mediaPath
+                                            if (path.isNullOrBlank()) {
+                                                TdLibEngine.downloadMedia(message.id)
+                                            } else {
+                                                try {
+                                                    val file = java.io.File(path)
+                                                    val uri = androidx.core.content.FileProvider.getUriForFile(
+                                                        context, "${context.packageName}.fileprovider", file
+                                                    )
+                                                    val mime = android.webkit.MimeTypeMap.getSingleton()
+                                                        .getMimeTypeFromExtension(file.extension.lowercase(Locale.ROOT)) ?: "*/*"
+                                                    val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
+                                                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                                    context.startActivity(intent)
+                                                } catch (_: Exception) {
+                                                    android.widget.Toast.makeText(context, "Tiada aplikasi yang boleh membuka fail ini.", android.widget.Toast.LENGTH_SHORT).show()
+                                                }
+                                            }
+                                        }.padding(10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
