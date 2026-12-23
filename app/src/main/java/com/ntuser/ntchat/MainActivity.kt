@@ -26,8 +26,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -129,6 +134,7 @@ private var ThemeDivider by mutableStateOf(Color(0xFF293A52))
 private var ThemeAvatar by mutableStateOf(Color(0xFF263B55))
 private var ThemeSelected by mutableStateOf(Color(0xFF173B55))
 private var IsLightAppearance by mutableStateOf(false)
+private var AnimationMode by mutableStateOf("standard")
 
 private data class NtChatThemePreset(
     val id: String,
@@ -265,6 +271,10 @@ private fun NtChatApp(
     var openChatId by remember { mutableStateOf<Long?>(null) }
     val incomingCall by TdLibEngine.voiceCallState
     val themePrefs = remember { appContext.getSharedPreferences("ntchat_appearance", android.content.Context.MODE_PRIVATE) }
+    val animationPrefs = remember { appContext.getSharedPreferences("ntchat_animation", android.content.Context.MODE_PRIVATE) }
+    LaunchedEffect(Unit) {
+        AnimationMode = animationPrefs.getString("animation_mode", "standard") ?: "standard"
+    }
     LaunchedEffect(Unit) {
         val savedTheme = themePrefs.getString("theme_preset", "ocean")
         val savedAppearance = themePrefs.getString("appearance_mode", "dark") ?: "dark"
@@ -322,7 +332,23 @@ private fun NtChatApp(
                         onAutoAnswerHandled = onAutoAnswerHandled
                     )
                 } else {
-                    when (selectedTab) {
+                    AnimatedContent(
+                        targetState = selectedTab,
+                        modifier = Modifier.weight(1f),
+                        transitionSpec = {
+                            val duration = when (AnimationMode) {
+                                "off" -> 0
+                                "subtle" -> 120
+                                "dynamic" -> 280
+                                else -> 200
+                            }
+                            (fadeIn(tween(duration)) + slideInHorizontally(tween(duration)) { it / 18 }) togetherWith
+                                (fadeOut(tween(duration)) + slideOutHorizontally(tween(duration)) { -it / 18 })
+                        },
+                        label = "mainTabAnimation"
+                    ) { tab ->
+                        Column(Modifier.fillMaxSize()) {
+                    when (tab) {
                         0 -> ChatsScreen(appLanguage = appLanguage, onChatClick = { chat ->
                             openChatId = chat.id
                             TdLibEngine.openChat(chat.id)
@@ -342,6 +368,8 @@ private fun NtChatApp(
                         })
                         3 -> CallHistoryScreen(appLanguage)
                         else -> SettingsScreen(appLanguage, onLanguageChange = { appLanguage = it })
+                    }
+                        }
                     }
                     NavigationBar(containerColor = PanelColor) {
                         NavigationBarItem(selectedTab == 0, { selectedTab = 0 }, icon = { Icon(Icons.Default.Chat, null) }, label = { Text(localizedText(appLanguage, "Chats", "Chats")) })
@@ -4172,6 +4200,49 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold
                         )
+                    }
+                } else if (selectedTopic == "Chat Settings" && selectedSubtopic == "Animations") {
+                    val animationPrefs = remember { context.getSharedPreferences("ntchat_animation", android.content.Context.MODE_PRIVATE) }
+                    val animationOptions = listOf(
+                        "off" to localizedText(appLanguage, "Mati", "Off"),
+                        "subtle" to localizedText(appLanguage, "Lembut", "Subtle"),
+                        "standard" to localizedText(appLanguage, "Standard", "Standard"),
+                        "dynamic" to localizedText(appLanguage, "Dinamik", "Dynamic")
+                    )
+                    Column(
+                        Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(localizedText(appLanguage, "Animasi aplikasi", "App animations"), color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text(localizedText(appLanguage, "Pilih gaya animasi untuk peralihan halaman dan kesan interaksi. Pilihan digunakan terus pada aplikasi.", "Choose the animation style for page transitions and interaction feedback. Your choice is applied immediately."), color = MutedText, fontSize = 12.sp)
+                        animationOptions.forEach { option ->
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                    .background(if (AnimationMode == option.first) AccentColor.copy(alpha = 0.14f) else ThemePanelAlt)
+                                    .clickable {
+                                        AnimationMode = option.first
+                                        animationPrefs.edit().putString("animation_mode", option.first).apply()
+                                    }.padding(horizontal = 12.dp, vertical = 13.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(option.second, color = ThemeText, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        when (option.first) {
+                                            "off" -> localizedText(appLanguage, "Tiada peralihan animasi.", "Disable transition animations.")
+                                            "subtle" -> localizedText(appLanguage, "Pergerakan ringkas dan pantas.", "Short and gentle motion.")
+                                            "dynamic" -> localizedText(appLanguage, "Pergerakan lebih ketara dan lancar.", "More expressive and fluid motion.")
+                                            else -> localizedText(appLanguage, "Keseimbangan antara pantas dan lancar.", "A balance between speed and smoothness.")
+                                        },
+                                        color = MutedText, fontSize = 11.sp
+                                    )
+                                }
+                                RadioButton(selected = AnimationMode == option.first, onClick = {
+                                    AnimationMode = option.first
+                                    animationPrefs.edit().putString("animation_mode", option.first).apply()
+                                }, colors = RadioButtonDefaults.colors(selectedColor = AccentColor))
+                            }
+                        }
                     }
                 } else if (selectedTopic == "Language") {
                     LanguageSettingsContent(appLanguage, onLanguageChange, context)
