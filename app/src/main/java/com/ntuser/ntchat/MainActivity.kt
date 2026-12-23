@@ -3153,27 +3153,27 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = { if (selectedSubtopic != null) selectedSubtopic = null else selectedTopic = null }) {
-                    Icon(Icons.Default.ArrowBack, contentDescription = localizedText(appLanguage, "Kembali", "Back"), tint = AccentColor)
+                    Icon(Icons.Default.ArrowBack, contentDescription = localizedText(appLanguage, localizedText(appLanguage, "Kembali", "Back"), "Back"), tint = AccentColor)
                 }
                 Text(localizedText(appLanguage, when (activeTopic) { "Account" -> "Akaun"; "Chat Settings" -> "Tetapan Chat"; "Privacy & Security" -> "Privasi & Keselamatan"; "Notifications" -> localizedText(appLanguage, "Notifikasi", "Notifications"); "Data and Storage" -> "Data dan Storan"; "Folders & Filters" -> "Folder & Penapis"; "Devices" -> "Peranti"; "Power Saving" -> "Penjimatan Kuasa"; "Language" -> "Bahasa"; else -> activeTopic.orEmpty() }, activeTopic.orEmpty()), color = ThemeText, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 if (activeTopic == "Account") {
                     Box {
                         IconButton(onClick = { profileMenuExpanded = true }) {
-                            Icon(Icons.Default.MoreVert, contentDescription = "Menu profil", tint = AccentColor)
+                            Icon(Icons.Default.MoreVert, contentDescription = localizedText(appLanguage, "Menu profil", "Profile menu"), tint = AccentColor)
                         }
                         DropdownMenu(expanded = profileMenuExpanded, onDismissRequest = { profileMenuExpanded = false }) {
                             DropdownMenuItem(
-                                text = { Text("Edit Profile") },
+                                text = { Text(localizedText(appLanguage, "Edit Profile", "Edit profile")) },
                                 onClick = { profileMenuExpanded = false; profileEditMode = true }
                             )
                             DropdownMenuItem(
-                                text = { Text("Tukar gambar profil") },
+                                text = { Text(localizedText(appLanguage, "Tukar gambar profil", "Change profile photo")) },
                                 onClick = { profileMenuExpanded = false; profilePhotoPicker.launch("image/*") }
                             )
                             val currentProfile = TdLibEngine.accountInfoState.value
                             if (currentProfile?.profilePhotoId != 0L) {
                                 DropdownMenuItem(
-                                    text = { Text("Padam gambar profil") },
+                                    text = { Text(localizedText(appLanguage, "Padam gambar profil", "Remove profile photo")) },
                                     onClick = { profileMenuExpanded = false; TdLibEngine.deleteAccountProfilePhoto() }
                                 )
                             }
@@ -3234,7 +3234,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                     haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                 }
                 Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Seret penapis dan folder dalam satu senarai untuk menyusun semuanya, termasuk merentas jenis.", color = MutedText, fontSize = 12.sp)
+                    Text(localizedText(appLanguage, "Seret penapis dan folder dalam satu senarai untuk menyusun semuanya, termasuk merentas jenis.", "Drag filters and folders in one list to arrange them, including across item types."), color = MutedText, fontSize = 12.sp)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(value = newName, onValueChange = { newName = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text(localizedText(appLanguage, "Nama folder", "Folder name")) }, placeholder = { Text(localizedText(appLanguage, "Contoh: Keluarga", "Example: Family")) }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = ThemeOutline))
                         TextButton(onClick = {
@@ -3338,14 +3338,14 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                                     wallpaperPrefs.edit().putString("wallpaper_path", target.absolutePath).apply()
                                     selectedWallpaperPath = target.absolutePath
                                     draftWallpaperPath = null
-                                    android.widget.Toast.makeText(context, "Wallpaper berjaya ditetapkan.", android.widget.Toast.LENGTH_SHORT).show()
+                                    android.widget.Toast.makeText(context, localizedText(appLanguage, "Wallpaper berjaya ditetapkan.", "Wallpaper applied successfully."), android.widget.Toast.LENGTH_SHORT).show()
                                 } catch (error: Exception) {
                                     android.widget.Toast.makeText(context, "Gagal menyimpan wallpaper: ${error.message ?: "ralat"}", android.widget.Toast.LENGTH_LONG).show()
                                 }
                             },
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF168A58))
-                        ) { Text("Set Wallpaper", color = ThemeText) }
+                        ) { Text(localizedText(appLanguage, "Set Wallpaper", "Set wallpaper"), color = ThemeText) }
                         OutlinedButton(
                             onClick = {
                                 draftWallpaperPath?.let { java.io.File(it).delete() }
@@ -3449,7 +3449,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                         enabled = draftTextSize != appliedTextSize || draftBubbleStyle != appliedBubbleStyle || draftSpacing != appliedSpacing,
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = AccentColor)
-                    ) { Text(localizedText(appLanguage, "Guna", "Apply"), color = Color.White) }
+                    ) { Text(localizedText(appLanguage, localizedText(appLanguage, "Guna", "Apply"), "Apply"), color = Color.White) }
                     OutlinedButton(
                         onClick = {
                             draftTextSize = appliedTextSize
@@ -3789,14 +3789,14 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                                 Text(account!!.bio.ifBlank { localizedText(appLanguage, "Tiada bio", "No bio") }, color = ThemeText, fontSize = 14.sp)
                             }
                         } else {
-                            Text("Edit Profile", color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text(localizedText(appLanguage, "Edit Profile", "Edit profile"), color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                             Text(localizedText(appLanguage, "Nama", "Name"), color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             OutlinedTextField(value = editName, onValueChange = { editName = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(localizedText(appLanguage, "Nama paparan", "Display name")) }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = ThemeOutline))
                             Text("Username", color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             OutlinedTextField(value = editUsername, onValueChange = { editUsername = it.removePrefix("@") }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(localizedText(appLanguage, "Username tanpa @", "Username without @")) }, placeholder = { Text(localizedText(appLanguage, "contoh_username", "example_username")) }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = ThemeOutline))
                             Text(localizedText(appLanguage, "Telegram akan menyemak ketersediaan username semasa disimpan.", "Telegram will check username availability when you save."), color = MutedText, fontSize = 11.sp)
                             Text("Bio", color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            OutlinedTextField(value = editBio, onValueChange = { editBio = it.take(70) }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 3, label = { Text("Bio (maksimum 70 aksara)") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = ThemeOutline))
+                            OutlinedTextField(value = editBio, onValueChange = { editBio = it.take(70) }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 3, label = { Text(localizedText(appLanguage, "Bio (maksimum 70 aksara)", "Bio (maximum 70 characters)")) }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = ThemeOutline))
                             Text("${editBio.length}/70", color = MutedText, fontSize = 10.sp)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 OutlinedButton(onClick = { profileEditMode = false }, modifier = Modifier.weight(1f)) { Text(localizedText(appLanguage, "Batal", "Cancel"), color = MutedText) }
@@ -3886,7 +3886,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                             playingRingtone = if (uri != null) android.media.RingtoneManager.getRingtone(context, uri) else null
                             playingRingtone?.play()
                         } catch (_: Exception) {
-                            android.widget.Toast.makeText(context, "Tidak dapat memainkan bunyi ini.", android.widget.Toast.LENGTH_SHORT).show()
+                            android.widget.Toast.makeText(context, localizedText(appLanguage, "Tidak dapat memainkan bunyi ini.", "Unable to play this sound."), android.widget.Toast.LENGTH_SHORT).show()
                         }
                     }
                     val systemSoundPicker = rememberLauncherForActivityResult(
@@ -3942,7 +3942,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                                     try { playingRingtone?.stop() } catch (_: Exception) { }
                                     soundPageCategory = null
                                 }, modifier = Modifier.size(36.dp)) {
-                                    Icon(Icons.Default.ArrowBack, contentDescription = localizedText(appLanguage, "Kembali", "Back"), tint = AccentColor)
+                                    Icon(Icons.Default.ArrowBack, contentDescription = localizedText(appLanguage, localizedText(appLanguage, "Kembali", "Back"), "Back"), tint = AccentColor)
                                 }
                                 Column(Modifier.weight(1f)) {
                                     Text(activeCategory.first, color = ThemeText, fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -3962,7 +3962,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                                 ) {
                                     Icon(
                                         if (selected) Icons.Default.CheckCircle else Icons.Default.VolumeUp,
-                                        contentDescription = if (selected) localizedText(appLanguage, "Bunyi dipilih", "Sound selected") else localizedText(appLanguage, "Pilih bunyi", "Select sound"),
+                                        contentDescription = if (selected) localizedText(appLanguage, "Bunyi dipilih", "Sound selected") else localizedText(appLanguage, localizedText(appLanguage, "Pilih bunyi", "Select sound"), "Select sound"),
                                         tint = if (selected) AccentColor else MutedText,
                                         modifier = Modifier.size(22.dp)
                                     )
@@ -4032,7 +4032,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                                 else Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))
                                 context.startActivity(intent)
                             } catch (_: Exception) {
-                                android.widget.Toast.makeText(context, "Tetapan notifikasi Android tidak dapat dibuka.", android.widget.Toast.LENGTH_SHORT).show()
+                                android.widget.Toast.makeText(context, localizedText(appLanguage, "Tetapan notifikasi Android tidak dapat dibuka.", "Unable to open Android notification settings."), android.widget.Toast.LENGTH_SHORT).show()
                             }
                         }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, "Tetapan notifikasi Android", "Android notification settings"), color = AccentColor) }
                     }
@@ -4065,7 +4065,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                             Text(String.format(Locale.getDefault(), "%.1f MB", cacheBytes / 1048576.0), color = ThemeText, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                             TextButton(onClick = { refreshStorage() }) { Text(localizedText(appLanguage, "Kira semula", "Recalculate"), color = AccentColor) }
                         }
-                        OutlinedButton(onClick = { showClearCache = true }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, "Kosongkan cache", "Clear cache"), color = Color(0xFFFF8A80)) }
+                        OutlinedButton(onClick = { showClearCache = true }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, localizedText(appLanguage, "Kosongkan cache", "Clear cache"), "Clear cache"), color = Color(0xFFFF8A80)) }
                         HorizontalDivider(color = ThemeDivider)
                         Text(localizedText(appLanguage, "Muat turun automatik melalui Wi-Fi", "Automatic downloads over Wi-Fi"), color = ThemeText, fontWeight = FontWeight.SemiBold)
                         storageSwitch("Foto", autoPhotoWifi) { autoPhotoWifi = it; dataPrefs.edit().putBoolean("auto_photo_wifi", it).apply() ; TdLibEngine.syncAutoDownloadSettings() }
