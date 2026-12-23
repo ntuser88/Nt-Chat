@@ -3710,7 +3710,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                         AnimatedPressIconButton(onClick = { profileMenuExpanded = true }) {
                             Icon(Icons.Default.MoreVert, contentDescription = localizedText(appLanguage, "Menu profil", "Profile menu"), tint = AccentColor)
                         }
-                        DropdownMenu(expanded = profileMenuExpanded, onDismissRequest = { profileMenuExpanded = false }) {
+                        DropdownMenu(expanded = profileMenuExpanded, onDismissRequest = { profileMenuExpanded = false }, modifier = Modifier.animateContentSize(animationSpec = tween(durationMillis = when (AnimationMode) { "off" -> 0; "subtle" -> 110; "dynamic" -> 220; else -> 160 }))) {
                             DropdownMenuItem(
                                 text = { Text(localizedText(appLanguage, "Edit Profile", "Edit profile")) },
                                 onClick = { profileMenuExpanded = false; profileEditMode = true }
