@@ -1145,13 +1145,6 @@ object TdLibEngine {
                     android.util.Log.e("NTCHAT_DOWNLOAD", "SetAutoDownloadSettings $label ERROR ${result.code}: ${result.message}")
                 } else {
                     android.util.Log.i("NTCHAT_DOWNLOAD", "SetAutoDownloadSettings $label OK: $result")
-                    tdClient.send(TdApi.GetAutoDownloadSettings(network)) { readback ->
-                        if (readback is TdApi.Error) {
-                            android.util.Log.e("NTCHAT_DOWNLOAD", "GetAutoDownloadSettings $label ERROR ${readback.code}: ${readback.message}")
-                        } else {
-                            android.util.Log.i("NTCHAT_DOWNLOAD", "GetAutoDownloadSettings $label = $readback")
-                        }
-                    }
                 }
             }
         }
