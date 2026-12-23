@@ -3722,15 +3722,22 @@ private fun ColumnScope.SettingsScreen() {
                     }
                 } else if (selectedTopic == "Notifications" && selectedSubtopic == "Sounds") {
                     val notificationPrefs = remember { context.getSharedPreferences("ntchat_notifications", android.content.Context.MODE_PRIVATE) }
-                    var soundCategory by remember { mutableStateOf("sound_private") }
-                    var showSoundPicker by remember { mutableStateOf(false) }
+                    var soundPageCategory by remember { mutableStateOf<String?>(null) }
                     var soundRefresh by remember { mutableIntStateOf(0) }
                     var playingRingtone by remember { mutableStateOf<android.media.Ringtone?>(null) }
-                    val soundOptions = remember(context) {
+                    val soundCategories = listOf(
+                        Triple("Mesej peribadi", "sound_private", "Bunyi untuk mesej individu"),
+                        Triple("Mesej kumpulan", "sound_groups", "Bunyi untuk mesej kumpulan"),
+                        Triple("Panggilan suara dan video", "sound_calls", "Nada dering panggilan masuk")
+                    )
+                    val activeCategory = soundCategories.firstOrNull { it.second == soundPageCategory }
+                    val isCallSound = soundPageCategory == "sound_calls"
+                    val soundOptions = remember(context, isCallSound) {
                         buildList {
                             add("Bunyi lalai" to "")
                             add("Senyap" to "silent")
-                            val manager = android.media.RingtoneManager(context).apply { setType(android.media.RingtoneManager.TYPE_NOTIFICATION) }
+                            val type = if (isCallSound) android.media.RingtoneManager.TYPE_RINGTONE else android.media.RingtoneManager.TYPE_NOTIFICATION
+                            val manager = android.media.RingtoneManager(context).apply { setType(type) }
                             val cursor = manager.cursor
                             if (cursor != null) cursor.use {
                                 while (it.moveToNext()) {
@@ -3741,14 +3748,27 @@ private fun ColumnScope.SettingsScreen() {
                             }
                         }.distinctBy { it.second }
                     }
-                    fun selectedSoundLabel(key: String): String {
-                        soundRefresh
-                        val value = notificationPrefs.getString(key, "") ?: ""
-                        return soundOptions.firstOrNull { it.second == value }?.first ?: if (value.isBlank()) "Bunyi lalai" else "Bunyi daripada telefon"
-                    }
-                    fun saveSound(uri: String) {
-                        notificationPrefs.edit().putString(soundCategory, uri).apply()
+                    fun currentSound(key: String): String = notificationPrefs.getString(key, "") ?: ""
+                    fun soundLabel(value: String): String = soundOptions.firstOrNull { it.second == value }?.first ?: if (value.isBlank()) "Bunyi lalai" else if (value == "silent") "Senyap" else "Bunyi daripada telefon"
+                    fun saveSound(value: String) {
+                        val key = soundPageCategory ?: return
+                        notificationPrefs.edit().putString(key, value).apply()
                         soundRefresh++
+                    }
+                    fun previewSound(value: String) {
+                        try {
+                            playingRingtone?.stop()
+                            val type = if (isCallSound) android.media.RingtoneManager.TYPE_RINGTONE else android.media.RingtoneManager.TYPE_NOTIFICATION
+                            val uri = when (value) {
+                                "silent" -> null
+                                "" -> android.media.RingtoneManager.getDefaultUri(type)
+                                else -> Uri.parse(value)
+                            }
+                            playingRingtone = if (uri != null) android.media.RingtoneManager.getRingtone(context, uri) else null
+                            playingRingtone?.play()
+                        } catch (_: Exception) {
+                            android.widget.Toast.makeText(context, "Tidak dapat memainkan bunyi ini.", android.widget.Toast.LENGTH_SHORT).show()
+                        }
                     }
                     val systemSoundPicker = rememberLauncherForActivityResult(
                         contract = ActivityResultContracts.StartActivityForResult()
@@ -3760,80 +3780,91 @@ private fun ColumnScope.SettingsScreen() {
                                 @Suppress("DEPRECATION")
                                 result.data?.getParcelableExtra<Uri>(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
                             }
-                            if (pickedUri != null) saveSound(pickedUri.toString())
+                            if (pickedUri != null) {
+                                val value = pickedUri.toString()
+                                saveSound(value)
+                                previewSound(value)
+                            }
                         }
                     }
                     DisposableEffect(Unit) {
-                        onDispose {
-                            try { playingRingtone?.stop() } catch (_: Exception) { }
-                        }
+                        onDispose { try { playingRingtone?.stop() } catch (_: Exception) { } }
                     }
-                    Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Bunyi notifikasi", color = ThemeText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                        Text("Pilih bunyi berasingan untuk setiap kategori. Dengar dahulu sebelum menyimpan pilihan.", color = MutedText, fontSize = 12.sp)
-                        listOf("Mesej peribadi" to "sound_private", "Mesej kumpulan" to "sound_groups", "Panggilan suara dan video" to "sound_calls").forEachIndexed { index, item ->
-                            Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(item.first, color = ThemeText, fontWeight = FontWeight.SemiBold)
-                                Text(selectedSoundLabel(item.second), color = AccentColor, fontSize = 12.sp)
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    OutlinedButton(
-                                        onClick = {
-                                            soundCategory = item.second
-                                            val saved = notificationPrefs.getString(item.second, "") ?: ""
-                                            val uri = when (saved) {
-                                                "silent" -> null
-                                                "" -> android.media.RingtoneManager.getDefaultUri(
-                                                    if (item.second == "sound_calls") android.media.RingtoneManager.TYPE_RINGTONE
-                                                    else android.media.RingtoneManager.TYPE_NOTIFICATION
-                                                )
-                                                else -> Uri.parse(saved)
-                                            }
-                                            try {
-                                                playingRingtone?.stop()
-                                                playingRingtone = if (uri != null) android.media.RingtoneManager.getRingtone(context, uri) else null
-                                                playingRingtone?.play()
-                                                if (playingRingtone == null) android.widget.Toast.makeText(context, "Bunyi ditetapkan kepada senyap.", android.widget.Toast.LENGTH_SHORT).show()
-                                            } catch (_: Exception) {
-                                                android.widget.Toast.makeText(context, "Tidak dapat memainkan bunyi ini.", android.widget.Toast.LENGTH_SHORT).show()
-                                            }
-                                        },
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Icon(Icons.Default.PlayArrow, contentDescription = null, tint = AccentColor)
-                                        Spacer(Modifier.width(4.dp))
-                                        Text("Preview", color = AccentColor)
+                    if (activeCategory == null) {
+                        Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Bunyi notifikasi", color = ThemeText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            Text("Pilih kategori untuk menetapkan bunyi seperti Telegram.", color = MutedText, fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp))
+                            soundCategories.forEachIndexed { index, item ->
+                                val saved = currentSound(item.second)
+                                soundRefresh
+                                Row(
+                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable {
+                                        try { playingRingtone?.stop() } catch (_: Exception) { }
+                                        soundPageCategory = item.second
+                                    }.padding(vertical = 13.dp, horizontal = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(item.first, color = ThemeText, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                        Text(item.third, color = MutedText, fontSize = 11.sp, modifier = Modifier.padding(top = 3.dp))
                                     }
-                                    OutlinedButton(
-                                        onClick = {
-                                            soundCategory = item.second
-                                            try { playingRingtone?.stop() } catch (_: Exception) { }
-                                            val type = if (item.second == "sound_calls") android.media.RingtoneManager.TYPE_RINGTONE else android.media.RingtoneManager.TYPE_NOTIFICATION
-                                            val current = notificationPrefs.getString(item.second, "") ?: ""
-                                            val pickerIntent = Intent(android.media.RingtoneManager.ACTION_RINGTONE_PICKER).apply {
-                                                putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TYPE, type)
-                                                putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TITLE, "Pilih bunyi untuk ${item.first}")
-                                                putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, true)
-                                                putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
-                                                if (current.isNotBlank() && current != "silent") {
-                                                    putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, Uri.parse(current))
-                                                }
-                                            }
-                                            systemSoundPicker.launch(pickerIntent)
-                                        },
-                                        modifier = Modifier.weight(1.25f)
-                                    ) {
-                                        Icon(Icons.Default.Settings, contentDescription = null, tint = AccentColor)
-                                        Spacer(Modifier.width(4.dp))
-                                        Text("Pilih dari telefon", color = AccentColor)
-                                    }
+                                    Text(soundLabel(saved), color = AccentColor, fontSize = 11.sp, modifier = Modifier.padding(end = 8.dp))
+                                    Icon(Icons.Default.ArrowBack, contentDescription = "Buka", tint = MutedText, modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = 180f })
                                 }
-                                TextButton(onClick = {
-                                    soundCategory = item.second
-                                    saveSound("silent")
-                                    try { playingRingtone?.stop() } catch (_: Exception) { }
-                                }) { Text("Senyap", color = MutedText, fontSize = 12.sp) }
+                                if (index != soundCategories.lastIndex) HorizontalDivider(color = ThemeDivider, thickness = 0.7.dp)
                             }
-                            if (index < 2) HorizontalDivider(color = ThemeDivider)
+                        }
+                    } else {
+                        Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(onClick = {
+                                    try { playingRingtone?.stop() } catch (_: Exception) { }
+                                    soundPageCategory = null
+                                }, modifier = Modifier.size(36.dp)) {
+                                    Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = AccentColor)
+                                }
+                                Column(Modifier.weight(1f)) {
+                                    Text(activeCategory.first, color = ThemeText, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                    Text("Pilih dan dengar bunyi", color = MutedText, fontSize = 11.sp)
+                                }
+                            }
+                            HorizontalDivider(color = ThemeDivider)
+                            soundOptions.forEachIndexed { index, item ->
+                                val saved = currentSound(activeCategory.second)
+                                val selected = saved == item.second
+                                Row(
+                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).clickable {
+                                        saveSound(item.second)
+                                        previewSound(item.second)
+                                    }.padding(horizontal = 6.dp, vertical = 11.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(if (item.second == "silent") Icons.Default.VolumeUp else Icons.Default.PlayArrow, contentDescription = "Dengar bunyi", tint = if (selected) AccentColor else MutedText, modifier = Modifier.size(21.dp))
+                                    Text(item.first, color = ThemeText, fontSize = 13.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
+                                    if (selected) Icon(Icons.Default.Check, contentDescription = "Dipilih", tint = AccentColor, modifier = Modifier.size(20.dp))
+                                }
+                                if (index != soundOptions.lastIndex) HorizontalDivider(color = ThemeDivider, thickness = 0.5.dp)
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    try { playingRingtone?.stop() } catch (_: Exception) { }
+                                    val type = if (isCallSound) android.media.RingtoneManager.TYPE_RINGTONE else android.media.RingtoneManager.TYPE_NOTIFICATION
+                                    val current = currentSound(activeCategory.second)
+                                    val pickerIntent = Intent(android.media.RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                                        putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TYPE, type)
+                                        putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TITLE, "Pilih bunyi untuk ${activeCategory.first}")
+                                        putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, true)
+                                        putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                                        if (current.isNotBlank() && current != "silent") putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, Uri.parse(current))
+                                    }
+                                    systemSoundPicker.launch(pickerIntent)
+                                },
+                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                            ) {
+                                Icon(Icons.Default.Settings, contentDescription = null, tint = AccentColor)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Pilih dari telefon", color = AccentColor)
+                            }
                         }
                     }
                 } else if (selectedTopic == "Notifications") {
