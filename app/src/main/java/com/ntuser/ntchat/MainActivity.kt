@@ -4170,7 +4170,7 @@ private fun ChatAppearanceSettingsContent(appLanguage: String, context: android.
                         enabled = draftTextSize != appliedTextSize || draftBubbleStyle != appliedBubbleStyle || draftSpacing != appliedSpacing,
                         modifier = Modifier.fillMaxWidth()
                     ) { Text(localizedText(appLanguage, "Batal perubahan", "Discard changes"), color = ThemeText) }
-    
+                }
 }
 
 @Composable
