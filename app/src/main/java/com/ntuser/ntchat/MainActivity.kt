@@ -108,6 +108,9 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.collect
+import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
@@ -971,6 +974,16 @@ private fun ColumnScope.ChatScreen(
 
     var didInitialScroll by remember(currentChatId) { mutableStateOf(false) }
 
+    LaunchedEffect(currentChatId) {
+        snapshotFlow { listState.firstVisibleItemIndex to messages.size }
+            .distinctUntilChanged()
+            .collect { (firstVisibleIndex, messageCount) ->
+                if (messageCount > 0 && firstVisibleIndex <= 3) {
+                    TdLibEngine.loadOlderMessages()
+                }
+            }
+    }
+
     LaunchedEffect(pendingPinnedScroll, showMessageSearch, messages.size) {
         val targetId = pendingPinnedScroll
         if (targetId != null && !showMessageSearch) {
@@ -1596,6 +1609,22 @@ private fun ColumnScope.ChatScreen(
                                     VoiceNotePlayer(mediaPath, message.waveform)
                                 }
                             }
+                            if (message.mediaType == "call") {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(ThemePanelAlt)
+                                        .padding(horizontal = 10.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                ) {
+                                    Text("☎", color = if (message.text.contains("tidak dijawab", true) || message.text.contains("ditolak", true)) Color(0xFFFF8A80) else AccentColor, fontSize = 21.sp)
+                                    Column {
+                                        Text(message.text, color = if (message.text.contains("tidak dijawab", true) || message.text.contains("ditolak", true)) Color(0xFFFF8A80) else ThemeText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                        Text("Rekod panggilan", color = MutedText, fontSize = 10.sp)
+                                    }
+                                }
+                            }
                             if (message.mediaType == "document") {
                                 val fileName = message.mediaFileName?.takeIf { it.isNotBlank() }
                                     ?: message.text.takeIf { it.isNotBlank() } ?: "Fail Telegram"
@@ -1636,7 +1665,8 @@ private fun ColumnScope.ChatScreen(
                             }
                             if (!(message.mediaType == "photo" && message.text == "📷 Foto") &&
                                 !(message.mediaType == "video" && message.text == "🎥 Video") &&
-                                message.mediaType != "document") {
+                                message.mediaType != "document" &&
+                                message.mediaType != "call") {
                                 val annotatedMessage = buildAnnotatedString {
                                     val linkPattern = Regex("(https?://\\S+|www\\.\\S+)", RegexOption.IGNORE_CASE)
                                     var lastIndex = 0
