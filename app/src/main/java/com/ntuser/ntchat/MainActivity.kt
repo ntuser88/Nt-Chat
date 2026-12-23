@@ -4161,7 +4161,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                 } else if (selectedTopic == "Language") {
                     LanguageSettingsContent(appLanguage, onLanguageChange, context)
                 } else {
-                    Text("Tetapan ${selectedSubtopic.orEmpty()} akan dipaparkan di sini.", color = MutedText, fontSize = 13.sp)
+                    Text(localizedText(appLanguage, "Tetapan ${settingsEntryTitle("ms", selectedSubtopic.orEmpty())} akan dipaparkan di sini.", "Settings for ${settingsEntryTitle("en", selectedSubtopic.orEmpty())} will appear here."), color = MutedText, fontSize = 13.sp)
                 }
             }
         }
