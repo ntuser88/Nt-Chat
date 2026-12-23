@@ -577,7 +577,13 @@ private fun ColumnScope.ChatsScreen(onChatClick: (TelegramChatRow) -> Unit) {
             onDismissRequest = { selectedChatForMute = null },
             title = { Text("Notifikasi chat") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     Text(selectedChat.title, color = MutedText, fontSize = 13.sp)
                     if (folders.isNotEmpty()) {
                         Text("Masukkan ke folder:")
