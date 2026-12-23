@@ -1555,6 +1555,16 @@ private fun ColumnScope.ChatScreen(
                                     maxLines = 1
                                 )
                             }
+                            if (message.mediaType == "photo" || message.mediaType == "video") {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(bottom = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(if (message.mediaType == "photo") "📷" else "🎬", fontSize = 15.sp)
+                                    Text(if (message.mediaType == "photo") "Gambar" else "Video", color = MutedText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
                             if (albumMessages.size > 1) {
                                 MediaAlbumGrid(media = albumMessages, onImageClick = { tapped ->
                                     expandedMedia = messages.filter { (it.mediaType == "photo" || it.mediaType == "video") && !it.mediaPath.isNullOrBlank() }
@@ -1566,11 +1576,11 @@ private fun ColumnScope.ChatScreen(
                                     TextButton(onClick = { TdLibEngine.downloadMedia(message.id) }) {
                                         Text(
                                             when (message.mediaType) {
-                                                "photo" -> "Muat turun gambar"
-                                                "video" -> "Muat turun video"
-                                                else -> "Muat turun voice message"
+                                                "photo" -> "📷 Gambar belum dimuat turun • Muat turun"
+                                                "video" -> "🎬 Video belum dimuat turun • Muat turun"
+                                                else -> "🎙 Voice message belum dimuat turun • Muat turun"
                                             },
-                                            color = AccentColor
+                                            color = AccentColor, fontSize = 12.sp
                                         )
                                     }
                                 } else if (message.mediaType == "photo") {
