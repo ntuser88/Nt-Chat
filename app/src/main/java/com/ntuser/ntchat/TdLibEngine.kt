@@ -1119,6 +1119,78 @@ object TdLibEngine {
         val prefs = context.getSharedPreferences("ntchat_data_storage", Context.MODE_PRIVATE)
         val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
             ?: return
+        val network = connectivity.activeNetwork ?: run {
+            android.util.Log.d("NTCHAT_DOWNLOAD", "Tiada rangkaian aktif; auto-download ditangguhkan.")
+            return
+        }
+        val capabilities = connectivity.getNetworkCapabilities(network)
+        val metered = try { connectivity.isActiveNetworkMetered } catch (_: Exception) { true }
+        val onWifi = capabilities?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true ||
+            (capabilities?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) != true && !metered)
+        val onMobile = capabilities?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) == true || metered
+        if (!onWifi && !onMobile) {
+            android.util.Log.d("NTCHAT_DOWNLOAD", "Jenis rangkaian tidak disokong; auto-download diabaikan.")
+            return
+        }
+
+        val file: TdApi.File
+        val enabled: Boolean
+        val maxBytes: Long
+        val mediaType: String
+        when (val content = message.content) {
+            is TdApi.MessagePhoto -> {
+                mediaType = "foto"
+                enabled = prefs.getBoolean(if (onWifi) "auto_photo_wifi" else "auto_photo_mobile", true)
+                file = content.photo.sizes.maxByOrNull { it.width.toLong() * it.height.toLong() }?.photo ?: return
+                maxBytes = if (onWifi) 20L * 1024L * 1024L else 5L * 1024L * 1024L
+            }
+            is TdApi.MessageVideo -> {
+                mediaType = "video"
+                enabled = prefs.getBoolean(if (onWifi) "auto_video_wifi" else "auto_video_mobile", onWifi)
+                file = content.video.video
+                maxBytes = if (onWifi) 50L * 1024L * 1024L else 15L * 1024L * 1024L
+            }
+            is TdApi.MessageDocument -> {
+                mediaType = "fail"
+                enabled = prefs.getBoolean(if (onWifi) "auto_file_wifi" else "auto_file_mobile", false)
+                file = content.document.document
+                maxBytes = if (onWifi) 25L * 1024L * 1024L else 8L * 1024L * 1024L
+            }
+            else -> return
+        }
+
+        if (!enabled) {
+            android.util.Log.d("NTCHAT_DOWNLOAD", "Auto-download $mediaType dimatikan dalam tetapan.")
+            return
+        }
+        if (file.local?.isDownloadingCompleted == true) return
+        if (file.size > maxBytes) {
+            android.util.Log.d("NTCHAT_DOWNLOAD", "Auto-download $mediaType melebihi had: ${file.size} > $maxBytes.")
+            return
+        }
+        if (!autoDownloadRequests.add(file.id)) return
+
+        val tdClient = client
+        if (tdClient == null) {
+            autoDownloadRequests.remove(file.id)
+            return
+        }
+        android.util.Log.i("NTCHAT_DOWNLOAD", "Mula auto-download $mediaType; fileId=${file.id}, size=${file.size}, wifi=$onWifi.")
+        tdClient.send(TdApi.DownloadFile(file.id, 16, 0L, 0L, false)) { downloadResult ->
+            autoDownloadRequests.remove(file.id)
+            if (downloadResult is TdApi.Error) {
+                android.util.Log.w("NTCHAT_DOWNLOAD", "Auto-download $mediaType gagal (${downloadResult.code}): ${downloadResult.message}")
+            } else if (downloadResult is TdApi.File) {
+                android.util.Log.i("NTCHAT_DOWNLOAD", "Permintaan auto-download $mediaType diterima; fileId=${downloadResult.id}.")
+            }
+        }
+    }
+
+    private fun autoDownloadIncomingMedia(message: TdApi.Message) {
+        val context = appContext ?: return
+        val prefs = context.getSharedPreferences("ntchat_data_storage", Context.MODE_PRIVATE)
+        val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+            ?: return
         val network = connectivity.activeNetwork ?: return
         val capabilities = connectivity.getNetworkCapabilities(network) ?: return
         val onWifi = capabilities.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)
