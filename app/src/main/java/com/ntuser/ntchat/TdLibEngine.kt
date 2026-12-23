@@ -202,6 +202,7 @@ object TdLibEngine {
                                     authStepState.value = "ready"
                                     errorState.value = ""
                                     statusState.value = "Telegram berjaya disambungkan"
+                                    loadAccountInfo()
                                     loadChats()
                                     client?.send(TdApi.LoadChats(TdApi.ChatListArchive(), 100)) { result ->
                                         if (result is TdApi.Error && result.code != 404) showError(result)
