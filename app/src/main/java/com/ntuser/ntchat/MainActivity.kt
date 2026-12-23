@@ -976,6 +976,7 @@ private fun ColumnScope.ChatScreen(
     val searchResults by TdLibEngine.searchResultsState
     val searchLoading by TdLibEngine.searchLoadingState
     val listState = rememberLazyListState()
+    val chatCoroutineScope = rememberCoroutineScope()
     val showScrollToBottom by remember(listState) {
         androidx.compose.runtime.derivedStateOf {
             val layoutInfo = listState.layoutInfo
@@ -2053,7 +2054,7 @@ private fun ColumnScope.ChatScreen(
                     Box(
                         Modifier.size(44.dp).clip(CircleShape).background(AccentColor)
                             .clickable {
-                                kotlinx.coroutines.CoroutineScope(Dispatchers.Main).launch {
+                                chatCoroutineScope.launch {
                                     val lastVisibleListIndex = listState.layoutInfo.totalItemsCount - 1
                                     if (lastVisibleListIndex >= 0) {
                                         listState.animateScrollToItem(lastVisibleListIndex)
