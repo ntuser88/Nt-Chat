@@ -46,7 +46,8 @@ data class TelegramChatRow(
     val isMuted: Boolean = false,
     val isArchived: Boolean = false,
     val isMarkedAsUnread: Boolean = false,
-    val isPinned: Boolean = false
+    val isPinned: Boolean = false,
+    val mediaAlbumId: Long = 0L
 )
 
 data class TelegramContactRow(
@@ -1371,6 +1372,7 @@ object TdLibEngine {
                         is TdApi.MessageVoiceNote -> "voice"
                         else -> null
                     },
+                    mediaAlbumId = message.mediaAlbumId,
                     mediaFileId = mediaFileFor(message)?.id,
                     mediaPath = mediaFileFor(message)?.let { mediaPaths[it.id] ?: it.local?.takeIf { local -> local.isDownloadingCompleted }?.path?.takeIf { path -> path.isNotBlank() } },
                     waveform = (message.content as? TdApi.MessageVoiceNote)?.voiceNote?.waveform?.let { decodeVoiceWaveform(it) } ?: emptyList(),
