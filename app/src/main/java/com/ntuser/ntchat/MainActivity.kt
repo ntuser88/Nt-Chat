@@ -2140,18 +2140,28 @@ private fun ColumnScope.ChatScreen(
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    key(expandedMediaIndex) {
-                    if (currentMedia?.mediaType == "video" && mediaPath.isNotBlank()) {
-                        AndroidView(modifier = Modifier.fillMaxWidth().heightIn(max = 620.dp), factory = { viewContext ->
-                            VideoView(viewContext).apply { setMediaController(MediaController(viewContext)); setVideoPath(mediaPath) }
-                        })
-                    } else {
-                        val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, mediaPath) {
-                            value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(mediaPath) }
+                    AnimatedContent(
+                        targetState = expandedMediaIndex,
+                        transitionSpec = {
+                            val duration = when (AnimationMode) { "off" -> 0; "subtle" -> 140; "dynamic" -> 300; else -> 210 }
+                            (fadeIn(tween(duration)) + slideInHorizontally(tween(duration)) { it / 10 }) togetherWith
+                                (fadeOut(tween(duration)) + slideOutHorizontally(tween(duration)) { -it / 10 })
+                        },
+                        label = "mediaViewerPage"
+                    ) { pageIndex ->
+                        val pageMedia = expandedMedia.getOrNull(pageIndex)
+                        val pagePath = pageMedia?.mediaPath.orEmpty()
+                        if (pageMedia?.mediaType == "video" && pagePath.isNotBlank()) {
+                            AndroidView(modifier = Modifier.fillMaxWidth().heightIn(max = 620.dp), factory = { viewContext ->
+                                VideoView(viewContext).apply { setMediaController(MediaController(viewContext)); setVideoPath(pagePath) }
+                            })
+                        } else {
+                            val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, pagePath) {
+                                value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(pagePath) }
+                            }
+                            if (bitmap != null) Image(bitmap = bitmap!!.asImageBitmap(), contentDescription = "Media Telegram", modifier = Modifier.fillMaxWidth(), contentScale = ContentScale.Fit)
+                            else CircularProgressIndicator(color = AccentColor)
                         }
-                        if (bitmap != null) Image(bitmap = bitmap!!.asImageBitmap(), contentDescription = "Media Telegram", modifier = Modifier.fillMaxWidth(), contentScale = ContentScale.Fit)
-                        else CircularProgressIndicator(color = AccentColor)
-                    }
                     }
                     Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("${expandedMediaIndex + 1} / ${expandedMedia.size}", color = Color.White, modifier = Modifier.weight(1f))
