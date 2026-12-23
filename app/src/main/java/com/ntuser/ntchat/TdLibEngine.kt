@@ -1376,7 +1376,7 @@ object TdLibEngine {
                         TdApi.InputMessagePhoto(TdApi.InputPhoto(inputFile, null, null, IntArray(0), 0, 0), null, false, null, false)
                     }
                 }.toTypedArray()
-                client?.send(TdApi.SendMessageAlbum(chatId, 0L, null, null, contents)) { result ->
+                client?.send(TdApi.SendMessageAlbum(chatId, null, null, null, contents)) { result ->
                     when (result) {
                         is TdApi.Messages -> {
                             result.messages.filterNotNull().forEach { sent ->
