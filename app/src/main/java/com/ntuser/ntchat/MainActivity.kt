@@ -3979,8 +3979,95 @@ private fun ColumnScope.SettingsScreen() {
                             dismissButton = { TextButton(onClick = { showClearCache = false }) { Text("Batal", color = MutedText) } }
                         )
                     }
+                } else if (selectedTopic == "Power Saving") {
+                    val powerPrefs = remember { context.getSharedPreferences("ntchat_power_saving", android.content.Context.MODE_PRIVATE) }
+                    var saverEnabled by remember { mutableStateOf(powerPrefs.getBoolean("enabled", false)) }
+                    var autoSaver by remember { mutableStateOf(powerPrefs.getBoolean("auto", true)) }
+                    var threshold by remember { mutableFloatStateOf(powerPrefs.getInt("threshold", 20).toFloat()) }
+                    val batteryIntent = remember { context.registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED)) }
+                    val batteryLevel = batteryIntent?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
+                    val batteryScale = batteryIntent?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100) ?: 100
+                    val batteryPercent = if (batteryLevel >= 0 && batteryScale > 0) batteryLevel * 100 / batteryScale else -1
+                    val systemPowerSave = (context.getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager)?.isPowerSaveMode == true
+                    val autoActive = autoSaver && ((batteryPercent >= 0 && batteryPercent <= threshold.toInt()) || systemPowerSave)
+                    val powerActive = saverEnabled || autoActive
+                    Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Text("Penjimatan kuasa", color = ThemeText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text("Kurangkan aktiviti muat turun media automatik untuk menjimatkan bateri. Mesej dan panggilan kekal berfungsi.", color = MutedText, fontSize = 12.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Aktifkan jimat kuasa", color = ThemeText, fontWeight = FontWeight.SemiBold)
+                                Text("Hentikan muat turun media automatik selagi mod ini aktif", color = MutedText, fontSize = 11.sp)
+                            }
+                            Switch(checked = saverEnabled, onCheckedChange = {
+                                saverEnabled = it
+                                powerPrefs.edit().putBoolean("enabled", it).apply()
+                                TdLibEngine.syncAutoDownloadSettings()
+                            })
+                        }
+                        HorizontalDivider(color = ThemeDivider)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Aktif secara automatik", color = ThemeText, fontWeight = FontWeight.SemiBold)
+                                Text("Aktif apabila bateri rendah atau mod penjimatan Android hidup", color = MutedText, fontSize = 11.sp)
+                            }
+                            Switch(checked = autoSaver, onCheckedChange = {
+                                autoSaver = it
+                                powerPrefs.edit().putBoolean("auto", it).apply()
+                                TdLibEngine.syncAutoDownloadSettings()
+                            })
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Paras bateri", color = ThemeText, modifier = Modifier.weight(1f))
+                                Text("${threshold.toInt()}%", color = AccentColor, fontWeight = FontWeight.Bold)
+                            }
+                            Slider(value = threshold, onValueChange = { threshold = it }, onValueChangeFinished = {
+                                powerPrefs.edit().putInt("threshold", threshold.toInt()).apply()
+                                TdLibEngine.syncAutoDownloadSettings()
+                            }, valueRange = 10f..50f, steps = 3)
+                        }
+                        HorizontalDivider(color = ThemeDivider)
+                        Text(
+                            when {
+                                powerActive -> "Jimat kuasa sedang aktif."
+                                batteryPercent >= 0 -> "Bateri sekarang: $batteryPercent%. Jimat kuasa tidak aktif."
+                                else -> "Status bateri tidak dapat dibaca."
+                            },
+                            color = if (powerActive) AccentColor else MutedText,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                } else if (selectedTopic == "Language") {
+                    val languagePrefs = remember { context.getSharedPreferences("ntchat_language", android.content.Context.MODE_PRIVATE) }
+                    var appLanguage by remember { mutableStateOf(languagePrefs.getString("language", "ms") ?: "ms") }
+                    Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Bahasa aplikasi", color = ThemeText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text("Pilih bahasa pilihan untuk NT-CHAT.", color = MutedText, fontSize = 12.sp)
+                        listOf("ms" to "Bahasa Melayu", "en" to "English").forEach { option ->
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable {
+                                    appLanguage = option.first
+                                    languagePrefs.edit().putString("language", option.first).apply()
+                                    java.util.Locale.setDefault(java.util.Locale(option.first))
+                                    android.widget.Toast.makeText(context, "Pilihan bahasa disimpan. Terjemahan penuh akan dilengkapkan berperingkat.", android.widget.Toast.LENGTH_LONG).show()
+                                }.padding(vertical = 12.dp, horizontal = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(option.second, color = ThemeText, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                                RadioButton(selected = appLanguage == option.first, onClick = {
+                                    appLanguage = option.first
+                                    languagePrefs.edit().putString("language", option.first).apply()
+                                    java.util.Locale.setDefault(java.util.Locale(option.first))
+                                    android.widget.Toast.makeText(context, "Pilihan bahasa disimpan. Terjemahan penuh akan dilengkapkan berperingkat.", android.widget.Toast.LENGTH_LONG).show()
+                                })
+                            }
+                        }
+                        Text("Nota: sebahagian teks aplikasi masih menggunakan teks asal dan memerlukan proses terjemahan.", color = MutedText, fontSize = 11.sp)
+                    }
                 } else {
-                    Text("Tetapan \${selectedSubtopic.orEmpty()} akan dipaparkan di sini.", color = MutedText, fontSize = 13.sp)
+                    Text("Tetapan ${selectedSubtopic.orEmpty()} akan dipaparkan di sini.", color = MutedText, fontSize = 13.sp)
                 }
             }
         }
