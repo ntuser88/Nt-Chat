@@ -3720,6 +3720,54 @@ private fun ColumnScope.SettingsScreen() {
                             if (index != entries.lastIndex) HorizontalDivider(color = ThemeDivider, thickness = 0.7.dp)
                         }
                     }
+                } else if (selectedTopic == "Notifications" && selectedSubtopic == "Sounds") {
+                    val notificationPrefs = remember { context.getSharedPreferences("ntchat_notifications", android.content.Context.MODE_PRIVATE) }
+                    var soundCategory by remember { mutableStateOf("sound_private") }
+                    var showSoundPicker by remember { mutableStateOf(false) }
+                    val soundOptions = remember(context) {
+                        buildList {
+                            add("Bunyi lalai" to "")
+                            add("Senyap" to "silent")
+                            val manager = android.media.RingtoneManager(context).apply { setType(android.media.RingtoneManager.TYPE_NOTIFICATION) }
+                            val cursor = manager.cursor
+                            if (cursor != null) cursor.use {
+                                while (it.moveToNext()) {
+                                    val uri = manager.getRingtoneUri(it.position) ?: continue
+                                    val title = manager.getRingtone(it.position)?.getTitle(context) ?: "Bunyi notifikasi"
+                                    add(title to uri.toString())
+                                }
+                            }
+                        }.distinctBy { it.second }
+                    }
+                    fun selectedSoundLabel(key: String): String {
+                        val value = notificationPrefs.getString(key, "") ?: ""
+                        return soundOptions.firstOrNull { it.second == value }?.first ?: "Bunyi lalai"
+                    }
+                    Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Bunyi notifikasi", color = ThemeText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text("Pilih bunyi berasingan untuk setiap kategori.", color = MutedText, fontSize = 12.sp)
+                        listOf("Mesej peribadi" to "sound_private", "Mesej kumpulan" to "sound_groups", "Panggilan suara dan video" to "sound_calls").forEachIndexed { index, item ->
+                            Column(Modifier.fillMaxWidth().clickable { soundCategory = item.second; showSoundPicker = true }.padding(vertical = 8.dp)) {
+                                Text(item.first, color = ThemeText, fontWeight = FontWeight.SemiBold)
+                                Text(selectedSoundLabel(item.second), color = AccentColor, fontSize = 12.sp)
+                            }
+                            if (index < 2) HorizontalDivider(color = ThemeDivider)
+                        }
+                    }
+                    if (showSoundPicker) AlertDialog(
+                        onDismissRequest = { showSoundPicker = false },
+                        title = { Text("Pilih bunyi", color = ThemeText) },
+                        text = {
+                            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                                soundOptions.forEach { option ->
+                                    TextButton(onClick = { notificationPrefs.edit().putString(soundCategory, option.second).apply(); showSoundPicker = false }, modifier = Modifier.fillMaxWidth()) {
+                                        Text(option.first, color = if ((notificationPrefs.getString(soundCategory, "") ?: "") == option.second) AccentColor else ThemeText)
+                                    }
+                                }
+                            }
+                        },
+                        confirmButton = { TextButton(onClick = { showSoundPicker = false }) { Text("Tutup", color = AccentColor) } }
+                    )
                 } else if (selectedTopic == "Notifications") {
                     val notificationPrefs = remember { context.getSharedPreferences("ntchat_notifications", android.content.Context.MODE_PRIVATE) }
                     var messagesEnabled by remember { mutableStateOf(notificationPrefs.getBoolean("messages_enabled", true)) }
