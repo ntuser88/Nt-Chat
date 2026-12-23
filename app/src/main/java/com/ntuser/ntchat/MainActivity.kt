@@ -1294,12 +1294,36 @@ private fun ColumnScope.ChatScreen(
                     },
                     label = "chatHeaderStatus"
                 ) { status ->
-                    Text(
-                        status,
-                        color = if (chatAction.isNotBlank() || isGroupChat) AccentColor else MutedText,
-                        fontSize = 11.sp,
-                        maxLines = 1
-                    )
+                    if (status == "Sedang menaip..." && AnimationMode != "off") {
+                        val typingTransition = androidx.compose.animation.core.rememberInfiniteTransition(label = "typingDots")
+                        val typingDotAlpha by typingTransition.animateFloat(
+                            initialValue = 0.25f,
+                            targetValue = 1f,
+                            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                                animation = tween(if (AnimationMode == "subtle") 850 else if (AnimationMode == "dynamic") 420 else 650),
+                                repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
+                            ),
+                            label = "typingDotAlpha"
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Sedang menaip", color = AccentColor, fontSize = 11.sp, maxLines = 1)
+                            repeat(3) {
+                                Text(
+                                    " •",
+                                    color = AccentColor,
+                                    fontSize = 11.sp,
+                                    modifier = Modifier.graphicsLayer { alpha = typingDotAlpha }
+                                )
+                            }
+                        }
+                    } else {
+                        Text(
+                            status,
+                            color = if (chatAction.isNotBlank() || isGroupChat) AccentColor else MutedText,
+                            fontSize = 11.sp,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
             AnimatedPressIconButton(onClick = {
