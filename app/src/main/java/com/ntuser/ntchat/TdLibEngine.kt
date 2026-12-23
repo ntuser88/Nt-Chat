@@ -1039,6 +1039,32 @@ object TdLibEngine {
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
     }
 
+    fun deleteMessages(messageIds: LongArray, revoke: Boolean) {
+        val chatId = activeChatIdState.value ?: return
+        if (messageIds.isEmpty()) return
+        client?.send(TdApi.DeleteMessages(chatId, messageIds, revoke)) { result ->
+            if (result is TdApi.Ok) {
+                messageIds.forEach { messages.remove(it) }
+                publishMessages()
+                messageErrorState.value = ""
+            } else if (result is TdApi.Error) messageErrorState.value = "Padam mesej gagal (${result.code}): ${result.message}"
+        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+    }
+
+    fun forwardMessages(fromChatId: Long, messageIds: LongArray, toChatId: Long) {
+        if (messageIds.isEmpty()) return
+        messageErrorState.value = ""
+        client?.send(TdApi.ForwardMessages(toChatId, null, fromChatId, messageIds, null, false, false)) { result ->
+            when (result) {
+                is TdApi.Error -> messageErrorState.value = "Forward gagal (${result.code}): ${result.message}"
+                is TdApi.Messages -> if (toChatId == activeChatIdState.value) {
+                    result.messages.filterNotNull().forEach { messages[it.id] = it }
+                    publishMessages()
+                }
+            }
+        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+    }
+
     fun deleteMessage(messageId: Long, revoke: Boolean) {
         val chatId = activeChatIdState.value ?: return
         client?.send(TdApi.DeleteMessages(chatId, longArrayOf(messageId), revoke)) { result ->
