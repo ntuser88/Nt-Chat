@@ -1112,6 +1112,16 @@ object TdLibEngine {
     }
 
 
+    fun reportMessage(chatId: Long, messageId: Long) {
+        client?.send(
+            TdApi.ReportChat(chatId, longArrayOf(messageId), TdApi.ChatReportReasonSpam(), "")
+        ) { result ->
+            if (result is TdApi.Error) {
+                messageErrorState.value = "Laporan gagal (${result.code}): ${result.message}"
+            }
+        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+    }
+
     fun reportMediaError(message: String) {
         messageErrorState.value = message
     }
