@@ -1193,6 +1193,9 @@ object TdLibEngine {
         }
         val prefs = context.getSharedPreferences("ntchat_data_storage", Context.MODE_PRIVATE)
         fun settings(wifi: Boolean): TdApi.AutoDownloadSettings {
+            if (isPowerSavingActive(context)) {
+                return TdApi.AutoDownloadSettings(false, 0, 0L, 0L, 0, false, false, false, false)
+            }
             val photoEnabled = prefs.getBoolean(if (wifi) "auto_photo_wifi" else "auto_photo_mobile", true)
             val videoEnabled = prefs.getBoolean(if (wifi) "auto_video_wifi" else "auto_video_mobile", wifi)
             val fileEnabled = prefs.getBoolean(if (wifi) "auto_file_wifi" else "auto_file_mobile", false)
@@ -1219,9 +1222,28 @@ object TdLibEngine {
         setAndRead(TdApi.NetworkTypeMobileRoaming(), "Roaming", mobileSettings)
     }
 
-    /** Fallback auto-download untuk mesej masuk; ikut suis Data & Storage dan jenis rangkaian Android. */
+    /** Semak tetapan jimat kuasa manual dan automatik berdasarkan paras bateri. */
+    private fun isPowerSavingActive(context: Context): Boolean {
+        val prefs = context.getSharedPreferences("ntchat_power_saving", Context.MODE_PRIVATE)
+        if (prefs.getBoolean("enabled", false)) return true
+        if (!prefs.getBoolean("auto", true)) return false
+        val powerManager = context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+        if (powerManager?.isPowerSaveMode == true) return true
+        val battery = context.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+        val level = battery?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = battery?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100) ?: 100
+        if (level < 0 || scale <= 0) return false
+        val percent = level * 100 / scale
+        return percent <= prefs.getInt("threshold", 20)
+    }
+
+    /** Fallback auto-download untuk mesej masuk; ikut suis Data & Storage dan jimat kuasa. */
     private fun autoDownloadIncomingMedia(message: TdApi.Message) {
         val context = appContext ?: return
+        if (isPowerSavingActive(context)) {
+            android.util.Log.i("NTCHAT_DOWNLOAD", "Auto-download skip: power saving active")
+            return
+        }
         val file = mediaFileFor(message) ?: return
         val local = file.local ?: return
         if (local.isDownloadingCompleted || local.isDownloadingActive) return
