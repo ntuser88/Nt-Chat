@@ -1596,8 +1596,47 @@ private fun ColumnScope.ChatScreen(
                                     VoiceNotePlayer(mediaPath, message.waveform)
                                 }
                             }
+                            if (message.mediaType == "document") {
+                                val fileName = message.mediaFileName?.takeIf { it.isNotBlank() }
+                                    ?: message.text.takeIf { it.isNotBlank() } ?: "Fail Telegram"
+                                val extension = fileName.substringAfterLast(".", "").uppercase(Locale.ROOT)
+                                val fileKind = when (extension) {
+                                    "PDF" -> "Dokumen PDF"
+                                    "APK" -> "Aplikasi Android"
+                                    "M3U", "M3U8" -> "Senarai main IPTV"
+                                    "ZIP", "RAR", "7Z", "TAR", "GZ" -> "Fail arkib"
+                                    "DOC", "DOCX", "ODT" -> "Dokumen teks"
+                                    "XLS", "XLSX", "CSV" -> "Fail hamparan"
+                                    "PPT", "PPTX" -> "Pembentangan"
+                                    "MP3", "M4A", "FLAC", "WAV" -> "Fail audio"
+                                    "MP4", "MKV", "AVI", "MOV" -> "Fail video"
+                                    "JPG", "JPEG", "PNG", "WEBP", "GIF" -> "Fail imej"
+                                    "TXT", "LOG" -> "Fail teks"
+                                    else -> if (extension.isNotBlank()) "Fail $extension" else "Fail"
+                                }
+                                Row(
+                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                        .background(ThemePanelAlt).padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(9.dp)).background(AccentColor.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                                        Text(if (extension.isNotBlank()) extension.take(4) else "FILE", color = AccentColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                    Column(Modifier.weight(1f)) {
+                                        Text(fileName, color = ThemeText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                                        Text(fileKind, color = MutedText, fontSize = 11.sp)
+                                        if (message.mediaPath.isNullOrBlank()) {
+                                            TextButton(onClick = { TdLibEngine.downloadMedia(message.id) }) { Text("Muat turun fail", color = AccentColor) }
+                                        } else {
+                                            Text("Fail telah dimuat turun", color = AccentColor, fontSize = 10.sp)
+                                        }
+                                    }
+                                }
+                            }
                             if (!(message.mediaType == "photo" && message.text == "📷 Foto") &&
-                                !(message.mediaType == "video" && message.text == "🎥 Video")) {
+                                !(message.mediaType == "video" && message.text == "🎥 Video") &&
+                                message.mediaType != "document") {
                                 val annotatedMessage = buildAnnotatedString {
                                     val linkPattern = Regex("(https?://\\S+|www\\.\\S+)", RegexOption.IGNORE_CASE)
                                     var lastIndex = 0
