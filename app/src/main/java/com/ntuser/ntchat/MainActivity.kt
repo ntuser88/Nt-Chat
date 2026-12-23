@@ -472,7 +472,14 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                     displayOrder.forEach { item ->
                         if (item.startsWith("C:")) {
                             val category = item.drop(2)
-                            val categoryLabel = when (category) {\n                                "Semua" -> localizedText(appLanguage, "Semua", "All")\n                                "Peribadi" -> localizedText(appLanguage, "Peribadi", "Private")\n                                "Kumpulan" -> localizedText(appLanguage, "Kumpulan", "Groups")\n                                "Saluran" -> localizedText(appLanguage, "Saluran", "Channels")\n                                else -> category\n                            }\n                            FilterChip(selected = selectedCategory == category && selectedFolder.isBlank(), onClick = { selectedCategory = category; selectedFolder = "" }, label = { Text(categoryLabel, maxLines = 1) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AccentColor, selectedLabelColor = Color.White, labelColor = MutedText))
+                            val categoryLabel = when (category) {
+                                "Semua" -> localizedText(appLanguage, "Semua", "All")
+                                "Peribadi" -> localizedText(appLanguage, "Peribadi", "Private")
+                                "Kumpulan" -> localizedText(appLanguage, "Kumpulan", "Groups")
+                                "Saluran" -> localizedText(appLanguage, "Saluran", "Channels")
+                                else -> category
+                            }
+                            FilterChip(selected = selectedCategory == category && selectedFolder.isBlank(), onClick = { selectedCategory = category; selectedFolder = "" }, label = { Text(categoryLabel, maxLines = 1) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AccentColor, selectedLabelColor = Color.White, labelColor = MutedText))
                         } else if (item.startsWith("F:")) {
                             val folder = item.drop(2)
                             FilterChip(selected = selectedFolder == folder, onClick = { selectedFolder = if (selectedFolder == folder) "" else folder }, label = { Text(folder, maxLines = 1, softWrap = false) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AccentColor, selectedLabelColor = Color.White, labelColor = MutedText))
