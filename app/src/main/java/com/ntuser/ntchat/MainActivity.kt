@@ -1682,7 +1682,7 @@ private fun ColumnScope.ChatScreen(
                                     else if (dragDistance > 70f && expandedMediaIndex > 0) expandedMediaIndex--
                                     dragDistance = 0f
                                 },
-                                onHorizontalDragCancel = { dragDistance = 0f }
+                                onDragCancel = { dragDistance = 0f }
                             )
                         },
                     contentAlignment = Alignment.Center
