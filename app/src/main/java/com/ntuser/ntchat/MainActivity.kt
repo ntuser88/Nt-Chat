@@ -1925,34 +1925,79 @@ private fun ColumnScope.ChatScreen(
                 containerColor = PanelColor,
                 title = { Text("Tindakan mesej", color = ThemeText) },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        TextButton(onClick = {
-                            replyingTo = selected
-                            selectedForActions = null
-                        }, modifier = Modifier.fillMaxWidth()) { Text("Reply", color = ThemeText) }
-                        if (selected.text.isNotBlank()) {
-                            TextButton(onClick = {
-                                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                clipboard.setPrimaryClip(ClipData.newPlainText("NT-CHAT", selected.text))
-                                android.widget.Toast.makeText(context, "Mesej disalin.", android.widget.Toast.LENGTH_SHORT).show()
+                    Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                        TextButton(
+                            onClick = {
+                                replyingTo = selected
                                 selectedForActions = null
-                            }, modifier = Modifier.fillMaxWidth()) { Text("Copy", color = ThemeText) }
+                            },
+                            modifier = Modifier.fillMaxWidth().height(34.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                        ) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Icon(Icons.Default.Chat, contentDescription = null, tint = AccentColor, modifier = Modifier.size(18.dp))
+                                Text("Reply", color = ThemeText, fontSize = 14.sp)
+                            }
                         }
-                        TextButton(onClick = {
-                            forwardingTo = selected
-                            selectedForActions = null
-                        }, modifier = Modifier.fillMaxWidth()) { Text("Forward", color = ThemeText) }
-                        if (available.canPin) {
-                            TextButton(onClick = {
-                                currentChatId?.let { TdLibEngine.setMessagePinned(it, selected.id, !selected.isPinned) }
+                        if (selected.text.isNotBlank()) {
+                            TextButton(
+                                onClick = {
+                                    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    clipboard.setPrimaryClip(ClipData.newPlainText("NT-CHAT", selected.text))
+                                    android.widget.Toast.makeText(context, "Mesej disalin.", android.widget.Toast.LENGTH_SHORT).show()
+                                    selectedForActions = null
+                                },
+                                modifier = Modifier.fillMaxWidth().height(34.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                            ) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Icon(Icons.Default.Check, contentDescription = null, tint = AccentColor, modifier = Modifier.size(18.dp))
+                                    Text("Copy", color = ThemeText, fontSize = 14.sp)
+                                }
+                            }
+                        }
+                        TextButton(
+                            onClick = {
+                                forwardingTo = selected
                                 selectedForActions = null
-                            }, modifier = Modifier.fillMaxWidth()) { Text(if (selected.isPinned) "Unpin" else "Pin", color = ThemeText) }
+                            },
+                            modifier = Modifier.fillMaxWidth().height(34.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                        ) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Icon(Icons.Default.Send, contentDescription = null, tint = AccentColor, modifier = Modifier.size(18.dp))
+                                Text("Forward", color = ThemeText, fontSize = 14.sp)
+                            }
+                        }
+                        if (available.canPin) {
+                            TextButton(
+                                onClick = {
+                                    currentChatId?.let { TdLibEngine.setMessagePinned(it, selected.id, !selected.isPinned) }
+                                    selectedForActions = null
+                                },
+                                modifier = Modifier.fillMaxWidth().height(34.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                            ) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Icon(Icons.Default.Lock, contentDescription = null, tint = AccentColor, modifier = Modifier.size(18.dp))
+                                    Text(if (selected.isPinned) "Unpin" else "Pin", color = ThemeText, fontSize = 14.sp)
+                                }
+                            }
                         }
                         if (available.canDeleteForAll || available.canDeleteForSelf) {
-                            TextButton(onClick = {
-                                deletingMessage = selected
-                                selectedForActions = null
-                            }, modifier = Modifier.fillMaxWidth()) { Text("Delete", color = Color(0xFFFF8A80)) }
+                            TextButton(
+                                onClick = {
+                                    deletingMessage = selected
+                                    selectedForActions = null
+                                },
+                                modifier = Modifier.fillMaxWidth().height(34.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                            ) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Icon(Icons.Default.Close, contentDescription = null, tint = Color(0xFFFF8A80), modifier = Modifier.size(18.dp))
+                                    Text("Delete", color = Color(0xFFFF8A80), fontSize = 14.sp)
+                                }
+                            }
                         }
                     }
                 },
