@@ -1671,7 +1671,23 @@ private fun ColumnScope.ChatScreen(
             val currentMedia = expandedMedia.getOrNull(expandedMediaIndex)
             val mediaPath = currentMedia?.mediaPath.orEmpty()
             Dialog(onDismissRequest = { expandedMedia = emptyList() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Box(Modifier.fillMaxWidth().fillMaxHeight(0.92f).background(Color.Black), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.fillMaxWidth().fillMaxHeight(0.92f).background(Color.Black)
+                        .pointerInput(expandedMediaIndex, expandedMedia.size) {
+                            var dragDistance = 0f
+                            detectHorizontalDragGestures(
+                                onHorizontalDrag = { _, amount -> dragDistance += amount },
+                                onDragEnd = {
+                                    if (dragDistance < -70f && expandedMediaIndex < expandedMedia.lastIndex) expandedMediaIndex++
+                                    else if (dragDistance > 70f && expandedMediaIndex > 0) expandedMediaIndex--
+                                    dragDistance = 0f
+                                },
+                                onHorizontalDragCancel = { dragDistance = 0f }
+                            )
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    key(expandedMediaIndex) {
                     if (currentMedia?.mediaType == "video" && mediaPath.isNotBlank()) {
                         AndroidView(modifier = Modifier.fillMaxWidth().heightIn(max = 620.dp), factory = { viewContext ->
                             VideoView(viewContext).apply { setMediaController(MediaController(viewContext)); setVideoPath(mediaPath) }
@@ -1682,6 +1698,7 @@ private fun ColumnScope.ChatScreen(
                         }
                         if (bitmap != null) Image(bitmap = bitmap!!.asImageBitmap(), contentDescription = "Media Telegram", modifier = Modifier.fillMaxWidth(), contentScale = ContentScale.Fit)
                         else CircularProgressIndicator(color = AccentColor)
+                    }
                     }
                     Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("${expandedMediaIndex + 1} / ${expandedMedia.size}", color = Color.White, modifier = Modifier.weight(1f))
