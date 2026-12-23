@@ -3724,6 +3724,8 @@ private fun ColumnScope.SettingsScreen() {
                     val notificationPrefs = remember { context.getSharedPreferences("ntchat_notifications", android.content.Context.MODE_PRIVATE) }
                     var soundCategory by remember { mutableStateOf("sound_private") }
                     var showSoundPicker by remember { mutableStateOf(false) }
+                    var soundRefresh by remember { mutableIntStateOf(0) }
+                    var playingRingtone by remember { mutableStateOf<android.media.Ringtone?>(null) }
                     val soundOptions = remember(context) {
                         buildList {
                             add("Bunyi lalai" to "")
@@ -3740,34 +3742,100 @@ private fun ColumnScope.SettingsScreen() {
                         }.distinctBy { it.second }
                     }
                     fun selectedSoundLabel(key: String): String {
+                        soundRefresh
                         val value = notificationPrefs.getString(key, "") ?: ""
-                        return soundOptions.firstOrNull { it.second == value }?.first ?: "Bunyi lalai"
+                        return soundOptions.firstOrNull { it.second == value }?.first ?: if (value.isBlank()) "Bunyi lalai" else "Bunyi daripada telefon"
+                    }
+                    fun saveSound(uri: String) {
+                        notificationPrefs.edit().putString(soundCategory, uri).apply()
+                        soundRefresh++
+                    }
+                    val systemSoundPicker = rememberLauncherForActivityResult(
+                        contract = ActivityResultContracts.StartActivityForResult()
+                    ) { result ->
+                        if (result.resultCode == Activity.RESULT_OK) {
+                            val pickedUri = if (Build.VERSION.SDK_INT >= 33) {
+                                result.data?.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
+                            } else {
+                                @Suppress("DEPRECATION")
+                                result.data?.getParcelableExtra<Uri>(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+                            }
+                            if (pickedUri != null) saveSound(pickedUri.toString())
+                        }
+                    }
+                    DisposableEffect(Unit) {
+                        onDispose {
+                            try { playingRingtone?.stop() } catch (_: Exception) { }
+                        }
                     }
                     Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("Bunyi notifikasi", color = ThemeText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                        Text("Pilih bunyi berasingan untuk setiap kategori.", color = MutedText, fontSize = 12.sp)
+                        Text("Pilih bunyi berasingan untuk setiap kategori. Dengar dahulu sebelum menyimpan pilihan.", color = MutedText, fontSize = 12.sp)
                         listOf("Mesej peribadi" to "sound_private", "Mesej kumpulan" to "sound_groups", "Panggilan suara dan video" to "sound_calls").forEachIndexed { index, item ->
-                            Column(Modifier.fillMaxWidth().clickable { soundCategory = item.second; showSoundPicker = true }.padding(vertical = 8.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(item.first, color = ThemeText, fontWeight = FontWeight.SemiBold)
                                 Text(selectedSoundLabel(item.second), color = AccentColor, fontSize = 12.sp)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            soundCategory = item.second
+                                            val saved = notificationPrefs.getString(item.second, "") ?: ""
+                                            val uri = when (saved) {
+                                                "silent" -> null
+                                                "" -> android.media.RingtoneManager.getDefaultUri(
+                                                    if (item.second == "sound_calls") android.media.RingtoneManager.TYPE_RINGTONE
+                                                    else android.media.RingtoneManager.TYPE_NOTIFICATION
+                                                )
+                                                else -> Uri.parse(saved)
+                                            }
+                                            try {
+                                                playingRingtone?.stop()
+                                                playingRingtone = if (uri != null) android.media.RingtoneManager.getRingtone(context, uri) else null
+                                                playingRingtone?.play()
+                                                if (playingRingtone == null) android.widget.Toast.makeText(context, "Bunyi ditetapkan kepada senyap.", android.widget.Toast.LENGTH_SHORT).show()
+                                            } catch (_: Exception) {
+                                                android.widget.Toast.makeText(context, "Tidak dapat memainkan bunyi ini.", android.widget.Toast.LENGTH_SHORT).show()
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(Icons.Default.PlayArrow, contentDescription = null, tint = AccentColor)
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Preview", color = AccentColor)
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            soundCategory = item.second
+                                            try { playingRingtone?.stop() } catch (_: Exception) { }
+                                            val type = if (item.second == "sound_calls") android.media.RingtoneManager.TYPE_RINGTONE else android.media.RingtoneManager.TYPE_NOTIFICATION
+                                            val current = notificationPrefs.getString(item.second, "") ?: ""
+                                            val pickerIntent = Intent(android.media.RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                                                putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TYPE, type)
+                                                putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TITLE, "Pilih bunyi untuk ${item.first}")
+                                                putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, true)
+                                                putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                                                if (current.isNotBlank() && current != "silent") {
+                                                    putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, Uri.parse(current))
+                                                }
+                                            }
+                                            systemSoundPicker.launch(pickerIntent)
+                                        },
+                                        modifier = Modifier.weight(1.25f)
+                                    ) {
+                                        Icon(Icons.Default.Settings, contentDescription = null, tint = AccentColor)
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Pilih dari telefon", color = AccentColor)
+                                    }
+                                }
+                                TextButton(onClick = {
+                                    soundCategory = item.second
+                                    saveSound("silent")
+                                    try { playingRingtone?.stop() } catch (_: Exception) { }
+                                }) { Text("Senyap", color = MutedText, fontSize = 12.sp) }
                             }
                             if (index < 2) HorizontalDivider(color = ThemeDivider)
                         }
                     }
-                    if (showSoundPicker) AlertDialog(
-                        onDismissRequest = { showSoundPicker = false },
-                        title = { Text("Pilih bunyi", color = ThemeText) },
-                        text = {
-                            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
-                                soundOptions.forEach { option ->
-                                    TextButton(onClick = { notificationPrefs.edit().putString(soundCategory, option.second).apply(); showSoundPicker = false }, modifier = Modifier.fillMaxWidth()) {
-                                        Text(option.first, color = if ((notificationPrefs.getString(soundCategory, "") ?: "") == option.second) AccentColor else ThemeText)
-                                    }
-                                }
-                            }
-                        },
-                        confirmButton = { TextButton(onClick = { showSoundPicker = false }) { Text("Tutup", color = AccentColor) } }
-                    )
                 } else if (selectedTopic == "Notifications") {
                     val notificationPrefs = remember { context.getSharedPreferences("ntchat_notifications", android.content.Context.MODE_PRIVATE) }
                     var messagesEnabled by remember { mutableStateOf(notificationPrefs.getBoolean("messages_enabled", true)) }
