@@ -1114,7 +1114,7 @@ object TdLibEngine {
 
     fun reportMessage(chatId: Long, messageId: Long) {
         client?.send(
-            TdApi.ReportChat(chatId, longArrayOf(messageId), TdApi.ChatReportReasonSpam(), "")
+            TdApi.ReportChat(chatId, byteArrayOf(), longArrayOf(messageId), "")
         ) { result ->
             if (result is TdApi.Error) {
                 messageErrorState.value = "Laporan gagal (${result.code}): ${result.message}"
