@@ -676,7 +676,7 @@ private fun ColumnScope.CallHistoryScreen() {
     }
 }
 @Composable
-private fun MediaAlbumGrid(media: List<TelegramMessageRow>, onImageClick: (String) -> Unit) {
+private fun MediaAlbumGrid(media: List<TelegramMessageRow>, onImageClick: (TelegramMessageRow) -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         media.chunked(2).forEach { rowItems ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -699,7 +699,7 @@ private fun MediaAlbumGrid(media: List<TelegramMessageRow>, onImageClick: (Strin
                                 Image(
                                     bitmap = bitmap!!.asImageBitmap(),
                                     contentDescription = "Gambar dalam album",
-                                    modifier = Modifier.fillMaxSize().clickable { onImageClick(path) },
+                                    modifier = Modifier.fillMaxSize().clickable { onImageClick(item) },
                                     contentScale = ContentScale.Crop
                                 )
                             } else CircularProgressIndicator(color = Color.White)
@@ -785,11 +785,15 @@ private fun ColumnScope.ChatScreen(
     var revokeInviteMessage by remember { mutableStateOf("") }
     val messageActions by TdLibEngine.messageActionsState
     var selectedForActions by remember { mutableStateOf<TelegramMessageRow?>(null) }
+    val selectedMessageIds = remember { mutableStateListOf<Long>() }
+    var showBulkDeleteConfirm by remember { mutableStateOf(false) }
+    var showBulkForwardPicker by remember { mutableStateOf(false) }
     var reactionTarget by remember { mutableStateOf<TelegramMessageRow?>(null) }
     var editingMessage by remember { mutableStateOf<TelegramMessageRow?>(null) }
     var editDraft by remember { mutableStateOf("") }
     var deletingMessage by remember { mutableStateOf<TelegramMessageRow?>(null) }
-    var expandedImage by remember { mutableStateOf<String?>(null) }
+    var expandedMedia by remember { mutableStateOf<List<TelegramMessageRow>>(emptyList()) }
+    var expandedMediaIndex by remember { mutableIntStateOf(0) }
     var showMessageSearch by remember { mutableStateOf(false) }
     var messageSearchQuery by remember { mutableStateOf("") }
     var pendingPinnedScroll by remember { mutableStateOf<Long?>(null) }
@@ -1002,6 +1006,21 @@ private fun ColumnScope.ChatScreen(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (selectedMessageIds.isNotEmpty()) {
+                IconButton(onClick = { selectedMessageIds.clear() }) { Icon(Icons.Default.Close, contentDescription = "Batal pilih", tint = ThemeText) }
+                Text("${selectedMessageIds.size} dipilih", modifier = Modifier.weight(1f), color = ThemeText, fontWeight = FontWeight.SemiBold)
+                IconButton(onClick = { showBulkForwardPicker = true }) { Icon(Icons.Default.Send, contentDescription = "Forward pilihan", tint = AccentColor) }
+                IconButton(onClick = { showBulkDeleteConfirm = true }) { Icon(Icons.Default.Close, contentDescription = "Padam pilihan", tint = Color(0xFFFF8A80)) }
+                IconButton(onClick = {
+                    val selectedText = messages.filter { selectedMessageIds.contains(it.id) }.map { it.text }.filter { it.isNotBlank() }.joinToString("\n")
+                    if (selectedText.isNotBlank()) {
+                        val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText("Nt-Chat", selectedText))
+                        android.widget.Toast.makeText(context, "Mesej disalin.", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                    selectedMessageIds.clear()
+                }) { Icon(Icons.Default.Check, contentDescription = "Salin pilihan", tint = AccentColor) }
+            } else {
             IconButton(onClick = onBack) {
                 Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Color.White)
             }
@@ -1038,6 +1057,7 @@ private fun ColumnScope.ChatScreen(
                 TdLibEngine.searchMessages("")
             }) {
                 Icon(Icons.Default.Search, contentDescription = "Cari mesej", tint = AccentColor)
+            }
             }
         }
         if (showGroupInfo && currentChat != null) {
@@ -1479,10 +1499,13 @@ private fun ColumnScope.ChatScreen(
                             Modifier.widthIn(max = 320.dp)
                                 .clip(RoundedCornerShape(chatBubbleRadius))
                                 .combinedClickable(
-                                    onClick = { },
+                                    onClick = {
+                                        if (selectedMessageIds.isNotEmpty()) {
+                                            if (selectedMessageIds.contains(message.id)) selectedMessageIds.remove(message.id) else selectedMessageIds.add(message.id)
+                                        }
+                                    },
                                     onLongClick = {
-                                        selectedForActions = message
-                                        currentChatId?.let { TdLibEngine.loadMessageActions(it, message.id) }
+                                        if (selectedMessageIds.contains(message.id)) selectedMessageIds.remove(message.id) else selectedMessageIds.add(message.id)
                                     }
                                 )
                                 .background(if (message.outgoing) ThemeSelected else PanelColor)
@@ -1503,7 +1526,10 @@ private fun ColumnScope.ChatScreen(
                                 )
                             }
                             if (albumMessages.size > 1) {
-                                MediaAlbumGrid(media = albumMessages, onImageClick = { expandedImage = it })
+                                MediaAlbumGrid(media = albumMessages, onImageClick = { tapped ->
+                                    expandedMedia = messages.filter { (it.mediaType == "photo" || it.mediaType == "video") && !it.mediaPath.isNullOrBlank() }
+                                    expandedMediaIndex = expandedMedia.indexOfFirst { it.id == tapped.id }.coerceAtLeast(0)
+                                })
                             } else if (message.mediaType == "photo" || message.mediaType == "video" || message.mediaType == "voice") {
                                 val mediaPath = message.mediaPath
                                 if (mediaPath.isNullOrBlank()) {
@@ -1525,7 +1551,10 @@ private fun ColumnScope.ChatScreen(
                                         Image(
                                             bitmap = bitmap!!.asImageBitmap(),
                                             contentDescription = "Gambar Telegram",
-                                            modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp).clip(RoundedCornerShape(10.dp)).clickable { expandedImage = mediaPath },
+                                            modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp).clip(RoundedCornerShape(10.dp)).clickable {
+                                                expandedMedia = messages.filter { (it.mediaType == "photo" || it.mediaType == "video") && !it.mediaPath.isNullOrBlank() }
+                                                expandedMediaIndex = expandedMedia.indexOfFirst { it.id == message.id }.coerceAtLeast(0)
+                                            },
                                             contentScale = ContentScale.Crop
                                         )
                                     }
@@ -1638,31 +1667,62 @@ private fun ColumnScope.ChatScreen(
                 }
             }
         }
-        if (expandedImage != null) {
-            val imagePath = expandedImage!!
-            Dialog(onDismissRequest = { expandedImage = null }) {
-                val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, imagePath) {
-                    value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(imagePath) }
-                }
-                Box(
-                    Modifier.fillMaxWidth().heightIn(max = 620.dp).background(Color.Black, RoundedCornerShape(12.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (bitmap != null) {
-                        Image(
-                            bitmap = bitmap!!.asImageBitmap(),
-                            contentDescription = "Gambar Telegram",
-                            modifier = Modifier.fillMaxWidth().clickable { expandedImage = null },
-                            contentScale = ContentScale.Fit
-                        )
+        if (expandedMedia.isNotEmpty()) {
+            val currentMedia = expandedMedia.getOrNull(expandedMediaIndex)
+            val mediaPath = currentMedia?.mediaPath.orEmpty()
+            Dialog(onDismissRequest = { expandedMedia = emptyList() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                Box(Modifier.fillMaxWidth().fillMaxHeight(0.92f).background(Color.Black), contentAlignment = Alignment.Center) {
+                    if (currentMedia?.mediaType == "video" && mediaPath.isNotBlank()) {
+                        AndroidView(modifier = Modifier.fillMaxWidth().heightIn(max = 620.dp), factory = { viewContext ->
+                            VideoView(viewContext).apply { setMediaController(MediaController(viewContext)); setVideoPath(mediaPath) }
+                        })
                     } else {
-                        CircularProgressIndicator(color = AccentColor)
+                        val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, mediaPath) {
+                            value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(mediaPath) }
+                        }
+                        if (bitmap != null) Image(bitmap = bitmap!!.asImageBitmap(), contentDescription = "Media Telegram", modifier = Modifier.fillMaxWidth(), contentScale = ContentScale.Fit)
+                        else CircularProgressIndicator(color = AccentColor)
                     }
+                    Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("${expandedMediaIndex + 1} / ${expandedMedia.size}", color = Color.White, modifier = Modifier.weight(1f))
+                        IconButton(onClick = { expandedMedia = emptyList() }) { Icon(Icons.Default.Close, contentDescription = "Tutup", tint = Color.White) }
+                    }
+                    if (expandedMediaIndex > 0) IconButton(onClick = { expandedMediaIndex-- }, modifier = Modifier.align(Alignment.CenterStart)) { Icon(Icons.Default.ArrowBack, contentDescription = "Sebelumnya", tint = Color.White) }
+                    if (expandedMediaIndex < expandedMedia.lastIndex) IconButton(onClick = { expandedMediaIndex++ }, modifier = Modifier.align(Alignment.CenterEnd)) { Icon(Icons.Default.ArrowBack, contentDescription = "Seterusnya", tint = Color.White, modifier = Modifier.graphicsLayer(rotationZ = 180f)) }
                 }
             }
         }
         if (error.isNotBlank()) {
             Text(error, Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp), color = Color(0xFFFF8A80), fontSize = 12.sp)
+        }
+        if (showBulkDeleteConfirm) {
+            AlertDialog(onDismissRequest = { showBulkDeleteConfirm = false }, containerColor = PanelColor,
+                title = { Text("Padam mesej dipilih?", color = ThemeText) },
+                text = { Text("Anda akan memadam ${selectedMessageIds.size} mesej daripada perbualan ini.", color = MutedText) },
+                confirmButton = { TextButton(onClick = {
+                    TdLibEngine.deleteMessages(selectedMessageIds.toLongArray(), true)
+                    selectedMessageIds.clear()
+                    showBulkDeleteConfirm = false
+                }) { Text("Padam", color = Color(0xFFFF8A80)) } },
+                dismissButton = { TextButton(onClick = { showBulkDeleteConfirm = false }) { Text("Batal", color = AccentColor) } }
+            )
+        }
+        if (showBulkForwardPicker) {
+            AlertDialog(onDismissRequest = { showBulkForwardPicker = false }, containerColor = PanelColor,
+                title = { Text("Forward ${selectedMessageIds.size} mesej ke...", color = ThemeText) },
+                text = {
+                    LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                        items(chatList.filter { it.id != currentChatId }, key = { it.id }) { chat ->
+                            TextButton(onClick = {
+                                currentChatId?.let { TdLibEngine.forwardMessages(it, selectedMessageIds.toLongArray(), chat.id) }
+                                selectedMessageIds.clear()
+                                showBulkForwardPicker = false
+                            }, modifier = Modifier.fillMaxWidth()) { Text(chat.title, color = ThemeText, maxLines = 1) }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showBulkForwardPicker = false }) { Text("Batal", color = AccentColor) } }
+            )
         }
         if (selectedForActions != null && messageActions == null) {
             AlertDialog(
