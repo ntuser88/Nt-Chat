@@ -77,7 +77,8 @@ data class TelegramMessageRow(
     val sendingStatus: String? = null,
     val reactions: List<TelegramReactionRow> = emptyList(),
     val isRead: Boolean = false,
-    val isPinned: Boolean = false
+    val isPinned: Boolean = false,
+    val mediaAlbumId: Long = 0L
 )
 
 data class TelegramReactionRow(
