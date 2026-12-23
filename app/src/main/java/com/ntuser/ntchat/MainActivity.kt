@@ -235,6 +235,30 @@ private fun AnimatedPressIconButton(
     }
 }
 
+@Composable
+private fun AnimatedSettingSwitch(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val duration = when (AnimationMode) {
+        "off" -> 0
+        "subtle" -> 110
+        "dynamic" -> 220
+        else -> 160
+    }
+    val scale by animateFloatAsState(
+        targetValue = if (checked) 1.04f else 1f,
+        animationSpec = tween(durationMillis = duration),
+        label = "settingSwitchScale"
+    )
+    Switch(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        modifier = modifier.graphicsLayer { scaleX = scale; scaleY = scale }
+    )
+}
+
 private fun applyNtChatTheme(preset: NtChatThemePreset, lightMode: Boolean = IsLightAppearance) {
     IsLightAppearance = lightMode
     AccentColor = preset.accent
