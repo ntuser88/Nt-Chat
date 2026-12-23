@@ -675,6 +675,60 @@ private fun ColumnScope.CallHistoryScreen() {
         }
     }
 }
+@Composable
+private fun MediaAlbumGrid(media: List<TelegramMessageRow>, onImageClick: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        media.chunked(2).forEach { rowItems ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                rowItems.forEach { item ->
+                    Box(
+                        Modifier.weight(1f).height(142.dp).clip(RoundedCornerShape(5.dp))
+                            .background(Color(0xFF101820)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        val path = item.mediaPath
+                        if (path.isNullOrBlank()) {
+                            TextButton(onClick = { TdLibEngine.downloadMedia(item.id) }) {
+                                Text("Muat turun", color = Color.White, fontSize = 11.sp)
+                            }
+                        } else if (item.mediaType == "photo") {
+                            val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, path) {
+                                value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(path) }
+                            }
+                            if (bitmap != null) {
+                                Image(
+                                    bitmap = bitmap!!.asImageBitmap(),
+                                    contentDescription = "Gambar dalam album",
+                                    modifier = Modifier.fillMaxSize().clickable { onImageClick(path) },
+                                    contentScale = ContentScale.Crop
+                                )
+                            } else CircularProgressIndicator(color = Color.White)
+                        } else if (item.mediaType == "video") {
+                            AndroidView(
+                                modifier = Modifier.fillMaxSize(),
+                                factory = { viewContext ->
+                                    VideoView(viewContext).apply {
+                                        tag = path
+                                        setMediaController(MediaController(viewContext))
+                                        setVideoPath(path)
+                                    }
+                                },
+                                update = { videoView ->
+                                    if (videoView.tag != path) {
+                                        videoView.tag = path
+                                        videoView.setVideoPath(path)
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+                if (rowItems.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun ColumnScope.ChatScreen(
@@ -1392,7 +1446,18 @@ private fun ColumnScope.ChatScreen(
                     verticalArrangement = Arrangement.spacedBy(chatSpacing),
                     contentPadding = PaddingValues(vertical = if (chatSpacing == 4.dp) 8.dp else 12.dp)
                 ) {
-                    items(messages, key = { it.id }) { message ->
+                    items(
+                        messages.filter { candidate ->
+                            candidate.mediaAlbumId == 0L ||
+                                messages.firstOrNull { it.mediaAlbumId == candidate.mediaAlbumId }?.id == candidate.id
+                        },
+                        key = { it.id }
+                    ) { message ->
+                        val albumMessages = remember(messages, message.mediaAlbumId) {
+                            if (message.mediaAlbumId == 0L) listOf(message)
+                            else messages.filter { it.mediaAlbumId == message.mediaAlbumId }
+                                .filter { it.mediaType == "photo" || it.mediaType == "video" }
+                        }
                         androidx.compose.animation.AnimatedVisibility(
                             visible = true,
                             enter = androidx.compose.animation.fadeIn(animationSpec = tween(180)) +
@@ -1432,7 +1497,9 @@ private fun ColumnScope.ChatScreen(
                                     maxLines = 1
                                 )
                             }
-                            if (message.mediaType == "photo" || message.mediaType == "video" || message.mediaType == "voice") {
+                            if (albumMessages.size > 1) {
+                                MediaAlbumGrid(media = albumMessages, onImageClick = { expandedImage = it })
+                            } else if (message.mediaType == "photo" || message.mediaType == "video" || message.mediaType == "voice") {
                                 val mediaPath = message.mediaPath
                                 if (mediaPath.isNullOrBlank()) {
                                     TextButton(onClick = { TdLibEngine.downloadMedia(message.id) }) {
