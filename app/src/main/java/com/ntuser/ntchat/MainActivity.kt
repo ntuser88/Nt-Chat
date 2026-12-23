@@ -1670,10 +1670,21 @@ private fun ColumnScope.ChatScreen(
                                     Column(Modifier.weight(1f)) {
                                         Text(fileName, color = ThemeText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
                                         Text(fileKind, color = MutedText, fontSize = 11.sp)
-                                        if (message.mediaPath.isNullOrBlank()) {
-                                            TextButton(onClick = { TdLibEngine.downloadMedia(message.id) }) { Text("Muat turun fail", color = AccentColor) }
-                                        } else {
+                                        if (!message.mediaPath.isNullOrBlank()) {
                                             Text("Fail telah dimuat turun", color = AccentColor, fontSize = 10.sp)
+                                        }
+                                    }
+                                    if (message.mediaPath.isNullOrBlank()) {
+                                        IconButton(
+                                            onClick = { TdLibEngine.downloadMedia(message.id) },
+                                            modifier = Modifier.size(34.dp)
+                                        ) {
+                                            Icon(
+                                                Icons.Default.Download,
+                                                contentDescription = "Muat turun fail",
+                                                tint = AccentColor,
+                                                modifier = Modifier.size(22.dp)
+                                            )
                                         }
                                     }
                                 }
