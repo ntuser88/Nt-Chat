@@ -1589,6 +1589,12 @@ private fun ColumnScope.ChatScreen(
                                         "dynamic" -> 240
                                         else -> 170
                                     }
+                                    val isMemberSelected = selectedMemberIds.contains(contact.userId)
+                                    val memberSelectionScale by androidx.compose.animation.core.animateFloatAsState(
+                                        targetValue = if (isMemberSelected) 1.12f else 1f,
+                                        animationSpec = tween(if (AnimationMode == "off") 0 else addMemberAnimationDuration),
+                                        label = "memberSelectionScale"
+                                    )
                                     AnimatedVisibility(
                                         visible = true,
                                         enter = fadeIn(tween(addMemberAnimationDuration)) +
@@ -1607,16 +1613,30 @@ private fun ColumnScope.ChatScreen(
                                                 }.padding(vertical = 4.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Checkbox(checked = selectedMemberIds.contains(contact.userId), onCheckedChange = { checked ->
-                                                if (checked) selectedMemberIds.add(contact.userId) else selectedMemberIds.remove(contact.userId)
-                                            }, colors = CheckboxDefaults.colors(checkedColor = AccentColor))
+                                            Checkbox(
+                                                checked = isMemberSelected,
+                                                onCheckedChange = { checked ->
+                                                    if (checked) selectedMemberIds.add(contact.userId) else selectedMemberIds.remove(contact.userId)
+                                                },
+                                                modifier = Modifier.graphicsLayer { scaleX = memberSelectionScale; scaleY = memberSelectionScale },
+                                                colors = CheckboxDefaults.colors(checkedColor = AccentColor)
+                                            )
                                             Text(contact.name, color = ThemeText, modifier = Modifier.weight(1f))
                                         }
                                     }
                                 }
                             }
                         }
-                        Text("${selectedMemberIds.size} dipilih", color = AccentColor, fontSize = 11.sp)
+                        AnimatedContent(
+                            targetState = selectedMemberIds.size,
+                            transitionSpec = {
+                                (fadeIn(tween(140)) + slideInVertically(tween(140)) { it / 2 })
+                                    .togetherWith(fadeOut(tween(100)) + slideOutVertically(tween(100)) { -it / 2 })
+                            },
+                            label = "selectedMemberCount"
+                        ) { count ->
+                            Text("$count dipilih", color = AccentColor, fontSize = 11.sp)
+                        }
                         if (addMembersMessage.isNotBlank()) Text(addMembersMessage, color = if (addMembersMessage.startsWith("Ahli berjaya")) Color(0xFF75D69A) else Color(0xFFFF8A80), fontSize = 12.sp)
                     }
                 },
