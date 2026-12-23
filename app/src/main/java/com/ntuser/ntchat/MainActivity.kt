@@ -962,6 +962,7 @@ private fun ColumnScope.ChatScreen(
     val messageActions by TdLibEngine.messageActionsState
     var selectedForActions by remember { mutableStateOf<TelegramMessageRow?>(null) }
     val selectedMessageIds = remember { mutableStateListOf<Long>() }
+    val pendingMessageRemovalIds = remember { mutableStateListOf<Long>() }
     var showBulkDeleteConfirm by remember { mutableStateOf(false) }
     var showBulkForwardPicker by remember { mutableStateOf(false) }
     var reactionTarget by remember { mutableStateOf<TelegramMessageRow?>(null) }
@@ -1721,7 +1722,7 @@ private fun ColumnScope.ChatScreen(
                             label = "messageSelectionScale"
                         )
                         androidx.compose.animation.AnimatedVisibility(
-                            visible = true,
+                            visible = !pendingMessageRemovalIds.contains(message.id),
                             enter = androidx.compose.animation.fadeIn(animationSpec = tween(itemAnimationDuration)) +
                                 androidx.compose.animation.slideInVertically(
                                     initialOffsetY = { if (AnimationMode == "dynamic") it / 5 else it / 10 },
@@ -2119,8 +2120,16 @@ private fun ColumnScope.ChatScreen(
                 title = { Text("Padam mesej dipilih?", color = ThemeText) },
                 text = { Text("Anda akan memadam ${selectedMessageIds.size} mesej daripada perbualan ini.", color = MutedText) },
                 confirmButton = { TextButton(onClick = {
-                    TdLibEngine.deleteMessages(selectedMessageIds.toLongArray(), true)
+                    val idsToDelete = selectedMessageIds.toList()
+                    pendingMessageRemovalIds.addAll(idsToDelete.filterNot { pendingMessageRemovalIds.contains(it) })
                     selectedMessageIds.clear()
+                    showBulkDeleteConfirm = false
+                    chatCoroutineScope.launch {
+                        val exitDuration = when (AnimationMode) { "off" -> 0L; "subtle" -> 120L; "dynamic" -> 280L; else -> 200L }
+                        if (exitDuration > 0L) kotlinx.coroutines.delay(exitDuration)
+                        TdLibEngine.deleteMessages(idsToDelete.toLongArray(), true)
+                        pendingMessageRemovalIds.removeAll(idsToDelete.toSet())
+                    }
                     showBulkDeleteConfirm = false
                 }) { Text("Padam", color = Color(0xFFFF8A80)) } },
                 dismissButton = { TextButton(onClick = { showBulkDeleteConfirm = false }) { Text("Batal", color = AccentColor) } }
@@ -2364,7 +2373,15 @@ private fun ColumnScope.ChatScreen(
                 },
                 confirmButton = {
                     TextButton(onClick = {
-                        deletingMessage?.let { TdLibEngine.deleteMessage(it.id, canDeleteForAll) }
+                        deletingMessage?.let { target ->
+                            pendingMessageRemovalIds.add(target.id)
+                            chatCoroutineScope.launch {
+                                val exitDuration = when (AnimationMode) { "off" -> 0L; "subtle" -> 120L; "dynamic" -> 280L; else -> 200L }
+                                if (exitDuration > 0L) kotlinx.coroutines.delay(exitDuration)
+                                TdLibEngine.deleteMessage(target.id, canDeleteForAll)
+                                pendingMessageRemovalIds.remove(target.id)
+                            }
+                        }
                         deletingMessage = null
                     }) { Text("Padam", color = Color(0xFFFF8A80)) }
                 },
