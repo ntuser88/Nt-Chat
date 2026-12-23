@@ -1338,6 +1338,67 @@ object TdLibEngine {
         }
     }
 
+    fun sendMediaAlbum(media: List<Pair<String, Boolean>>) {
+        val chatId = activeChatIdState.value ?: return
+        val validMedia = media.filter { (path, _) -> File(path).isFile && File(path).length() > 0L }
+        if (validMedia.size < 2) {
+            validMedia.firstOrNull()?.let { sendMedia(it.first, it.second) }
+            return
+        }
+        messageErrorState.value = ""
+        startBackgroundUpload()
+        client?.send(TdApi.SendChatAction(chatId, null, null, TdApi.ChatActionUploadingPhoto(0))) { }
+        validMedia.chunked(10).forEach { batch ->
+            if (batch.size == 1) {
+                val (path, isVideo) = batch.first()
+                val inputFile = TdApi.InputFileLocal(path)
+                val content: TdApi.InputMessageContent = if (isVideo) {
+                    TdApi.InputMessageVideo(TdApi.InputVideo(inputFile, null, null, 0, IntArray(0), 0, 0, 0, true), null, false, null, false)
+                } else {
+                    TdApi.InputMessagePhoto(TdApi.InputPhoto(inputFile, null, null, IntArray(0), 0, 0), null, false, null, false)
+                }
+                client?.send(TdApi.SendMessage(chatId, null, null, null, null, content)) { result ->
+                    if (result is TdApi.Message) {
+                        trackBackgroundUpload(result)
+                        messages[result.id] = result
+                        publishMessages()
+                    } else if (result is TdApi.Error) {
+                        messageErrorState.value = "Media gagal dihantar (${result.code}): ${result.message}"
+                        stopBackgroundUploadIfIdle()
+                    }
+                }
+            } else {
+                val contents = batch.map { (path, isVideo) ->
+                    val inputFile = TdApi.InputFileLocal(path)
+                    if (isVideo) {
+                        TdApi.InputMessageVideo(TdApi.InputVideo(inputFile, null, null, 0, IntArray(0), 0, 0, 0, true), null, false, null, false)
+                    } else {
+                        TdApi.InputMessagePhoto(TdApi.InputPhoto(inputFile, null, null, IntArray(0), 0, 0), null, false, null, false)
+                    }
+                }.toTypedArray()
+                client?.send(TdApi.SendMessageAlbum(chatId, 0L, null, null, contents)) { result ->
+                    when (result) {
+                        is TdApi.Messages -> {
+                            result.messages.filterNotNull().forEach { sent ->
+                                trackBackgroundUpload(sent)
+                                messages[sent.id] = sent
+                            }
+                            publishMessages()
+                        }
+                        is TdApi.Error -> {
+                            messageErrorState.value = "Album media gagal dihantar (${result.code}): ${result.message}"
+                            stopBackgroundUploadIfIdle()
+                        }
+                    }
+                }
+            }
+        }
+        if (client == null) {
+            messageErrorState.value = "TDLib belum bersedia."
+            stopBackgroundUploadIfIdle()
+        }
+    }
+
     fun forwardMessage(fromChatId: Long, messageId: Long, toChatId: Long) {
         messageErrorState.value = ""
         val request = TdApi.ForwardMessages(toChatId, null, fromChatId, longArrayOf(messageId), null, false, false)
