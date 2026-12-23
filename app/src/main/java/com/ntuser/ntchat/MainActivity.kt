@@ -3543,7 +3543,7 @@ private fun ColumnScope.SettingsScreen() {
                                         refreshStorage()
                                         android.widget.Toast.makeText(context, "Cache berjaya dikosongkan.", android.widget.Toast.LENGTH_SHORT).show()
                                     } catch (error: Exception) {
-                                        android.widget.Toast.makeText(context, "Gagal kosongkan cache: \${error.message ?: "ralat"}", android.widget.Toast.LENGTH_LONG).show()
+                                        android.widget.Toast.makeText(context, "Gagal kosongkan cache: ${error.message ?: "ralat"}", android.widget.Toast.LENGTH_LONG).show()
                                     }
                                 }) { Text("Kosongkan", color = Color(0xFFFF8A80)) }
                             },
