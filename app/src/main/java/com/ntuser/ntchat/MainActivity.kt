@@ -2466,6 +2466,35 @@ private fun ColumnScope.ChatScreen(
                                 Text(localizedText(appLanguage, "Balas", "Reply"), color = ThemeText, fontSize = 14.sp)
                             }
                         }
+                        if (available.canEdit && selected.outgoing) {
+                            TextButton(
+                                onClick = {
+                                    editDraft = selected.text
+                                    editingMessage = selected
+                                    selectedForActions = null
+                                },
+                                modifier = Modifier.fillMaxWidth().height(36.dp),
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                            ) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Icon(Icons.Default.Edit, contentDescription = null, tint = AccentColor, modifier = Modifier.size(15.dp))
+                                    Text(localizedText(appLanguage, "Edit", "Edit"), color = ThemeText, fontSize = 14.sp)
+                                }
+                            }
+                        }
+                        TextButton(
+                            onClick = {
+                                reactionTarget = selected
+                                selectedForActions = null
+                            },
+                            modifier = Modifier.fillMaxWidth().height(36.dp),
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                        ) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("😀", fontSize = 15.sp)
+                                Text(localizedText(appLanguage, "Tambah reaction", "Add reaction"), color = ThemeText, fontSize = 14.sp)
+                            }
+                        }
                         if (selected.text.isNotBlank()) {
                             TextButton(
                                 onClick = {
