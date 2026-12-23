@@ -119,6 +119,8 @@ object TdLibEngine {
     val pinnedMessagesState = mutableStateOf<List<TelegramMessageRow>>(emptyList())
     val pinnedMessagesLoadingState = mutableStateOf(false)
     val messagesLoadingState = mutableStateOf(false)
+    val olderMessagesLoadingState = mutableStateOf(false)
+    val hasOlderMessagesState = mutableStateOf(false)
     val messageErrorState = mutableStateOf("")
     val linkPreviewState = mutableStateOf<TdApi.LinkPreview?>(null)
     private var linkPreviewRequestVersion = 0
@@ -730,6 +732,8 @@ object TdLibEngine {
         pinnedMessageIdState.value = null
         loadPinnedMessage(chatId)
         messagesLoadingState.value = true
+        olderMessagesLoadingState.value = false
+        hasOlderMessagesState.value = false
         messageErrorState.value = ""
         val request = TdApi.GetChatHistory(chatId, 0L, 0, 50, false)
         client?.send(request) { result ->
@@ -740,6 +744,7 @@ object TdLibEngine {
                         if (local.sendingState is TdApi.MessageSendingStatePending || local.sendingState is TdApi.MessageSendingStateFailed) messages[local.id] = local
                     }
                     publishMessages()
+                    hasOlderMessagesState.value = result.messages.isNotEmpty() && messages.size < result.totalCount
                 }
                 messagesLoadingState.value = false
             } else if (result is TdApi.Error) {
@@ -752,6 +757,26 @@ object TdLibEngine {
         }
     }
 
+    fun loadOlderMessages() {
+        val chatId = activeChatIdState.value ?: return
+        if (!hasOlderMessagesState.value || olderMessagesLoadingState.value || messagesLoadingState.value) return
+        val oldestMessageId = synchronized(messages) { messages.values.minByOrNull { it.date }?.id } ?: run { hasOlderMessagesState.value = false; return }
+        olderMessagesLoadingState.value = true
+        client?.send(TdApi.GetChatHistory(chatId, oldestMessageId, 0, 50, false)) { result ->
+            if (chatId != activeChatIdState.value) return@send
+            if (result is TdApi.Messages) {
+                synchronized(messages) {
+                    val previousSize = messages.size
+                    result.messages.filterNotNull().forEach { messages[it.id] = it }
+                    publishMessages()
+                    hasOlderMessagesState.value = result.messages.isNotEmpty() && messages.size > previousSize && messages.size < result.totalCount
+                }
+            } else if (result is TdApi.Error) {
+                messageErrorState.value = "Gagal memuatkan mesej lama (${result.code}): ${result.message}"
+            }
+            olderMessagesLoadingState.value = false
+        } ?: run { olderMessagesLoadingState.value = false }
+    }
     fun searchMessages(query: String) {
         val chatId = activeChatIdState.value ?: return
         val value = query.trim()
@@ -798,6 +823,8 @@ object TdLibEngine {
         messages.clear()
         messagesState.value = emptyList()
         messagesLoadingState.value = false
+        olderMessagesLoadingState.value = false
+        hasOlderMessagesState.value = false
         searchResultsState.value = emptyList()
         searchLoadingState.value = false
         messageErrorState.value = ""
@@ -1459,6 +1486,7 @@ object TdLibEngine {
                         is TdApi.MessagePhoto -> "photo"
                         is TdApi.MessageVideo -> "video"
                         is TdApi.MessageVoiceNote -> "voice"
+                        is TdApi.MessageCall -> "call"
                         is TdApi.MessageDocument, is TdApi.MessageAnimation -> "document"
                         else -> null
                     },
@@ -1513,6 +1541,7 @@ object TdLibEngine {
             is TdApi.MessageAnimation -> "GIF"
             is TdApi.MessageAudio -> "Audio"
             is TdApi.MessageVoiceNote -> "Mesej suara"
+            is TdApi.MessageCall -> { val reason = content.discardReason?.javaClass?.simpleName.orEmpty(); val label = if (message.isOutgoing) "Panggilan keluar" else if (reason.contains("Missed", true)) "Panggilan tidak dijawab" else if (reason.contains("Declined", true)) "Panggilan ditolak" else "Panggilan masuk"; if (content.duration > 0) "$label • ${content.duration / 60}:${(content.duration % 60).toString().padStart(2, '0')}" else label }
             is TdApi.MessageVideoNote -> "Video bulat"
             is TdApi.MessageLocation -> "Lokasi"
             is TdApi.MessageContact -> "Kenalan"
