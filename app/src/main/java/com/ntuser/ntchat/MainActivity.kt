@@ -1534,7 +1534,7 @@ private fun ColumnScope.ChatScreen(
                                     onClick = {
                                         if (selectedMessageIds.isNotEmpty()) {
                                             if (selectedMessageIds.contains(message.id)) selectedMessageIds.remove(message.id) else selectedMessageIds.add(message.id)
-                                        } else if (message.mediaType == "text" || (message.mediaType.isBlank() && message.text.isNotBlank())) {
+                                        } else if (message.isText) {
                                             selectedForActions = message
                                             currentChatId?.let { TdLibEngine.loadMessageActions(it, message.id) }
                                         }
