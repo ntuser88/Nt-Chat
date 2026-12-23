@@ -1197,7 +1197,31 @@ private fun ColumnScope.ChatScreen(
                 }
             }.padding(vertical = 4.dp)) {
                 Text(title, color = ThemeText, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                Text(if (chatAction.isNotBlank()) chatAction else if (isGroupChat) "Maklumat group" else "Telegram", color = if (isGroupChat || chatAction.isNotBlank()) AccentColor else MutedText, fontSize = 11.sp, maxLines = 1)
+                val chatStatusAnimationDuration = when (AnimationMode) {
+                    "off" -> 0
+                    "subtle" -> 110
+                    "dynamic" -> 240
+                    else -> 170
+                }
+                androidx.compose.animation.AnimatedContent(
+                    targetState = chatAction.ifBlank { if (isGroupChat) "Maklumat group" else "Telegram" },
+                    transitionSpec = {
+                        (androidx.compose.animation.fadeIn(tween(chatStatusAnimationDuration)) +
+                            androidx.compose.animation.slideInVertically(tween(chatStatusAnimationDuration)) { it / 3 })
+                            .togetherWith(
+                                androidx.compose.animation.fadeOut(tween(chatStatusAnimationDuration)) +
+                                    androidx.compose.animation.slideOutVertically(tween(chatStatusAnimationDuration)) { -it / 3 }
+                            )
+                    },
+                    label = "chatHeaderStatus"
+                ) { status ->
+                    Text(
+                        status,
+                        color = if (chatAction.isNotBlank() || isGroupChat) AccentColor else MutedText,
+                        fontSize = 11.sp,
+                        maxLines = 1
+                    )
+                }
             }
             AnimatedPressIconButton(onClick = {
                 callPermissionAction = "start"
