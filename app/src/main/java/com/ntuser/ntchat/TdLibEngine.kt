@@ -180,7 +180,7 @@ object TdLibEngine {
                                     p.useSecretChats = true
                                     p.apiId = BuildConfig.TELEGRAM_API_ID
                                     p.apiHash = BuildConfig.TELEGRAM_API_HASH
-                                    p.systemLanguageCode = "ms"
+                                    p.systemLanguageCode = appContext?.getSharedPreferences("ntchat_language", Context.MODE_PRIVATE)?.getString("language", "ms") ?: "ms"
                                     p.deviceModel = Build.MODEL.ifBlank { "Android" }
                                     p.systemVersion = Build.VERSION.RELEASE ?: "Android"
                                     p.applicationVersion = BuildConfig.VERSION_NAME
@@ -1597,6 +1597,9 @@ object TdLibEngine {
         return samples
     }
 
+    private fun serviceText(malay: String, english: String): String =
+        if (appContext?.getSharedPreferences("ntchat_language", Context.MODE_PRIVATE)?.getString("language", "ms") == "en") english else malay
+
     private fun messageBody(message: TdApi.Message): String {
         return when (val content = message.content) {
             is TdApi.MessageText -> content.text.text
@@ -1612,52 +1615,52 @@ object TdLibEngine {
             is TdApi.MessageLocation -> "Lokasi"
             is TdApi.MessageContact -> "Kenalan"
             is TdApi.MessagePoll -> "Undian"
-            is TdApi.MessageBasicGroupChatCreate -> "Kumpulan \"${content.title}\" telah diwujudkan"
-            is TdApi.MessageSupergroupChatCreate -> "Kumpulan \"${content.title}\" telah diwujudkan"
+            is TdApi.MessageBasicGroupChatCreate -> serviceText("Kumpulan \"${content.title}\" telah diwujudkan", "Group \"${content.title}\" was created")
+            is TdApi.MessageSupergroupChatCreate -> serviceText("Kumpulan \"${content.title}\" telah diwujudkan", "Group \"${content.title}\" was created")
             is TdApi.MessageChatChangeTitle -> {
                 val actorId = (message.senderId as? TdApi.MessageSenderUser)?.userId
                 val actor = actorId?.let { userDisplayName(it) } ?: "Ahli"
-                "$actor telah menukar nama kumpulan kepada \"${content.title}\""
+                serviceText("$actor telah menukar nama kumpulan kepada \"${content.title}\"", "$actor changed the group name to \"${content.title}\"")
             }
             is TdApi.MessageChatChangePhoto -> {
                 val actorId = (message.senderId as? TdApi.MessageSenderUser)?.userId
                 val actor = actorId?.let { userDisplayName(it) } ?: "Ahli"
-                "$actor telah menukar gambar kumpulan"
+                serviceText("$actor telah menukar gambar kumpulan", "$actor changed the group photo")
             }
             is TdApi.MessageChatDeletePhoto -> {
                 val actorId = (message.senderId as? TdApi.MessageSenderUser)?.userId
                 val actor = actorId?.let { userDisplayName(it) } ?: "Ahli"
-                "$actor telah membuang gambar kumpulan"
+                serviceText("$actor telah membuang gambar kumpulan", "$actor removed the group photo")
             }
             is TdApi.MessagePinMessage -> {
                 val actorId = (message.senderId as? TdApi.MessageSenderUser)?.userId
                 val actor = actorId?.let { userDisplayName(it) } ?: "Ahli"
-                "$actor telah menyematkan mesej"
+                serviceText("$actor telah menyematkan mesej", "$actor pinned a message")
             }
             is TdApi.MessageChatJoinByLink -> {
                 val actorId = (message.senderId as? TdApi.MessageSenderUser)?.userId
                 val actor = actorId?.let { userDisplayName(it) } ?: "Ahli"
-                "$actor telah menyertai kumpulan melalui pautan jemputan"
+                serviceText("$actor telah menyertai kumpulan melalui pautan jemputan", "$actor joined the group via an invite link")
             }
             is TdApi.MessageChatJoinByRequest -> {
                 val actorId = (message.senderId as? TdApi.MessageSenderUser)?.userId
                 val actor = actorId?.let { userDisplayName(it) } ?: "Ahli"
-                "$actor telah menyertai kumpulan selepas permohonan diluluskan"
+                serviceText("$actor telah menyertai kumpulan selepas permohonan diluluskan", "$actor joined the group after the join request was approved")
             }
             is TdApi.MessageChatAddMembers -> {
                 val actorId = (message.senderId as? TdApi.MessageSenderUser)?.userId
                 val actor = actorId?.let { userDisplayName(it) } ?: "Ahli"
                 val added = content.memberUserIds.map { userDisplayName(it) }
-                if (added.isEmpty()) "$actor telah menambah ahli ke group"
-                else if (added.size == 1) "$actor telah menambah ${added.first()} ke group"
-                else "$actor telah menambah ${added.size} ahli ke group: ${added.joinToString(", ")}"
+                if (added.isEmpty()) serviceText("$actor telah menambah ahli ke kumpulan", "$actor added a member to the group")
+                else if (added.size == 1) serviceText("$actor telah menambah ${added.first()} ke kumpulan", "$actor added ${added.first()} to the group")
+                else serviceText("$actor telah menambah ${added.size} ahli ke kumpulan: ${added.joinToString(", ")}", "$actor added ${added.size} members to the group: ${added.joinToString(", ")}")
             }
             is TdApi.MessageChatDeleteMember -> {
                 val actorId = (message.senderId as? TdApi.MessageSenderUser)?.userId
                 val actor = actorId?.let { userDisplayName(it) } ?: "Ahli"
                 val removed = userDisplayName(content.userId)
-                if (actorId == content.userId) "$removed telah keluar dari group"
-                else "$actor telah membuang $removed dari group"
+                if (actorId == content.userId) serviceText("$removed telah keluar dari kumpulan", "$removed left the group")
+                else serviceText("$actor telah membuang $removed dari kumpulan", "$actor removed $removed from the group")
             }
             else -> "Mesej"
         }
