@@ -1062,7 +1062,13 @@ object TdLibEngine {
             null,
             true
         )
-        client?.send(TdApi.EditMessageText(chatId, messageId, null, content)) { result ->
+        val currentMessage = messages[messageId]
+        val request: TdApi.Function<*> = if (currentMessage?.content is TdApi.MessageText) {
+            TdApi.EditMessageText(chatId, messageId, null, content)
+        } else {
+            TdApi.EditMessageCaption(chatId, messageId, null, TdApi.FormattedText(value, emptyArray()))
+        }
+        client?.send(request) { result ->
             if (result is TdApi.Message) {
                 messages[result.id] = result
                 publishMessages()
