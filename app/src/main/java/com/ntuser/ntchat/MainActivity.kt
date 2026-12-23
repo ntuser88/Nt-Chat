@@ -718,7 +718,17 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                         }
                         if (chat.unreadCount > 0) {
                             Box(Modifier.padding(start = 8.dp).defaultMinSize(minWidth = 22.dp).clip(CircleShape).background(AccentColor).padding(horizontal = 6.dp, vertical = 3.dp), contentAlignment = Alignment.Center) {
-                                Text(chat.unreadCount.coerceAtMost(999).toString(), color = ThemeText, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                androidx.compose.animation.AnimatedContent(
+                                    targetState = chat.unreadCount.coerceAtMost(999),
+                                    transitionSpec = {
+                                        (androidx.compose.animation.fadeIn(tween(when (AnimationMode) { "off" -> 0; "subtle" -> 100; "dynamic" -> 220; else -> 160 })) +
+                                            androidx.compose.animation.scaleIn(initialScale = 0.75f, animationSpec = tween(when (AnimationMode) { "off" -> 0; "subtle" -> 100; "dynamic" -> 220; else -> 160 }))) togetherWith
+                                            androidx.compose.animation.fadeOut(tween(when (AnimationMode) { "off" -> 0; "subtle" -> 80; "dynamic" -> 180; else -> 130 }))
+                                    },
+                                    label = "unreadBadgeCount"
+                                ) { count ->
+                                    Text(count.toString(), color = ThemeText, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
                             }
                         }
                     }
