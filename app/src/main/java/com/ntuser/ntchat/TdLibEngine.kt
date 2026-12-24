@@ -166,7 +166,6 @@ object TdLibEngine {
     val activeChatTitleState = mutableStateOf("")
     val chatActionState = mutableStateOf("")
     val messagesState = mutableStateOf<List<TelegramMessageRow>>(emptyList())
-    val scheduledMessagesState = mutableStateOf<List<TdApi.Message>>(emptyList())
     val pinnedMessageIdState = mutableStateOf<Long?>(null)
     val pinnedMessagesState = mutableStateOf<List<TelegramMessageRow>>(emptyList())
     val pinnedMessagesLoadingState = mutableStateOf(false)
@@ -1035,7 +1034,7 @@ object TdLibEngine {
         }
         val sendOptions = scheduledDate?.let { date ->
             TdApi.MessageSendOptions().apply {
-                schedulingState = TdApi.MessageSchedulingStateSendAtDate(date)
+                schedulingState = TdApi.MessageSchedulingStateSendAtDate(date, 0)
             }
         }
         val request = TdApi.SendMessage(chatId, null, replyTo, sendOptions, null, content)
@@ -1089,55 +1088,6 @@ object TdLibEngine {
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
     }
 
-
-    fun scheduleText(text: String, sendDate: Int? = null, sendWhenOnline: Boolean = false, replyToMessageId: Long? = null, includeLinkPreview: Boolean = true) {
-        val chatId = activeChatIdState.value ?: return
-        val value = text.trim()
-        if (value.isEmpty()) return
-        if (sendDate == null && !sendWhenOnline) { messageErrorState.value = "Tetapkan tarikh dan masa penghantaran."; return }
-        val schedulingState: TdApi.MessageSchedulingState = if (sendWhenOnline) TdApi.MessageSchedulingStateSendWhenOnline() else TdApi.MessageSchedulingStateSendAtDate(sendDate!!, 0)
-        val options = TdApi.MessageSendOptions().apply { this.schedulingState = schedulingState }
-        val previewOptions = TdApi.LinkPreviewOptions(!includeLinkPreview, "", false, false, false)
-        val content = TdApi.InputMessageText(TdApi.FormattedText(value, emptyArray()), previewOptions, true)
-        val replyTo = replyToMessageId?.let { TdApi.InputMessageReplyToMessage(it, null, 0, "") }
-        messageErrorState.value = ""
-        client?.send(TdApi.SendMessage(chatId, null, replyTo, options, null, content)) { result ->
-            if (result is TdApi.Error) { messageErrorState.value = "Penjadualan gagal (" + result.code + "): " + result.message }
-            else if (result is TdApi.Message) { loadScheduledMessages(chatId); messageErrorState.value = "Mesej berjaya dijadualkan." }
-        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
-    }
-
-    fun loadScheduledMessages(chatId: Long) {
-        scheduledMessagesState.value = emptyList()
-        client?.send(TdApi.GetChatScheduledMessages(chatId)) { result ->
-            if (result is TdApi.Messages) scheduledMessagesState.value = result.messages.filterNotNull()
-            else if (result is TdApi.Error) messageErrorState.value = "Gagal memuatkan mesej berjadual (" + result.code + "): " + result.message
-        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
-    }
-
-    fun sendScheduledMessageNow(chatId: Long, messageId: Long) {
-        client?.send(TdApi.EditMessageSchedulingState(chatId, messageId, null)) { result ->
-            if (result is TdApi.Error) messageErrorState.value = "Gagal hantar sekarang (" + result.code + "): " + result.message
-            else { messageErrorState.value = "Mesej dihantar sekarang."; loadScheduledMessages(chatId) }
-        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
-    }
-
-    fun deleteScheduledMessage(chatId: Long, messageId: Long) {
-        client?.send(TdApi.DeleteMessages(chatId, longArrayOf(messageId), false)) { result ->
-            if (result is TdApi.Error) messageErrorState.value = "Gagal memadam mesej berjadual (" + result.code + "): " + result.message
-            else { messageErrorState.value = "Mesej berjadual dipadam."; loadScheduledMessages(chatId) }
-        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
-    }
-
-    fun editScheduledMessageText(chatId: Long, messageId: Long, text: String) {
-        val value = text.trim()
-        if (value.isEmpty()) return
-        val content = TdApi.InputMessageText(TdApi.FormattedText(value, emptyArray()), TdApi.LinkPreviewOptions(false, "", false, false, false), false)
-        client?.send(TdApi.EditMessageText(chatId, messageId, null, content)) { result ->
-            if (result is TdApi.Error) messageErrorState.value = "Gagal edit mesej berjadual (" + result.code + "): " + result.message
-            else { messageErrorState.value = "Mesej berjadual dikemas kini."; loadScheduledMessages(chatId) }
-        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
-    }
 
     fun sendContact(phoneNumber: String, firstName: String, lastName: String = "") {
         val chatId = activeChatIdState.value ?: return
