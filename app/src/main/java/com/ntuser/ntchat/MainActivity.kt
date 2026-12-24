@@ -1029,6 +1029,7 @@ private fun ColumnScope.ChatScreen(
     val linkPreview by TdLibEngine.linkPreviewState
     var includeLinkPreview by remember { mutableStateOf(true) }
     var showAttachmentMenu by remember { mutableStateOf(false) }
+    var showEmojiPicker by remember { mutableStateOf(false) }
     var showCreatePoll by remember { mutableStateOf(false) }
     var pollQuestionDraft by remember { mutableStateOf("") }
     val pollAnswerDrafts = remember { mutableStateListOf("", "") }
@@ -3094,6 +3095,50 @@ private fun ColumnScope.ChatScreen(
             )
         }
         Column(Modifier.fillMaxWidth().background(PanelColor)) {
+            AnimatedVisibility(visible = showEmojiPicker, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                val emojiChoices = listOf(
+                    "😀","😃","😄","😁","😆","😅","😂","🤣",
+                    "😊","😇","🙂","🙃","😉","😍","🥰","😘",
+                    "😋","😎","🤩","🥳","😭","😢","🥺","😡",
+                    "🤔","🤗","🤭","🫡","😴","🤤","😱","🤯",
+                    "👍","👎","👏","🙌","🙏","🤝","💪","❤️",
+                    "🧡","💛","💚","💙","💜","🖤","🔥","🎉",
+                    "💯","✨","🌹","🌸","☀️","🌙","🍀","💐"
+                )
+                Column(
+                    Modifier.fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(ThemePanel)
+                        .padding(8.dp)
+                ) {
+                    Text("Emoji", color = ThemeText, fontSize = 13.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Column(
+                        Modifier.fillMaxWidth().heightIn(max = 190.dp)
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        emojiChoices.chunked(8).forEach { emojiRow ->
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceAround
+                            ) {
+                                emojiRow.forEach { emoji ->
+                                    Text(
+                                        emoji,
+                                        fontSize = 25.sp,
+                                        modifier = Modifier.size(40.dp).clickable {
+                                            draft += emoji
+                                            showEmojiPicker = false
+                                        },
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             AnimatedVisibility(visible = showAttachmentMenu, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 10.dp),
@@ -3148,7 +3193,8 @@ private fun ColumnScope.ChatScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 AnimatedPressIconButton(onClick = {
-                    draft += listOf("😀","😂","❤️","👍","🙏","🔥","😍","😭").first()
+                    showEmojiPicker = !showEmojiPicker
+                    if (showEmojiPicker) showAttachmentMenu = false
                 }, modifier = Modifier.size(38.dp)) {
                     Text("😊", fontSize = 23.sp)
                 }
