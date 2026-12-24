@@ -3203,7 +3203,7 @@ private fun ColumnScope.ChatScreen(
                         androidx.compose.animation.scaleIn(initialScale = 0.92f, animationSpec = tween(when (AnimationMode) { "off" -> 0; "subtle" -> 120; "dynamic" -> 280; else -> 190 }))
                 ) {
                 Box(
-                    (if (mediaFullscreen) Modifier.fillMaxSize() else Modifier.fillMaxWidth().fillMaxHeight(0.92f)).background(Color.Black)
+                    Modifier.fillMaxSize().background(Color.Black)
                         .pointerInput(expandedMediaIndex, expandedMedia.size) {
                             var dragDistance = 0f
                             detectHorizontalDragGestures(
