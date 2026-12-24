@@ -1666,8 +1666,8 @@ object TdLibEngine {
             is TdApi.MessageVideo -> content.caption.text
             is TdApi.MessageDocument -> content.caption.text.ifBlank { "📎 Fail" }
             is TdApi.MessageSticker -> "Pelekat"
-            is TdApi.MessageAnimation -> "GIF"
-            is TdApi.MessageAudio -> "Audio"
+            is TdApi.MessageAnimation -> content.caption.text.ifBlank { "GIF" }
+            is TdApi.MessageAudio -> content.caption.text.ifBlank { "Audio" }
             is TdApi.MessageVoiceNote -> "Mesej suara"
             is TdApi.MessageCall -> { val reason = content.discardReason?.javaClass?.simpleName.orEmpty(); val label = if (message.isOutgoing) "Panggilan keluar" else if (reason.contains("Missed", true)) "Panggilan tidak dijawab" else if (reason.contains("Declined", true)) "Panggilan ditolak" else "Panggilan masuk"; if (content.duration > 0) "$label • ${content.duration / 60}:${(content.duration % 60).toString().padStart(2, '0')}" else label }
             is TdApi.MessageVideoNote -> "Video bulat"
