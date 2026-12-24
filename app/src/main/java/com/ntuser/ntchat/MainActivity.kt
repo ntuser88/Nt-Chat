@@ -1032,6 +1032,8 @@ private fun ColumnScope.ChatScreen(
     var showAttachmentMenu by remember { mutableStateOf(false) }
     var showEmojiPicker by remember { mutableStateOf(false) }
     var showCreatePoll by remember { mutableStateOf(false) }
+    var showArticleLinkDialog by remember { mutableStateOf(false) }
+    var articleUrlDraft by remember { mutableStateOf("") }
     var pollQuestionDraft by remember { mutableStateOf("") }
     val pollAnswerDrafts = remember { mutableStateListOf("", "") }
     var pollMultipleAnswers by remember { mutableStateOf(false) }
@@ -3258,6 +3260,49 @@ private fun ColumnScope.ChatScreen(
                 }
             }
         }
+        if (showArticleLinkDialog) {
+            AlertDialog(
+                onDismissRequest = { showArticleLinkDialog = false },
+                title = { Text(localizedText(appLanguage, "Kongsi artikel", "Share article"), color = ThemeText) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            localizedText(appLanguage, "Masukkan pautan laman web. Preview tajuk dan maklumat pautan akan dipaparkan sebelum dihantar.", "Paste a webpage link. The link title and preview details will appear before sending."),
+                            color = MutedText,
+                            fontSize = 13.sp
+                        )
+                        OutlinedTextField(
+                            value = articleUrlDraft,
+                            onValueChange = { articleUrlDraft = it.take(2048) },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text(localizedText(appLanguage, "Pautan artikel", "Article URL")) },
+                            placeholder = { Text("https://example.com/article") }
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = articleUrlDraft.trim().isNotBlank(),
+                        onClick = {
+                            val rawUrl = articleUrlDraft.trim()
+                            val articleUrl = if (rawUrl.startsWith("https://", true) || rawUrl.startsWith("http://", true)) rawUrl else "https://" + rawUrl
+                            draft = if (draft.isBlank()) articleUrl else draft.trimEnd() + "\n" + articleUrl
+                            includeLinkPreview = true
+                            showArticleLinkDialog = false
+                        }
+                    ) { Text(localizedText(appLanguage, "Seterusnya", "Next"), color = AccentColor) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showArticleLinkDialog = false }) {
+                        Text(localizedText(appLanguage, "Batal", "Cancel"), color = MutedText)
+                    }
+                },
+                containerColor = PanelColor,
+                titleContentColor = ThemeText,
+                textContentColor = ThemeText
+            )
+        }
         if (showCreatePoll) {
             AlertDialog(
                 onDismissRequest = { showCreatePoll = false },
@@ -3380,7 +3425,8 @@ private fun ColumnScope.ChatScreen(
                     }
                     AttachmentAction("📰", localizedText(appLanguage, "Artikel", "Article")) {
                         showAttachmentMenu = false
-                        draft = if (draft.isBlank()) "📰 " else draft + " 📰 "
+                        articleUrlDraft = ""
+                        showArticleLinkDialog = true
                     }
                     AttachmentAction("📊", localizedText(appLanguage, "Undian", "Poll")) {
                         showAttachmentMenu = false
