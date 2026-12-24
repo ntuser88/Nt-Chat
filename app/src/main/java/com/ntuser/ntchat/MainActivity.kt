@@ -3141,22 +3141,23 @@ private fun ColumnScope.ChatScreen(
             }
             AnimatedVisibility(visible = showAttachmentMenu, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                 Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(18.dp),
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     @Composable fun AttachmentAction(emoji: String, label: String, action: () -> Unit) {
                         Column(
-                            modifier = Modifier.width(66.dp).clip(RoundedCornerShape(12.dp)).clickable { action() }.padding(vertical = 5.dp),
+                            modifier = Modifier.width(42.dp).clip(RoundedCornerShape(12.dp)).clickable { action() }.padding(vertical = 2.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            Box(Modifier.size(44.dp).background(ThemePanelAlt, CircleShape), contentAlignment = Alignment.Center) {
-                                Text(emoji, fontSize = 23.sp)
+                            Box(Modifier.size(32.dp).background(ThemePanelAlt, CircleShape), contentAlignment = Alignment.Center) {
+                                Text(emoji, fontSize = 18.sp)
                             }
-                            Text(label, color = ThemeText, fontSize = 10.sp, maxLines = 1)
+                            Text(label, color = ThemeText, fontSize = 8.sp, maxLines = 1)
                         }
                     }
+                    AttachmentAction("✕", "Close") { showAttachmentMenu = false }
                     AttachmentAction("🖼️", "Gallery") { showAttachmentMenu = false; mediaPicker.launch("image/*") }
                     AttachmentAction("📁", "File") { showAttachmentMenu = false; mediaPicker.launch("*/*") }
                     AttachmentAction("📍", "Location") {
@@ -3188,6 +3189,7 @@ private fun ColumnScope.ChatScreen(
                     AttachmentAction("🎵", "Music") { showAttachmentMenu = false; mediaPicker.launch("audio/*") }
                 }
             }
+            AnimatedVisibility(visible = !showAttachmentMenu, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -3381,6 +3383,7 @@ private fun ColumnScope.ChatScreen(
                         Icon(Icons.Default.Send, contentDescription = "Hantar", tint = Color.White)
                     }
                 }
+            }
             }
         }
     }
