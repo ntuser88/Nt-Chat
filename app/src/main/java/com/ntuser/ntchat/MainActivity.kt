@@ -1153,6 +1153,39 @@ private fun ColumnScope.ChatScreen(
             TdLibEngine.reportMediaError("Gagal memulakan rakaman: ${e.message}")
         }
     }
+    val locationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissions ->
+        val granted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (!granted) {
+            TdLibEngine.reportMediaError(localizedText(appLanguage, "Kebenaran lokasi diperlukan untuk berkongsi lokasi semasa.", "Location permission is required to share your current location."))
+        } else {
+            val manager = context.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
+            val provider = listOf(
+                android.location.LocationManager.NETWORK_PROVIDER,
+                android.location.LocationManager.GPS_PROVIDER
+            ).firstOrNull { name -> runCatching { manager.isProviderEnabled(name) }.getOrDefault(false) }
+            if (provider == null) {
+                TdLibEngine.reportMediaError(localizedText(appLanguage, "Sila hidupkan perkhidmatan lokasi telefon.", "Please turn on your phone's location services."))
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                TdLibEngine.reportMediaError(localizedText(appLanguage, "Mendapatkan lokasi semasa...", "Getting current location..."))
+                manager.getCurrentLocation(provider, null, context.mainExecutor) { location ->
+                    if (location != null) {
+                        TdLibEngine.sendLocation(location.latitude, location.longitude, location.accuracy.toDouble())
+                    } else {
+                        TdLibEngine.reportMediaError(localizedText(appLanguage, "Lokasi tidak dapat dikesan. Cuba lagi di kawasan terbuka.", "Could not determine your location. Try again in an open area."))
+                    }
+                }
+            } else {
+                val location = runCatching { manager.getLastKnownLocation(provider) }.getOrNull()
+                if (location != null) {
+                    TdLibEngine.sendLocation(location.latitude, location.longitude, location.accuracy.toDouble())
+                } else {
+                    TdLibEngine.reportMediaError(localizedText(appLanguage, "Lokasi semasa tidak tersedia pada peranti ini.", "Current location is unavailable on this device."))
+                }
+            }
+        }
+    }
+
     val microphonePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) startVoiceRecording() else TdLibEngine.reportMediaError("Kebenaran mikrofon diperlukan untuk rakaman suara.")
     }
@@ -3498,8 +3531,10 @@ private fun ColumnScope.ChatScreen(
                     AttachmentAction("📁", localizedText(appLanguage, "Fail", "File")) { showAttachmentMenu = false; mediaPicker.launch("*/*") }
                     AttachmentAction("📍", localizedText(appLanguage, "Lokasi", "Location")) {
                         showAttachmentMenu = false
-                        try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=location")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                        catch (_: Exception) { android.widget.Toast.makeText(context, localizedText(appLanguage, "Aplikasi peta tidak tersedia", "No map app available"), android.widget.Toast.LENGTH_SHORT).show() }
+                        locationPermissionLauncher.launch(arrayOf(
+                            Manifest.permission.ACCESS_FINE_LOCATION,
+                            Manifest.permission.ACCESS_COARSE_LOCATION
+                        ))
                     }
                     AttachmentAction("📰", localizedText(appLanguage, "Artikel", "Article")) {
                         showAttachmentMenu = false
