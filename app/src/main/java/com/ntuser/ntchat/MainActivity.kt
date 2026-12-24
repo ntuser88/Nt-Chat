@@ -1016,6 +1016,7 @@ private fun ColumnScope.ChatScreen(
     val voiceCallError by TdLibEngine.voiceCallErrorState
     var voiceMuted by remember { mutableStateOf(false) }
     var callPermissionAction by remember { mutableStateOf("start") }
+    val activeChatId by TdLibEngine.activeChatIdState
     val messages by TdLibEngine.messagesState
     val pinnedMessageId by TdLibEngine.pinnedMessageIdState
     val pinnedMessages by TdLibEngine.pinnedMessagesState
@@ -2242,6 +2243,80 @@ private fun ColumnScope.ChatScreen(
                                             }.padding(vertical = 4.dp)
                                         )
                                     }
+                                }
+                            }
+                            if (message.mediaType == "poll") {
+                                Column(
+                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                        .background(ThemePanelAlt.copy(alpha = 0.72f)).padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                                ) {
+                                    Row(
+                                        Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            if (message.pollAllowsMultipleAnswers) "UNDIAN · PILIH BEBERAPA" else "UNDIAN",
+                                            color = AccentColor, fontSize = 10.sp, fontWeight = FontWeight.Bold
+                                        )
+                                        if (message.pollIsClosed) {
+                                            Text("Ditutup", color = MutedText, fontSize = 11.sp)
+                                        }
+                                    }
+                                    message.pollOptions.forEachIndexed { optionIndex, option ->
+                                        val canVote = !message.pollIsClosed
+                                        Column(
+                                            Modifier.fillMaxWidth()
+                                                .clip(RoundedCornerShape(9.dp))
+                                                .background(if (option.isChosen) AccentColor.copy(alpha = 0.14f) else PanelColor.copy(alpha = 0.55f))
+                                                .clickable(enabled = canVote) {
+                                                    val selected = message.pollOptions.mapIndexedNotNull { index, item ->
+                                                        if (item.isChosen) index else null
+                                                    }.toMutableSet()
+                                                    if (message.pollAllowsMultipleAnswers) {
+                                                        if (!selected.add(optionIndex)) selected.remove(optionIndex)
+                                                    } else {
+                                                        selected.clear()
+                                                        selected.add(optionIndex)
+                                                    }
+                                                    activeChatId?.let { chatId ->
+                                                        if (selected.isNotEmpty()) {
+                                                            TdLibEngine.votePoll(chatId, message.id, selected.sorted().toIntArray())
+                                                        }
+                                                    }
+                                                }
+                                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            Row(
+                                                Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Text(
+                                                    (if (option.isChosen) "✓ " else "") + option.text,
+                                                    color = ThemeText, fontSize = 13.sp, modifier = Modifier.weight(1f)
+                                                )
+                                                Text("\${option.votePercentage}%", color = MutedText, fontSize = 12.sp)
+                                            }
+                                            Box(
+                                                Modifier.fillMaxWidth().height(5.dp)
+                                                    .clip(RoundedCornerShape(5.dp))
+                                                    .background(PanelColor)
+                                            ) {
+                                                Box(
+                                                    Modifier.fillMaxWidth((option.votePercentage.coerceIn(0, 100) / 100f))
+                                                        .height(5.dp).clip(RoundedCornerShape(5.dp))
+                                                        .background(AccentColor)
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Text(
+                                        "\${message.pollTotalVoters} undian",
+                                        color = MutedText, fontSize = 11.sp
+                                    )
                                 }
                             }
                             if (message.mediaType == "document" ||
