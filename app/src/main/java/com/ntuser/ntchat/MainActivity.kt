@@ -1098,6 +1098,7 @@ private fun ColumnScope.ChatScreen(
     var pollQuestionDraft by remember { mutableStateOf("") }
     val pollAnswerDrafts = remember { mutableStateListOf("", "") }
     var pollMultipleAnswers by remember { mutableStateOf(false) }
+    var pollAnonymous by remember { mutableStateOf(true) }
     var replyingTo by remember { mutableStateOf<TelegramMessageRow?>(null) }
     var forwardingTo by remember { mutableStateOf<TelegramMessageRow?>(null) }
     val chatList by TdLibEngine.chatsState
@@ -3569,19 +3570,26 @@ private fun ColumnScope.ChatScreen(
                             Checkbox(checked = pollMultipleAnswers, onCheckedChange = { pollMultipleAnswers = it })
                             Text(localizedText(appLanguage, "Benarkan beberapa jawapan", "Allow multiple answers"), color = ThemeText, fontSize = 13.sp)
                         }
-                        Text(localizedText(appLanguage, "Undian tanpa nama", "Anonymous poll"), color = MutedText, fontSize = 11.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = pollAnonymous, onCheckedChange = { pollAnonymous = it })
+                            Text(localizedText(appLanguage, "Undian tanpa nama", "Anonymous poll"), color = ThemeText, fontSize = 13.sp)
+                        }
+                        Text(
+                            localizedText(appLanguage, "Jika dimatikan, nama pengundi akan kelihatan kepada ahli chat.", "When disabled, voters' names will be visible to chat members."),
+                            color = MutedText, fontSize = 11.sp
+                        )
                     }
                 },
                 confirmButton = {
                     TextButton(
                         enabled = pollQuestionDraft.isNotBlank() && pollAnswerDrafts.count { it.isNotBlank() } >= 2,
                         onClick = {
-                            TdLibEngine.sendPoll(pollQuestionDraft, pollAnswerDrafts.toList(), pollMultipleAnswers)
+                            TdLibEngine.sendPoll(pollQuestionDraft, pollAnswerDrafts.toList(), pollMultipleAnswers, pollAnonymous)
                             showCreatePoll = false
                         }
                     ) { Text(localizedText(appLanguage, "Hantar", "Send")) }
                 },
-                dismissButton = { TextButton(onClick = { showCreatePoll = false }) { Text("Batal") } },
+                dismissButton = { TextButton(onClick = { showCreatePoll = false }) { Text(localizedText(appLanguage, "Batal", "Cancel")) } },
                 containerColor = PanelColor,
                 titleContentColor = ThemeText,
                 textContentColor = ThemeText
@@ -3671,6 +3679,7 @@ private fun ColumnScope.ChatScreen(
                         pollAnswerDrafts.clear()
                         pollAnswerDrafts.addAll(listOf("", ""))
                         pollMultipleAnswers = false
+                        pollAnonymous = true
                         showCreatePoll = true
                     }
                     AttachmentAction("☑️", localizedText(appLanguage, "Senarai semak", "Checklist")) {
