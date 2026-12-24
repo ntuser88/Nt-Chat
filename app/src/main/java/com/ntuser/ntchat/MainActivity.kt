@@ -5347,13 +5347,44 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                     var autoVideoMobile by remember { mutableStateOf(dataPrefs.getBoolean("auto_video_mobile", false)) }
                     var autoFileMobile by remember { mutableStateOf(dataPrefs.getBoolean("auto_file_mobile", false)) }
                     var cacheBytes by remember { mutableLongStateOf(0L) }
+                    var storageUsage by remember { mutableStateOf<TelegramStorageUsage?>(null) }
+                    var storageLoading by remember { mutableStateOf(false) }
                     var showClearCache by remember { mutableStateOf(false) }
                     fun directoryBytes(file: java.io.File?): Long {
                         if (file == null || !file.exists()) return 0L
                         return if (file.isFile) file.length() else file.listFiles()?.sumOf { directoryBytes(it) } ?: 0L
                     }
-                    fun refreshStorage() { cacheBytes = directoryBytes(context.cacheDir) }
-                    LaunchedEffect(Unit) { cacheBytes = withContext(Dispatchers.IO) { directoryBytes(context.cacheDir) } }
+                    fun refreshStorage() {
+                        storageLoading = true
+                        TdLibEngine.getStorageUsage { usage ->
+                            storageUsage = usage
+                            storageLoading = false
+                        }
+                    }
+                    LaunchedEffect(Unit) {
+                        cacheBytes = withContext(Dispatchers.IO) { directoryBytes(context.cacheDir) }
+                        refreshStorage()
+                    }
+                    fun formatStorageSize(bytes: Long): String {
+                        if (bytes < 1024L) return "$bytes B"
+                        val units = arrayOf("KB", "MB", "GB", "TB")
+                        var value = bytes.toDouble()
+                        var unit = -1
+                        do { value /= 1024.0; unit++ } while (value >= 1024.0 && unit < units.lastIndex)
+                        return String.format(Locale.getDefault(), "%.1f %s", value, units[unit])
+                    }
+                    fun storageCategoryName(type: String): String = when (type) {
+                        "FileTypePhoto" -> localizedText(appLanguage, "Foto", "Photos")
+                        "FileTypeVideo" -> localizedText(appLanguage, "Video", "Videos")
+                        "FileTypeDocument" -> localizedText(appLanguage, "Dokumen dan fail", "Documents and files")
+                        "FileTypeAudio" -> localizedText(appLanguage, "Audio dan muzik", "Audio and music")
+                        "FileTypeVoiceNote" -> localizedText(appLanguage, "Mesej suara", "Voice messages")
+                        "FileTypeVideoNote" -> localizedText(appLanguage, "Mesej video", "Video messages")
+                        "FileTypeAnimation" -> localizedText(appLanguage, "Animasi dan GIF", "Animations and GIFs")
+                        "FileTypeProfilePhoto" -> localizedText(appLanguage, "Gambar profil", "Profile photos")
+                        "FileTypeWallpaper" -> localizedText(appLanguage, "Wallpaper", "Wallpapers")
+                        else -> localizedText(appLanguage, "Lain-lain", "Other")
+                    }
                     @Composable fun storageSwitch(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(title, color = ThemeText, modifier = Modifier.weight(1f), fontSize = 13.sp)
@@ -5362,10 +5393,34 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                     }
                     Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(localizedText(appLanguage, "Penggunaan storan", "Storage usage"), color = ThemeText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                        Text(localizedText(appLanguage, "Cache aplikasi", "App cache"), color = MutedText, fontSize = 12.sp)
+                        val usage = storageUsage
+                        val totalStorageBytes = cacheBytes + (usage?.filesSizeBytes ?: 0L) + (usage?.databaseSizeBytes ?: 0L) + (usage?.languagePackSizeBytes ?: 0L) + (usage?.logSizeBytes ?: 0L)
+                        Text(localizedText(appLanguage, "Jumlah penggunaan yang dikesan", "Total detected usage"), color = MutedText, fontSize = 12.sp)
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(String.format(Locale.getDefault(), "%.1f MB", cacheBytes / 1048576.0), color = ThemeText, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            TextButton(onClick = { refreshStorage() }) { Text(localizedText(appLanguage, "Kira semula", "Recalculate"), color = AccentColor) }
+                            Text(if (storageLoading && usage == null) localizedText(appLanguage, "Mengira…", "Calculating…") else formatStorageSize(totalStorageBytes), color = ThemeText, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            TextButton(onClick = {
+                                refreshStorage()
+                                cacheBytes = directoryBytes(context.cacheDir)
+                            }) { Text(localizedText(appLanguage, "Kemas kini", "Refresh"), color = AccentColor) }
+                        }
+                        Text(localizedText(appLanguage, "Fail media: ", "Media files: ") + formatStorageSize(usage?.filesSizeBytes ?: 0L) + " · " + (usage?.fileCount ?: 0).toString() + " " + localizedText(appLanguage, "fail", "files"), color = ThemeText, fontSize = 13.sp)
+                        Text(localizedText(appLanguage, "Pangkalan data: ", "Database: ") + formatStorageSize(usage?.databaseSizeBytes ?: 0L), color = MutedText, fontSize = 12.sp)
+                        Text(localizedText(appLanguage, "Pek bahasa: ", "Language pack: ") + formatStorageSize(usage?.languagePackSizeBytes ?: 0L) + "  ·  " + localizedText(appLanguage, "Log: ", "Log: ") + formatStorageSize(usage?.logSizeBytes ?: 0L), color = MutedText, fontSize = 12.sp)
+                        Text(localizedText(appLanguage, "Cache sementara aplikasi: ", "App temporary cache: ") + formatStorageSize(cacheBytes), color = MutedText, fontSize = 12.sp)
+                        if (usage != null && usage.categories.isNotEmpty()) {
+                            HorizontalDivider(color = ThemeDivider)
+                            Text(localizedText(appLanguage, "Pecahan mengikut jenis media", "Breakdown by media type"), color = ThemeText, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            usage.categories.forEach { category ->
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(storageCategoryName(category.type), color = ThemeText, fontSize = 13.sp)
+                                        Text("${category.fileCount} " + localizedText(appLanguage, "fail", "files"), color = MutedText, fontSize = 11.sp)
+                                    }
+                                    Text(formatStorageSize(category.sizeBytes), color = ThemeText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                }
+                            }
+                        } else if (!storageLoading) {
+                            Text(localizedText(appLanguage, "Statistik media belum tersedia. Cuba kemas kini selepas akaun Telegram selesai disambungkan.", "Media statistics are not available yet. Refresh after the Telegram account is connected."), color = MutedText, fontSize = 11.sp)
                         }
                         OutlinedButton(onClick = { showClearCache = true }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, localizedText(appLanguage, "Kosongkan cache", "Clear cache"), "Clear cache"), color = Color(0xFFFF8A80)) }
                         HorizontalDivider(color = ThemeDivider)
