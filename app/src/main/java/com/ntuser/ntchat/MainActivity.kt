@@ -7443,7 +7443,7 @@ private fun ZoomableMediaImage(pagePath: String) {
 }
 
 @Composable
-private fun VideoMediaPlayer(pagePath: String) {
+private fun VideoMediaPlayer(pagePath: String, onFullscreenChange: (Boolean) -> Unit = {}) {
     val context = LocalContext.current
     val player = remember(pagePath) {
         androidx.media3.exoplayer.ExoPlayer.Builder(context).build().apply {
@@ -7506,7 +7506,7 @@ private fun VideoMediaPlayer(pagePath: String) {
                     .background(Color.Black.copy(alpha = 0.62f), CircleShape)
             ) {
                 Icon(
-                    if (fullscreen) Icons.Default.Close else Icons.Default.Add,
+                    if (fullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
                     contentDescription = if (fullscreen) "Keluar skrin penuh" else "Skrin penuh",
                     tint = Color.White
                 )
