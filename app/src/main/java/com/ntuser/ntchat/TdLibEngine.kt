@@ -1740,7 +1740,7 @@ object TdLibEngine {
             is TdApi.MessageChatUpgradeTo ->
                 serviceText("Kumpulan telah dinaik taraf menjadi supergroup", "The group was upgraded to a supergroup")
             is TdApi.MessageChatUpgradeFrom ->
-                serviceText("Supergroup ini berasal daripada kumpulan \"undefined\"", "This supergroup was upgraded from group \"undefined\"")
+                serviceText("Supergroup ini berasal daripada kumpulan \"${content.title}\"", "This supergroup was upgraded from group \"${content.title}\"")
             is TdApi.MessageScreenshotTaken ->
                 serviceText("Tangkapan skrin diambil", "A screenshot was taken")
             is TdApi.MessageChatSetBackground ->
@@ -1762,9 +1762,9 @@ object TdLibEngine {
             is TdApi.MessageChatBoost ->
                 serviceText("Kumpulan menerima ${content.boostCount} boost", "The group received ${content.boostCount} boosts")
             is TdApi.MessageForumTopicCreated ->
-                serviceText("Topik forum \"content\" telah diwujudkan", "Forum topic \"content\" was created")
+                serviceText("Topik forum \"${content.name}\" telah diwujudkan", "Forum topic \"${content.name}\" was created")
             is TdApi.MessageForumTopicEdited ->
-                serviceText("Topik forum telah dikemaskini: \"content\"", "Forum topic was updated: \"content\"")
+                serviceText("Topik forum telah dikemaskini: \"${content.name}\"", "Forum topic was updated: \"${content.name}\"")
             is TdApi.MessageForumTopicIsClosedToggled ->
                 if (content.isClosed) serviceText("Topik forum telah ditutup", "The forum topic was closed")
                 else serviceText("Topik forum dibuka semula", "The forum topic was reopened")
