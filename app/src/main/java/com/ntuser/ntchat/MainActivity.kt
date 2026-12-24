@@ -2305,7 +2305,7 @@ private fun ColumnScope.ChatScreen(
                                                     (if (option.isChosen) "✓ " else "") + option.text,
                                                     color = ThemeText, fontSize = 13.sp, modifier = Modifier.weight(1f)
                                                 )
-                                                Text("\${option.votePercentage}%", color = MutedText, fontSize = 12.sp)
+                                                Text("${option.votePercentage.coerceIn(0, 100)}% · ${option.voterCount} undi", color = MutedText, fontSize = 12.sp)
                                             }
                                             Box(
                                                 Modifier.fillMaxWidth().height(5.dp)
@@ -2321,7 +2321,7 @@ private fun ColumnScope.ChatScreen(
                                         }
                                     }
                                     Text(
-                                        "\${message.pollTotalVoters} undian",
+                                        "${message.pollTotalVoters} undian",
                                         color = MutedText, fontSize = 11.sp
                                     )
                                 }
