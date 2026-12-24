@@ -109,6 +109,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.viewinterop.AndroidView
@@ -6054,6 +6055,55 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                         Text(localizedText(appLanguage, "Penggunaan storan", "Storage usage"), color = ThemeText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                         val usage = storageUsage
                         val totalStorageBytes = cacheBytes + (usage?.filesSizeBytes ?: 0L) + (usage?.databaseSizeBytes ?: 0L) + (usage?.languagePackSizeBytes ?: 0L) + (usage?.logSizeBytes ?: 0L)
+                        val infographicColors = listOf(Color(0xFF36C5F0), Color(0xFF8B7CFF), Color(0xFFFFB547), Color(0xFF36C98F), Color(0xFFFF6B8A), Color(0xFF4F8CFF), Color(0xFFE879F9), Color(0xFF94A3B8))
+                        val infographicCategories = usage?.categories.orEmpty().filter { it.sizeBytes > 0L }
+                        val infographicTotal = infographicCategories.sumOf { it.sizeBytes }.coerceAtLeast(1L)
+                        Column(
+                            Modifier.fillMaxWidth()
+                                .clip(RoundedCornerShape(22.dp))
+                                .background(Brush.linearGradient(listOf(Color(0xFF172D50), Color(0xFF263B69), Color(0xFF49356D))))
+                                .padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(localizedText(appLanguage, "RINGKASAN STORAN", "STORAGE OVERVIEW"), color = Color(0xFFB8D8FF), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                                    Text(if (storageLoading && usage == null) localizedText(appLanguage, "Mengira…", "Calculating…") else formatStorageSize(totalStorageBytes), color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                                    Text(localizedText(appLanguage, "Jumlah ruang yang digunakan", "Total space in use"), color = Color(0xFFD2DDF5), fontSize = 12.sp)
+                                }
+                                Box(Modifier.size(58.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.13f)), contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Default.BarChart, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
+                                }
+                            }
+                            if (infographicCategories.isNotEmpty()) {
+                                Row(Modifier.fillMaxWidth().height(12.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f))) {
+                                    infographicCategories.forEachIndexed { index, category ->
+                                        val fraction = (category.sizeBytes.toFloat() / infographicTotal.toFloat()).coerceAtLeast(0.012f)
+                                        Box(Modifier.weight(fraction).fillMaxHeight().background(infographicColors[index % infographicColors.size]))
+                                    }
+                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        infographicCategories.take((infographicCategories.size + 1) / 2).forEachIndexed { index, category ->
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                Box(Modifier.size(8.dp).clip(CircleShape).background(infographicColors[index % infographicColors.size]))
+                                                Text(storageCategoryName(category.type), color = Color(0xFFE8EEFF), fontSize = 10.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                                            }
+                                        }
+                                    }
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        infographicCategories.drop((infographicCategories.size + 1) / 2).forEachIndexed { index, category ->
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                Box(Modifier.size(8.dp).clip(CircleShape).background(infographicColors[((infographicCategories.size + 1) / 2 + index) % infographicColors.size]))
+                                                Text(storageCategoryName(category.type), color = Color(0xFFE8EEFF), fontSize = 10.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                                            }
+                                        }
+                                    }
+                                }
+                            } else {
+                                Text(localizedText(appLanguage, "Pecahan media akan dipaparkan selepas statistik tersedia.", "Media breakdown will appear when statistics are available."), color = Color(0xFFD2DDF5), fontSize = 11.sp)
+                            }
+                        }
                         Text(localizedText(appLanguage, "Jumlah penggunaan yang dikesan", "Total detected usage"), color = MutedText, fontSize = 12.sp)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(if (storageLoading && usage == null) localizedText(appLanguage, "Mengira…", "Calculating…") else formatStorageSize(totalStorageBytes), color = ThemeText, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
