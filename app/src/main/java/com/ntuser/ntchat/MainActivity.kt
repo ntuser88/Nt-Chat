@@ -5130,7 +5130,10 @@ private fun StorageInfographicCard(
                     visibleCategories.take((visibleCategories.size + 1) / 2).forEachIndexed { index, category ->
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Box(Modifier.size(8.dp).clip(CircleShape).background(colors[index % colors.size]))
-                            Text(categoryName(category.type), color = Color(0xFFE8EEFF), fontSize = 10.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                Text(categoryName(category.type), color = Color(0xFFE8EEFF), fontSize = 10.sp, maxLines = 1)
+                                Text(formatSize(category.sizeBytes) + " · " + String.format(Locale.getDefault(), "%.0f%%", category.sizeBytes.toDouble() * 100.0 / total.toDouble()), color = Color(0xFFB8C8E8), fontSize = 9.sp, maxLines = 1)
+                            }
                         }
                     }
                 }
