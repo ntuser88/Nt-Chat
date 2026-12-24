@@ -5350,6 +5350,9 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                     var storageUsage by remember { mutableStateOf<TelegramStorageUsage?>(null) }
                     var storageLoading by remember { mutableStateOf(false) }
                     var showClearCache by remember { mutableStateOf(false) }
+                    var selectedStorageCategory by remember { mutableStateOf<TelegramStorageCategory?>(null) }
+                    var showClearCategory by remember { mutableStateOf(false) }
+                    var clearingStorageType by remember { mutableStateOf<String?>(null) }
                     fun directoryBytes(file: java.io.File?): Long {
                         if (file == null || !file.exists()) return 0L
                         return if (file.isFile) file.length() else file.listFiles()?.sumOf { directoryBytes(it) } ?: 0L
@@ -5416,7 +5419,24 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                                         Text(storageCategoryName(category.type), color = ThemeText, fontSize = 13.sp)
                                         Text("${category.fileCount} " + localizedText(appLanguage, "fail", "files"), color = MutedText, fontSize = 11.sp)
                                     }
-                                    Text(formatStorageSize(category.sizeBytes), color = ThemeText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(formatStorageSize(category.sizeBytes), color = ThemeText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                        TextButton(
+                                            enabled = clearingStorageType == null,
+                                            onClick = {
+                                                selectedStorageCategory = category
+                                                showClearCategory = true
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                                        ) {
+                                            Text(
+                                                if (clearingStorageType == category.type) localizedText(appLanguage, "Memadam…", "Clearing…")
+                                                else localizedText(appLanguage, "Kosongkan", "Clear"),
+                                                color = Color(0xFFFF8A80),
+                                                fontSize = 11.sp
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         } else if (!storageLoading) {
@@ -5453,6 +5473,48 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                                 }) { Text(localizedText(appLanguage, "Kosongkan", "Clear"), color = Color(0xFFFF8A80)) }
                             },
                             dismissButton = { TextButton(onClick = { showClearCache = false }) { Text(localizedText(appLanguage, "Batal", "Cancel"), color = MutedText) } }
+                        )
+                    }
+                    if (showClearCategory && selectedStorageCategory != null) {
+                        val category = selectedStorageCategory!!
+                        AlertDialog(
+                            onDismissRequest = { if (clearingStorageType == null) showClearCategory = false },
+                            title = { Text(localizedText(appLanguage, "Kosongkan cache media?", "Clear media cache?")) },
+                            text = {
+                                Text(
+                                    localizedText(
+                                        appLanguage,
+                                        "Cache untuk ${storageCategoryName(category.type)} akan dipadam daripada storan TDLib. Mesej tidak dipadam dan media boleh dimuat turun semula apabila diperlukan.",
+                                        "The cached ${storageCategoryName(category.type).lowercase()} files will be removed from TDLib storage. Messages will not be deleted, and media can be downloaded again when needed."
+                                    )
+                                )
+                            },
+                            confirmButton = {
+                                TextButton(
+                                    enabled = clearingStorageType == null,
+                                    onClick = {
+                                        clearingStorageType = category.type
+                                        TdLibEngine.clearStorageCategory(category.type) { success ->
+                                            clearingStorageType = null
+                                            showClearCategory = false
+                                            selectedStorageCategory = null
+                                            refreshStorage()
+                                            cacheBytes = directoryBytes(context.cacheDir)
+                                            android.widget.Toast.makeText(
+                                                context,
+                                                if (success) localizedText(appLanguage, "Cache media berjaya dikosongkan.", "Media cache cleared.")
+                                                else localizedText(appLanguage, "Gagal mengosongkan cache media.", "Could not clear media cache."),
+                                                android.widget.Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    }
+                                ) { Text(localizedText(appLanguage, "Kosongkan", "Clear"), color = Color(0xFFFF8A80)) }
+                            },
+                            dismissButton = {
+                                TextButton(enabled = clearingStorageType == null, onClick = { showClearCategory = false }) {
+                                    Text(localizedText(appLanguage, "Batal", "Cancel"), color = MutedText)
+                                }
+                            }
                         )
                     }
                 } else if (selectedTopic == "Power Saving") {
