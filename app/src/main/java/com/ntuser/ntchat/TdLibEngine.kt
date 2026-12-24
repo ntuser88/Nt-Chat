@@ -1611,9 +1611,9 @@ object TdLibEngine {
             val photoEnabled = prefs.getBoolean("auto_photo_$profile", profile != "roaming")
             val videoEnabled = prefs.getBoolean("auto_video_$profile", wifi)
             val fileEnabled = prefs.getBoolean("auto_file_$profile", false)
-            val photoLimit = if (!photoEnabled) 0 else prefs.getInt("limit_photo_${profile}_mb", if (wifi) 20 else 5).coerceIn(0, 2048) * 1024 * 1024
-            val videoLimit = if (!videoEnabled) 0L else prefs.getInt("limit_video_${profile}_mb", if (wifi) 50 else 15).coerceIn(0, 2048).toLong() * 1024L * 1024L
-            val fileLimit = if (!fileEnabled) 0L else prefs.getInt("limit_file_${profile}_mb", if (wifi) 25 else 8).coerceIn(0, 2048).toLong() * 1024L * 1024L
+            val photoLimit = if (!photoEnabled) 0 else prefs.getInt("limit_photo_${profile}_mb", if (wifi) 20 else 5).coerceIn(0, 2047) * 1024 * 1024
+            val videoLimit = if (!videoEnabled) 0L else prefs.getInt("limit_video_${profile}_mb", if (wifi) 50 else 15).coerceIn(0, 2047).toLong() * 1024L * 1024L
+            val fileLimit = if (!fileEnabled) 0L else prefs.getInt("limit_file_${profile}_mb", if (wifi) 25 else 8).coerceIn(0, 2047).toLong() * 1024L * 1024L
             val enabled = photoLimit > 0 || videoLimit > 0L || fileLimit > 0L
             return TdApi.AutoDownloadSettings(enabled, photoLimit, videoLimit, fileLimit, 0, false, false, false, false)
         }
@@ -1677,15 +1677,15 @@ object TdLibEngine {
         when (content) {
             is TdApi.MessagePhoto -> {
                 enabled = prefs.getBoolean("auto_photo_$profile", true)
-                limit = prefs.getInt("limit_photo_${profile}_mb", if (wifi) 20 else 5).coerceIn(0, 2048).toLong() * 1024L * 1024L
+                limit = prefs.getInt("limit_photo_${profile}_mb", if (wifi) 20 else 5).coerceIn(0, 2047).toLong() * 1024L * 1024L
             }
             is TdApi.MessageVideo -> {
                 enabled = prefs.getBoolean("auto_video_$profile", wifi)
-                limit = prefs.getInt("limit_video_${profile}_mb", if (wifi) 50 else 15).coerceIn(0, 2048).toLong() * 1024L * 1024L
+                limit = prefs.getInt("limit_video_${profile}_mb", if (wifi) 50 else 15).coerceIn(0, 2047).toLong() * 1024L * 1024L
             }
             is TdApi.MessageDocument, is TdApi.MessageAnimation -> {
                 enabled = prefs.getBoolean("auto_file_$profile", false)
-                limit = prefs.getInt("limit_file_${profile}_mb", if (wifi) 25 else 8).coerceIn(0, 2048).toLong() * 1024L * 1024L
+                limit = prefs.getInt("limit_file_${profile}_mb", if (wifi) 25 else 8).coerceIn(0, 2047).toLong() * 1024L * 1024L
             }
             else -> return
         }
