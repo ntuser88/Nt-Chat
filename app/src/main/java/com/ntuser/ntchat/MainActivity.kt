@@ -2453,11 +2453,11 @@ private fun ColumnScope.ChatScreen(
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
                                         Text(
-                                            if (message.pollAllowsMultipleAnswers) "UNDIAN · PILIH BEBERAPA" else "UNDIAN",
+                                            if (message.pollAllowsMultipleAnswers) localizedText(appLanguage, "UNDIAN · PILIH BEBERAPA", "POLL · MULTIPLE ANSWERS") else localizedText(appLanguage, "UNDIAN", "POLL"),
                                             color = AccentColor, fontSize = 10.sp, fontWeight = FontWeight.Bold
                                         )
                                         if (message.pollIsClosed) {
-                                            Text("Ditutup", color = MutedText, fontSize = 11.sp)
+                                            Text(localizedText(appLanguage, "Ditutup", "Closed"), color = MutedText, fontSize = 11.sp)
                                         }
                                     }
                                     message.pollOptions.forEachIndexed { optionIndex, option ->
@@ -2494,7 +2494,7 @@ private fun ColumnScope.ChatScreen(
                                                     (if (option.isChosen) "✓ " else "") + option.text,
                                                     color = ThemeText, fontSize = 13.sp, modifier = Modifier.weight(1f)
                                                 )
-                                                Text("${option.votePercentage.coerceIn(0, 100)}% · ${option.voterCount} undi", color = MutedText, fontSize = 12.sp)
+                                                Text("${option.votePercentage.coerceIn(0, 100)}% · ${option.voterCount} " + localizedText(appLanguage, "undi", "votes"), color = MutedText, fontSize = 12.sp)
                                             }
                                             Box(
                                                 Modifier.fillMaxWidth().height(5.dp)
@@ -2510,7 +2510,7 @@ private fun ColumnScope.ChatScreen(
                                         }
                                     }
                                     Text(
-                                        "${message.pollTotalVoters} undian",
+                                        "${message.pollTotalVoters} " + localizedText(appLanguage, "undian", "votes"),
                                         color = MutedText, fontSize = 11.sp
                                     )
                                     if (message.outgoing && !message.pollIsClosed) {
@@ -2522,7 +2522,7 @@ private fun ColumnScope.ChatScreen(
                                             },
                                             contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp)
                                         ) {
-                                            Text("Tutup undian", color = AccentColor, fontSize = 12.sp)
+                                            Text(localizedText(appLanguage, "Tutup undian", "Close poll"), color = AccentColor, fontSize = 12.sp)
                                         }
                                     }
                                 }
