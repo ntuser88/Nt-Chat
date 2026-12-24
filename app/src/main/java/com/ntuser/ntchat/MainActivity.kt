@@ -5317,7 +5317,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
         "Chat Settings" to listOf("Wallpaper" to "Ubah latar belakang perbualan", "Chat Appearance" to "Saiz teks, bentuk gelembung dan jarak mesej", "Theme" to "Warna utama seluruh aplikasi", "Appearance" to "Latar cerah atau gelap", "Animations" to "Kesan animasi dalam aplikasi"),
         "Privacy & Security" to listOf("Last Seen" to "Kawal siapa boleh melihat status terakhir"),
         "Notifications" to listOf("Sounds" to "Bunyi mesej dan notifikasi", "Calls" to "Tetapan notifikasi panggilan", "Badges" to "Lencana bilangan mesej belum dibaca"),
-        "Data and Storage" to listOf("Storage Usage" to "Semak ruang storan dan kosongkan cache", "Automatic Media Download" to "Tetapan muat turun media automatik"),
+        "Data and Storage" to listOf("Storage Usage" to "Semak ruang storan dan kosongkan cache", "Network Usage" to "Lihat statistik data dihantar dan diterima", "Automatic Media Download" to "Tetapan muat turun media automatik"),
         "Folders & Filters" to listOf("Manage folders and filters" to "Susun penapis dan folder chat dalam satu senarai"),
         "Devices" to listOf("Manage connected devices" to "Urus peranti dan sesi yang disambungkan"),
         "Power Saving" to listOf("Reduce power usage on low charge" to "Kurangkan penggunaan kuasa apabila bateri rendah"),
@@ -6175,17 +6175,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                             }
                         }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, "Tetapan notifikasi Android", "Android notification settings"), color = AccentColor) }
                     }
-                } else if (selectedTopic == "Data and Storage") {
-                    val dataPrefs = remember { context.getSharedPreferences("ntchat_data_storage", android.content.Context.MODE_PRIVATE) }
-                    var autoPhotoWifi by remember { mutableStateOf(dataPrefs.getBoolean("auto_photo_wifi", true)) }
-                    var autoVideoWifi by remember { mutableStateOf(dataPrefs.getBoolean("auto_video_wifi", true)) }
-                    var autoFileWifi by remember { mutableStateOf(dataPrefs.getBoolean("auto_file_wifi", false)) }
-                    var autoPhotoMobile by remember { mutableStateOf(dataPrefs.getBoolean("auto_photo_mobile", true)) }
-                    var autoVideoMobile by remember { mutableStateOf(dataPrefs.getBoolean("auto_video_mobile", false)) }
-                    var autoFileMobile by remember { mutableStateOf(dataPrefs.getBoolean("auto_file_mobile", false)) }
-                    var autoPhotoRoaming by remember { mutableStateOf(dataPrefs.getBoolean("auto_photo_roaming", false)) }
-                    var autoVideoRoaming by remember { mutableStateOf(dataPrefs.getBoolean("auto_video_roaming", false)) }
-                    var autoFileRoaming by remember { mutableStateOf(dataPrefs.getBoolean("auto_file_roaming", false)) }
+                } else if (selectedTopic == "Data and Storage" && selectedSubtopic == "Storage Usage") {
                     var cacheBytes by remember { mutableLongStateOf(0L) }
                     var storageUsage by remember { mutableStateOf<TelegramStorageUsage?>(null) }
                     var storageLoading by remember { mutableStateOf(false) }
@@ -6271,27 +6261,6 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                             onClearRequest = { showClearSelected = true }
                         )
                         OutlinedButton(onClick = { showClearCache = true }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, localizedText(appLanguage, "Kosongkan cache", "Clear cache"), "Clear cache"), color = Color(0xFFFF8A80)) }
-                    }
-                    Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(16.dp)) {
-                        NetworkUsageSection(appLanguage) { formatStorageSize(it) }
-                    }
-                    Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(localizedText(appLanguage, "Muat turun media automatik", "Automatic media download"), color = ThemeText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                        Text(localizedText(appLanguage, "Muat turun automatik melalui Wi-Fi", "Automatic downloads over Wi-Fi"), color = ThemeText, fontWeight = FontWeight.SemiBold)
-                        storageSwitch("Foto", autoPhotoWifi) { autoPhotoWifi = it; dataPrefs.edit().putBoolean("auto_photo_wifi", it).apply() ; TdLibEngine.syncAutoDownloadSettings() }
-                        storageSwitch("Video", autoVideoWifi) { autoVideoWifi = it; dataPrefs.edit().putBoolean("auto_video_wifi", it).apply() ; TdLibEngine.syncAutoDownloadSettings() }
-                        storageSwitch("Fail", autoFileWifi) { autoFileWifi = it; dataPrefs.edit().putBoolean("auto_file_wifi", it).apply() ; TdLibEngine.syncAutoDownloadSettings() }
-                        HorizontalDivider(color = ThemeDivider)
-                        Text(localizedText(appLanguage, "Muat turun automatik melalui data mudah alih", "Automatic downloads over mobile data"), color = ThemeText, fontWeight = FontWeight.SemiBold)
-                        storageSwitch("Foto", autoPhotoMobile) { autoPhotoMobile = it; dataPrefs.edit().putBoolean("auto_photo_mobile", it).apply() ; TdLibEngine.syncAutoDownloadSettings() }
-                        storageSwitch("Video", autoVideoMobile) { autoVideoMobile = it; dataPrefs.edit().putBoolean("auto_video_mobile", it).apply() ; TdLibEngine.syncAutoDownloadSettings() }
-                        storageSwitch("Fail", autoFileMobile) { autoFileMobile = it; dataPrefs.edit().putBoolean("auto_file_mobile", it).apply(); TdLibEngine.syncAutoDownloadSettings() }
-                        HorizontalDivider(color = ThemeDivider)
-                        Text(localizedText(appLanguage, "Muat turun automatik melalui perayauan", "Automatic downloads while roaming"), color = ThemeText, fontWeight = FontWeight.SemiBold)
-                        storageSwitch("Foto", autoPhotoRoaming) { autoPhotoRoaming = it; dataPrefs.edit().putBoolean("auto_photo_roaming", it).apply(); TdLibEngine.syncAutoDownloadSettings() }
-                        storageSwitch("Video", autoVideoRoaming) { autoVideoRoaming = it; dataPrefs.edit().putBoolean("auto_video_roaming", it).apply(); TdLibEngine.syncAutoDownloadSettings() }
-                        storageSwitch("Fail", autoFileRoaming) { autoFileRoaming = it; dataPrefs.edit().putBoolean("auto_file_roaming", it).apply(); TdLibEngine.syncAutoDownloadSettings() }
-                        Text(localizedText(appLanguage, "Had saiz muat turun automatik: Wi-Fi — foto 20 MB, video 50 MB, fail 25 MB. Data mudah alih dan perayauan — foto 5 MB, video 15 MB, fail 8 MB. Muat turun perayauan dimatikan secara lalai.", "Automatic download size limits: Wi-Fi — photos 20 MB, videos 50 MB, files 25 MB. Mobile data and roaming — photos 5 MB, videos 15 MB, files 8 MB. Roaming downloads are off by default."), color = MutedText, fontSize = 11.sp)
                     }
                     if (showClearCache) {
                         AlertDialog(
@@ -6441,6 +6410,55 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                             fontWeight = FontWeight.SemiBold
                         )
                     }
+                } else if (selectedTopic == "Data and Storage" && selectedSubtopic == "Network Usage") {
+                    fun formatNetworkSize(bytes: Long): String {
+                        if (bytes < 1024L) return "$bytes B"
+                        val units = arrayOf("KB", "MB", "GB", "TB")
+                        var value = bytes.toDouble()
+                        var unit = -1
+                        do { value /= 1024.0; unit++ } while (value >= 1024.0 && unit < units.lastIndex)
+                        return String.format(Locale.getDefault(), "%.1f %s", value, units[unit])
+                    }
+                    Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(16.dp)) {
+                        NetworkUsageSection(appLanguage) { formatNetworkSize(it) }
+                    }
+                } else if (selectedTopic == "Data and Storage" && selectedSubtopic == "Automatic Media Download") {
+                    val dataPrefs = remember { context.getSharedPreferences("ntchat_data_storage", android.content.Context.MODE_PRIVATE) }
+                    var autoPhotoWifi by remember { mutableStateOf(dataPrefs.getBoolean("auto_photo_wifi", true)) }
+                    var autoVideoWifi by remember { mutableStateOf(dataPrefs.getBoolean("auto_video_wifi", true)) }
+                    var autoFileWifi by remember { mutableStateOf(dataPrefs.getBoolean("auto_file_wifi", false)) }
+                    var autoPhotoMobile by remember { mutableStateOf(dataPrefs.getBoolean("auto_photo_mobile", true)) }
+                    var autoVideoMobile by remember { mutableStateOf(dataPrefs.getBoolean("auto_video_mobile", false)) }
+                    var autoFileMobile by remember { mutableStateOf(dataPrefs.getBoolean("auto_file_mobile", false)) }
+                    var autoPhotoRoaming by remember { mutableStateOf(dataPrefs.getBoolean("auto_photo_roaming", false)) }
+                    var autoVideoRoaming by remember { mutableStateOf(dataPrefs.getBoolean("auto_video_roaming", false)) }
+                    var autoFileRoaming by remember { mutableStateOf(dataPrefs.getBoolean("auto_file_roaming", false)) }
+                    @Composable fun downloadSwitch(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(title, color = ThemeText, modifier = Modifier.weight(1f), fontSize = 13.sp)
+                            Switch(checked = checked, onCheckedChange = onChange)
+                        }
+                    }
+                    Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(localizedText(appLanguage, "Muat Turun Media Automatik", "Automatic Media Download"), color = ThemeText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text(localizedText(appLanguage, "Pilih jenis media yang dimuat turun secara automatik mengikut sambungan rangkaian.", "Choose which media types download automatically for each connection."), color = MutedText, fontSize = 12.sp)
+                        Text(localizedText(appLanguage, "Melalui Wi-Fi", "Over Wi-Fi"), color = ThemeText, fontWeight = FontWeight.SemiBold)
+                        downloadSwitch("Foto", autoPhotoWifi) { autoPhotoWifi = it; dataPrefs.edit().putBoolean("auto_photo_wifi", it).apply(); TdLibEngine.syncAutoDownloadSettings() }
+                        downloadSwitch("Video", autoVideoWifi) { autoVideoWifi = it; dataPrefs.edit().putBoolean("auto_video_wifi", it).apply(); TdLibEngine.syncAutoDownloadSettings() }
+                        downloadSwitch("Fail", autoFileWifi) { autoFileWifi = it; dataPrefs.edit().putBoolean("auto_file_wifi", it).apply(); TdLibEngine.syncAutoDownloadSettings() }
+                        HorizontalDivider(color = ThemeDivider)
+                        Text(localizedText(appLanguage, "Melalui data mudah alih", "Over mobile data"), color = ThemeText, fontWeight = FontWeight.SemiBold)
+                        downloadSwitch("Foto", autoPhotoMobile) { autoPhotoMobile = it; dataPrefs.edit().putBoolean("auto_photo_mobile", it).apply(); TdLibEngine.syncAutoDownloadSettings() }
+                        downloadSwitch("Video", autoVideoMobile) { autoVideoMobile = it; dataPrefs.edit().putBoolean("auto_video_mobile", it).apply(); TdLibEngine.syncAutoDownloadSettings() }
+                        downloadSwitch("Fail", autoFileMobile) { autoFileMobile = it; dataPrefs.edit().putBoolean("auto_file_mobile", it).apply(); TdLibEngine.syncAutoDownloadSettings() }
+                        HorizontalDivider(color = ThemeDivider)
+                        Text(localizedText(appLanguage, "Semasa perayauan", "While roaming"), color = ThemeText, fontWeight = FontWeight.SemiBold)
+                        downloadSwitch("Foto", autoPhotoRoaming) { autoPhotoRoaming = it; dataPrefs.edit().putBoolean("auto_photo_roaming", it).apply(); TdLibEngine.syncAutoDownloadSettings() }
+                        downloadSwitch("Video", autoVideoRoaming) { autoVideoRoaming = it; dataPrefs.edit().putBoolean("auto_video_roaming", it).apply(); TdLibEngine.syncAutoDownloadSettings() }
+                        downloadSwitch("Fail", autoFileRoaming) { autoFileRoaming = it; dataPrefs.edit().putBoolean("auto_file_roaming", it).apply(); TdLibEngine.syncAutoDownloadSettings() }
+                        Text(localizedText(appLanguage, "Had saiz muat turun automatik: Wi-Fi — foto 20 MB, video 50 MB, fail 25 MB. Data mudah alih dan perayauan — foto 5 MB, video 15 MB, fail 8 MB. Muat turun perayauan dimatikan secara lalai.", "Automatic download size limits: Wi-Fi — photos 20 MB, videos 50 MB, files 25 MB. Mobile data and roaming — photos 5 MB, videos 15 MB, files 8 MB. Roaming downloads are off by default."), color = MutedText, fontSize = 11.sp)
+                    }
+
                 } else if (selectedTopic == "Chat Settings" && selectedSubtopic == "Animations") {
                     val animationPrefs = remember { context.getSharedPreferences("ntchat_animation", android.content.Context.MODE_PRIVATE) }
                     val animationOptions = listOf(
