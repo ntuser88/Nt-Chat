@@ -7454,7 +7454,16 @@ private fun VideoMediaPlayer(pagePath: String, onFullscreenChange: (Boolean) -> 
     }
     val composeView = LocalView.current
     val dialogWindow = remember(composeView) {
-        (composeView.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+        var parent: android.view.ViewParent? = composeView.parent
+        var found: android.view.Window? = null
+        while (parent != null && found == null) {
+            if (parent is androidx.compose.ui.window.DialogWindowProvider) {
+                found = parent.window
+            } else {
+                parent = (parent as? android.view.View)?.parent
+            }
+        }
+        found
     }
     val originalOrientation = remember(activity) { activity?.requestedOrientation ?: android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
     val originalSystemUi = remember(activity) { activity?.window?.decorView?.systemUiVisibility ?: 0 }
@@ -7498,9 +7507,25 @@ private fun VideoMediaPlayer(pagePath: String, onFullscreenChange: (Boolean) -> 
                     android.view.WindowManager.LayoutParams.MATCH_PARENT
                 )
                 window.decorView.systemUiVisibility = immersiveFlags
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                    window.insetsController?.let { controller ->
+                        controller.systemBarsBehavior =
+                            android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                        controller.hide(
+                            android.view.WindowInsets.Type.statusBars() or
+                                android.view.WindowInsets.Type.navigationBars()
+                        )
+                    }
+                }
             } else {
                 window.decorView.systemUiVisibility = if (window === dialogWindow)
                     originalDialogSystemUi else originalSystemUi
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                    window.insetsController?.show(
+                        android.view.WindowInsets.Type.statusBars() or
+                            android.view.WindowInsets.Type.navigationBars()
+                    )
+                }
             }
         }
     }
