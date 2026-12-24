@@ -7538,7 +7538,7 @@ private fun VideoMediaPlayer(pagePath: String, onFullscreenChange: (Boolean) -> 
                     .background(Color.Black.copy(alpha = 0.62f), CircleShape)
             ) {
                 Icon(
-                    if (fullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
+                    if (fullscreen) Icons.Default.OpenInFull else Icons.Default.CloseFullscreen,
                     contentDescription = if (fullscreen) "Keluar skrin penuh" else "Skrin penuh",
                     tint = Color.White
                 )
