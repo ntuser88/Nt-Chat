@@ -6436,7 +6436,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                     @Composable fun limitField(label: String, value: String, onChange: (String) -> Unit) {
                         OutlinedTextField(value = value, onValueChange = { onChange(it.filter { ch -> ch.isDigit() }.take(4)) },
                             modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(label) },
-                            suffix = { Text("MB") }, supportingText = { Text("0 = tidak terhad", color = MutedText, fontSize = 10.sp) })
+                            suffix = { Text("MB") }, supportingText = { Text("0 = matikan muat turun", color = MutedText, fontSize = 10.sp) })
                     }
                     var autoPhotoWifi by remember { mutableStateOf(dataPrefs.getBoolean("auto_photo_wifi", true)) }
                     var autoVideoWifi by remember { mutableStateOf(dataPrefs.getBoolean("auto_video_wifi", true)) }
@@ -6475,19 +6475,19 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                         Text(localizedText(appLanguage, "Had Saiz Muat Turun", "Download Size Limits"), color = ThemeText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                         Text(localizedText(appLanguage, "Tetapkan saiz maksimum setiap jenis media. Nilai disimpan automatik dan digunakan oleh TDLib.", "Set the maximum size for each media type. Values save automatically and are applied to TDLib."), color = MutedText, fontSize = 12.sp)
                         Text("Wi-Fi", color = ThemeText, fontWeight = FontWeight.SemiBold)
-                        limitField("Foto", photoWifiMb) { photoWifiMb = it; it.toIntOrNull()?.coerceIn(0, 2048)?.let { n -> dataPrefs.edit().putInt("limit_photo_wifi_mb", n).apply(); TdLibEngine.syncAutoDownloadSettings() } }
-                        limitField("Video", videoWifiMb) { videoWifiMb = it; it.toIntOrNull()?.coerceIn(0, 2048)?.let { n -> dataPrefs.edit().putInt("limit_video_wifi_mb", n).apply(); TdLibEngine.syncAutoDownloadSettings() } }
-                        limitField("Fail", fileWifiMb) { fileWifiMb = it; it.toIntOrNull()?.coerceIn(0, 2048)?.let { n -> dataPrefs.edit().putInt("limit_file_wifi_mb", n).apply(); TdLibEngine.syncAutoDownloadSettings() } }
+                        limitField("Foto", photoWifiMb) { photoWifiMb = it; it.toIntOrNull()?.coerceIn(0, 2047)?.let { n -> dataPrefs.edit().putInt("limit_photo_wifi_mb", n).apply(); TdLibEngine.syncAutoDownloadSettings() } }
+                        limitField("Video", videoWifiMb) { videoWifiMb = it; it.toIntOrNull()?.coerceIn(0, 2047)?.let { n -> dataPrefs.edit().putInt("limit_video_wifi_mb", n).apply(); TdLibEngine.syncAutoDownloadSettings() } }
+                        limitField("Fail", fileWifiMb) { fileWifiMb = it; it.toIntOrNull()?.coerceIn(0, 2047)?.let { n -> dataPrefs.edit().putInt("limit_file_wifi_mb", n).apply(); TdLibEngine.syncAutoDownloadSettings() } }
                         HorizontalDivider(color = ThemeDivider)
                         Text(localizedText(appLanguage, "Data mudah alih", "Mobile data"), color = ThemeText, fontWeight = FontWeight.SemiBold)
-                        limitField("Foto", photoMobileMb) { photoMobileMb = it; it.toIntOrNull()?.coerceIn(0, 2048)?.let { n -> dataPrefs.edit().putInt("limit_photo_mobile_mb", n).apply(); TdLibEngine.syncAutoDownloadSettings() } }
-                        limitField("Video", videoMobileMb) { videoMobileMb = it; it.toIntOrNull()?.coerceIn(0, 2048)?.let { n -> dataPrefs.edit().putInt("limit_video_mobile_mb", n).apply(); TdLibEngine.syncAutoDownloadSettings() } }
-                        limitField("Fail", fileMobileMb) { fileMobileMb = it; it.toIntOrNull()?.coerceIn(0, 2048)?.let { n -> dataPrefs.edit().putInt("limit_file_mobile_mb", n).apply(); TdLibEngine.syncAutoDownloadSettings() } }
+                        limitField("Foto", photoMobileMb) { photoMobileMb = it; it.toIntOrNull()?.coerceIn(0, 2047)?.let { n -> dataPrefs.edit().putInt("limit_photo_mobile_mb", n).apply(); TdLibEngine.syncAutoDownloadSettings() } }
+                        limitField("Video", videoMobileMb) { videoMobileMb = it; it.toIntOrNull()?.coerceIn(0, 2047)?.let { n -> dataPrefs.edit().putInt("limit_video_mobile_mb", n).apply(); TdLibEngine.syncAutoDownloadSettings() } }
+                        limitField("Fail", fileMobileMb) { fileMobileMb = it; it.toIntOrNull()?.coerceIn(0, 2047)?.let { n -> dataPrefs.edit().putInt("limit_file_mobile_mb", n).apply(); TdLibEngine.syncAutoDownloadSettings() } }
                         HorizontalDivider(color = ThemeDivider)
                         Text(localizedText(appLanguage, "Perayauan", "Roaming"), color = ThemeText, fontWeight = FontWeight.SemiBold)
-                        limitField("Foto", photoRoamingMb) { photoRoamingMb = it; it.toIntOrNull()?.coerceIn(0, 2048)?.let { n -> dataPrefs.edit().putInt("limit_photo_roaming_mb", n).apply(); TdLibEngine.syncAutoDownloadSettings() } }
-                        limitField("Video", videoRoamingMb) { videoRoamingMb = it; it.toIntOrNull()?.coerceIn(0, 2048)?.let { n -> dataPrefs.edit().putInt("limit_video_roaming_mb", n).apply(); TdLibEngine.syncAutoDownloadSettings() } }
-                        limitField("Fail", fileRoamingMb) { fileRoamingMb = it; it.toIntOrNull()?.coerceIn(0, 2048)?.let { n -> dataPrefs.edit().putInt("limit_file_roaming_mb", n).apply(); TdLibEngine.syncAutoDownloadSettings() } }
+                        limitField("Foto", photoRoamingMb) { photoRoamingMb = it; it.toIntOrNull()?.coerceIn(0, 2047)?.let { n -> dataPrefs.edit().putInt("limit_photo_roaming_mb", n).apply(); TdLibEngine.syncAutoDownloadSettings() } }
+                        limitField("Video", videoRoamingMb) { videoRoamingMb = it; it.toIntOrNull()?.coerceIn(0, 2047)?.let { n -> dataPrefs.edit().putInt("limit_video_roaming_mb", n).apply(); TdLibEngine.syncAutoDownloadSettings() } }
+                        limitField("Fail", fileRoamingMb) { fileRoamingMb = it; it.toIntOrNull()?.coerceIn(0, 2047)?.let { n -> dataPrefs.edit().putInt("limit_file_roaming_mb", n).apply(); TdLibEngine.syncAutoDownloadSettings() } }
                     }
 
                 } else if (selectedTopic == "Chat Settings" && selectedSubtopic == "Animations") {
