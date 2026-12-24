@@ -113,6 +113,8 @@ data class TelegramMessageRow(
     val pollIsAnonymous: Boolean = true,
     val pollCanGetVoters: Boolean = false,
     val pollAllowsMultipleAnswers: Boolean = false,
+    val pollIsQuiz: Boolean = false,
+    val pollExplanation: String = "",
     val linkPreviewTitle: String = "",
     val linkPreviewSite: String = "",
     val linkPreviewDescription: String = "",
@@ -123,7 +125,8 @@ data class TelegramPollOptionRow(
     val text: String,
     val voterCount: Int,
     val votePercentage: Int,
-    val isChosen: Boolean
+    val isChosen: Boolean,
+    val isCorrect: Boolean = false
 )
 
 data class TelegramPollVoterRow(val name: String, val date: Int)
@@ -2007,9 +2010,13 @@ object TdLibEngine {
                                 text = option.text.text,
                                 voterCount = option.voterCount,
                                 votePercentage = option.votePercentage,
-                                isChosen = option.isChosen
+                                isChosen = option.isChosen,
+                                isCorrect = ((message.content as? TdApi.MessagePoll)?.poll?.type as? TdApi.PollTypeQuiz)
+                                    ?.correctOptionIds?.contains((message.content as? TdApi.MessagePoll)?.poll?.options?.indexOf(option) ?: -1) == true
                             )
                         } ?: emptyList(),
+                    pollIsQuiz = ((message.content as? TdApi.MessagePoll)?.poll?.type is TdApi.PollTypeQuiz),
+                    pollExplanation = (((message.content as? TdApi.MessagePoll)?.poll?.type as? TdApi.PollTypeQuiz)?.explanation?.text).orEmpty(),
                     pollTotalVoters = (message.content as? TdApi.MessagePoll)?.poll?.totalVoterCount ?: 0,
                     pollIsClosed = (message.content as? TdApi.MessagePoll)?.poll?.isClosed ?: false,
                     pollIsAnonymous = (message.content as? TdApi.MessagePoll)?.poll?.isAnonymous ?: true,
