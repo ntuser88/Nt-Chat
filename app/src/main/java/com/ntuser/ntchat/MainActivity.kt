@@ -4392,6 +4392,12 @@ private fun ColumnScope.GroupsScreen(onChatClick: (TelegramChatRow) -> Unit) {
     val selectedUserIds = remember { mutableStateListOf<Long>() }
     var creating by remember { mutableStateOf(false) }
     var createMessage by remember { mutableStateOf("") }
+    var showCreateChannelDialog by remember { mutableStateOf(false) }
+    var channelTitle by remember { mutableStateOf("") }
+    var channelDescription by remember { mutableStateOf("") }
+    var channelUsername by remember { mutableStateOf("") }
+    var creatingChannel by remember { mutableStateOf(false) }
+    var channelCreateMessage by remember { mutableStateOf("") }
     val groups = remember(chats, query) {
         chats.filter { it.isGroup || it.isChannel }
             .filter { query.isBlank() || it.title.contains(query, true) }
@@ -4407,6 +4413,13 @@ private fun ColumnScope.GroupsScreen(onChatClick: (TelegramChatRow) -> Unit) {
                 showCreateDialog = true
                 if (contacts.isEmpty()) TdLibEngine.loadContacts()
             }) { Text("＋ Cipta Group", color = AccentColor) }
+            TextButton(onClick = {
+                channelTitle = ""
+                channelDescription = ""
+                channelUsername = ""
+                channelCreateMessage = ""
+                showCreateChannelDialog = true
+            }) { Text("＋ Channel", color = AccentColor) }
             Text("${groups.size}", color = MutedText, fontSize = 12.sp)
         }
         OutlinedTextField(
@@ -4540,6 +4553,65 @@ private fun ColumnScope.GroupsScreen(onChatClick: (TelegramChatRow) -> Unit) {
             },
             dismissButton = {
                 TextButton(enabled = !creating, onClick = { showCreateDialog = false }) {
+                    Text("Batal", color = MutedText)
+                }
+            },
+            containerColor = PanelColor, titleContentColor = Color.White, textContentColor = Color.White
+        )
+    }
+    if (showCreateChannelDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!creatingChannel) showCreateChannelDialog = false },
+            title = { Text("Cipta Channel", color = ThemeText) },
+            text = {
+                Column(
+                    Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("Channel digunakan untuk menyiarkan mesej kepada pelanggan atau pengikut.", color = MutedText, fontSize = 12.sp)
+                    OutlinedTextField(
+                        value = channelTitle, onValueChange = { channelTitle = it.take(128) },
+                        modifier = Modifier.fillMaxWidth(), singleLine = true,
+                        label = { Text("Nama channel") },
+                        placeholder = { Text("Contoh: Berita Terkini") }
+                    )
+                    OutlinedTextField(
+                        value = channelDescription, onValueChange = { channelDescription = it.take(255) },
+                        modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 4,
+                        label = { Text("Penerangan (pilihan)") },
+                        placeholder = { Text("Terangkan tentang channel ini") }
+                    )
+                    OutlinedTextField(
+                        value = channelUsername, onValueChange = { channelUsername = it.removePrefix("@").filter { ch -> ch.isLetterOrDigit() || ch == '_' }.take(32) },
+                        modifier = Modifier.fillMaxWidth(), singleLine = true,
+                        label = { Text("Username awam (pilihan)") },
+                        placeholder = { Text("contoh_channel") }
+                    )
+                    Text(
+                        if (channelUsername.isBlank()) "Jenis: Channel peribadi. Pautan jemputan boleh dikongsi kemudian."
+                        else "Jenis: Channel awam. Pautan: t.me/$channelUsername",
+                        color = MutedText, fontSize = 11.sp
+                    )
+                    if (channelCreateMessage.isNotBlank()) Text(
+                        channelCreateMessage,
+                        color = if (channelCreateMessage.startsWith("Channel berjaya")) Color(0xFF75D69A) else Color(0xFFFF8A80),
+                        fontSize = 12.sp
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !creatingChannel && channelTitle.isNotBlank(), onClick = {
+                    creatingChannel = true
+                    channelCreateMessage = ""
+                    TdLibEngine.createChannel(channelTitle, channelDescription, channelUsername) { success, message ->
+                        creatingChannel = false
+                        channelCreateMessage = message
+                        if (success) showCreateChannelDialog = false
+                    }
+                }) { Text(if (creatingChannel) "Mencipta..." else "Cipta Channel", color = AccentColor) }
+            },
+            dismissButton = {
+                TextButton(enabled = !creatingChannel, onClick = { showCreateChannelDialog = false }) {
                     Text("Batal", color = MutedText)
                 }
             },
