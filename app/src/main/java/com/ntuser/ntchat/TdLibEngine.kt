@@ -10,6 +10,16 @@ import org.drinkless.tdlib.TdApi
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
+data class TelegramStorageCategory(val type: String, val sizeBytes: Long, val fileCount: Int)
+data class TelegramStorageUsage(
+    val filesSizeBytes: Long,
+    val fileCount: Int,
+    val databaseSizeBytes: Long,
+    val languagePackSizeBytes: Long,
+    val logSizeBytes: Long,
+    val categories: List<TelegramStorageCategory>
+)
+
 data class TelegramAccountInfo(val name: String, val phoneNumber: String, val username: String, val bio: String, val profilePhotoPath: String = "", val profilePhotoId: Long = 0L)
 
 
@@ -1298,6 +1308,42 @@ object TdLibEngine {
                     chats[chatResult.id] = chatResult
                     deliver(chatResult)
                 }
+            }
+        }
+    }
+
+    /** Dapatkan statistik storan terperinci terus daripada TDLib. */
+    fun getStorageUsage(callback: (TelegramStorageUsage?) -> Unit) {
+        val tdClient = client
+        val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+        if (tdClient == null) {
+            mainHandler.post { callback(null) }
+            return
+        }
+        tdClient.send(TdApi.GetStorageStatistics(0)) { result ->
+            if (result !is TdApi.StorageStatistics) {
+                android.util.Log.e("NTCHAT_STORAGE", "GetStorageStatistics gagal: $result")
+                mainHandler.post { callback(null) }
+                return@send
+            }
+            val categories = result.byChat
+                .orEmpty()
+                .flatMap { it.byFileType.orEmpty().asList() }
+                .groupBy { it.fileType?.javaClass?.simpleName ?: "FileTypeUnknown" }
+                .map { (type, rows) ->
+                    TelegramStorageCategory(type, rows.sumOf { it.size }, rows.sumOf { it.count })
+                }
+                .sortedByDescending { it.sizeBytes }
+            val filesSize = result.size
+            val fileCount = result.count
+            tdClient.send(TdApi.GetStorageStatisticsFast()) { fast ->
+                val usage = if (fast is TdApi.StorageStatisticsFast) {
+                    TelegramStorageUsage(filesSize, fileCount, fast.databaseSize, fast.languagePackDatabaseSize, fast.logSize, categories)
+                } else {
+                    android.util.Log.w("NTCHAT_STORAGE", "GetStorageStatisticsFast tidak tersedia: $fast")
+                    TelegramStorageUsage(filesSize, fileCount, 0L, 0L, 0L, categories)
+                }
+                mainHandler.post { callback(usage) }
             }
         }
     }
