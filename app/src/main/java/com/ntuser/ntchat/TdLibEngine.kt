@@ -169,6 +169,7 @@ object TdLibEngine {
     val pinnedMessageIdState = mutableStateOf<Long?>(null)
     val pinnedMessagesState = mutableStateOf<List<TelegramMessageRow>>(emptyList())
     val pinnedMessagesLoadingState = mutableStateOf(false)
+    val chatAutoDeleteTimeState = mutableStateOf(0)
     val messagesLoadingState = mutableStateOf(false)
     val olderMessagesLoadingState = mutableStateOf(false)
     val hasOlderMessagesState = mutableStateOf(false)
@@ -362,6 +363,9 @@ object TdLibEngine {
                                 messageErrorState.value = update.error.message ?: "Mesej gagal dihantar."
                                 publishMessages()
                             }
+                        }
+                        is TdApi.UpdateChatMessageAutoDeleteTime -> {
+                            if (update.chatId == activeChatIdState.value) chatAutoDeleteTimeState.value = update.messageAutoDeleteTime
                         }
                         is TdApi.UpdateChatNotificationSettings -> {
                             chats[update.chatId]?.notificationSettings = update.notificationSettings
@@ -855,6 +859,33 @@ object TdLibEngine {
         }?.id
     }
 
+    fun loadChatAutoDeleteTime(chatId: Long) {
+        client?.send(TdApi.GetChat(chatId)) { result ->
+            if (activeChatIdState.value != chatId) return@send
+            if (result is TdApi.Chat) {
+                chats[chatId] = result
+                chatAutoDeleteTimeState.value = result.messageAutoDeleteTime
+            } else if (result is TdApi.Error) {
+                messageErrorState.value = "Gagal memuat tetapan auto-delete: ${result.message}"
+            }
+        }
+    }
+
+    fun setChatAutoDeleteTime(chatId: Long, seconds: Int) {
+        messageErrorState.value = ""
+        client?.send(TdApi.SetChatMessageAutoDeleteTime(chatId, seconds)) { result ->
+            if (result is TdApi.Ok) {
+                chatAutoDeleteTimeState.value = seconds
+                chatActionState.value = if (seconds == 0) "Auto-delete dimatikan" else "Auto-delete dikemas kini"
+                client?.send(TdApi.GetChat(chatId)) { updated ->
+                    if (updated is TdApi.Chat) chats[chatId] = updated
+                }
+            } else if (result is TdApi.Error) {
+                messageErrorState.value = "Gagal menetapkan auto-delete (${result.code}): ${result.message}"
+            }
+        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+    }
+
     fun openChat(chatId: Long) {
         val previousChatId = activeChatIdState.value
         if (previousChatId != null && previousChatId != chatId) client?.send(TdApi.CloseChat(previousChatId)) { }
@@ -863,6 +894,8 @@ object TdLibEngine {
         }
         val chat = chats[chatId]
         activeChatIdState.value = chatId
+        chatAutoDeleteTimeState.value = 0
+        loadChatAutoDeleteTime(chatId)
         activeChatTitleState.value = chat?.title ?: "Perbualan"
         chatActionState.value = ""
         messages.clear()
