@@ -171,6 +171,7 @@ object TdLibEngine {
     val pollVotersState = mutableStateOf<List<TelegramPollVoterRow>>(emptyList())
     val pollVotersLoadingState = mutableStateOf(false)
     val pollVotersErrorState = mutableStateOf("")
+    val pollVotersHasMoreState = mutableStateOf(false)
     val linkPreviewState = mutableStateOf<TdApi.LinkPreview?>(null)
     private var linkPreviewRequestVersion = 0
     val messageActionsState = mutableStateOf<TelegramMessageActions?>(null)
@@ -1350,11 +1351,16 @@ object TdLibEngine {
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
     }
 
-    fun loadPollVoters(chatId: Long, messageId: Long, optionId: Int) {
-        pollVotersState.value = emptyList()
+    fun loadPollVoters(chatId: Long, messageId: Long, optionId: Int, append: Boolean = false) {
+        if (pollVotersLoadingState.value) return
+        val offset = if (append) pollVotersState.value.size else 0
+        if (!append) {
+            pollVotersState.value = emptyList()
+            pollVotersHasMoreState.value = false
+        }
         pollVotersErrorState.value = ""
         pollVotersLoadingState.value = true
-        client?.send(TdApi.GetPollVoters(chatId, messageId, optionId, 0, 50)) { result ->
+        client?.send(TdApi.GetPollVoters(chatId, messageId, optionId, offset, 50)) { result ->
             if (result is TdApi.Error) {
                 pollVotersErrorState.value = "Gagal memuat pengundi (${result.code}): ${result.message}"
                 pollVotersLoadingState.value = false
@@ -1368,7 +1374,8 @@ object TdLibEngine {
                     }
                     TelegramPollVoterRow(name, voter.date)
                 }
-                pollVotersState.value = voters
+                pollVotersState.value = if (append) pollVotersState.value + voters else voters
+                pollVotersHasMoreState.value = offset + voters.size < result.totalCount
                 pollVotersLoadingState.value = false
             } else {
                 pollVotersErrorState.value = "Senarai pengundi tidak tersedia."
