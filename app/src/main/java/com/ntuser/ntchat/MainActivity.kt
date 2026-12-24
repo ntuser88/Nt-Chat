@@ -3093,37 +3093,89 @@ private fun ColumnScope.ChatScreen(
                 textContentColor = ThemeText
             )
         }
-        Row(
-            Modifier.fillMaxWidth().background(PanelColor).padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box {
-                AnimatedPressIconButton(onClick = { showAttachmentMenu = true }) {
-                    Icon(Icons.Default.AttachFile, contentDescription = "Lampiran", tint = AccentColor)
-                }
-                DropdownMenu(expanded = showAttachmentMenu, onDismissRequest = { showAttachmentMenu = false }) {
-                    DropdownMenuItem(
-                        text = { Text("Poll / Undian") },
-                        leadingIcon = { Icon(Icons.Default.BarChart, contentDescription = null) },
-                        onClick = {
-                            showAttachmentMenu = false
-                            pollQuestionDraft = ""
-                            pollAnswerDrafts.clear()
-                            pollAnswerDrafts.addAll(listOf("", ""))
-                            pollMultipleAnswers = false
-                            showCreatePoll = true
+        Column(Modifier.fillMaxWidth().background(PanelColor)) {
+            AnimatedVisibility(visible = showAttachmentMenu, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(18.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    @Composable fun AttachmentAction(emoji: String, label: String, action: () -> Unit) {
+                        Column(
+                            modifier = Modifier.width(66.dp).clip(RoundedCornerShape(12.dp)).clickable { action() }.padding(vertical = 5.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Box(Modifier.size(44.dp).background(ThemePanelAlt, CircleShape), contentAlignment = Alignment.Center) {
+                                Text(emoji, fontSize = 23.sp)
+                            }
+                            Text(label, color = ThemeText, fontSize = 10.sp, maxLines = 1)
                         }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Upload fail") },
-                        leadingIcon = { Icon(Icons.Default.AttachFile, contentDescription = null) },
-                        onClick = {
-                            showAttachmentMenu = false
-                            mediaPicker.launch("*/*")
-                        }
-                    )
+                    }
+                    AttachmentAction("🖼️", "Gallery") { showAttachmentMenu = false; mediaPicker.launch("image/*") }
+                    AttachmentAction("📁", "File") { showAttachmentMenu = false; mediaPicker.launch("*/*") }
+                    AttachmentAction("📍", "Location") {
+                        showAttachmentMenu = false
+                        try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=location")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        catch (_: Exception) { android.widget.Toast.makeText(context, "Aplikasi peta tidak tersedia", android.widget.Toast.LENGTH_SHORT).show() }
+                    }
+                    AttachmentAction("📰", "Article") {
+                        showAttachmentMenu = false
+                        draft = if (draft.isBlank()) "📰 " else draft + " 📰 "
+                    }
+                    AttachmentAction("📊", "Poll") {
+                        showAttachmentMenu = false
+                        pollQuestionDraft = ""
+                        pollAnswerDrafts.clear()
+                        pollAnswerDrafts.addAll(listOf("", ""))
+                        pollMultipleAnswers = false
+                        showCreatePoll = true
+                    }
+                    AttachmentAction("☑️", "Checklist") {
+                        showAttachmentMenu = false
+                        draft = if (draft.isBlank()) "☐ " else draft + "\n☐ "
+                    }
+                    AttachmentAction("👤", "Contact") {
+                        showAttachmentMenu = false
+                        try { context.startActivity(Intent(Intent.ACTION_PICK, android.provider.ContactsContract.Contacts.CONTENT_URI)) }
+                        catch (_: Exception) { android.widget.Toast.makeText(context, "Pemilih kenalan tidak tersedia", android.widget.Toast.LENGTH_SHORT).show() }
+                    }
+                    AttachmentAction("🎵", "Music") { showAttachmentMenu = false; mediaPicker.launch("audio/*") }
                 }
             }
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AnimatedPressIconButton(onClick = {
+                    draft += listOf("😀","😂","❤️","👍","🙏","🔥","😍","😭").first()
+                }, modifier = Modifier.size(38.dp)) {
+                    Text("😊", fontSize = 23.sp)
+                }
+            OutlinedTextField(
+                value = draft,
+                onValueChange = {
+                    draft = it
+                    if (it.isNotBlank()) TdLibEngine.sendTypingAction()
+                },
+                modifier = Modifier.weight(1f),
+                placeholder = { Text("Mesej...", color = MutedText) },
+                maxLines = 4,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color.White,
+                    unfocusedTextColor = Color.White,
+                    disabledTextColor = MutedText,
+                    cursorColor = AccentColor,
+                    focusedBorderColor = AccentColor,
+                    unfocusedBorderColor = ThemeOutline,
+                    focusedContainerColor = ThemePanelAlt,
+                    unfocusedContainerColor = ThemePanelAlt
+                )
+            )
+
+                AnimatedPressIconButton(onClick = { showAttachmentMenu = !showAttachmentMenu }, modifier = Modifier.size(40.dp)) {
+                    Icon(Icons.Default.AttachFile, contentDescription = "Lampiran", tint = if (showAttachmentMenu) AccentColor else ThemeText)
+                }
             if (isRecordingLocked) {
                 Row(
                     modifier = Modifier.padding(end = 6.dp),
@@ -3268,43 +3320,19 @@ private fun ColumnScope.ChatScreen(
                     )
                 }
             }
-            OutlinedTextField(
-                value = draft,
-                onValueChange = {
-                    draft = it
-                    if (it.isNotBlank()) TdLibEngine.sendTypingAction()
-                },
-                modifier = Modifier.weight(1f),
-                placeholder = { Text("Mesej...", color = MutedText) },
-                maxLines = 4,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = Color.White,
-                    unfocusedTextColor = Color.White,
-                    disabledTextColor = MutedText,
-                    cursorColor = AccentColor,
-                    focusedBorderColor = AccentColor,
-                    unfocusedBorderColor = ThemeOutline,
-                    focusedContainerColor = ThemePanelAlt,
-                    unfocusedContainerColor = ThemePanelAlt
-                )
-            )
-            val sendButtonColor by androidx.compose.animation.animateColorAsState(
-                targetValue = if (draft.isNotBlank()) AccentColor else ThemePanelAlt,
-                animationSpec = tween(when (AnimationMode) { "off" -> 0; "subtle" -> 100; "dynamic" -> 240; else -> 170 }),
-                label = "sendButtonColor"
-            )
-            AnimatedPressIconButton(
-                onClick = {
-                    if (draft.isNotBlank()) {
-                        TdLibEngine.sendText(draft, replyingTo?.id, includeLinkPreview)
-                        draft = ""
-                        replyingTo = null
+
+                if (draft.isNotBlank() && !isRecording) {
+                    AnimatedPressIconButton(
+                        onClick = {
+                            TdLibEngine.sendText(draft, replyingTo?.id, includeLinkPreview)
+                            draft = ""
+                            replyingTo = null
+                        },
+                        modifier = Modifier.size(42.dp).background(AccentColor, CircleShape)
+                    ) {
+                        Icon(Icons.Default.Send, contentDescription = "Hantar", tint = Color.White)
                     }
-                },
-                modifier = Modifier.size(42.dp).background(sendButtonColor, CircleShape),
-                enabled = draft.isNotBlank()
-            ) {
-                Icon(Icons.Default.Send, contentDescription = "Hantar", tint = if (draft.isNotBlank()) Color.White else MutedText)
+                }
             }
         }
     }
