@@ -1097,6 +1097,9 @@ private fun ColumnScope.ChatScreen(
     var showCreatePoll by remember { mutableStateOf(false) }
     var showPollVotersDialog by remember { mutableStateOf(false) }
     var selectedPollOptionName by remember { mutableStateOf("") }
+    var selectedPollChatId by remember { mutableStateOf<Long?>(null) }
+    var selectedPollMessageId by remember { mutableStateOf<Long?>(null) }
+    var selectedPollOptionId by remember { mutableIntStateOf(0) }
     var showArticleLinkDialog by remember { mutableStateOf(false) }
     var articleUrlDraft by remember { mutableStateOf("") }
     var showChecklistDialog by remember { mutableStateOf(false) }
@@ -2505,7 +2508,10 @@ private fun ColumnScope.ChatScreen(
                                                     onClick = {
                                                         if (!message.pollIsAnonymous && message.pollCanGetVoters) {
                                                             selectedPollOptionName = option.text
+                                                            selectedPollOptionId = optionIndex
+                                                            selectedPollMessageId = message.id
                                                             activeChatId?.let { chatId ->
+                                                                selectedPollChatId = chatId
                                                                 TdLibEngine.loadPollVoters(chatId, message.id, optionIndex)
                                                                 showPollVotersDialog = true
                                                             }
@@ -3591,9 +3597,10 @@ private fun ColumnScope.ChatScreen(
                                 if (pollVotersHasMore || pollVotersLoading) {
                                     TextButton(
                                         onClick = {
-                                            activeChatId?.let { chatId ->
-                                                val message = messages.firstOrNull { it.pollOptions.any { option -> option.text == selectedPollOptionName } }
-                                                message?.let { TdLibEngine.loadPollVoters(chatId, it.id, it.pollOptions.indexOfFirst { option -> option.text == selectedPollOptionName }, true) }
+                                            selectedPollChatId?.let { chatId ->
+                                                selectedPollMessageId?.let { messageId ->
+                                                    TdLibEngine.loadPollVoters(chatId, messageId, selectedPollOptionId, true)
+                                                }
                                             }
                                         },
                                         enabled = !pollVotersLoading && pollVotersHasMore,
