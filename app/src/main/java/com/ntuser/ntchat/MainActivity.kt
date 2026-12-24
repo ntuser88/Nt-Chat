@@ -1617,8 +1617,7 @@ private fun ColumnScope.ChatScreen(
             }.filter { contact ->
                 addMembersQuery.isBlank() ||
                     contact.name.contains(addMembersQuery, ignoreCase = true) ||
-                    contact.username.contains(addMembersQuery, ignoreCase = true) ||
-                    contact.phoneNumber.contains(addMembersQuery, ignoreCase = true)
+                    contact.username.contains(addMembersQuery, ignoreCase = true)
             }
             AlertDialog(
                 onDismissRequest = { if (!addMembersBusy) showAddMembers = false },
