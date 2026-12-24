@@ -7460,6 +7460,7 @@ private fun VideoMediaPlayer(pagePath: String) {
     var position by remember(pagePath) { mutableLongStateOf(0L) }
     var duration by remember(pagePath) { mutableLongStateOf(0L) }
     var speed by remember(pagePath) { mutableFloatStateOf(1f) }
+    var fullscreen by remember(pagePath) { mutableStateOf(false) }
 
     DisposableEffect(player) {
         onDispose { player.release() }
@@ -7477,81 +7478,101 @@ private fun VideoMediaPlayer(pagePath: String) {
     }
 
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+        Modifier
+            .then(if (fullscreen) Modifier.fillMaxSize() else Modifier.fillMaxWidth().padding(horizontal = 8.dp)),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        AndroidView(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 520.dp),
-            factory = { viewContext ->
-                androidx.media3.ui.PlayerView(viewContext).apply {
-                    this.player = player
-                    useController = false
-                    resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
-                    setShowBuffering(androidx.media3.ui.PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
-                }
-            },
-            update = { it.player = player }
-        )
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        Box(
+            modifier = if (fullscreen) Modifier.weight(1f).fillMaxWidth()
+                else Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 520.dp),
+            contentAlignment = Alignment.BottomEnd
         ) {
-            IconButton(onClick = {
-                if (player.isPlaying) player.pause() else player.play()
-                isPlaying = player.isPlaying
-            }) {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { viewContext ->
+                    androidx.media3.ui.PlayerView(viewContext).apply {
+                        this.player = player
+                        useController = false
+                        resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+                        setShowBuffering(androidx.media3.ui.PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                    }
+                },
+                update = { it.player = player }
+            )
+            IconButton(
+                onClick = { fullscreen = !fullscreen },
+                modifier = Modifier.padding(12.dp)
+                    .background(Color.Black.copy(alpha = 0.62f), CircleShape)
+            ) {
                 Icon(
-                    if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    contentDescription = if (isPlaying) "Jeda video" else "Main video",
+                    if (fullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
+                    contentDescription = if (fullscreen) "Keluar skrin penuh" else "Skrin penuh",
                     tint = Color.White
                 )
             }
-            Text(
-                "%d:%02d".format(position / 60000, (position / 1000) % 60),
-                color = Color.White,
-                fontSize = 11.sp
-            )
-            Slider(
-                value = if (duration > 0L) position.toFloat().coerceIn(0f, duration.toFloat()) else 0f,
-                onValueChange = { position = it.toLong() },
-                onValueChangeFinished = { player.seekTo(position) },
-                valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
-                enabled = duration > 0L,
-                modifier = Modifier.weight(1f),
-                colors = SliderDefaults.colors(
-                    thumbColor = AccentColor,
-                    activeTrackColor = AccentColor,
-                    inactiveTrackColor = Color.Gray
-                )
-            )
-            Text(
-                "%d:%02d".format(duration / 60000, (duration / 1000) % 60),
-                color = Color.White,
-                fontSize = 11.sp
-            )
         }
-        Row(
-            Modifier.fillMaxWidth().padding(bottom = 8.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("Kelajuan", color = Color.LightGray, fontSize = 12.sp)
-            Spacer(Modifier.width(10.dp))
-            listOf(1f, 1.5f, 2f).forEach { rate ->
-                val selected = speed == rate
+        if (!fullscreen) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                IconButton(onClick = {
+                    if (player.isPlaying) player.pause() else player.play()
+                    isPlaying = player.isPlaying
+                }) {
+                    Icon(
+                        if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        contentDescription = if (isPlaying) "Jeda video" else "Main video",
+                        tint = Color.White
+                    )
+                }
                 Text(
-                    when (rate) { 1f -> "1×"; 1.5f -> "1.5×"; else -> "2×" },
-                    color = if (selected) Color.White else Color.LightGray,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (selected) AccentColor else Color(0xFF303030))
-                        .clickable { speed = rate }
-                        .padding(horizontal = 13.dp, vertical = 7.dp)
+                    "%d:%02d".format(position / 60000, (position / 1000) % 60),
+                    color = Color.White,
+                    fontSize = 11.sp
                 )
-                Spacer(Modifier.width(7.dp))
+                Slider(
+                    value = if (duration > 0L) position.toFloat().coerceIn(0f, duration.toFloat()) else 0f,
+                    onValueChange = { position = it.toLong() },
+                    onValueChangeFinished = { player.seekTo(position) },
+                    valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
+                    enabled = duration > 0L,
+                    modifier = Modifier.weight(1f),
+                    colors = SliderDefaults.colors(
+                        thumbColor = AccentColor,
+                        activeTrackColor = AccentColor,
+                        inactiveTrackColor = Color.Gray
+                    )
+                )
+                Text(
+                    "%d:%02d".format(duration / 60000, (duration / 1000) % 60),
+                    color = Color.White,
+                    fontSize = 11.sp
+                )
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Kelajuan", color = Color.LightGray, fontSize = 12.sp)
+                Spacer(Modifier.width(10.dp))
+                listOf(1f, 1.5f, 2f).forEach { rate ->
+                    val selected = speed == rate
+                    Text(
+                        when (rate) { 1f -> "1×"; 1.5f -> "1.5×"; else -> "2×" },
+                        color = if (selected) Color.White else Color.LightGray,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (selected) AccentColor else Color(0xFF303030))
+                            .clickable { speed = rate }
+                            .padding(horizontal = 13.dp, vertical = 7.dp)
+                    )
+                    Spacer(Modifier.width(7.dp))
+                }
             }
         }
     }
