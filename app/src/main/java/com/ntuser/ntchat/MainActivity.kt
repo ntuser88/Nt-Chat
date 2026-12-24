@@ -1009,6 +1009,7 @@ private fun ColumnScope.ChatScreen(
     autoAnswerCallId: Int?,
     onAutoAnswerHandled: () -> Unit
 ) {
+    val appContext = LocalContext.current
     val title by TdLibEngine.activeChatTitleState
     val chatAction by TdLibEngine.chatActionState
     val voiceCall by TdLibEngine.voiceCallState
@@ -2185,7 +2186,7 @@ private fun ColumnScope.ChatScreen(
                                 val longitude = message.locationLongitude
                                 Column(
                                     Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                                        .background(ThemeSurface.copy(alpha = 0.72f))
+                                        .background(ThemePanelAlt.copy(alpha = 0.72f))
                                         .padding(12.dp),
                                     verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
