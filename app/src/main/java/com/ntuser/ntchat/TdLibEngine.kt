@@ -547,6 +547,9 @@ object TdLibEngine {
         }
     }
 
+    fun canLoadMoreGroupMembers(chatId: Long): Boolean =
+        chats[chatId]?.type is TdApi.ChatTypeSupergroup
+
     fun loadMoreGroupMembers(chatId: Long) {
         val current = groupInfoState.value?.takeIf { it.chatId == chatId } ?: return
         val chat = chats[chatId] ?: return
