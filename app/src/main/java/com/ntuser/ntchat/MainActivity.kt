@@ -5007,6 +5007,61 @@ private fun settingsEntryDescription(language: String, key: String, malay: Strin
 }
 
 @Composable
+private fun DataUsageControlsSection(appLanguage: String) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("ntchat_data_storage", android.content.Context.MODE_PRIVATE) }
+    var selected by remember { mutableStateOf(prefs.getString("data_usage_preset", "balanced") ?: "balanced") }
+    var pending by remember { mutableStateOf<String?>(null) }
+    val options = listOf(
+        Triple("save", localizedText(appLanguage, "Jimat data", "Data saver"), localizedText(appLanguage, "Foto melalui Wi-Fi sahaja; video dan fail automatik dimatikan.", "Photos on Wi-Fi only; automatic videos and files disabled.")),
+        Triple("balanced", localizedText(appLanguage, "Seimbang", "Balanced"), localizedText(appLanguage, "Tetapan muat turun lalai yang disyorkan.", "Recommended default download settings.")),
+        Triple("unrestricted", localizedText(appLanguage, "Lebih bebas", "Unrestricted"), localizedText(appLanguage, "Foto, video dan fail melalui Wi-Fi serta data mudah alih. Perayauan kekal dimatikan.", "Photos, videos and files over Wi-Fi and mobile data. Roaming remains disabled."))
+    )
+    fun applyProfile(profile: String) {
+        val editor = prefs.edit().putString("data_usage_preset", profile)
+        val switches = when (profile) {
+            "save" -> mapOf("auto_photo_wifi" to true, "auto_video_wifi" to false, "auto_file_wifi" to false, "auto_photo_mobile" to false, "auto_video_mobile" to false, "auto_file_mobile" to false, "auto_photo_roaming" to false, "auto_video_roaming" to false, "auto_file_roaming" to false)
+            "unrestricted" -> mapOf("auto_photo_wifi" to true, "auto_video_wifi" to true, "auto_file_wifi" to true, "auto_photo_mobile" to true, "auto_video_mobile" to true, "auto_file_mobile" to true, "auto_photo_roaming" to false, "auto_video_roaming" to false, "auto_file_roaming" to false)
+            else -> mapOf("auto_photo_wifi" to true, "auto_video_wifi" to true, "auto_file_wifi" to false, "auto_photo_mobile" to true, "auto_video_mobile" to false, "auto_file_mobile" to false, "auto_photo_roaming" to false, "auto_video_roaming" to false, "auto_file_roaming" to false)
+        }
+        switches.forEach { (key, value) -> editor.putBoolean(key, value) }
+        val limits = when (profile) {
+            "save" -> mapOf("limit_photo_wifi_mb" to 10, "limit_video_wifi_mb" to 0, "limit_file_wifi_mb" to 0, "limit_photo_mobile_mb" to 0, "limit_video_mobile_mb" to 0, "limit_file_mobile_mb" to 0, "limit_photo_roaming_mb" to 0, "limit_video_roaming_mb" to 0, "limit_file_roaming_mb" to 0)
+            "unrestricted" -> mapOf("limit_photo_wifi_mb" to 2047, "limit_video_wifi_mb" to 2047, "limit_file_wifi_mb" to 2047, "limit_photo_mobile_mb" to 100, "limit_video_mobile_mb" to 100, "limit_file_mobile_mb" to 100, "limit_photo_roaming_mb" to 0, "limit_video_roaming_mb" to 0, "limit_file_roaming_mb" to 0)
+            else -> mapOf("limit_photo_wifi_mb" to 20, "limit_video_wifi_mb" to 50, "limit_file_wifi_mb" to 25, "limit_photo_mobile_mb" to 5, "limit_video_mobile_mb" to 15, "limit_file_mobile_mb" to 8, "limit_photo_roaming_mb" to 5, "limit_video_roaming_mb" to 15, "limit_file_roaming_mb" to 8)
+        }
+        limits.forEach { (key, value) -> editor.putInt(key, value) }
+        editor.apply()
+        selected = profile
+        TdLibEngine.syncAutoDownloadSettings()
+    }
+    Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(localizedText(appLanguage, "Kawalan penggunaan data", "Data usage controls"), color = ThemeText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Text(localizedText(appLanguage, "Pilih profil untuk mengubah suis muat turun automatik dan had saiz. Tetapan terperinci boleh diubah semula dalam halaman Muat Turun Media Automatik.", "Choose a profile to change automatic download switches and size limits. Individual settings can be edited again under Automatic Media Download."), color = MutedText, fontSize = 12.sp)
+        options.forEach { (key, title, description) ->
+            Row(Modifier.fillMaxWidth().clickable { pending = key }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(title, color = ThemeText, fontWeight = FontWeight.SemiBold)
+                    Text(description, color = MutedText, fontSize = 11.sp)
+                }
+                RadioButton(selected = selected == key, onClick = { pending = key })
+            }
+        }
+        Text(localizedText(appLanguage, "Perayauan kekal dimatikan dalam semua profil.", "Roaming downloads remain disabled in every profile."), color = MutedText, fontSize = 11.sp)
+    }
+    val choice = pending
+    if (choice != null) {
+        AlertDialog(
+            onDismissRequest = { pending = null },
+            title = { Text(localizedText(appLanguage, "Tukar profil penggunaan data?", "Change data usage profile?")) },
+            text = { Text(localizedText(appLanguage, "Profil ini akan menggantikan suis dan had saiz muat turun automatik semasa.", "This profile will replace your current automatic download switches and size limits.")) },
+            confirmButton = { TextButton(onClick = { applyProfile(choice); pending = null }) { Text(localizedText(appLanguage, "Gunakan profil", "Apply profile"), color = AccentColor) } },
+            dismissButton = { TextButton(onClick = { pending = null }) { Text(localizedText(appLanguage, "Batal", "Cancel"), color = MutedText) } }
+        )
+    }
+}
+
+@Composable
 private fun AutoMediaDownloadSettingsSection(appLanguage: String) {
     val context = LocalContext.current
                     val dataPrefs = remember { context.getSharedPreferences("ntchat_data_storage", android.content.Context.MODE_PRIVATE) }
@@ -5514,7 +5569,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
         "Chat Settings" to listOf("Wallpaper" to "Ubah latar belakang perbualan", "Chat Appearance" to "Saiz teks, bentuk gelembung dan jarak mesej", "Theme" to "Warna utama seluruh aplikasi", "Appearance" to "Latar cerah atau gelap", "Animations" to "Kesan animasi dalam aplikasi"),
         "Privacy & Security" to listOf("Last Seen" to "Kawal siapa boleh melihat status terakhir"),
         "Notifications" to listOf("Sounds" to "Bunyi mesej dan notifikasi", "Calls" to "Tetapan notifikasi panggilan", "Badges" to "Lencana bilangan mesej belum dibaca"),
-        "Data and Storage" to listOf("Storage Usage" to "Semak ruang storan dan kosongkan cache", "Network Usage" to "Lihat statistik data dihantar dan diterima", "Automatic Media Download" to "Tetapan muat turun media automatik"),
+        "Data and Storage" to listOf("Storage Usage" to "Semak ruang storan dan kosongkan cache", "Network Usage" to "Lihat statistik data dihantar dan diterima", "Automatic Media Download" to "Tetapan muat turun media automatik", "Data Usage Controls" to "Kawal penggunaan data dan profil muat turun"),
         "Folders & Filters" to listOf("Manage folders and filters" to "Susun penapis dan folder chat dalam satu senarai"),
         "Devices" to listOf("Manage connected devices" to "Urus peranti dan sesi yang disambungkan"),
         "Power Saving" to listOf("Reduce power usage on low charge" to "Kurangkan penggunaan kuasa apabila bateri rendah"),
@@ -6622,6 +6677,8 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                     }
                 } else if (selectedTopic == "Data and Storage" && selectedSubtopic == "Automatic Media Download") {
                     AutoMediaDownloadSettingsSection(appLanguage)
+                } else if (selectedTopic == "Data and Storage" && selectedSubtopic == "Data Usage Controls") {
+                    DataUsageControlsSection(appLanguage)
                 } else if (selectedTopic == "Chat Settings" && selectedSubtopic == "Animations") {
                     val animationPrefs = remember { context.getSharedPreferences("ntchat_animation", android.content.Context.MODE_PRIVATE) }
                     val animationOptions = listOf(
