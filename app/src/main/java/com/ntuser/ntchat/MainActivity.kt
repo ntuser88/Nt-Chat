@@ -81,6 +81,7 @@ import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
@@ -1149,6 +1150,15 @@ private fun ColumnScope.ChatScreen(
     var showCreatePoll by remember { mutableStateOf(false) }
     var showScheduledMessages by remember { mutableStateOf(false) }
     var scheduledMessages by remember { mutableStateOf<List<TdApi.Message>>(emptyList()) }
+    LaunchedEffect(activeChatId) {
+        scheduledMessages = emptyList()
+        val chatId = activeChatId
+        if (chatId != null) {
+            TdLibEngine.loadScheduledMessages(chatId) { loaded ->
+                if (activeChatId == chatId) scheduledMessages = loaded
+            }
+        }
+    }
     var showPollVotersDialog by remember { mutableStateOf(false) }
     var selectedPollOptionName by remember { mutableStateOf("") }
     var selectedPollChatId by remember { mutableStateOf<Long?>(null) }
@@ -4583,6 +4593,11 @@ private fun ColumnScope.ChatScreen(
                                                     TdLibEngine.messageErrorState.value = "Pilih masa yang akan datang."
                                                 } else {
                                                     TdLibEngine.sendText(draft, replyingTo?.id, includeLinkPreview, sendAt)
+                                                    activeChatId?.let { chatId ->
+                                                        TdLibEngine.loadScheduledMessages(chatId) { loaded ->
+                                                            if (activeChatId == chatId) scheduledMessages = loaded
+                                                        }
+                                                    }
                                                     draft = ""
                                                     replyingTo = null
                                                 }
@@ -4604,19 +4619,26 @@ private fun ColumnScope.ChatScreen(
                             Icon(Icons.Default.Send, contentDescription = "Hantar (tekan lama untuk jadual)", tint = Color.White)
                         }
                     }
-                    AnimatedPressIconButton(
-                        onClick = {
-                            val chatId = activeChatId
-                            if (chatId != null) {
-                                TdLibEngine.loadScheduledMessages(chatId) { loaded ->
-                                    scheduledMessages = loaded
-                                    showScheduledMessages = true
+                    if (scheduledMessages.isNotEmpty()) {
+                        AnimatedPressIconButton(
+                            onClick = {
+                                val chatId = activeChatId
+                                if (chatId != null) {
+                                    TdLibEngine.loadScheduledMessages(chatId) { loaded ->
+                                        scheduledMessages = loaded
+                                        showScheduledMessages = true
+                                    }
                                 }
-                            }
-                        },
-                        modifier = Modifier.size(38.dp)
-                    ) {
-                        Text("◷", color = AccentColor, fontSize = 24.sp)
+                            },
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Schedule,
+                                contentDescription = localizedText(appLanguage, "Mesej berjadual", "Scheduled messages"),
+                                tint = AccentColor,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
                     }
                 }
             }
