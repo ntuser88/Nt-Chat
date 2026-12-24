@@ -86,7 +86,18 @@ data class TelegramMessageRow(
     val locationTitle: String = "",
     val locationAddress: String = "",
     val contactName: String = "",
-    val contactPhone: String = ""
+    val contactPhone: String = "",
+    val pollOptions: List<TelegramPollOptionRow> = emptyList(),
+    val pollTotalVoters: Int = 0,
+    val pollIsClosed: Boolean = false,
+    val pollAllowsMultipleAnswers: Boolean = false
+)
+
+data class TelegramPollOptionRow(
+    val text: String,
+    val voterCount: Int,
+    val votePercentage: Int,
+    val isChosen: Boolean
 )
 
 data class TelegramReactionRow(
@@ -1140,6 +1151,17 @@ object TdLibEngine {
         messageErrorState.value = message
     }
 
+    fun votePoll(chatId: Long, messageId: Long, optionIds: IntArray) {
+        if (optionIds.isEmpty()) return
+        client?.send(TdApi.SetPollAnswer(chatId, messageId, optionIds)) { result ->
+            if (result is TdApi.Error) {
+                messageErrorState.value = "Undian gagal (\${result.code}): \${result.message}"
+            } else {
+                messageErrorState.value = ""
+            }
+        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+    }
+
     fun downloadMedia(messageId: Long) {
         val message = messages[messageId] ?: return
         val file = mediaFileFor(message) ?: run {
@@ -1611,6 +1633,18 @@ object TdLibEngine {
                         listOf(contact.firstName, contact.lastName).filter { it.isNotBlank() }.joinToString(" ")
                     }.orEmpty(),
                     contactPhone = (message.content as? TdApi.MessageContact)?.contact?.phoneNumber.orEmpty(),
+                    pollOptions = (message.content as? TdApi.MessagePoll)?.poll?.options
+                        ?.map { option ->
+                            TelegramPollOptionRow(
+                                text = option.text.text,
+                                voterCount = option.voterCount,
+                                votePercentage = option.votePercentage,
+                                isChosen = option.isChosen
+                            )
+                        } ?: emptyList(),
+                    pollTotalVoters = (message.content as? TdApi.MessagePoll)?.poll?.totalVoterCount ?: 0,
+                    pollIsClosed = (message.content as? TdApi.MessagePoll)?.poll?.isClosed ?: false,
+                    pollAllowsMultipleAnswers = (message.content as? TdApi.MessagePoll)?.poll?.allowsMultipleAnswers ?: false,
                     waveform = (message.content as? TdApi.MessageVoiceNote)?.voiceNote?.waveform?.let { decodeVoiceWaveform(it) } ?: emptyList(),
                     sendingStatus = when (val state = message.sendingState) {
                         is TdApi.MessageSendingStatePending -> "Menghantar ke Telegram..."
