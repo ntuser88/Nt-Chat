@@ -218,6 +218,7 @@ private fun AnimatedPressIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    onLongClick: (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -239,17 +240,37 @@ private fun AnimatedPressIconButton(
         animationSpec = tween(durationMillis = duration),
         label = "iconButtonPressScale"
     )
-    IconButton(
-        onClick = onClick,
-        modifier = modifier,
-        enabled = enabled,
-        interactionSource = interactionSource
-    ) {
-        Box(Modifier.graphicsLayer {
-            scaleX = scale
-            scaleY = scale
-        }) {
-            content()
+    if (onLongClick == null) {
+        IconButton(
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            interactionSource = interactionSource
+        ) {
+            Box(Modifier.graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }) {
+                content()
+            }
+        }
+    } else {
+        Box(
+            modifier = modifier.combinedClickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                onClick = onClick,
+                onLongClick = onLongClick
+            ),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(Modifier.graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }) {
+                content()
+            }
         }
     }
 }
@@ -1131,6 +1152,8 @@ private fun ColumnScope.ChatScreen(
     var showAttachmentMenu by remember { mutableStateOf(false) }
     var showEmojiPicker by remember { mutableStateOf(false) }
     var showCreatePoll by remember { mutableStateOf(false) }
+    var showScheduledMessages by remember { mutableStateOf(false) }
+    var scheduledMessages by remember { mutableStateOf<List<TdApi.Message>>(emptyList()) }
     var showPollVotersDialog by remember { mutableStateOf(false) }
     var selectedPollOptionName by remember { mutableStateOf("") }
     var selectedPollChatId by remember { mutableStateOf<Long?>(null) }
@@ -4535,21 +4558,139 @@ private fun ColumnScope.ChatScreen(
                 }
             }
 
-                if (draft.isNotBlank() && !isRecording) {
+                if (!isRecording) {
+                    if (draft.isNotBlank()) {
+                        AnimatedPressIconButton(
+                            onClick = {
+                                TdLibEngine.sendText(draft, replyingTo?.id, includeLinkPreview)
+                                draft = ""
+                                replyingTo = null
+                            },
+                            onLongClick = {
+                                val now = java.util.Calendar.getInstance()
+                                android.app.DatePickerDialog(
+                                    appContext,
+                                    { _, year, month, day ->
+                                        val chosen = java.util.Calendar.getInstance().apply {
+                                            set(java.util.Calendar.YEAR, year)
+                                            set(java.util.Calendar.MONTH, month)
+                                            set(java.util.Calendar.DAY_OF_MONTH, day)
+                                        }
+                                        android.app.TimePickerDialog(
+                                            appContext,
+                                            { _, hour, minute ->
+                                                chosen.set(java.util.Calendar.HOUR_OF_DAY, hour)
+                                                chosen.set(java.util.Calendar.MINUTE, minute)
+                                                chosen.set(java.util.Calendar.SECOND, 0)
+                                                chosen.set(java.util.Calendar.MILLISECOND, 0)
+                                                val sendAt = (chosen.timeInMillis / 1000L).toInt()
+                                                if (sendAt <= System.currentTimeMillis() / 1000L) {
+                                                    TdLibEngine.messageErrorState.value = "Pilih masa yang akan datang."
+                                                } else {
+                                                    TdLibEngine.sendText(draft, replyingTo?.id, includeLinkPreview, sendAt)
+                                                    draft = ""
+                                                    replyingTo = null
+                                                }
+                                            },
+                                            now.get(java.util.Calendar.HOUR_OF_DAY),
+                                            now.get(java.util.Calendar.MINUTE),
+                                            true
+                                        ).show()
+                                    },
+                                    now.get(java.util.Calendar.YEAR),
+                                    now.get(java.util.Calendar.MONTH),
+                                    now.get(java.util.Calendar.DAY_OF_MONTH)
+                                ).apply {
+                                    datePicker.minDate = System.currentTimeMillis()
+                                }.show()
+                            },
+                            modifier = Modifier.size(42.dp).background(AccentColor, CircleShape)
+                        ) {
+                            Icon(Icons.Default.Send, contentDescription = "Hantar (tekan lama untuk jadual)", tint = Color.White)
+                        }
+                    }
                     AnimatedPressIconButton(
                         onClick = {
-                            TdLibEngine.sendText(draft, replyingTo?.id, includeLinkPreview)
-                            draft = ""
-                            replyingTo = null
+                            val chatId = activeChatId
+                            if (chatId != null) {
+                                TdLibEngine.loadScheduledMessages(chatId) { loaded ->
+                                    scheduledMessages = loaded
+                                    showScheduledMessages = true
+                                }
+                            }
                         },
-                        modifier = Modifier.size(42.dp).background(AccentColor, CircleShape)
+                        modifier = Modifier.size(38.dp)
                     ) {
-                        Icon(Icons.Default.Send, contentDescription = "Hantar", tint = Color.White)
+                        Text("◷", color = AccentColor, fontSize = 24.sp)
                     }
                 }
             }
             }
         }
+    }
+    if (showScheduledMessages) {
+        AlertDialog(
+            onDismissRequest = { showScheduledMessages = false },
+            title = { Text(localizedText(appLanguage, "Mesej Berjadual", "Scheduled Messages"), color = ThemeText) },
+            text = {
+                if (scheduledMessages.isEmpty()) {
+                    Text(localizedText(appLanguage, "Tiada mesej berjadual dalam chat ini.", "No scheduled messages in this chat."), color = MutedText)
+                } else {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        scheduledMessages.forEach { scheduled ->
+                            val body = (scheduled.content as? TdApi.MessageText)?.text?.text
+                                ?: localizedText(appLanguage, "Mesej berjadual", "Scheduled message")
+                            val sendDate = (scheduled.schedulingState as? TdApi.MessageSchedulingStateSendAtDate)?.sendDate
+                            Column(
+                                modifier = Modifier.fillMaxWidth().background(ThemePanelAlt, RoundedCornerShape(12.dp)).padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                Text(body, color = ThemeText, fontSize = 14.sp)
+                                Text(
+                                    if (sendDate != null) SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()).format(Date(sendDate.toLong() * 1000L))
+                                    else localizedText(appLanguage, "Apabila penerima online", "When recipient is online"),
+                                    color = MutedText,
+                                    fontSize = 11.sp
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    TextButton(onClick = {
+                                        val chatId = activeChatId
+                                        if (chatId != null) {
+                                            TdLibEngine.sendScheduledMessageNow(chatId, scheduled.id) {
+                                                TdLibEngine.loadScheduledMessages(chatId) { scheduledMessages = it }
+                                            }
+                                        }
+                                    }) {
+                                        Text(localizedText(appLanguage, "Hantar sekarang", "Send now"), color = AccentColor, fontSize = 12.sp)
+                                    }
+                                    TextButton(onClick = {
+                                        val chatId = activeChatId
+                                        if (chatId != null) {
+                                            TdLibEngine.deleteScheduledMessage(chatId, scheduled.id) {
+                                                TdLibEngine.loadScheduledMessages(chatId) { scheduledMessages = it }
+                                            }
+                                        }
+                                    }) {
+                                        Text(localizedText(appLanguage, "Padam", "Delete"), color = Color(0xFFFF6B6B), fontSize = 12.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showScheduledMessages = false }) {
+                    Text(localizedText(appLanguage, "Tutup", "Close"), color = AccentColor)
+                }
+            },
+            containerColor = PanelColor,
+            titleContentColor = ThemeText,
+            textContentColor = ThemeText
+        )
     }
     if (voiceCall != null) {
         val active = voiceCall!!
