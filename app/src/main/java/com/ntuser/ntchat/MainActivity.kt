@@ -597,6 +597,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
     var selectedChatForMute by remember { mutableStateOf<TelegramChatRow?>(null) }
     var showingArchived by remember { mutableStateOf(false) }
     var selectedCategory by remember { mutableStateOf("Semua") }
+    var showChatsCreateMenu by remember { mutableStateOf(false) }
     val folderPrefs = LocalContext.current.getSharedPreferences("ntchat_folders", android.content.Context.MODE_PRIVATE)
     val categoryDefaults = listOf("Semua", "Peribadi", "Kumpulan", "Saluran")
     val displayOrder = remember {
@@ -647,6 +648,14 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
         ) {
             Text(if (showingArchived) localizedText(appLanguage, "Arkib", "Archived Chats") else "Messages", color = ThemeText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.weight(1f))
+            Box {
+                IconButton(onClick = { showChatsCreateMenu = true }) { Icon(Icons.Default.Add, contentDescription = localizedText(appLanguage, "Cipta baharu", "Create new"), tint = AccentColor) }
+                DropdownMenu(expanded = showChatsCreateMenu, onDismissRequest = { showChatsCreateMenu = false }, modifier = Modifier.background(PanelColor)) {
+                    DropdownMenuItem(text = { Text("New Group", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.Groups, null, tint = AccentColor) }, onClick = { showChatsCreateMenu = false; onOpenCreateMenu() })
+                    DropdownMenuItem(text = { Text("New Channel", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.Campaign, null, tint = AccentColor) }, onClick = { showChatsCreateMenu = false; onOpenCreateMenu() })
+                    DropdownMenuItem(text = { Text("New Private Chat", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.Person, null, tint = AccentColor) }, onClick = { showChatsCreateMenu = false; onOpenContacts() })
+                }
+            }
             TextButton(onClick = { showingArchived = !showingArchived; searchQuery = ""; selectedCategory = "Semua" }) { Text(if (showingArchived) localizedText(appLanguage, "Kembali", "Back") else "${localizedText(appLanguage, "Arkib", "Archive")} (${archivedChats.size})", color = AccentColor) }
             Text("${visibleChats.size}", color = MutedText, fontSize = 12.sp)
         }
