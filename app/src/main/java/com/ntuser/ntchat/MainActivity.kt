@@ -2165,10 +2165,18 @@ private fun ColumnScope.ChatScreen(
                                 .clip(RoundedCornerShape(12.dp)).background(PanelColor)
                                 .clickable {
                                     showMessageSearch = false
-                                    val index = messages.indexOfFirst { it.id == result.id }
-                                    if (index >= 0) {
+                                    // Use the exact same visible-message list as the chat LazyColumn.
+                                    // Album messages are collapsed into one row, so indexing the raw
+                                    // messages list can point past the LazyColumn bounds.
+                                    val visibleMessages = messages.filter { candidate ->
+                                        candidate.mediaAlbumId == 0L ||
+                                            messages.firstOrNull { it.mediaAlbumId == candidate.mediaAlbumId }?.id == candidate.id
+                                    }
+                                    val index = visibleMessages.indexOfFirst { it.id == result.id }
+                                    if (index >= 0 && visibleMessages.isNotEmpty()) {
                                         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
-                                            listState.animateScrollToItem(index)
+                                            val safeIndex = index.coerceIn(0, visibleMessages.lastIndex)
+                                            listState.animateScrollToItem(safeIndex)
                                         }
                                     }
                                 }.padding(12.dp)
