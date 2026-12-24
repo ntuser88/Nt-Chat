@@ -1085,6 +1085,25 @@ object TdLibEngine {
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
     }
 
+    fun loadAvailableMessageReactions(messageId: Long, callback: (List<String>) -> Unit) {
+        val chatId = activeChatIdState.value ?: run { callback(emptyList()); return }
+        client?.send(TdApi.GetMessageAvailableReactions(chatId, messageId, 7)) { result ->
+            if (result is TdApi.AvailableReactions) {
+                val available = (result.topReactions.orEmpty().asList() +
+                    result.recentReactions.orEmpty().asList() +
+                    result.popularReactions.orEmpty().asList())
+                    .filterNot { it.needsPremium }
+                    .mapNotNull { (it.type as? TdApi.ReactionTypeEmoji)?.emoji }
+                    .distinct()
+                callback(available)
+            } else {
+                callback(emptyList())
+                if (result is TdApi.Error) {
+                    messageErrorState.value = "Reaksi tidak tersedia (" + result.code + "): " + result.message
+                }
+            }
+        } ?: callback(emptyList())
+    }
     fun toggleMessageReaction(messageId: Long, emoji: String) {
         val chatId = activeChatIdState.value ?: return
         val message = messages[messageId]
