@@ -2164,23 +2164,62 @@ private fun ColumnScope.ChatScreen(
                                 .fillMaxWidth().padding(vertical = 5.dp)
                                 .clip(RoundedCornerShape(12.dp)).background(PanelColor)
                                 .clickable {
-                                    showMessageSearch = false
-                                    // Use the exact same visible-message list as the chat LazyColumn.
-                                    // Album messages are collapsed into one row, so indexing the raw
-                                    // messages list can point past the LazyColumn bounds.
-                                    val visibleMessages = messages.filter { candidate ->
-                                        candidate.mediaAlbumId == 0L ||
-                                            messages.firstOrNull { it.mediaAlbumId == candidate.mediaAlbumId }?.id == candidate.id
-                                    }
-                                    val index = visibleMessages.indexOfFirst { it.id == result.id }
-                                    if (index >= 0 && visibleMessages.isNotEmpty()) {
-                                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
-                                            val safeIndex = index.coerceIn(0, visibleMessages.lastIndex)
-                                            listState.animateScrollToItem(safeIndex)
+                                    val isDirectFile = result.mediaType == "document" || result.mediaType == "audio"
+                                    if (isDirectFile) {
+                                        val path = result.mediaPath
+                                        if (path.isNullOrBlank()) {
+                                            TdLibEngine.downloadMedia(result.id)
+                                        } else {
+                                            try {
+                                                val file = java.io.File(path)
+                                                val uri = androidx.core.content.FileProvider.getUriForFile(
+                                                    context, "${context.packageName}.fileprovider", file
+                                                )
+                                                val mime = android.webkit.MimeTypeMap.getSingleton()
+                                                    .getMimeTypeFromExtension(file.extension.lowercase(Locale.ROOT)) ?: "*/*"
+                                                val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
+                                                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                                context.startActivity(intent)
+                                            } catch (_: Exception) {
+                                                android.widget.Toast.makeText(context, "Tiada aplikasi yang boleh membuka fail ini.", android.widget.Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
+                                    } else {
+                                        showMessageSearch = false
+                                        val visibleMessages = messages.filter { candidate ->
+                                            candidate.mediaAlbumId == 0L ||
+                                                messages.firstOrNull { it.mediaAlbumId == candidate.mediaAlbumId }?.id == candidate.id
+                                        }
+                                        val index = visibleMessages.indexOfFirst { it.id == result.id }
+                                        if (index >= 0 && visibleMessages.isNotEmpty()) {
+                                            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+                                                val safeIndex = index.coerceIn(0, visibleMessages.lastIndex)
+                                                listState.animateScrollToItem(safeIndex)
+                                            }
                                         }
                                     }
                                 }.padding(12.dp)
                         ) {
+                            if (result.mediaType == "document" || result.mediaType == "audio") {
+                                val fileName = result.mediaFileName?.takeIf { it.isNotBlank() }
+                                    ?: result.text.takeIf { it.isNotBlank() } ?: "Fail Telegram"
+                                val extension = fileName.substringAfterLast(".", "").uppercase(Locale.ROOT)
+                                Row(
+                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                        .background(ThemePanelAlt).padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(9.dp)).background(AccentColor.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Default.InsertDriveFile, contentDescription = "Fail", tint = AccentColor)
+                                    }
+                                    Column(Modifier.weight(1f)) {
+                                        Text(fileName, color = ThemeText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                                        Text(if (result.mediaPath.isNullOrBlank()) "Tekan untuk muat turun dan buka" else "Fail sedia dibuka", color = MutedText, fontSize = 11.sp)
+                                    }
+                                    Text(if (result.mediaPath.isNullOrBlank()) "↓" else "Buka", color = AccentColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
                             val highlightedText = buildAnnotatedString {
                                 val query = messageSearchQuery.trim()
                                 if (query.isEmpty()) {
