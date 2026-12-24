@@ -2222,7 +2222,7 @@ private fun ColumnScope.ChatScreen(
                             if (message.mediaType == "contact") {
                                 Column(
                                     Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                                        .background(ThemeSurface.copy(alpha = 0.72f)).padding(12.dp),
+                                        .background(ThemePanelAlt.copy(alpha = 0.72f)).padding(12.dp),
                                     verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
