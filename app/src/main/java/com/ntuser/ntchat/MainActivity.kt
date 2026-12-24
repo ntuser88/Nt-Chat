@@ -1140,6 +1140,9 @@ private fun ColumnScope.ChatScreen(
     val pinnedMessages by TdLibEngine.pinnedMessagesState
     val pinnedMessagesLoading by TdLibEngine.pinnedMessagesLoadingState
     var showPinnedMessages by remember { mutableStateOf(false) }
+    var showAutoDeleteDialog by remember { mutableStateOf(false) }
+    var showChatOptionsMenu by remember { mutableStateOf(false) }
+    val chatAutoDeleteTime by TdLibEngine.chatAutoDeleteTimeState
     val loading by TdLibEngine.messagesLoadingState
     val error by TdLibEngine.messageErrorState
     var draft by remember { mutableStateOf("") }
@@ -1245,6 +1248,43 @@ private fun ColumnScope.ChatScreen(
     val searchResults by TdLibEngine.searchResultsState
     val searchLoading by TdLibEngine.searchLoadingState
     LaunchedEffect(showChatMediaGallery, mediaGalleryTab, currentChatId) {
+        if (showAutoDeleteDialog) {
+            val options = listOf(
+                0 to "Matikan",
+                86400 to "1 hari",
+                604800 to "7 hari",
+                2592000 to "30 hari"
+            )
+            AlertDialog(
+                onDismissRequest = { showAutoDeleteDialog = false },
+                title = { Text("Auto-Delete Messages", color = ThemeText, fontWeight = FontWeight.Bold) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Mesej baharu dalam chat ini akan dipadam secara automatik selepas tempoh yang dipilih.", color = MutedText, fontSize = 13.sp)
+                        options.forEach { (seconds, label) ->
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
+                                    .clickable {
+                                        val chatId = activeChatId
+                                        if (chatId != null) TdLibEngine.setChatAutoDeleteTime(chatId, seconds)
+                                        showAutoDeleteDialog = false
+                                    }.padding(horizontal = 10.dp, vertical = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(label, modifier = Modifier.weight(1f), color = ThemeText)
+                                if (chatAutoDeleteTime == seconds) Icon(Icons.Default.Check, contentDescription = "Dipilih", tint = AccentColor)
+                            }
+                        }
+                        Text(
+                            if (chatAutoDeleteTime == 0) "Status: Dimatikan" else "Status: " + options.firstOrNull { it.first == chatAutoDeleteTime }?.second.orEmpty().ifBlank { "Tempoh tersuai" },
+                            color = AccentColor, fontSize = 12.sp
+                        )
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showAutoDeleteDialog = false }) { Text("Tutup", color = AccentColor) } },
+                containerColor = PanelColor
+            )
+        }
         if (showChatMediaGallery) {
             val filter = when (mediaGalleryTab) {
                 0 -> TdApi.SearchMessagesFilterPhoto()
@@ -1681,6 +1721,22 @@ private fun ColumnScope.ChatScreen(
                 TdLibEngine.searchMessages("")
             }) {
                 Icon(Icons.Default.Search, contentDescription = "Cari mesej", tint = AccentColor)
+            }
+            Box {
+                AnimatedPressIconButton(onClick = { showChatOptionsMenu = true }) {
+                    Icon(Icons.Default.MoreVert, contentDescription = "Pilihan chat", tint = AccentColor)
+                }
+                DropdownMenu(expanded = showChatOptionsMenu, onDismissRequest = { showChatOptionsMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Auto-delete messages") },
+                        leadingIcon = { Icon(Icons.Default.Timer, contentDescription = null, tint = AccentColor) },
+                        onClick = {
+                            showChatOptionsMenu = false
+                            activeChatId?.let { TdLibEngine.loadChatAutoDeleteTime(it) }
+                            showAutoDeleteDialog = true
+                        }
+                    )
+                }
             }
             }
         }
