@@ -1275,6 +1275,43 @@ private fun ColumnScope.ChatScreen(
         onHandled = onAutoAnswerHandled
     )
 
+    val contactPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickContact()) { contactUri ->
+        if (contactUri != null) {
+            try {
+                val resolver = context.contentResolver
+                val resolvedUri = android.provider.ContactsContract.Contacts.lookupContact(resolver, contactUri)
+                    ?: throw IllegalStateException("Kenalan tidak dapat dikenal pasti.")
+                val contactId = resolvedUri.lastPathSegment
+                    ?: throw IllegalStateException("ID kenalan tidak tersedia.")
+                val displayName = resolver.query(
+                    resolvedUri,
+                    arrayOf(android.provider.ContactsContract.Contacts.DISPLAY_NAME),
+                    null, null, null
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0).orEmpty() else ""
+                }.orEmpty()
+                val phone = resolver.query(
+                    android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                    arrayOf(android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER),
+                    android.provider.ContactsContract.CommonDataKinds.Phone.CONTACT_ID + " = ?",
+                    arrayOf(contactId), null
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0).orEmpty() else ""
+                }.orEmpty()
+                if (phone.isBlank()) {
+                    TdLibEngine.reportMediaError(localizedText(appLanguage, "Kenalan ini tiada nombor telefon.", "This contact has no phone number."))
+                } else {
+                    val nameParts = displayName.trim().split(Regex("\\s+"), limit = 2)
+                    val firstName = (nameParts.firstOrNull().orEmpty().ifBlank { "Contact" }).take(64)
+                    val lastName = nameParts.getOrNull(1).orEmpty().take(64)
+                    TdLibEngine.sendContact(phone, firstName, lastName)
+                }
+            } catch (error: Exception) {
+                TdLibEngine.reportMediaError(localizedText(appLanguage, "Gagal membaca kenalan: ", "Could not read contact: ") + (error.message ?: ""))
+            }
+        }
+    }
+
     val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris: List<Uri> ->
         if (uris.isNotEmpty()) {
             try {
@@ -3556,8 +3593,7 @@ private fun ColumnScope.ChatScreen(
                     }
                     AttachmentAction("👤", localizedText(appLanguage, "Kenalan", "Contact")) {
                         showAttachmentMenu = false
-                        try { context.startActivity(Intent(Intent.ACTION_PICK, android.provider.ContactsContract.Contacts.CONTENT_URI)) }
-                        catch (_: Exception) { android.widget.Toast.makeText(context, localizedText(appLanguage, "Pemilih kenalan tidak tersedia", "Contact picker unavailable"), android.widget.Toast.LENGTH_SHORT).show() }
+                        contactPicker.launch(null)
                     }
                     AttachmentAction("🎵", localizedText(appLanguage, "Muzik", "Music")) { showAttachmentMenu = false; mediaPicker.launch("audio/*") }
                 }
