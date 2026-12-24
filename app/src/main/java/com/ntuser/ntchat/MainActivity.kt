@@ -1108,6 +1108,9 @@ private fun ColumnScope.ChatScreen(
     val pollAnswerDrafts = remember { mutableStateListOf("", "") }
     var pollMultipleAnswers by remember { mutableStateOf(false) }
     var pollAnonymous by remember { mutableStateOf(true) }
+    var pollIsQuiz by remember { mutableStateOf(false) }
+    var pollCorrectOption by remember { mutableIntStateOf(0) }
+    var pollExplanationDraft by remember { mutableStateOf("") }
     var replyingTo by remember { mutableStateOf<TelegramMessageRow?>(null) }
     var forwardingTo by remember { mutableStateOf<TelegramMessageRow?>(null) }
     val chatList by TdLibEngine.chatsState
@@ -3650,11 +3653,25 @@ private fun ColumnScope.ChatScreen(
                                 singleLine = true
                             )
                         }
+                        if (pollIsQuiz) {
+                            Text(localizedText(appLanguage, "Pilih jawapan yang betul", "Select the correct answer"), color = ThemeText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            pollAnswerDrafts.forEachIndexed { index, answer ->
+                                Row(Modifier.fillMaxWidth().clickable { pollCorrectOption = index }, verticalAlignment = Alignment.CenterVertically) {
+                                    RadioButton(selected = pollCorrectOption == index, onClick = { pollCorrectOption = index })
+                                    Text(answer.ifBlank { localizedText(appLanguage, "Pilihan ${index + 1}", "Option ${index + 1}") }, color = ThemeText, fontSize = 13.sp)
+                                }
+                            }
+                            OutlinedTextField(value = pollExplanationDraft, onValueChange = { pollExplanationDraft = it.take(200) }, modifier = Modifier.fillMaxWidth(), label = { Text(localizedText(appLanguage, "Penjelasan (pilihan)", "Explanation (optional)")) })
+                        }
                         TextButton(enabled = pollAnswerDrafts.size < 10, onClick = { pollAnswerDrafts.add("") }) {
                             Text(localizedText(appLanguage, "+ Tambah pilihan", "+ Add option"))
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = pollMultipleAnswers, onCheckedChange = { pollMultipleAnswers = it })
+                            Checkbox(checked = pollIsQuiz, onCheckedChange = { pollIsQuiz = it; if (it) pollMultipleAnswers = false })
+                            Text(localizedText(appLanguage, "Mod kuiz", "Quiz mode"), color = ThemeText, fontSize = 13.sp)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = pollMultipleAnswers, enabled = !pollIsQuiz, onCheckedChange = { pollMultipleAnswers = it })
                             Text(localizedText(appLanguage, "Benarkan beberapa jawapan", "Allow multiple answers"), color = ThemeText, fontSize = 13.sp)
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -3671,8 +3688,11 @@ private fun ColumnScope.ChatScreen(
                     TextButton(
                         enabled = pollQuestionDraft.isNotBlank() && pollAnswerDrafts.count { it.isNotBlank() } >= 2,
                         onClick = {
-                            TdLibEngine.sendPoll(pollQuestionDraft, pollAnswerDrafts.toList(), pollMultipleAnswers, pollAnonymous)
+                            TdLibEngine.sendPoll(pollQuestionDraft, pollAnswerDrafts.toList(), pollMultipleAnswers, pollAnonymous, pollIsQuiz, pollCorrectOption.coerceIn(0, pollAnswerDrafts.lastIndex), pollExplanationDraft)
                             showCreatePoll = false
+                            pollIsQuiz = false
+                            pollCorrectOption = 0
+                            pollExplanationDraft = ""
                         }
                     ) { Text(localizedText(appLanguage, "Hantar", "Send")) }
                 },
