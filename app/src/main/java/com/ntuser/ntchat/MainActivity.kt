@@ -2157,23 +2157,23 @@ private fun ColumnScope.ChatScreen(
                                             factory = { viewContext ->
                                                 VideoView(viewContext).apply {
                                                     tag = animationPath
-                                                    setVideoPath(animationPath)
                                                     setOnPreparedListener { player ->
                                                         player.isLooping = true
                                                         player.setVolume(0f, 0f)
                                                         start()
                                                     }
+                                                    setVideoPath(animationPath)
                                                 }
                                             },
                                             update = { videoView ->
                                                 if (videoView.tag != animationPath) {
                                                     videoView.tag = animationPath
-                                                    videoView.setVideoPath(animationPath)
                                                     videoView.setOnPreparedListener { player ->
                                                         player.isLooping = true
                                                         player.setVolume(0f, 0f)
                                                         videoView.start()
                                                     }
+                                                    videoView.setVideoPath(animationPath)
                                                 }
                                             }
                                         )
