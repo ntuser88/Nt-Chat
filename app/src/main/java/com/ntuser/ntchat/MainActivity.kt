@@ -2110,9 +2110,19 @@ private fun ColumnScope.ChatScreen(
                                     }
                                 }
                             }
-                            if (message.mediaType == "document") {
+                            if (message.mediaType == "document" || message.mediaType == "animation" ||
+                                message.mediaType == "audio" || message.mediaType == "sticker" ||
+                                message.mediaType == "video_note") {
+                                val defaultMediaName = when (message.mediaType) {
+                                    "animation" -> "GIF Telegram"
+                                    "audio" -> "Audio Telegram"
+                                    "sticker" -> "Pelekat Telegram"
+                                    "video_note" -> "Video bulat Telegram"
+                                    else -> "Fail Telegram"
+                                }
                                 val fileName = message.mediaFileName?.takeIf { it.isNotBlank() }
-                                    ?: message.text.takeIf { it.isNotBlank() } ?: "Fail Telegram"
+                                    ?: message.text.takeIf { it.isNotBlank() && it !in listOf("GIF", "Audio", "Pelekat", "Video bulat") }
+                                    ?: defaultMediaName
                                 val extension = fileName.substringAfterLast(".", "").uppercase(Locale.ROOT)
                                 val fileKind = when (extension) {
                                     "PDF" -> "Dokumen PDF"
@@ -2181,6 +2191,10 @@ private fun ColumnScope.ChatScreen(
                             if (!(message.mediaType == "photo" && message.text == "📷 Foto") &&
                                 !(message.mediaType == "video" && message.text == "🎥 Video") &&
                                 message.mediaType != "document" &&
+                                message.mediaType != "animation" &&
+                                message.mediaType != "audio" &&
+                                message.mediaType != "sticker" &&
+                                message.mediaType != "video_note" &&
                                 message.mediaType != "call" &&
                                 message.mediaType != "service") {
                                 val annotatedMessage = buildAnnotatedString {
