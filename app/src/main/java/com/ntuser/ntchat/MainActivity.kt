@@ -906,6 +906,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
 @Composable
 private fun ColumnScope.CallHistoryScreen(appLanguage: String) {
     var missedOnly by remember { mutableStateOf(false) }
+    var showNewCallPicker by remember { mutableStateOf(false) }
     val calls by TdLibEngine.callHistoryState
     val loading by TdLibEngine.callHistoryLoadingState
     val error by TdLibEngine.callHistoryErrorState
@@ -914,7 +915,6 @@ private fun ColumnScope.CallHistoryScreen(appLanguage: String) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(localizedText(appLanguage, "Sejarah panggilan", "Call history"), color = ThemeText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.weight(1f))
-            var showNewCallPicker by remember { mutableStateOf(false) }
             AnimatedPressIconButton(onClick = { TdLibEngine.loadContacts(); showNewCallPicker = true }) { Icon(Icons.Default.Add, contentDescription = localizedText(appLanguage, "Panggilan baharu", "New call"), tint = AccentColor) }
             AnimatedPressIconButton(onClick = { TdLibEngine.loadCallHistory(missedOnly) }) { Icon(Icons.Default.Refresh, contentDescription = localizedText(appLanguage, "Muat semula", "Refresh"), tint = AccentColor) }
         }
