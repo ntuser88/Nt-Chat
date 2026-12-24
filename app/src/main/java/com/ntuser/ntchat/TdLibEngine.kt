@@ -1297,7 +1297,7 @@ object TdLibEngine {
         messageErrorState.value = message
     }
 
-    fun sendPoll(question: String, answers: List<String>, allowsMultipleAnswers: Boolean = false) {
+    fun sendPoll(question: String, answers: List<String>, allowsMultipleAnswers: Boolean = false, isAnonymous: Boolean = true) {
         val chatId = activeChatIdState.value ?: return
         val cleanQuestion = question.trim()
         val cleanAnswers = answers.map { it.trim() }.filter { it.isNotEmpty() }
@@ -1311,7 +1311,7 @@ object TdLibEngine {
         val content = TdApi.InputMessagePoll(
             TdApi.FormattedText(cleanQuestion, emptyArray()), options, null, null,
             true, allowsMultipleAnswers, false, false, emptyArray(), false, false,
-            TdApi.InputPollTypeRegular(false), 0, 0, false
+            TdApi.InputPollTypeRegular(isAnonymous), 0, 0, false
         )
         messageErrorState.value = ""
         client?.send(TdApi.SendMessage(chatId, null, null, null, null, content)) { result ->
