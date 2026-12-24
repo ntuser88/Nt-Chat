@@ -5236,6 +5236,30 @@ private fun NetworkUsageSection(appLanguage: String, formatSize: (Long) -> Strin
                     )
                 }
             }
+            HorizontalDivider(color = ThemeDivider)
+            Text(localizedText(appLanguage, "Pecahan penggunaan mengikut media", "Usage breakdown by media"), color = ThemeText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            network.mediaTypes.forEach { item ->
+                val label = when (item.type) {
+                    "FileTypePhoto" -> localizedText(appLanguage, "Foto", "Photos")
+                    "FileTypeVideo" -> localizedText(appLanguage, "Video", "Videos")
+                    "FileTypeDocument" -> localizedText(appLanguage, "Dokumen dan fail", "Documents and files")
+                    "FileTypeAudio" -> localizedText(appLanguage, "Audio dan muzik", "Audio and music")
+                    "FileTypeVoiceNote" -> localizedText(appLanguage, "Mesej suara", "Voice messages")
+                    "FileTypeVideoNote" -> localizedText(appLanguage, "Mesej video", "Video messages")
+                    "FileTypeAnimation" -> localizedText(appLanguage, "Animasi dan GIF", "Animations and GIFs")
+                    "FileTypeProfilePhoto" -> localizedText(appLanguage, "Gambar profil", "Profile photos")
+                    "FileTypeWallpaper" -> "Wallpaper"
+                    else -> localizedText(appLanguage, "Media lain", "Other media")
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(label, color = ThemeText, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    Text(formatSize(item.sentBytes + item.receivedBytes), color = MutedText, fontSize = 12.sp)
+                }
+            }
+            Text(
+                localizedText(appLanguage, "Trafik teks mesej tidak dipecahkan secara berasingan oleh TDLib.", "TDLib does not expose a separate traffic total for text messages."),
+                color = MutedText, fontSize = 10.sp
+            )
         } else {
             Text(
                 if (loading) localizedText(appLanguage, "Memuatkan statistik rangkaian…", "Loading network statistics…")
