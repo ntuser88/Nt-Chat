@@ -7445,6 +7445,13 @@ private fun ZoomableMediaImage(pagePath: String) {
 @Composable
 private fun VideoMediaPlayer(pagePath: String, onFullscreenChange: (Boolean) -> Unit = {}) {
     val context = LocalContext.current
+    val activity = remember(context) {
+        var current: android.content.Context = context
+        while (current is android.content.ContextWrapper && current !is android.app.Activity) current = current.baseContext
+        current as? android.app.Activity
+    }
+    val originalOrientation = remember(activity) { activity?.requestedOrientation ?: android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+    val originalSystemUi = remember(activity) { activity?.window?.decorView?.systemUiVisibility ?: 0 }
     val player = remember(pagePath) {
         androidx.media3.exoplayer.ExoPlayer.Builder(context).build().apply {
             setMediaItem(
@@ -7462,8 +7469,32 @@ private fun VideoMediaPlayer(pagePath: String, onFullscreenChange: (Boolean) -> 
     var speed by remember(pagePath) { mutableFloatStateOf(1f) }
     var fullscreen by remember(pagePath) { mutableStateOf(false) }
 
+    fun toggleFullscreen() {
+        fullscreen = !fullscreen
+        onFullscreenChange(fullscreen)
+        activity?.let { host ->
+            if (fullscreen) {
+                host.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                host.window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or
+                    android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                    android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE or android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                    android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            } else {
+                host.requestedOrientation = originalOrientation
+                host.window.decorView.systemUiVisibility = originalSystemUi
+            }
+        }
+    }
+
     DisposableEffect(player) {
-        onDispose { player.release() }
+        onDispose {
+            if (fullscreen) {
+                activity?.requestedOrientation = originalOrientation
+                activity?.window?.decorView?.systemUiVisibility = originalSystemUi
+                onFullscreenChange(false)
+            }
+            player.release()
+        }
     }
     LaunchedEffect(player) {
         while (true) {
@@ -7501,7 +7532,7 @@ private fun VideoMediaPlayer(pagePath: String, onFullscreenChange: (Boolean) -> 
                 update = { it.player = player }
             )
             IconButton(
-                onClick = { fullscreen = !fullscreen },
+                onClick = { toggleFullscreen() },
                 modifier = Modifier.padding(12.dp)
                     .background(Color.Black.copy(alpha = 0.62f), CircleShape)
             ) {
