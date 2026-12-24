@@ -1343,6 +1343,22 @@ object TdLibEngine {
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
     }
 
+    fun stopPoll(chatId: Long, messageId: Long) {
+        client?.send(TdApi.StopPoll(chatId, messageId, null)) { result ->
+            if (result is TdApi.Error) {
+                messageErrorState.value = "Gagal menutup undian (${result.code}): ${result.message}"
+            } else {
+                messageErrorState.value = ""
+                client?.send(TdApi.GetMessage(chatId, messageId)) { refreshed ->
+                    if (refreshed is TdApi.Message) {
+                        messages[messageId] = refreshed
+                        publishMessages()
+                    }
+                }
+            }
+        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+    }
+
     fun downloadMedia(messageId: Long) {
         val message = messages[messageId] ?: return
         val file = mediaFileFor(message) ?: run {
