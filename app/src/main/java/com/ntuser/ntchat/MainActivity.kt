@@ -641,21 +641,14 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                 chat.preview.contains(query, ignoreCase = true)
         }
     }
-    Column(Modifier.fillMaxWidth().weight(1f)) {
+    Box(Modifier.fillMaxWidth().weight(1f)) {
+    Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(if (showingArchived) localizedText(appLanguage, "Arkib", "Archived Chats") else "Messages", color = ThemeText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.weight(1f))
-            Box {
-                IconButton(onClick = { showChatsCreateMenu = true }) { Icon(Icons.Default.Add, contentDescription = localizedText(appLanguage, "Cipta baharu", "Create new"), tint = AccentColor) }
-                DropdownMenu(expanded = showChatsCreateMenu, onDismissRequest = { showChatsCreateMenu = false }, modifier = Modifier.background(PanelColor)) {
-                    DropdownMenuItem(text = { Text("New Group", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.Groups, null, tint = AccentColor) }, onClick = { showChatsCreateMenu = false; onOpenCreateMenu() })
-                    DropdownMenuItem(text = { Text("New Channel", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.Campaign, null, tint = AccentColor) }, onClick = { showChatsCreateMenu = false; onOpenCreateMenu() })
-                    DropdownMenuItem(text = { Text("New Private Chat", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.Person, null, tint = AccentColor) }, onClick = { showChatsCreateMenu = false; onOpenContacts() })
-                }
-            }
             TextButton(onClick = { showingArchived = !showingArchived; searchQuery = ""; selectedCategory = "Semua" }) { Text(if (showingArchived) localizedText(appLanguage, "Kembali", "Back") else "${localizedText(appLanguage, "Arkib", "Archive")} (${archivedChats.size})", color = AccentColor) }
             Text("${visibleChats.size}", color = MutedText, fontSize = 12.sp)
         }
@@ -827,6 +820,17 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
             }
         }
     }
+    Box(Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 18.dp)) {
+        FloatingActionButton(onClick = { showChatsCreateMenu = true }, containerColor = AccentColor, contentColor = Color.White, shape = CircleShape) {
+            Icon(Icons.Default.Add, contentDescription = localizedText(appLanguage, "Cipta baharu", "Create new"))
+        }
+        DropdownMenu(expanded = showChatsCreateMenu, onDismissRequest = { showChatsCreateMenu = false }, modifier = Modifier.background(PanelColor)) {
+            DropdownMenuItem(text = { Text("New Group", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.Groups, null, tint = AccentColor) }, onClick = { showChatsCreateMenu = false; onOpenCreateMenu() })
+            DropdownMenuItem(text = { Text("New Channel", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.Campaign, null, tint = AccentColor) }, onClick = { showChatsCreateMenu = false; onOpenCreateMenu() })
+            DropdownMenuItem(text = { Text("New Private Chat", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.Person, null, tint = AccentColor) }, onClick = { showChatsCreateMenu = false; onOpenContacts() })
+        }
+    }
+    }
     selectedChatForMute?.let { selectedChat ->
         AlertDialog(
             onDismissRequest = { selectedChatForMute = null },
@@ -911,11 +915,11 @@ private fun ColumnScope.CallHistoryScreen(appLanguage: String) {
     val loading by TdLibEngine.callHistoryLoadingState
     val error by TdLibEngine.callHistoryErrorState
     LaunchedEffect(missedOnly) { TdLibEngine.loadCallHistory(missedOnly) }
-    Column(Modifier.fillMaxWidth().weight(1f)) {
+    Box(Modifier.fillMaxWidth().weight(1f)) {
+    Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(localizedText(appLanguage, "Sejarah panggilan", "Call history"), color = ThemeText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.weight(1f))
-            AnimatedPressIconButton(onClick = { TdLibEngine.loadContacts(); showNewCallPicker = true }) { Icon(Icons.Default.Add, contentDescription = localizedText(appLanguage, "Panggilan baharu", "New call"), tint = AccentColor) }
             AnimatedPressIconButton(onClick = { TdLibEngine.loadCallHistory(missedOnly) }) { Icon(Icons.Default.Refresh, contentDescription = localizedText(appLanguage, "Muat semula", "Refresh"), tint = AccentColor) }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -963,6 +967,12 @@ private fun ColumnScope.CallHistoryScreen(appLanguage: String) {
                 }
             }
         }
+    }
+    Box(Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 18.dp)) {
+        FloatingActionButton(onClick = { TdLibEngine.loadContacts(); showNewCallPicker = true }, containerColor = AccentColor, contentColor = Color.White, shape = CircleShape) {
+            Icon(Icons.Default.Add, contentDescription = localizedText(appLanguage, "Panggilan baharu", "New call"))
+        }
+    }
     }
     if (showNewCallPicker) {
         val contacts by TdLibEngine.contactsState
@@ -4317,13 +4327,11 @@ private fun ColumnScope.ContactsScreen(appLanguage: String, onContactClick: (Tel
         addContactMessage.startsWith("Gagal tambah kenalan") -> addContactMessage.replaceFirst("Gagal tambah kenalan", "Failed to add contact")
         else -> addContactMessage
     } else addContactMessage
-    Column(Modifier.fillMaxWidth().weight(1f)) {
+    Box(Modifier.fillMaxWidth().weight(1f)) {
+    Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(localizedText(appLanguage, "Kenalan Telegram", "Telegram Contacts"), color = ThemeText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.weight(1f))
-            AnimatedPressIconButton(onClick = { showAddDialog = true; addContactMessage = "" }) {
-                Icon(Icons.Default.Add, contentDescription = localizedText(appLanguage, "Tambah kenalan", "Add contact"), tint = AccentColor)
-            }
             AnimatedPressIconButton(onClick = { TdLibEngine.loadContacts() }) {
                 Icon(Icons.Default.Refresh, contentDescription = localizedText(appLanguage, "Muat semula kenalan", "Refresh contacts"), tint = AccentColor)
             }
@@ -4395,6 +4403,12 @@ private fun ColumnScope.ContactsScreen(appLanguage: String, onContactClick: (Tel
                 }
             }
         }
+    }
+    Box(Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 18.dp)) {
+        FloatingActionButton(onClick = { showAddDialog = true; addContactMessage = "" }, containerColor = AccentColor, contentColor = Color.White, shape = CircleShape) {
+            Icon(Icons.Default.Add, contentDescription = localizedText(appLanguage, "Tambah kenalan", "Add contact"))
+        }
+    }
     }
     if (showAddDialog) {
         AlertDialog(
