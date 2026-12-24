@@ -1712,7 +1712,7 @@ private fun ColumnScope.ChatScreen(
                                                 .find(item.text)?.value
                                             if (!url.isNullOrBlank()) {
                                                 runCatching {
-                                                    startActivity(context, Intent(Intent.ACTION_VIEW, Uri.parse(if (url.startsWith("www.")) "https://$url" else url)), null)
+                                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(if (url.startsWith("www.")) "https://$url" else url)))
                                                 }
                                             }
                                         } else if (path.isNullOrBlank()) {
@@ -1723,10 +1723,10 @@ private fun ColumnScope.ChatScreen(
                                                 val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
                                                 val mime = android.webkit.MimeTypeMap.getSingleton()
                                                     .getMimeTypeFromExtension(file.extension.lowercase(Locale.ROOT)) ?: "*/*"
-                                                startActivity(context, Intent(Intent.ACTION_VIEW).apply {
+                                                context.startActivity(Intent(Intent.ACTION_VIEW).apply {
                                                     setDataAndType(uri, mime)
                                                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                                }, null)
+                                                })
                                             }
                                         }
                                     }.padding(vertical = 10.dp, horizontal = 4.dp),
