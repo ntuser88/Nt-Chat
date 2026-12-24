@@ -2540,7 +2540,7 @@ private fun ColumnScope.ChatScreen(
                                             } catch (_: Exception) {
                                                 android.widget.Toast.makeText(context, "Pautan tidak dapat dibuka.", android.widget.Toast.LENGTH_SHORT).show()
                                             }
-                                        } else if (true) {
+                                        } else {
                                             val lines = message.text.lines().toMutableList()
                                             val safeOffset = offset.coerceIn(0, annotatedMessage.length)
                                             val lineIndex = annotatedMessage.text.substring(0, safeOffset).count { it == '\n' }
@@ -2559,12 +2559,6 @@ private fun ColumnScope.ChatScreen(
                                                 selectedForActions = message
                                                 currentChatId?.let { TdLibEngine.loadMessageActions(it, message.id) }
                                             }
-                                        } else if (selectedMessageIds.isNotEmpty()) {
-                                            if (selectedMessageIds.contains(message.id)) selectedMessageIds.remove(message.id)
-                                            else selectedMessageIds.add(message.id)
-                                        } else {
-                                            selectedForActions = message
-                                            currentChatId?.let { TdLibEngine.loadMessageActions(it, message.id) }
                                         }
                                     }
                                 )
