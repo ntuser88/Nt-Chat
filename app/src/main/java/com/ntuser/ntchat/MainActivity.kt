@@ -1179,6 +1179,9 @@ private fun ColumnScope.ChatScreen(
     var showMediaInfo by remember { mutableStateOf(false) }
     var showMessageSearch by remember { mutableStateOf(false) }
     var messageSearchQuery by remember { mutableStateOf("") }
+    var messageSearchMediaFilter by remember { mutableStateOf("all") }
+    var searchDateFrom by remember { mutableStateOf<Long?>(null) }
+    var searchDateTo by remember { mutableStateOf<Long?>(null) }
     var pendingPinnedScroll by remember { mutableStateOf<Long?>(null) }
     val searchResults by TdLibEngine.searchResultsState
     val searchLoading by TdLibEngine.searchLoadingState
@@ -1590,6 +1593,9 @@ private fun ColumnScope.ChatScreen(
             AnimatedPressIconButton(onClick = {
                 showMessageSearch = !showMessageSearch
                 messageSearchQuery = ""
+                messageSearchMediaFilter = "all"
+                searchDateFrom = null
+                searchDateTo = null
                 TdLibEngine.searchMessages("")
             }) {
                 Icon(Icons.Default.Search, contentDescription = "Cari mesej", tint = AccentColor)
@@ -1944,6 +1950,101 @@ private fun ColumnScope.ChatScreen(
                 )
             )
         }
+        if (showMessageSearch) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                listOf(
+                    "all" to "Semua",
+                    "photo_video" to "Foto & video",
+                    "document" to "Fail",
+                    "audio" to "Audio",
+                    "voice" to "Suara",
+                    "video_note" to "Video bulat",
+                    "animation" to "GIF"
+                ).forEach { (key, label) ->
+                    FilterChip(
+                        selected = messageSearchMediaFilter == key,
+                        onClick = {
+                            messageSearchMediaFilter = key
+                            TdLibEngine.searchMessages(messageSearchQuery, when (key) {
+                                "photo_video" -> TdApi.SearchMessagesFilterPhotoVideo()
+                                "document" -> TdApi.SearchMessagesFilterDocument()
+                                "audio" -> TdApi.SearchMessagesFilterAudio()
+                                "voice" -> TdApi.SearchMessagesFilterVoiceNote()
+                                "video_note" -> TdApi.SearchMessagesFilterVideoNote()
+                                "animation" -> TdApi.SearchMessagesFilterAnimation()
+                                else -> null
+                            })
+                        },
+                        label = { Text(label, maxLines = 1) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = AccentColor,
+                            selectedLabelColor = Color.White,
+                            labelColor = MutedText
+                        )
+                    )
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val dateFormat = remember { SimpleDateFormat("dd MMM yyyy", Locale.getDefault()) }
+                TextButton(onClick = {
+                    val initial = java.util.Calendar.getInstance().apply {
+                        searchDateFrom?.let { timeInMillis = it * 1000L }
+                    }
+                    android.app.DatePickerDialog(
+                        context,
+                        { _, year, month, day ->
+                            val selected = java.util.Calendar.getInstance().apply {
+                                set(year, month, day, 0, 0, 0)
+                                set(java.util.Calendar.MILLISECOND, 0)
+                            }.timeInMillis / 1000L
+                            searchDateFrom = selected
+                        },
+                        initial.get(java.util.Calendar.YEAR),
+                        initial.get(java.util.Calendar.MONTH),
+                        initial.get(java.util.Calendar.DAY_OF_MONTH)
+                    ).show()
+                }) {
+                    Text(searchDateFrom?.let { "Dari: ${dateFormat.format(Date(it * 1000L))}" } ?: "Tarikh mula", color = AccentColor, fontSize = 12.sp)
+                }
+                TextButton(onClick = {
+                    val initial = java.util.Calendar.getInstance().apply {
+                        searchDateTo?.let { timeInMillis = it * 1000L }
+                    }
+                    android.app.DatePickerDialog(
+                        context,
+                        { _, year, month, day ->
+                            val selected = java.util.Calendar.getInstance().apply {
+                                set(year, month, day, 23, 59, 59)
+                                set(java.util.Calendar.MILLISECOND, 999)
+                            }.timeInMillis / 1000L
+                            searchDateTo = selected
+                        },
+                        initial.get(java.util.Calendar.YEAR),
+                        initial.get(java.util.Calendar.MONTH),
+                        initial.get(java.util.Calendar.DAY_OF_MONTH)
+                    ).show()
+                }) {
+                    Text(searchDateTo?.let { "Hingga: ${dateFormat.format(Date(it * 1000L))}" } ?: "Tarikh akhir", color = AccentColor, fontSize = 12.sp)
+                }
+                if (searchDateFrom != null || searchDateTo != null) {
+                    TextButton(onClick = { searchDateFrom = null; searchDateTo = null }) {
+                        Text("Reset", color = MutedText, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+        val filteredSearchResults = searchResults.filter { result ->
+            (searchDateFrom == null || result.date.toLong() >= searchDateFrom!!) &&
+                (searchDateTo == null || result.date.toLong() <= searchDateTo!!)
+        }
         val pinnedMessage = messages.firstOrNull { it.id == pinnedMessageId }
         if (pinnedMessageId != null && pinnedMessage != null) {
             Row(
@@ -2045,16 +2146,16 @@ private fun ColumnScope.ChatScreen(
             )
         }
         Divider(color = PanelColor)
-        if (showMessageSearch && messageSearchQuery.isNotBlank()) {
+        if (showMessageSearch && (messageSearchQuery.isNotBlank() || messageSearchMediaFilter != "all" || searchDateFrom != null || searchDateTo != null)) {
             when {
                 searchLoading -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = AccentColor)
                 }
-                searchResults.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                filteredSearchResults.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                     Text("Tiada mesej ditemui.", color = MutedText, fontSize = 13.sp)
                 }
                 else -> LazyColumn(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp)) {
-                    items(searchResults, key = { it.id }) { result ->
+                    items(filteredSearchResults, key = { it.id }) { result ->
                         Column(
                             Modifier.animateContentSize(animationSpec = tween(when (AnimationMode) { "off" -> 0; "subtle" -> 120; "dynamic" -> 280; else -> 200 }))
                                 .fillMaxWidth().padding(vertical = 5.dp)
