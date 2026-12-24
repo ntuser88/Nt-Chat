@@ -5173,6 +5173,44 @@ private fun StorageInfographicCard(
 }
 
 @Composable
+private fun StorageCategoryIcon(type: String, modifier: Modifier = Modifier) {
+    val (symbol, tint) = when (type) {
+        "FileTypePhoto" -> "▧" to Color(0xFF42B9FF)
+        "FileTypeVideo" -> "▶" to Color(0xFFFF6B75)
+        "FileTypeDocument" -> "▤" to Color(0xFFFFB547)
+        "FileTypeAudio" -> "♫" to Color(0xFFB18AFF)
+        "FileTypeVoiceNote" -> "♫" to Color(0xFF35C99A)
+        "FileTypeVideoNote" -> "◉" to Color(0xFFFF8A5B)
+        "FileTypeAnimation" -> "GIF" to Color(0xFFE879F9)
+        "FileTypeProfilePhoto" -> "●" to Color(0xFF5C9EFF)
+        "FileTypeWallpaper" -> "▧" to Color(0xFF4DD0C8)
+        else -> "◆" to Color(0xFFB0BEC5)
+    }
+    Box(modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(tint.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+        Text(symbol, color = tint, fontSize = if (symbol == "GIF") 12.sp else 22.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun StorageCategorySelectionRow(
+    category: TelegramStorageCategory, title: String, sizeLabel: String,
+    checked: Boolean, enabled: Boolean, onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(ThemePanelAlt.copy(alpha = 0.62f))
+            .clickable(enabled = enabled) { onCheckedChange(!checked) }.padding(horizontal = 10.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        StorageCategoryIcon(category.type)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, color = ThemeText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text("${category.fileCount} · $sizeLabel", color = MutedText, fontSize = 11.sp)
+        }
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+    }
+}
+
+@Composable
 private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (String) -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("ntchat_folders", android.content.Context.MODE_PRIVATE) }
@@ -6094,6 +6132,8 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                     var showClearCache by remember { mutableStateOf(false) }
                     var selectedStorageCategory by remember { mutableStateOf<TelegramStorageCategory?>(null) }
                     var showClearCategory by remember { mutableStateOf(false) }
+                    var selectedStorageTypes by remember { mutableStateOf(setOf<String>()) }
+                    var showClearSelected by remember { mutableStateOf(false) }
                     var clearingStorageType by remember { mutableStateOf<String?>(null) }
                     fun directoryBytes(file: java.io.File?): Long {
                         if (file == null || !file.exists()) return 0L
@@ -6165,31 +6205,43 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                         Text(localizedText(appLanguage, "Cache sementara aplikasi: ", "App temporary cache: ") + formatStorageSize(cacheBytes), color = MutedText, fontSize = 12.sp)
                         if (usage != null && usage.categories.isNotEmpty()) {
                             HorizontalDivider(color = ThemeDivider)
-                            Text(localizedText(appLanguage, "Pecahan mengikut jenis media", "Breakdown by media type"), color = ThemeText, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(localizedText(appLanguage, "Pilih cache untuk dibersihkan", "Select cache to clear"), color = ThemeText, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                                TextButton(onClick = {
+                                    selectedStorageTypes = if (selectedStorageTypes.size == usage.categories.size) emptySet() else usage.categories.map { it.type }.toSet()
+                                }) {
+                                    Text(if (selectedStorageTypes.size == usage.categories.size) localizedText(appLanguage, "Nyahpilih", "Deselect all") else localizedText(appLanguage, "Pilih semua", "Select all"), color = AccentColor, fontSize = 11.sp)
+                                }
+                            }
                             usage.categories.forEach { category ->
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(storageCategoryName(category.type), color = ThemeText, fontSize = 13.sp)
-                                        Text("${category.fileCount} " + localizedText(appLanguage, "fail", "files"), color = MutedText, fontSize = 11.sp)
+                                StorageCategorySelectionRow(
+                                    category = category, title = storageCategoryName(category.type),
+                                    sizeLabel = formatStorageSize(category.sizeBytes),
+                                    checked = category.type in selectedStorageTypes, enabled = clearingStorageType == null
+                                ) { checked ->
+                                    selectedStorageTypes = if (checked) selectedStorageTypes + category.type else selectedStorageTypes - category.type
+                                }
+                            }
+                            val selectedBytes = usage.categories.filter { it.type in selectedStorageTypes }.sumOf { it.sizeBytes }
+                            Column(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                                    .background(Brush.linearGradient(listOf(Color(0xFF183E55), Color(0xFF34416D)))).padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(localizedText(appLanguage, "RUANG DIPILIH", "SELECTED TO CLEAN"), color = Color(0xFFB9DFFF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(formatStorageSize(selectedBytes), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                                        Text("${selectedStorageTypes.size} " + localizedText(appLanguage, "kategori dipilih", "categories selected"), color = Color(0xFFD0DDF5), fontSize = 11.sp)
                                     }
-                                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(formatStorageSize(category.sizeBytes), color = ThemeText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                        TextButton(
-                                            enabled = clearingStorageType == null,
-                                            onClick = {
-                                                selectedStorageCategory = category
-                                                showClearCategory = true
-                                            },
-                                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
-                                        ) {
-                                            Text(
-                                                if (clearingStorageType == category.type) localizedText(appLanguage, "Memadam…", "Clearing…")
-                                                else localizedText(appLanguage, "Kosongkan", "Clear"),
-                                                color = Color(0xFFFF8A80),
-                                                fontSize = 11.sp
-                                            )
-                                        }
-                                    }
+                                    Button(
+                                        onClick = { showClearSelected = true },
+                                        enabled = selectedStorageTypes.isNotEmpty() && clearingStorageType == null,
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE65D68), contentColor = Color.White)
+                                    ) { Text(localizedText(appLanguage, "Kosongkan", "Clear")) }
+                                }
+                                Box(Modifier.fillMaxWidth().height(7.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f))) {
+                                    Box(Modifier.fillMaxWidth((selectedBytes.toFloat() / usage.categories.sumOf { it.sizeBytes }.coerceAtLeast(1L).toFloat()).coerceIn(0f, 1f)).fillMaxHeight().clip(CircleShape).background(Color(0xFFFF9A76)))
                                 }
                             }
                         } else if (!storageLoading) {
@@ -6232,6 +6284,50 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                                 }) { Text(localizedText(appLanguage, "Kosongkan", "Clear"), color = Color(0xFFFF8A80)) }
                             },
                             dismissButton = { TextButton(onClick = { showClearCache = false }) { Text(localizedText(appLanguage, "Batal", "Cancel"), color = MutedText) } }
+                        )
+                    }
+                    if (showClearSelected) {
+                        val selectedCategories = storageUsage?.categories.orEmpty().filter { it.type in selectedStorageTypes }
+                        val selectedBytes = selectedCategories.sumOf { it.sizeBytes }
+                        AlertDialog(
+                            onDismissRequest = { if (clearingStorageType == null) showClearSelected = false },
+                            title = { Text(localizedText(appLanguage, "Kosongkan cache terpilih?", "Clear selected cache?")) },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(localizedText(appLanguage, "Kategori yang dipilih akan dibersihkan daripada storan TDLib. Mesej tidak dipadam dan media boleh dimuat turun semula.", "Selected categories will be cleared from TDLib storage. Messages will not be deleted and media can be downloaded again."))
+                                    Text(formatStorageSize(selectedBytes) + " · ${selectedCategories.size} " + localizedText(appLanguage, "kategori", "categories"), color = AccentColor, fontWeight = FontWeight.Bold)
+                                }
+                            },
+                            confirmButton = {
+                                TextButton(
+                                    enabled = clearingStorageType == null && selectedCategories.isNotEmpty(),
+                                    onClick = {
+                                        showClearSelected = false
+                                        val types = selectedCategories.map { it.type }
+                                        clearingStorageType = "BULK"
+                                        fun clearNext(index: Int, allSucceeded: Boolean) {
+                                            if (index >= types.size) {
+                                                clearingStorageType = null
+                                                selectedStorageTypes = emptySet()
+                                                refreshStorage()
+                                                cacheBytes = directoryBytes(context.cacheDir)
+                                                android.widget.Toast.makeText(context,
+                                                    if (allSucceeded) localizedText(appLanguage, "Cache pilihan berjaya dikosongkan.", "Selected cache cleared.")
+                                                    else localizedText(appLanguage, "Sebahagian cache gagal dikosongkan.", "Some cache items could not be cleared."),
+                                                    android.widget.Toast.LENGTH_LONG).show()
+                                                return
+                                            }
+                                            TdLibEngine.clearStorageCategory(types[index]) { success -> clearNext(index + 1, allSucceeded && success) }
+                                        }
+                                        clearNext(0, true)
+                                    }
+                                ) { Text(localizedText(appLanguage, "Sahkan & kosongkan", "Confirm & clear"), color = Color(0xFFFF8A80)) }
+                            },
+                            dismissButton = {
+                                TextButton(enabled = clearingStorageType == null, onClick = { showClearSelected = false }) {
+                                    Text(localizedText(appLanguage, "Batal", "Cancel"), color = MutedText)
+                                }
+                            }
                         )
                     }
                     if (showClearCategory && selectedStorageCategory != null) {
