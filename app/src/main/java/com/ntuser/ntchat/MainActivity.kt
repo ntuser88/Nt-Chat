@@ -2654,9 +2654,41 @@ private fun ColumnScope.ChatScreen(
                             else CircularProgressIndicator(color = AccentColor)
                         }
                     }
-                    Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        Modifier.align(Alignment.TopCenter).fillMaxWidth()
+                            .background(Color(0x99000000)).padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         Text("${expandedMediaIndex + 1} / ${expandedMedia.size}", color = Color.White, modifier = Modifier.weight(1f))
-                        AnimatedPressIconButton(onClick = { expandedMedia = emptyList() }) { Icon(Icons.Default.Close, contentDescription = "Tutup", tint = Color.White) }
+                        AnimatedPressIconButton(
+                            onClick = {
+                                val mediaPath = expandedMedia.getOrNull(expandedMediaIndex)?.mediaPath
+                                if (!mediaPath.isNullOrBlank()) {
+                                    try {
+                                        val file = java.io.File(mediaPath)
+                                        val uri = androidx.core.content.FileProvider.getUriForFile(
+                                            context, "${context.packageName}.fileprovider", file
+                                        )
+                                        val mime = android.webkit.MimeTypeMap.getSingleton()
+                                            .getMimeTypeFromExtension(file.extension.lowercase(Locale.ROOT))
+                                            ?: if (expandedMedia.getOrNull(expandedMediaIndex)?.mediaType == "video") "video/*" else "image/*"
+                                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                            type = mime
+                                            putExtra(Intent.EXTRA_STREAM, uri)
+                                            clipData = ClipData.newUri(context.contentResolver, file.name, uri)
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        }
+                                        context.startActivity(Intent.createChooser(shareIntent, "Kongsi media"))
+                                    } catch (_: Exception) {
+                                        android.widget.Toast.makeText(context, "Media tidak dapat dikongsi.", android.widget.Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            }
+                        ) { Icon(Icons.Default.Share, contentDescription = "Kongsi media", tint = Color.White) }
+                        AnimatedPressIconButton(onClick = { expandedMedia = emptyList() }) {
+                            Icon(Icons.Default.Close, contentDescription = "Tutup", tint = Color.White)
+                        }
                     }
                     if (expandedMediaIndex > 0) AnimatedPressIconButton(onClick = { expandedMediaIndex-- }, modifier = Modifier.align(Alignment.CenterStart)) { Icon(Icons.Default.ArrowBack, contentDescription = "Sebelumnya", tint = Color.White) }
                     if (expandedMediaIndex < expandedMedia.lastIndex) AnimatedPressIconButton(onClick = { expandedMediaIndex++ }, modifier = Modifier.align(Alignment.CenterEnd)) { Icon(Icons.Default.ArrowBack, contentDescription = "Seterusnya", tint = Color.White, modifier = Modifier.graphicsLayer(rotationZ = 180f)) }
