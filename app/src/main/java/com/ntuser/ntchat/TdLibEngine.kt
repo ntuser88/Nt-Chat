@@ -547,6 +547,49 @@ object TdLibEngine {
         }
     }
 
+    fun loadMoreGroupMembers(chatId: Long) {
+        val current = groupInfoState.value?.takeIf { it.chatId == chatId } ?: return
+        val chat = chats[chatId] ?: return
+        val type = chat.type as? TdApi.ChatTypeSupergroup ?: return
+        val offset = current.members.size
+        if (current.loading || offset >= current.memberCount) return
+        groupInfoState.value = current.copy(loading = true, error = "")
+        client?.send(TdApi.GetSupergroupMembers(type.supergroupId, TdApi.SupergroupMembersFilterRecent(), offset, 100)) { result ->
+            if (result is TdApi.ChatMembers) {
+                val memberById = result.members.mapNotNull { member ->
+                    val userId = (member.memberId as? TdApi.MessageSenderUser)?.userId ?: return@mapNotNull null
+                    userId to member
+                }.toMap()
+                val ids = memberById.keys.toList()
+                if (ids.isEmpty()) {
+                    groupInfoState.value = current.copy(loading = false, error = "Tiada lagi ahli untuk dimuatkan.")
+                    return@send
+                }
+                val rows = ConcurrentHashMap<Long, TelegramContactRow>()
+                val remaining = java.util.concurrent.atomic.AtomicInteger(ids.size)
+                ids.forEach { userId ->
+                    client?.send(TdApi.GetUser(userId)) { user ->
+                        if (user is TdApi.User) {
+                            val name = listOf(user.firstName, user.lastName).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "Pengguna Telegram" }
+                            val status = memberById[userId]?.status
+                            val admin = status as? TdApi.ChatMemberStatusAdministrator
+                            rows[userId] = TelegramContactRow(userId, name, "", isAdmin = admin != null, isOwner = status is TdApi.ChatMemberStatusCreator, canBeEdited = admin?.canBeEdited == true)
+                        }
+                        if (remaining.decrementAndGet() == 0) {
+                            val merged = (current.members + rows.values).distinctBy { it.userId }.sortedBy { it.name.lowercase() }
+                            groupInfoState.value = current.copy(members = merged, loading = false, error = "")
+                        }
+                    } ?: run {
+                        if (remaining.decrementAndGet() == 0) groupInfoState.value = current.copy(loading = false)
+                    }
+                }
+            } else if (result is TdApi.Error) {
+                groupInfoState.value = current.copy(loading = false, error = "Gagal memuatkan ahli seterusnya: " + result.message)
+            }
+        } ?: run {
+            groupInfoState.value = current.copy(loading = false, error = "TDLib belum bersedia.")
+        }
+    }
     fun exportGroupInviteLink(chatId: Long, onResult: (Boolean, String) -> Unit) {
         client?.send(TdApi.CreateChatInviteLink(chatId, "", 0, 0, false)) { result ->
             if (result is TdApi.ChatInviteLink) onResult(true, result.inviteLink)
