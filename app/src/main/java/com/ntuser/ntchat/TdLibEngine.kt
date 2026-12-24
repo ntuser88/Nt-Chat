@@ -80,7 +80,13 @@ data class TelegramMessageRow(
     val isRead: Boolean = false,
     val isPinned: Boolean = false,
     val mediaAlbumId: Long = 0L,
-    val isServiceMessage: Boolean = false
+    val isServiceMessage: Boolean = false,
+    val locationLatitude: Double? = null,
+    val locationLongitude: Double? = null,
+    val locationTitle: String = "",
+    val locationAddress: String = "",
+    val contactName: String = "",
+    val contactPhone: String = ""
 )
 
 data class TelegramReactionRow(
@@ -1587,6 +1593,24 @@ object TdLibEngine {
                     mediaPath = mediaFileFor(message)?.let { mediaPaths[it.id] ?: it.local?.takeIf { local -> local.isDownloadingCompleted }?.path?.takeIf { path -> path.isNotBlank() } },
                     mediaFileName = (message.content as? TdApi.MessageDocument)?.document?.fileName
                         ?: (message.content as? TdApi.MessageAnimation)?.animation?.fileName,
+                    locationLatitude = when (val content = message.content) {
+                        is TdApi.MessageLocation -> content.location.latitude
+                        is TdApi.MessageLiveLocation -> content.location.location.latitude
+                        is TdApi.MessageVenue -> content.venue.location.latitude
+                        else -> null
+                    },
+                    locationLongitude = when (val content = message.content) {
+                        is TdApi.MessageLocation -> content.location.longitude
+                        is TdApi.MessageLiveLocation -> content.location.location.longitude
+                        is TdApi.MessageVenue -> content.venue.location.longitude
+                        else -> null
+                    },
+                    locationTitle = (message.content as? TdApi.MessageVenue)?.venue?.title.orEmpty(),
+                    locationAddress = (message.content as? TdApi.MessageVenue)?.venue?.address.orEmpty(),
+                    contactName = (message.content as? TdApi.MessageContact)?.contact?.let { contact ->
+                        listOf(contact.firstName, contact.lastName).filter { it.isNotBlank() }.joinToString(" ")
+                    }.orEmpty(),
+                    contactPhone = (message.content as? TdApi.MessageContact)?.contact?.phoneNumber.orEmpty(),
                     waveform = (message.content as? TdApi.MessageVoiceNote)?.voiceNote?.waveform?.let { decodeVoiceWaveform(it) } ?: emptyList(),
                     sendingStatus = when (val state = message.sendingState) {
                         is TdApi.MessageSendingStatePending -> "Menghantar ke Telegram..."
