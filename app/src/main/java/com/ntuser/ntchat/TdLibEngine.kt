@@ -1151,6 +1151,33 @@ object TdLibEngine {
         messageErrorState.value = message
     }
 
+    fun sendPoll(question: String, answers: List<String>, allowsMultipleAnswers: Boolean = false) {
+        val chatId = activeChatIdState.value ?: return
+        val cleanQuestion = question.trim()
+        val cleanAnswers = answers.map { it.trim() }.filter { it.isNotEmpty() }
+        if (cleanQuestion.isEmpty() || cleanAnswers.size < 2) {
+            messageErrorState.value = "Masukkan soalan dan sekurang-kurangnya 2 pilihan."
+            return
+        }
+        val options = cleanAnswers.map {
+            TdApi.InputPollOption(TdApi.FormattedText(it, emptyArray()), null)
+        }.toTypedArray()
+        val content = TdApi.InputMessagePoll(
+            TdApi.FormattedText(cleanQuestion, emptyArray()), options, null, null,
+            true, allowsMultipleAnswers, false, false, emptyArray(), false, false,
+            TdApi.InputPollTypeRegular(false), 0, 0, false
+        )
+        messageErrorState.value = ""
+        client?.send(TdApi.SendMessage(chatId, null, null, null, null, content)) { result ->
+            if (result is TdApi.Error) {
+                messageErrorState.value = "Poll gagal (${result.code}): ${result.message}"
+            } else if (result is TdApi.Message) {
+                messages[result.id] = result
+                publishMessages()
+            }
+        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+    }
+
     fun votePoll(chatId: Long, messageId: Long, optionIds: IntArray) {
         if (optionIds.isEmpty()) return
         client?.send(TdApi.SetPollAnswer(chatId, messageId, optionIds)) { result ->
