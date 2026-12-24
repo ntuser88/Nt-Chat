@@ -2165,8 +2165,24 @@ private fun ColumnScope.ChatScreen(
                                 .fillMaxWidth().padding(vertical = 5.dp)
                                 .clip(RoundedCornerShape(12.dp)).background(PanelColor)
                                 .clickable {
+                                    val isPhotoOrVideo = result.mediaType == "photo" || result.mediaType == "video"
                                     val isDirectFile = result.mediaType == "document" || result.mediaType == "audio"
-                                    if (isDirectFile) {
+                                    if (isPhotoOrVideo) {
+                                        val path = result.mediaPath
+                                        if (path.isNullOrBlank()) {
+                                            TdLibEngine.downloadMedia(result.id)
+                                            android.widget.Toast.makeText(
+                                                context,
+                                                if (result.mediaType == "photo") "Memuat turun foto..." else "Memuat turun video...",
+                                                android.widget.Toast.LENGTH_SHORT
+                                            ).show()
+                                        } else if (java.io.File(path).exists()) {
+                                            expandedMedia = listOf(result)
+                                            expandedMediaIndex = 0
+                                        } else {
+                                            TdLibEngine.downloadMedia(result.id)
+                                        }
+                                    } else if (isDirectFile) {
                                         val path = result.mediaPath
                                         if (path.isNullOrBlank()) {
                                             TdLibEngine.downloadMedia(result.id)
@@ -2201,6 +2217,49 @@ private fun ColumnScope.ChatScreen(
                                     }
                                 }.padding(12.dp)
                         ) {
+                            if (result.mediaType == "photo" || result.mediaType == "video") {
+                                val mediaPath = result.mediaPath
+                                Row(
+                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                        .background(ThemePanelAlt).padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Box(
+                                        Modifier.size(58.dp).clip(RoundedCornerShape(8.dp))
+                                            .background(AccentColor.copy(alpha = 0.16f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (result.mediaType == "photo" && !mediaPath.isNullOrBlank()) {
+                                            val previewBitmap by produceState<android.graphics.Bitmap?>(initialValue = null, mediaPath) {
+                                                value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(mediaPath) }
+                                            }
+                                            if (previewBitmap != null) {
+                                                Image(
+                                                    bitmap = previewBitmap!!.asImageBitmap(),
+                                                    contentDescription = "Pratonton foto",
+                                                    modifier = Modifier.fillMaxSize(),
+                                                    contentScale = ContentScale.Crop
+                                                )
+                                            } else Icon(Icons.Default.InsertDriveFile, null, tint = AccentColor)
+                                        } else {
+                                            Text(if (result.mediaType == "video") "▶" else "▧", color = AccentColor, fontSize = 24.sp)
+                                        }
+                                    }
+                                    Column(Modifier.weight(1f)) {
+                                        Text(if (result.mediaType == "photo") "Foto" else "Video", color = ThemeText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            when {
+                                                mediaPath.isNullOrBlank() -> "Tekan untuk muat turun"
+                                                java.io.File(mediaPath).exists() -> "Tekan untuk buka media"
+                                                else -> "Media belum tersedia"
+                                            },
+                                            color = MutedText, fontSize = 11.sp
+                                        )
+                                    }
+                                    Text(if (mediaPath.isNullOrBlank()) "↓" else "Buka", color = AccentColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
                             if (result.mediaType == "document" || result.mediaType == "audio") {
                                 val fileName = result.mediaFileName?.takeIf { it.isNotBlank() }
                                     ?: result.text.takeIf { it.isNotBlank() } ?: "Fail Telegram"
