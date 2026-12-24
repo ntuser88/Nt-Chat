@@ -3210,7 +3210,7 @@ private fun ColumnScope.ChatScreen(
                 Box(
                     modifier = Modifier.size(48.dp)
                         .clip(CircleShape)
-                        .graphicsLayer { translationX = animatedCancelProgress * 18f; scaleX = 1f + animatedCancelProgress * 0.12f; scaleY = 1f + animatedCancelProgress * 0.12f }
+                        .graphicsLayer { translationX = -animatedCancelProgress * 18f; scaleX = 1f + animatedCancelProgress * 0.12f; scaleY = 1f + animatedCancelProgress * 0.12f }
                         .background(if (isRecording) Color(0x33FF6B6B).copy(alpha = 0.35f + animatedCancelProgress * 0.65f) else ThemePanelAlt)
                         .pointerInput(isRecordingLocked) {
                             awaitEachGesture {
@@ -3230,12 +3230,12 @@ private fun ColumnScope.ChatScreen(
                                         dragX += delta.x
                                         dragY += delta.y
                                         lockSwipeProgress = (-dragY / 110f).coerceIn(0f, 1f)
-                                        cancelSwipeProgress = (dragX / 110f).coerceIn(0f, 1f)
+                                        cancelSwipeProgress = (-dragX / 110f).coerceIn(0f, 1f)
                                         if (dragY < -85f) {
                                             lockRecording = true
                                             isRecordingLocked = true
                                         }
-                                        if (dragX > 72f) cancelRecording = true
+                                        if (dragX < -72f) cancelRecording = true
                                         if (!change.pressed) break
                                         change.consume()
                                     }
@@ -3313,7 +3313,7 @@ private fun ColumnScope.ChatScreen(
                         }
                     }
                     Text(
-                        if (isRecordingPaused) "Rakaman dijeda" else if (animatedCancelProgress >= 0.65f) "Lepas untuk batal" else if (animatedLockProgress >= 0.45f) "Lepas untuk kunci" else "Leret ↑ untuk kunci · Batal →",
+                        if (isRecordingPaused) "Rakaman dijeda" else if (animatedCancelProgress >= 0.65f) "Lepas untuk batal" else if (animatedLockProgress >= 0.45f) "Lepas untuk kunci" else "Leret ↑ untuk kunci · Batal ←",
                         color = if (isRecordingPaused) AccentColor else if (animatedCancelProgress >= 0.65f) Color(0xFFFF6B6B) else if (animatedLockProgress >= 0.45f) AccentColor else MutedText,
                         fontSize = 10.sp,
                         fontWeight = if (animatedCancelProgress >= 0.65f) FontWeight.Bold else FontWeight.Normal
