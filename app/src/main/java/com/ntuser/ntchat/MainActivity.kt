@@ -1468,6 +1468,14 @@ private fun ColumnScope.ChatScreen(
                                     }
                                 }
                             }
+                            if (groupInfo != null && groupInfo!!.members.size < groupInfo!!.memberCount && currentChat.type is TdApi.ChatTypeSupergroup && groupInfo!!.error.isBlank()) {
+                                TextButton(
+                                    enabled = !groupInfo!!.loading,
+                                    onClick = { TdLibEngine.loadMoreGroupMembers(currentChat.id) }
+                                ) {
+                                    Text(if (groupInfo!!.loading) "Memuatkan..." else "Muat lagi ahli (" + groupInfo!!.members.size + "/" + groupInfo!!.memberCount + ")", color = AccentColor)
+                                }
+                            }
                             if (!groupInfo?.error.isNullOrBlank()) Text(groupInfo!!.error, color = MutedText, fontSize = 11.sp)
                         }
                         HorizontalDivider(color = PanelColor)
