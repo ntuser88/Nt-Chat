@@ -10,6 +10,16 @@ import org.drinkless.tdlib.TdApi
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
+data class TelegramNetworkUsage(
+    val sentBytes: Long,
+    val receivedBytes: Long,
+    val callSentBytes: Long,
+    val callReceivedBytes: Long,
+    val sinceDate: Int,
+    val networks: List<TelegramNetworkUsageByType>
+)
+data class TelegramNetworkUsageByType(val type: String, val sentBytes: Long, val receivedBytes: Long)
+
 data class TelegramStorageCategory(val type: String, val sizeBytes: Long, val fileCount: Int)
 data class TelegramStorageUsage(
     val filesSizeBytes: Long,
