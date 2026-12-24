@@ -1019,7 +1019,7 @@ object TdLibEngine {
         linkPreviewState.value = null
     }
 
-    fun sendText(text: String, replyToMessageId: Long? = null, includeLinkPreview: Boolean = true) {
+    fun sendText(text: String, replyToMessageId: Long? = null, includeLinkPreview: Boolean = true, scheduledDate: Int? = null) {
         val chatId = activeChatIdState.value ?: return
         val value = text.trim()
         if (value.isEmpty()) return
@@ -1033,13 +1033,58 @@ object TdLibEngine {
         val replyTo = replyToMessageId?.let {
             TdApi.InputMessageReplyToMessage(it, null, 0, "")
         }
-        val request = TdApi.SendMessage(chatId, null, replyTo, null, null, content)
+        val sendOptions = scheduledDate?.let { date ->
+            TdApi.MessageSendOptions().apply {
+                schedulingState = TdApi.MessageSchedulingStateSendAtDate(date)
+            }
+        }
+        val request = TdApi.SendMessage(chatId, null, replyTo, sendOptions, null, content)
         client?.send(request) { result ->
             if (result is TdApi.Error) {
-                messageErrorState.value = "Ralat ${result.code}: ${result.message}"
+                messageErrorState.value = if (scheduledDate != null) {
+                    "Jadual gagal (${result.code}): ${result.message}"
+                } else {
+                    "Ralat ${result.code}: ${result.message}"
+                }
             } else if (result is TdApi.Message) {
                 messages[result.id] = result
                 publishMessages()
+                if (scheduledDate != null) messageErrorState.value = "Mesej berjaya dijadualkan."
+            }
+        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+    }
+
+    fun loadScheduledMessages(chatId: Long, callback: (List<TdApi.Message>) -> Unit) {
+        client?.send(TdApi.GetChatScheduledMessages(chatId)) { result ->
+            if (result is TdApi.Messages) {
+                callback(result.messages.orEmpty().filterNotNull())
+            } else {
+                if (result is TdApi.Error) {
+                    messageErrorState.value = "Gagal memuatkan mesej berjadual (${result.code}): ${result.message}"
+                }
+                callback(emptyList())
+            }
+        } ?: callback(emptyList())
+    }
+
+    fun sendScheduledMessageNow(chatId: Long, messageId: Long, callback: (() -> Unit)? = null) {
+        client?.send(TdApi.EditMessageSchedulingState(chatId, messageId, null)) { result ->
+            if (result is TdApi.Error) {
+                messageErrorState.value = "Gagal hantar sekarang (${result.code}): ${result.message}"
+            } else {
+                messageErrorState.value = "Mesej dihantar sekarang."
+                callback?.invoke()
+            }
+        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+    }
+
+    fun deleteScheduledMessage(chatId: Long, messageId: Long, callback: (() -> Unit)? = null) {
+        client?.send(TdApi.DeleteMessages(chatId, longArrayOf(messageId), true)) { result ->
+            if (result is TdApi.Error) {
+                messageErrorState.value = "Gagal memadam mesej (${result.code}): ${result.message}"
+            } else {
+                messageErrorState.value = "Mesej berjadual dipadam."
+                callback?.invoke()
             }
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
     }
