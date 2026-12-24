@@ -1550,7 +1550,30 @@ object TdLibEngine {
                         is TdApi.MessageChatDeletePhoto,
                         is TdApi.MessagePinMessage,
                         is TdApi.MessageChatJoinByLink,
-                        is TdApi.MessageChatJoinByRequest -> "service"
+                        is TdApi.MessageChatJoinByRequest,
+                        is TdApi.MessageChatOwnerLeft,
+                        is TdApi.MessageChatOwnerChanged,
+                        is TdApi.MessageChatHasProtectedContentToggled,
+                        is TdApi.MessageChatHasProtectedContentDisableRequested,
+                        is TdApi.MessageChatJoinFromCommunity,
+                        is TdApi.MessageChatAddedToCommunity,
+                        is TdApi.MessageChatRemovedFromCommunity,
+                        is TdApi.MessageChatUpgradeTo,
+                        is TdApi.MessageChatUpgradeFrom,
+                        is TdApi.MessageScreenshotTaken,
+                        is TdApi.MessageChatSetBackground,
+                        is TdApi.MessageChatSetTheme,
+                        is TdApi.MessageChatSetMessageAutoDeleteTime,
+                        is TdApi.MessageChatBoost,
+                        is TdApi.MessageForumTopicCreated,
+                        is TdApi.MessageForumTopicEdited,
+                        is TdApi.MessageForumTopicIsClosedToggled,
+                        is TdApi.MessageForumTopicIsHiddenToggled,
+                        is TdApi.MessageVideoChatScheduled,
+                        is TdApi.MessageVideoChatStarted,
+                        is TdApi.MessageVideoChatEnded,
+                        is TdApi.MessageInviteVideoChatParticipants,
+                        is TdApi.MessageCustomServiceAction -> "service"
                         else -> null
                     },
                     mediaAlbumId = message.mediaAlbumId,
@@ -1582,7 +1605,30 @@ object TdLibEngine {
                         message.content is TdApi.MessageChatDeletePhoto ||
                         message.content is TdApi.MessagePinMessage ||
                         message.content is TdApi.MessageChatJoinByLink ||
-                        message.content is TdApi.MessageChatJoinByRequest
+                        message.content is TdApi.MessageChatJoinByRequest ||
+                        message.content is TdApi.MessageChatOwnerLeft ||
+                        message.content is TdApi.MessageChatOwnerChanged ||
+                        message.content is TdApi.MessageChatHasProtectedContentToggled ||
+                        message.content is TdApi.MessageChatHasProtectedContentDisableRequested ||
+                        message.content is TdApi.MessageChatJoinFromCommunity ||
+                        message.content is TdApi.MessageChatAddedToCommunity ||
+                        message.content is TdApi.MessageChatRemovedFromCommunity ||
+                        message.content is TdApi.MessageChatUpgradeTo ||
+                        message.content is TdApi.MessageChatUpgradeFrom ||
+                        message.content is TdApi.MessageScreenshotTaken ||
+                        message.content is TdApi.MessageChatSetBackground ||
+                        message.content is TdApi.MessageChatSetTheme ||
+                        message.content is TdApi.MessageChatSetMessageAutoDeleteTime ||
+                        message.content is TdApi.MessageChatBoost ||
+                        message.content is TdApi.MessageForumTopicCreated ||
+                        message.content is TdApi.MessageForumTopicEdited ||
+                        message.content is TdApi.MessageForumTopicIsClosedToggled ||
+                        message.content is TdApi.MessageForumTopicIsHiddenToggled ||
+                        message.content is TdApi.MessageVideoChatScheduled ||
+                        message.content is TdApi.MessageVideoChatStarted ||
+                        message.content is TdApi.MessageVideoChatEnded ||
+                        message.content is TdApi.MessageInviteVideoChatParticipants ||
+                        message.content is TdApi.MessageCustomServiceAction
                 )
             }
     }
@@ -1669,6 +1715,74 @@ object TdLibEngine {
                 if (actorId == content.userId) serviceText("$removed telah keluar dari kumpulan", "$removed left the group")
                 else serviceText("$actor telah membuang $removed dari kumpulan", "$actor removed $removed from the group")
             }
+            is TdApi.MessageChatOwnerLeft -> {
+                val newOwner = content.newOwnerUserId.takeIf { it != 0L }?.let { userDisplayName(it) }
+                if (newOwner == null) serviceText("Pemilik kumpulan telah keluar", "The group owner left")
+                else serviceText("Pemilik kumpulan telah keluar. Pemilik baharu: $newOwner", "The group owner left. New owner: $newOwner")
+            }
+            is TdApi.MessageChatOwnerChanged -> {
+                val newOwner = userDisplayName(content.newOwnerUserId)
+                serviceText("Pemilikan kumpulan telah dipindahkan kepada $newOwner", "Group ownership was transferred to $newOwner")
+            }
+            is TdApi.MessageChatHasProtectedContentToggled ->
+                if (content.newHasProtectedContent) serviceText("Perlindungan kandungan kumpulan diaktifkan", "Group content protection was enabled")
+                else serviceText("Perlindungan kandungan kumpulan dinyahaktifkan", "Group content protection was disabled")
+            is TdApi.MessageChatHasProtectedContentDisableRequested ->
+                serviceText("Permintaan untuk menyahaktifkan perlindungan kandungan", "A request to disable content protection")
+            is TdApi.MessageChatJoinFromCommunity -> {
+                val actor = (message.senderId as? TdApi.MessageSenderUser)?.userId?.let { userDisplayName(it) } ?: "Ahli"
+                serviceText("$actor menyertai kumpulan melalui komuniti", "$actor joined the group from the community")
+            }
+            is TdApi.MessageChatAddedToCommunity ->
+                serviceText("Kumpulan ini telah ditambahkan ke komuniti", "This group was added to a community")
+            is TdApi.MessageChatRemovedFromCommunity ->
+                serviceText("Kumpulan ini telah dikeluarkan daripada komuniti", "This group was removed from the community")
+            is TdApi.MessageChatUpgradeTo ->
+                serviceText("Kumpulan telah dinaik taraf menjadi supergroup", "The group was upgraded to a supergroup")
+            is TdApi.MessageChatUpgradeFrom ->
+                serviceText("Supergroup ini berasal daripada kumpulan \"undefined\"", "This supergroup was upgraded from group \"undefined\"")
+            is TdApi.MessageScreenshotTaken ->
+                serviceText("Tangkapan skrin diambil", "A screenshot was taken")
+            is TdApi.MessageChatSetBackground ->
+                if (content.onlyForSelf) serviceText("Anda menukar latar chat untuk diri sendiri", "You changed the chat background for yourself")
+                else serviceText("Latar chat telah dikemaskini", "The chat background was changed")
+            is TdApi.MessageChatSetTheme ->
+                serviceText("Tema chat telah ditukar", "The chat theme was changed")
+            is TdApi.MessageChatSetMessageAutoDeleteTime -> {
+                val seconds = content.messageAutoDeleteTime
+                val duration = when {
+                    seconds <= 0 -> serviceText("dimatikan", "disabled")
+                    seconds % 86400 == 0 -> "${seconds / 86400} hari"
+                    seconds % 3600 == 0 -> "${seconds / 3600} jam"
+                    seconds % 60 == 0 -> "${seconds / 60} minit"
+                    else -> "$seconds saat"
+                }
+                serviceText("Masa auto-padam mesej: $duration", "Message auto-delete timer: $duration")
+            }
+            is TdApi.MessageChatBoost ->
+                serviceText("Kumpulan menerima ${content.boostCount} boost", "The group received ${content.boostCount} boosts")
+            is TdApi.MessageForumTopicCreated ->
+                serviceText("Topik forum \"content\" telah diwujudkan", "Forum topic \"content\" was created")
+            is TdApi.MessageForumTopicEdited ->
+                serviceText("Topik forum telah dikemaskini: \"content\"", "Forum topic was updated: \"content\"")
+            is TdApi.MessageForumTopicIsClosedToggled ->
+                if (content.isClosed) serviceText("Topik forum telah ditutup", "The forum topic was closed")
+                else serviceText("Topik forum dibuka semula", "The forum topic was reopened")
+            is TdApi.MessageForumTopicIsHiddenToggled ->
+                if (content.isHidden) serviceText("Topik forum disembunyikan", "The forum topic was hidden")
+                else serviceText("Topik forum dipaparkan semula", "The forum topic was unhidden")
+            is TdApi.MessageVideoChatScheduled ->
+                serviceText("Sembang video kumpulan telah dijadualkan", "A group video chat was scheduled")
+            is TdApi.MessageVideoChatStarted ->
+                serviceText("Sembang video kumpulan telah bermula", "The group video chat started")
+            is TdApi.MessageVideoChatEnded ->
+                serviceText("Sembang video kumpulan tamat", "The group video chat ended")
+            is TdApi.MessageInviteVideoChatParticipants -> {
+                val invited = content.userIds.map { userDisplayName(it) }
+                if (invited.isEmpty()) serviceText("Ahli dijemput ke sembang video", "Members were invited to the video chat")
+                else serviceText("Menjemput ke sembang video: ${invited.joinToString(", ")}", "Invited to the video chat: ${invited.joinToString(", ")}")
+            }
+            is TdApi.MessageCustomServiceAction -> content.text
             else -> "Mesej"
         }
     }
