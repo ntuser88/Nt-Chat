@@ -1082,6 +1082,7 @@ private fun ColumnScope.ChatScreen(
     val pollVoters by TdLibEngine.pollVotersState
     val pollVotersLoading by TdLibEngine.pollVotersLoadingState
     val pollVotersError by TdLibEngine.pollVotersErrorState
+    val pollVotersHasMore by TdLibEngine.pollVotersHasMoreState
     val pinnedMessageId by TdLibEngine.pinnedMessageIdState
     val pinnedMessages by TdLibEngine.pinnedMessagesState
     val pinnedMessagesLoading by TdLibEngine.pinnedMessagesLoadingState
@@ -3571,19 +3572,38 @@ private fun ColumnScope.ChatScreen(
                             pollVotersLoading -> Text(localizedText(appLanguage, "Memuatkan senarai pengundi...", "Loading voters..."), color = MutedText)
                             pollVotersError.isNotBlank() -> Text(pollVotersError, color = MutedText)
                             pollVoters.isEmpty() -> Text(localizedText(appLanguage, "Belum ada pengundi untuk pilihan ini.", "No voters for this option yet."), color = MutedText)
-                            else -> pollVoters.forEachIndexed { index, voter ->
-                                Row(
-                                    Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Box(
-                                        Modifier.size(34.dp).clip(CircleShape).background(AccentColor.copy(alpha = 0.16f)),
-                                        contentAlignment = Alignment.Center
+                            else -> {
+                                pollVoters.forEach { voter ->
+                                    Row(
+                                        Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
-                                        Text(voter.name.take(1).uppercase(), color = AccentColor, fontWeight = FontWeight.Bold)
+                                        Box(
+                                            Modifier.size(34.dp).clip(CircleShape).background(AccentColor.copy(alpha = 0.16f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(voter.name.take(1).uppercase(), color = AccentColor, fontWeight = FontWeight.Bold)
+                                        }
+                                        Text(voter.name, color = ThemeText, fontSize = 13.sp)
                                     }
-                                    Text(voter.name, color = ThemeText, fontSize = 13.sp)
+                                }
+                                if (pollVotersHasMore || pollVotersLoading) {
+                                    TextButton(
+                                        onClick = {
+                                            activeChatId?.let { chatId ->
+                                                val message = messages.firstOrNull { it.pollOptions.any { option -> option.text == selectedPollOptionName } }
+                                                message?.let { TdLibEngine.loadPollVoters(chatId, it.id, it.pollOptions.indexOfFirst { option -> option.text == selectedPollOptionName }, true) }
+                                            }
+                                        },
+                                        enabled = !pollVotersLoading && pollVotersHasMore,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            if (pollVotersLoading) localizedText(appLanguage, "Memuatkan...", "Loading...") else localizedText(appLanguage, "Muat lagi pengundi", "Load more voters"),
+                                            color = AccentColor
+                                        )
+                                    }
                                 }
                             }
                         }
