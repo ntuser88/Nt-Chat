@@ -1011,10 +1011,12 @@ private fun ColumnScope.CallHistoryScreen(appLanguage: String) {
 }
 @Composable
 private fun MediaAlbumGrid(media: List<TelegramMessageRow>, onImageClick: (TelegramMessageRow) -> Unit) {
+    val visibleMedia = media.take(4)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        media.chunked(2).forEach { rowItems ->
+        visibleMedia.chunked(2).forEachIndexed { rowIndex, rowItems ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                rowItems.forEach { item ->
+                rowItems.forEachIndexed { columnIndex, item ->
+                    val itemIndex = rowIndex * 2 + columnIndex
                     Box(
                         Modifier.weight(1f).height(142.dp).clip(RoundedCornerShape(5.dp))
                             .background(Color(0xFF101820)),
@@ -1038,22 +1040,40 @@ private fun MediaAlbumGrid(media: List<TelegramMessageRow>, onImageClick: (Teleg
                                 )
                             } else CircularProgressIndicator(color = Color.White)
                         } else if (item.mediaType == "video") {
-                            AndroidView(
-                                modifier = Modifier.fillMaxSize(),
-                                factory = { viewContext ->
-                                    VideoView(viewContext).apply {
-                                        tag = path
-                                        setMediaController(MediaController(viewContext))
-                                        setVideoPath(path)
+                            Box(Modifier.fillMaxSize().clickable { onImageClick(item) }) {
+                                AndroidView(
+                                    modifier = Modifier.fillMaxSize(),
+                                    factory = { viewContext ->
+                                        VideoView(viewContext).apply {
+                                            tag = path
+                                            setMediaController(MediaController(viewContext))
+                                            setVideoPath(path)
+                                        }
+                                    },
+                                    update = { videoView ->
+                                        if (videoView.tag != path) {
+                                            videoView.tag = path
+                                            videoView.setVideoPath(path)
+                                        }
                                     }
-                                },
-                                update = { videoView ->
-                                    if (videoView.tag != path) {
-                                        videoView.tag = path
-                                        videoView.setVideoPath(path)
-                                    }
+                                )
+                                Box(
+                                    Modifier.align(Alignment.Center).size(38.dp)
+                                        .clip(CircleShape).background(Color.Black.copy(alpha = 0.48f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("▶", color = Color.White, fontSize = 17.sp)
                                 }
-                            )
+                            }
+                        }
+                        if (itemIndex == 3 && media.size > 4) {
+                            Box(
+                                Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.58f))
+                                    .clickable { onImageClick(item) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("+${media.size - 4}", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
@@ -2215,7 +2235,7 @@ private fun ColumnScope.ChatScreen(
                                     maxLines = 1
                                 )
                             }
-                            if (message.mediaType == "photo" || message.mediaType == "video") {
+                            if (albumMessages.size <= 1 && (message.mediaType == "photo" || message.mediaType == "video")) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth().padding(bottom = 5.dp),
                                     verticalAlignment = Alignment.CenterVertically,
