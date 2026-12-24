@@ -2540,18 +2540,24 @@ private fun ColumnScope.ChatScreen(
                                             } catch (_: Exception) {
                                                 android.widget.Toast.makeText(context, "Pautan tidak dapat dibuka.", android.widget.Toast.LENGTH_SHORT).show()
                                             }
-                                        } else if (annotatedMessage.text.getOrNull(offset) == '☐' || annotatedMessage.text.getOrNull(offset) == '☑') {
+                                        } else if (true) {
                                             val lines = message.text.lines().toMutableList()
-                                            var charIndex = 0
-                                            val lineIndex = lines.indexOfFirst { line ->
-                                                val start = charIndex
-                                                charIndex += line.length + 1
-                                                offset in start until (start + line.length) && line.firstOrNull() in listOf('☐', '☑')
-                                            }
-                                            if (lineIndex >= 0) {
-                                                val line = lines[lineIndex]
-                                                lines[lineIndex] = (if (line.startsWith("☐")) "☑" else "☐") + line.drop(1)
-                                                TdLibEngine.editText(message.id, lines.joinToString("\n"))
+                                            val safeOffset = offset.coerceIn(0, annotatedMessage.length)
+                                            val lineIndex = annotatedMessage.text.substring(0, safeOffset).count { it == '\n' }
+                                            val line = lines.getOrNull(lineIndex)
+                                            if (line != null && (line.trimStart().startsWith("☐") || line.trimStart().startsWith("☑"))) {
+                                                val checkboxIndex = line.indexOfFirst { it == '☐' || it == '☑' }
+                                                if (checkboxIndex >= 0) {
+                                                    val checked = line[checkboxIndex] == '☑'
+                                                    lines[lineIndex] = line.substring(0, checkboxIndex) + (if (checked) "☐" else "☑") + line.substring(checkboxIndex + 1)
+                                                    TdLibEngine.editText(message.id, lines.joinToString("\n"))
+                                                }
+                                            } else if (selectedMessageIds.isNotEmpty()) {
+                                                if (selectedMessageIds.contains(message.id)) selectedMessageIds.remove(message.id)
+                                                else selectedMessageIds.add(message.id)
+                                            } else {
+                                                selectedForActions = message
+                                                currentChatId?.let { TdLibEngine.loadMessageActions(it, message.id) }
                                             }
                                         } else if (selectedMessageIds.isNotEmpty()) {
                                             if (selectedMessageIds.contains(message.id)) selectedMessageIds.remove(message.id)
