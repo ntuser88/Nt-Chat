@@ -320,6 +320,9 @@ object TdLibEngine {
                                 android.util.Log.i("NTCHAT_DOWNLOAD", "Download selesai fileId=${file.id} path=${file.local.path}")
                                 mediaPaths[file.id] = file.local.path
                                 if (messages.values.any { mediaFileFor(it)?.id == file.id }) publishMessages()
+                                searchResultsState.value = searchResultsState.value.map { result ->
+                                    if (result.mediaFileId == file.id) result.copy(mediaPath = file.local.path) else result
+                                }
                             }
                         }
                         is TdApi.UpdateMessageInteractionInfo -> {
@@ -936,12 +939,31 @@ object TdLibEngine {
                     result.messages.filterNotNull().forEach { messages[it.id] = it }
                     publishMessages()
                     searchResultsState.value = result.messages.filterNotNull().map { message ->
+                        val mediaFile = mediaFileFor(message)
                         TelegramMessageRow(
                             id = message.id,
                             text = messageBody(message),
                             outgoing = message.isOutgoing,
                             date = message.date,
-                            isText = message.content is TdApi.MessageText
+                            isText = message.content is TdApi.MessageText,
+                            mediaType = when (message.content) {
+                                is TdApi.MessagePhoto -> "photo"
+                                is TdApi.MessageVideo -> "video"
+                                is TdApi.MessageDocument -> "document"
+                                is TdApi.MessageAudio -> "audio"
+                                is TdApi.MessageVoiceNote -> "voice"
+                                is TdApi.MessageAnimation -> "animation"
+                                is TdApi.MessageVideoNote -> "video_note"
+                                is TdApi.MessageSticker -> "sticker"
+                                else -> null
+                            },
+                            mediaFileId = mediaFile?.id,
+                            mediaPath = mediaFile?.let { file ->
+                                mediaPaths[file.id] ?: file.local?.takeIf { it.isDownloadingCompleted }?.path?.takeIf { it.isNotBlank() }
+                            },
+                            mediaFileName = (message.content as? TdApi.MessageDocument)?.document?.fileName
+                                ?: (message.content as? TdApi.MessageAudio)?.audio?.fileName
+                                ?: (message.content as? TdApi.MessageAnimation)?.animation?.fileName
                         )
                     }
                 }
