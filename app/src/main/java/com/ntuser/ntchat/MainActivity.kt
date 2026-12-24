@@ -1205,9 +1205,9 @@ private fun ColumnScope.ChatScreen(
             val activeMillis = SystemClock.elapsedRealtime() - recordingStartedAt - recordingPausedTotalMillis
             recordingElapsedSeconds = (activeMillis / 1000L).toInt()
             val amplitude = try { recorder?.maxAmplitude ?: 0 } catch (_: Exception) { 0 }
-            // Sampel terbaru dimasukkan di hadapan; paparan RTL meletakkannya di hujung kanan.
-            recordingWaveform.add(0, (amplitude / 32767f).coerceIn(0.08f, 1f))
-            if (recordingWaveform.size > 24) recordingWaveform.removeAt(recordingWaveform.lastIndex)
+            // Sampel baharu ditambah di kanan; sampel paling lama dibuang dari kiri.
+            recordingWaveform.add((amplitude / 32767f).coerceIn(0.08f, 1f))
+            if (recordingWaveform.size > 24) recordingWaveform.removeAt(0)
             delay(100)
         }
     }
@@ -3347,23 +3347,19 @@ private fun ColumnScope.ChatScreen(
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
                     )
-                    androidx.compose.runtime.CompositionLocalProvider(
-                        androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl
+                    Row(
+                        modifier = Modifier.height(26.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.height(26.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            // Senarai bermula dengan sampel terbaru; RTL meletakkannya di kanan dan sampel lama bergerak ke kiri.
-                            recordingWaveform.forEach { level ->
-                                Box(
-                                    Modifier.width(3.dp)
-                                        .height((5f + level * 19f).dp)
-                                        .clip(CircleShape)
-                                        .background(AccentColor)
-                                )
-                            }
+                        // Sampel baharu di kanan; bar lama bergerak ke kiri.
+                        recordingWaveform.forEach { level ->
+                            Box(
+                                Modifier.width(3.dp)
+                                    .height((5f + level * 19f).dp)
+                                    .clip(CircleShape)
+                                    .background(AccentColor)
+                            )
                         }
                     }
                     Text(
