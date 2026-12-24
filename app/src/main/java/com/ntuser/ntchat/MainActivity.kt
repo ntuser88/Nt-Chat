@@ -7451,8 +7451,13 @@ private fun VideoMediaPlayer(pagePath: String, onFullscreenChange: (Boolean) -> 
         while (current is android.content.ContextWrapper && current !is android.app.Activity) current = current.baseContext
         current as? android.app.Activity
     }
+    val composeView = LocalView.current
+    val dialogWindow = remember(composeView) {
+        (composeView.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+    }
     val originalOrientation = remember(activity) { activity?.requestedOrientation ?: android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
     val originalSystemUi = remember(activity) { activity?.window?.decorView?.systemUiVisibility ?: 0 }
+    val originalDialogSystemUi = remember(dialogWindow) { dialogWindow?.decorView?.systemUiVisibility ?: 0 }
     val player = remember(pagePath) {
         androidx.media3.exoplayer.ExoPlayer.Builder(context).build().apply {
             setMediaItem(
@@ -7473,16 +7478,28 @@ private fun VideoMediaPlayer(pagePath: String, onFullscreenChange: (Boolean) -> 
     fun toggleFullscreen() {
         fullscreen = !fullscreen
         onFullscreenChange(fullscreen)
-        activity?.let { host ->
+    }
+
+    LaunchedEffect(fullscreen, activity, dialogWindow) {
+        val immersiveFlags = android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or
+            android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+            android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+            android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+            android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+            android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+        activity?.requestedOrientation = if (fullscreen)
+            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else originalOrientation
+        val targetWindows = listOfNotNull(activity?.window, dialogWindow).distinct()
+        targetWindows.forEach { window ->
             if (fullscreen) {
-                host.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-                host.window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or
-                    android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
-                    android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE or android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
-                    android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                window.setLayout(
+                    android.view.WindowManager.LayoutParams.MATCH_PARENT,
+                    android.view.WindowManager.LayoutParams.MATCH_PARENT
+                )
+                window.decorView.systemUiVisibility = immersiveFlags
             } else {
-                host.requestedOrientation = originalOrientation
-                host.window.decorView.systemUiVisibility = originalSystemUi
+                window.decorView.systemUiVisibility = if (window === dialogWindow)
+                    originalDialogSystemUi else originalSystemUi
             }
         }
     }
@@ -7492,6 +7509,7 @@ private fun VideoMediaPlayer(pagePath: String, onFullscreenChange: (Boolean) -> 
             if (fullscreen) {
                 activity?.requestedOrientation = originalOrientation
                 activity?.window?.decorView?.systemUiVisibility = originalSystemUi
+                dialogWindow?.decorView?.systemUiVisibility = originalDialogSystemUi
                 onFullscreenChange(false)
             }
             player.release()
