@@ -1175,6 +1175,8 @@ private fun ColumnScope.ChatScreen(
     val messageActions by TdLibEngine.messageActionsState
     var selectedForActions by remember { mutableStateOf<TelegramMessageRow?>(null) }
     var reactionPickerMessage by remember { mutableStateOf<TelegramMessageRow?>(null) }
+    var reactionPickerEmojis by remember { mutableStateOf<List<String>>(emptyList()) }
+    var reactionPickerLoading by remember { mutableStateOf(false) }
     val selectedMessageIds = remember { mutableStateListOf<Long>() }
     val pendingMessageRemovalIds = remember { mutableStateListOf<Long>() }
     var showBulkDeleteConfirm by remember { mutableStateOf(false) }
@@ -3282,7 +3284,15 @@ private fun ColumnScope.ChatScreen(
                                     fontSize = 16.sp,
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(12.dp))
-                                        .clickable { reactionPickerMessage = message }
+                                        .clickable {
+                                            reactionPickerMessage = message
+                                            reactionPickerEmojis = emptyList()
+                                            reactionPickerLoading = true
+                                            TdLibEngine.loadAvailableMessageReactions(message.id) { emojis ->
+                                                reactionPickerEmojis = emojis
+                                                reactionPickerLoading = false
+                                            }
+                                        }
                                         .padding(horizontal = 5.dp, vertical = 1.dp)
                                 )
                             }
@@ -3618,7 +3628,12 @@ private fun ColumnScope.ChatScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        listOf("👍", "❤️", "😂", "😮", "😢", "🔥", "👏").forEach { emoji ->
+                        if (reactionPickerLoading) {
+                            CircularProgressIndicator(color = AccentColor, modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                        } else if (reactionPickerEmojis.isEmpty()) {
+                            Text(localizedText(appLanguage, "Tiada reaksi dibenarkan untuk mesej ini", "No reactions are available for this message"), color = MutedText, fontSize = 12.sp)
+                        } else {
+                        reactionPickerEmojis.forEach { emoji ->
                             Text(
                                 text = emoji,
                                 fontSize = 25.sp,
@@ -3630,6 +3645,7 @@ private fun ColumnScope.ChatScreen(
                                     }
                                     .padding(4.dp)
                             )
+                        }
                         }
                     }
                 }
