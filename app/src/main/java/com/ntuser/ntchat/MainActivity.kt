@@ -1468,7 +1468,7 @@ private fun ColumnScope.ChatScreen(
                                     }
                                 }
                             }
-                            if (groupInfo != null && groupInfo!!.members.size < groupInfo!!.memberCount && currentChat.type is TdApi.ChatTypeSupergroup && groupInfo!!.error.isBlank()) {
+                            if (groupInfo != null && groupInfo!!.members.size < groupInfo!!.memberCount && TdLibEngine.canLoadMoreGroupMembers(currentChat.id) && groupInfo!!.error.isBlank()) {
                                 TextButton(
                                     enabled = !groupInfo!!.loading,
                                     onClick = { TdLibEngine.loadMoreGroupMembers(currentChat.id) }
