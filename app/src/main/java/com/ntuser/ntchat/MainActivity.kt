@@ -1027,6 +1027,11 @@ private fun ColumnScope.ChatScreen(
     var draft by remember { mutableStateOf("") }
     val linkPreview by TdLibEngine.linkPreviewState
     var includeLinkPreview by remember { mutableStateOf(true) }
+    var showAttachmentMenu by remember { mutableStateOf(false) }
+    var showCreatePoll by remember { mutableStateOf(false) }
+    var pollQuestionDraft by remember { mutableStateOf("") }
+    val pollAnswerDrafts = remember { mutableStateListOf("", "") }
+    var pollMultipleAnswers by remember { mutableStateOf(false) }
     var replyingTo by remember { mutableStateOf<TelegramMessageRow?>(null) }
     var forwardingTo by remember { mutableStateOf<TelegramMessageRow?>(null) }
     val chatList by TdLibEngine.chatsState
@@ -3038,12 +3043,85 @@ private fun ColumnScope.ChatScreen(
                 }
             }
         }
+        if (showCreatePoll) {
+            AlertDialog(
+                onDismissRequest = { showCreatePoll = false },
+                title = { Text("Cipta Poll / Undian", color = ThemeText) },
+                text = {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = pollQuestionDraft,
+                            onValueChange = { pollQuestionDraft = it.take(255) },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Soalan") }
+                        )
+                        pollAnswerDrafts.forEachIndexed { index, answer ->
+                            OutlinedTextField(
+                                value = answer,
+                                onValueChange = { pollAnswerDrafts[index] = it.take(100) },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("Pilihan ${index + 1}") },
+                                singleLine = true
+                            )
+                        }
+                        TextButton(enabled = pollAnswerDrafts.size < 10, onClick = { pollAnswerDrafts.add("") }) {
+                            Text("+ Tambah pilihan")
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = pollMultipleAnswers, onCheckedChange = { pollMultipleAnswers = it })
+                            Text("Benarkan beberapa jawapan", color = ThemeText, fontSize = 13.sp)
+                        }
+                        Text("Undian tanpa nama", color = MutedText, fontSize = 11.sp)
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = pollQuestionDraft.isNotBlank() && pollAnswerDrafts.count { it.isNotBlank() } >= 2,
+                        onClick = {
+                            TdLibEngine.sendPoll(pollQuestionDraft, pollAnswerDrafts.toList(), pollMultipleAnswers)
+                            showCreatePoll = false
+                        }
+                    ) { Text("Hantar") }
+                },
+                dismissButton = { TextButton(onClick = { showCreatePoll = false }) { Text("Batal") } },
+                containerColor = PanelColor,
+                titleContentColor = ThemeText,
+                textContentColor = ThemeText
+            )
+        }
         Row(
             Modifier.fillMaxWidth().background(PanelColor).padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            AnimatedPressIconButton(onClick = { mediaPicker.launch("*/*") }) {
-                Icon(Icons.Default.AttachFile, contentDescription = "Lampirkan gambar atau video", tint = AccentColor)
+            Box {
+                AnimatedPressIconButton(onClick = { showAttachmentMenu = true }) {
+                    Icon(Icons.Default.AttachFile, contentDescription = "Lampiran", tint = AccentColor)
+                }
+                DropdownMenu(expanded = showAttachmentMenu, onDismissRequest = { showAttachmentMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Poll / Undian") },
+                        leadingIcon = { Icon(Icons.Default.BarChart, contentDescription = null) },
+                        onClick = {
+                            showAttachmentMenu = false
+                            pollQuestionDraft = ""
+                            pollAnswerDrafts.clear()
+                            pollAnswerDrafts.addAll(listOf("", ""))
+                            pollMultipleAnswers = false
+                            showCreatePoll = true
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Upload fail") },
+                        leadingIcon = { Icon(Icons.Default.AttachFile, contentDescription = null) },
+                        onClick = {
+                            showAttachmentMenu = false
+                            mediaPicker.launch("*/*")
+                        }
+                    )
+                }
             }
             if (isRecordingLocked) {
                 Row(
