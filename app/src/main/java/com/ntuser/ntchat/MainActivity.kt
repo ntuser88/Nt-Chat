@@ -4434,6 +4434,107 @@ private fun settingsEntryDescription(language: String, key: String, malay: Strin
 }
 
 @Composable
+private fun NetworkUsageSection(appLanguage: String, formatSize: (Long) -> String) {
+    val context = LocalContext.current
+    var usage by remember { mutableStateOf<TelegramNetworkUsage?>(null) }
+    var loading by remember { mutableStateOf(false) }
+    var showReset by remember { mutableStateOf(false) }
+    fun refresh() {
+        loading = true
+        TdLibEngine.getNetworkUsage {
+            usage = it
+            loading = false
+        }
+    }
+    LaunchedEffect(Unit) { refresh() }
+    val network = usage
+    val sent = (network?.sentBytes ?: 0L) + (network?.callSentBytes ?: 0L)
+    val received = (network?.receivedBytes ?: 0L) + (network?.callReceivedBytes ?: 0L)
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(localizedText(appLanguage, "Penggunaan data rangkaian", "Network data usage"), color = ThemeText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(localizedText(appLanguage, "Jumlah dihantar", "Total sent"), color = MutedText, fontSize = 11.sp)
+                Text(formatSize(sent), color = ThemeText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(localizedText(appLanguage, "Jumlah diterima", "Total received"), color = MutedText, fontSize = 11.sp)
+                Text(formatSize(received), color = ThemeText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        if (network != null) {
+            Text(
+                localizedText(appLanguage, "Statistik sejak ", "Statistics since ") +
+                    SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(network.sinceDate.toLong() * 1000L)),
+                color = MutedText, fontSize = 11.sp
+            )
+            Text(
+                localizedText(appLanguage, "Panggilan · dihantar ", "Calls · sent ") +
+                    formatSize(network.callSentBytes) + " · " +
+                    localizedText(appLanguage, "diterima ", "received ") + formatSize(network.callReceivedBytes),
+                color = MutedText, fontSize = 12.sp
+            )
+            network.networks.forEach { item ->
+                val label = when (item.type) {
+                    "NetworkTypeWiFi" -> "Wi-Fi"
+                    "NetworkTypeMobile" -> localizedText(appLanguage, "Data mudah alih", "Mobile data")
+                    "NetworkTypeMobileRoaming" -> localizedText(appLanguage, "Perayauan", "Roaming")
+                    else -> localizedText(appLanguage, "Rangkaian lain", "Other network")
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(label, color = ThemeText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    Text(
+                        localizedText(appLanguage, "Dihantar ", "Sent ") + formatSize(item.sentBytes) +
+                            " · " + localizedText(appLanguage, "Diterima ", "Received ") + formatSize(item.receivedBytes),
+                        color = MutedText, fontSize = 11.sp
+                    )
+                }
+            }
+        } else {
+            Text(
+                if (loading) localizedText(appLanguage, "Memuatkan statistik rangkaian…", "Loading network statistics…")
+                else localizedText(appLanguage, "Statistik rangkaian belum tersedia.", "Network statistics are not available yet."),
+                color = MutedText, fontSize = 11.sp
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { refresh() }, modifier = Modifier.weight(1f)) {
+                Text(localizedText(appLanguage, "Kemas kini", "Refresh"), color = AccentColor)
+            }
+            OutlinedButton(onClick = { showReset = true }, modifier = Modifier.weight(1f)) {
+                Text(localizedText(appLanguage, "Set semula", "Reset"), color = Color(0xFFFF8A80))
+            }
+        }
+    }
+    if (showReset) {
+        AlertDialog(
+            onDismissRequest = { showReset = false },
+            title = { Text(localizedText(appLanguage, "Set semula statistik data?", "Reset data statistics?")) },
+            text = { Text(localizedText(appLanguage, "Jumlah data dihantar dan diterima yang direkodkan oleh TDLib akan dikosongkan. Tindakan ini tidak boleh dipulihkan.", "TDLib's recorded sent and received data totals will be reset. This cannot be undone.")) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showReset = false
+                    TdLibEngine.resetNetworkUsage { success ->
+                        refresh()
+                        android.widget.Toast.makeText(
+                            context,
+                            if (success) localizedText(appLanguage, "Statistik berjaya diset semula.", "Statistics reset.")
+                            else localizedText(appLanguage, "Gagal set semula statistik.", "Could not reset statistics."),
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }) { Text(localizedText(appLanguage, "Set semula", "Reset"), color = Color(0xFFFF8A80)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showReset = false }) {
+                    Text(localizedText(appLanguage, "Batal", "Cancel"), color = MutedText)
+                }
+            }
+        )
+    }
+}
+
+@Composable
 private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (String) -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("ntchat_folders", android.content.Context.MODE_PRIVATE) }
@@ -5349,9 +5450,6 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                     var cacheBytes by remember { mutableLongStateOf(0L) }
                     var storageUsage by remember { mutableStateOf<TelegramStorageUsage?>(null) }
                     var storageLoading by remember { mutableStateOf(false) }
-                    var networkUsage by remember { mutableStateOf<TelegramNetworkUsage?>(null) }
-                    var networkLoading by remember { mutableStateOf(false) }
-                    var showResetNetworkStats by remember { mutableStateOf(false) }
                     var showClearCache by remember { mutableStateOf(false) }
                     var selectedStorageCategory by remember { mutableStateOf<TelegramStorageCategory?>(null) }
                     var showClearCategory by remember { mutableStateOf(false) }
@@ -5367,17 +5465,9 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                             storageLoading = false
                         }
                     }
-                    fun refreshNetworkUsage() {
-                        networkLoading = true
-                        TdLibEngine.getNetworkUsage { usage ->
-                            networkUsage = usage
-                            networkLoading = false
-                        }
-                    }
                     LaunchedEffect(Unit) {
                         cacheBytes = withContext(Dispatchers.IO) { directoryBytes(context.cacheDir) }
                         refreshStorage()
-                        refreshNetworkUsage()
                     }
                     fun formatStorageSize(bytes: Long): String {
                         if (bytes < 1024L) return "$bytes B"
@@ -5455,64 +5545,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                         }
                         OutlinedButton(onClick = { showClearCache = true }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, localizedText(appLanguage, "Kosongkan cache", "Clear cache"), "Clear cache"), color = Color(0xFFFF8A80)) }
                         HorizontalDivider(color = ThemeDivider)
-                        Text(localizedText(appLanguage, "Penggunaan data rangkaian", "Network data usage"), color = ThemeText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                        val network = networkUsage
-                        val totalSent = (network?.sentBytes ?: 0L) + (network?.callSentBytes ?: 0L)
-                        val totalReceived = (network?.receivedBytes ?: 0L) + (network?.callReceivedBytes ?: 0L)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(localizedText(appLanguage, "Jumlah dihantar", "Total sent"), color = MutedText, fontSize = 11.sp)
-                                Text(formatStorageSize(totalSent), color = ThemeText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                            }
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(localizedText(appLanguage, "Jumlah diterima", "Total received"), color = MutedText, fontSize = 11.sp)
-                                Text(formatStorageSize(totalReceived), color = ThemeText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                        if (network != null) {
-                            Text(
-                                localizedText(appLanguage, "Statistik sejak ", "Statistics since ") +
-                                    SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(network.sinceDate.toLong() * 1000L)),
-                                color = MutedText, fontSize = 11.sp
-                            )
-                            Text(
-                                localizedText(appLanguage, "Panggilan · dihantar ", "Calls · sent ") +
-                                    formatStorageSize(network.callSentBytes) + " · " +
-                                    localizedText(appLanguage, "diterima ", "received ") + formatStorageSize(network.callReceivedBytes),
-                                color = MutedText, fontSize = 12.sp
-                            )
-                            network.networks.forEach { item ->
-                                val networkName = when (item.type) {
-                                    "NetworkTypeWiFi" -> "Wi-Fi"
-                                    "NetworkTypeMobile" -> localizedText(appLanguage, "Data mudah alih", "Mobile data")
-                                    "NetworkTypeMobileRoaming" -> localizedText(appLanguage, "Perayauan", "Roaming")
-                                    else -> localizedText(appLanguage, "Rangkaian lain", "Other network")
-                                }
-                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(networkName, color = ThemeText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                                    Text(
-                                        localizedText(appLanguage, "Dihantar ", "Sent ") + formatStorageSize(item.sentBytes) +
-                                            " · " + localizedText(appLanguage, "Diterima ", "Received ") + formatStorageSize(item.receivedBytes),
-                                        color = MutedText, fontSize = 11.sp
-                                    )
-                                }
-                            }
-                        } else {
-                            Text(
-                                if (networkLoading) localizedText(appLanguage, "Memuatkan statistik rangkaian…", "Loading network statistics…")
-                                else localizedText(appLanguage, "Statistik rangkaian belum tersedia.", "Network statistics are not available yet."),
-                                color = MutedText, fontSize = 11.sp
-                            )
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = { refreshNetworkUsage() }, modifier = Modifier.weight(1f)) {
-                                Text(localizedText(appLanguage, "Kemas kini", "Refresh"), color = AccentColor)
-                            }
-                            OutlinedButton(onClick = { showResetNetworkStats = true }, modifier = Modifier.weight(1f)) {
-                                Text(localizedText(appLanguage, "Set semula", "Reset"), color = Color(0xFFFF8A80))
-                            }
-                        }
-                        HorizontalDivider(color = ThemeDivider)
+                        NetworkUsageSection(appLanguage) { formatStorageSize(it) }
                         Text(localizedText(appLanguage, "Muat turun automatik melalui Wi-Fi", "Automatic downloads over Wi-Fi"), color = ThemeText, fontWeight = FontWeight.SemiBold)
                         storageSwitch("Foto", autoPhotoWifi) { autoPhotoWifi = it; dataPrefs.edit().putBoolean("auto_photo_wifi", it).apply() ; TdLibEngine.syncAutoDownloadSettings() }
                         storageSwitch("Video", autoVideoWifi) { autoVideoWifi = it; dataPrefs.edit().putBoolean("auto_video_wifi", it).apply() ; TdLibEngine.syncAutoDownloadSettings() }
@@ -5523,32 +5556,6 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                         storageSwitch("Video", autoVideoMobile) { autoVideoMobile = it; dataPrefs.edit().putBoolean("auto_video_mobile", it).apply() ; TdLibEngine.syncAutoDownloadSettings() }
                         storageSwitch("Fail", autoFileMobile) { autoFileMobile = it; dataPrefs.edit().putBoolean("auto_file_mobile", it).apply() ; TdLibEngine.syncAutoDownloadSettings() }
                         Text(localizedText(appLanguage, "Muat turun automatik kini disambungkan kepada TDLib. Had saiz: foto 20 MB, video 50 MB dan fail 25 MB melalui Wi-Fi; had lebih rendah digunakan untuk data mudah alih.", "Automatic downloads are now managed by TDLib. Size limits: photos 20 MB, videos 50 MB and files 25 MB over Wi-Fi; lower limits apply to mobile data."), color = MutedText, fontSize = 11.sp)
-                    }
-                    if (showResetNetworkStats) {
-                        AlertDialog(
-                            onDismissRequest = { showResetNetworkStats = false },
-                            title = { Text(localizedText(appLanguage, "Set semula statistik data?", "Reset data statistics?")) },
-                            text = { Text(localizedText(appLanguage, "Jumlah data dihantar dan diterima yang direkodkan oleh TDLib akan dikosongkan. Tindakan ini tidak boleh dipulihkan.", "TDLib's recorded sent and received data totals will be reset. This cannot be undone.")) },
-                            confirmButton = {
-                                TextButton(onClick = {
-                                    showResetNetworkStats = false
-                                    TdLibEngine.resetNetworkUsage { success ->
-                                        refreshNetworkUsage()
-                                        android.widget.Toast.makeText(
-                                            context,
-                                            if (success) localizedText(appLanguage, "Statistik berjaya diset semula.", "Statistics reset.")
-                                            else localizedText(appLanguage, "Gagal set semula statistik.", "Could not reset statistics."),
-                                            android.widget.Toast.LENGTH_SHORT
-                                        ).show()
-                                    }
-                                }) { Text(localizedText(appLanguage, "Set semula", "Reset"), color = Color(0xFFFF8A80)) }
-                            },
-                            dismissButton = {
-                                TextButton(onClick = { showResetNetworkStats = false }) {
-                                    Text(localizedText(appLanguage, "Batal", "Cancel"), color = MutedText)
-                                }
-                            }
-                        )
                     }
                     if (showClearCache) {
                         AlertDialog(
