@@ -919,17 +919,17 @@ object TdLibEngine {
             olderMessagesLoadingState.value = false
         } ?: run { olderMessagesLoadingState.value = false; android.util.Log.e("NTCHAT_HISTORY", "TDLib client unavailable") }
     }
-    fun searchMessages(query: String) {
+    fun searchMessages(query: String, filter: TdApi.SearchMessagesFilter? = null) {
         val chatId = activeChatIdState.value ?: return
         val value = query.trim()
-        if (value.isBlank()) {
+        if (value.isBlank() && filter == null) {
             searchResultsState.value = emptyList()
             searchLoadingState.value = false
             return
         }
         searchLoadingState.value = true
         searchResultsState.value = emptyList()
-        val request = TdApi.SearchChatMessages(chatId, null, value, null, 0L, 0, 50, null)
+        val request = TdApi.SearchChatMessages(chatId, null, value, null, 0L, 0, 100, filter)
         client?.send(request) { result ->
             if (result is TdApi.FoundChatMessages) {
                 synchronized(messages) {
