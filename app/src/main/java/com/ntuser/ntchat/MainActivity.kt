@@ -2180,6 +2180,69 @@ private fun ColumnScope.ChatScreen(
                                     }
                                 }
                             }
+                            if (message.mediaType == "location" || message.mediaType == "live_location" || message.mediaType == "venue") {
+                                val latitude = message.locationLatitude
+                                val longitude = message.locationLongitude
+                                Column(
+                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                        .background(ThemeSurface.copy(alpha = 0.72f))
+                                        .padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text("📍", fontSize = 22.sp)
+                                        Column(Modifier.weight(1f)) {
+                                            Text(
+                                                message.locationTitle.ifBlank {
+                                                    if (message.mediaType == "live_location") "Lokasi langsung" else "Lokasi Telegram"
+                                                },
+                                                color = ThemeText, fontWeight = FontWeight.SemiBold, fontSize = 14.sp
+                                            )
+                                            if (message.locationAddress.isNotBlank()) {
+                                                Text(message.locationAddress, color = MutedText, fontSize = 12.sp)
+                                            } else if (latitude != null && longitude != null) {
+                                                Text("%.5f, %.5f".format(Locale.ROOT, latitude, longitude), color = MutedText, fontSize = 11.sp)
+                                            }
+                                        }
+                                    }
+                                    if (latitude != null && longitude != null) {
+                                        Text(
+                                            "Buka dalam peta",
+                                            color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.clickable {
+                                                val mapUri = Uri.parse("geo:$latitude,$longitude?q=$latitude,$longitude")
+                                                val mapIntent = Intent(Intent.ACTION_VIEW, mapUri)
+                                                runCatching { appContext.startActivity(mapIntent) }
+                                            }.padding(vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            if (message.mediaType == "contact") {
+                                Column(
+                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                        .background(ThemeSurface.copy(alpha = 0.72f)).padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                        Icon(Icons.Default.Person, contentDescription = null, tint = AccentColor, modifier = Modifier.size(30.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(message.contactName.ifBlank { "Kenalan Telegram" }, color = ThemeText, fontWeight = FontWeight.SemiBold)
+                                            Text(message.contactPhone, color = MutedText, fontSize = 12.sp)
+                                        }
+                                    }
+                                    if (message.contactPhone.isNotBlank()) {
+                                        Text(
+                                            "Hubungi",
+                                            color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.clickable {
+                                                val dialIntent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(message.contactPhone)}"))
+                                                runCatching { appContext.startActivity(dialIntent) }
+                                            }.padding(vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                            }
                             if (message.mediaType == "document" ||
                                 message.mediaType == "audio" || message.mediaType == "video_note") {
                                 val defaultMediaName = when (message.mediaType) {
