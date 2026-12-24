@@ -1,5 +1,7 @@
 package com.ntuser.ntchat
 
+import org.drinkless.tdlib.TdApi
+
 import android.os.Bundle
 import android.app.Activity
 import android.os.Build
