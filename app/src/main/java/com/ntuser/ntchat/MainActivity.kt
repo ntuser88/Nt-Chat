@@ -88,6 +88,8 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
@@ -515,10 +517,13 @@ private fun NtChatApp(
                                 }
                             }
                         )
-                        2 -> GroupsScreen(onChatClick = { chat ->
-                            openChatId = chat.id
-                            TdLibEngine.openChat(chat.id)
-                        })
+                        2 -> GroupsScreen(
+                            onChatClick = { chat ->
+                                openChatId = chat.id
+                                TdLibEngine.openChat(chat.id)
+                            },
+                            onOpenContacts = { selectedTab = 1 }
+                        )
                         3 -> CallHistoryScreen(appLanguage)
                         else -> SettingsScreen(appLanguage, onLanguageChange = { appLanguage = it })
                     }
@@ -4382,7 +4387,10 @@ private fun ColumnScope.ContactsScreen(appLanguage: String, onContactClick: (Tel
 }
 
 @Composable
-private fun ColumnScope.GroupsScreen(onChatClick: (TelegramChatRow) -> Unit) {
+private fun ColumnScope.GroupsScreen(
+    onChatClick: (TelegramChatRow) -> Unit,
+    onOpenContacts: () -> Unit
+) {
     val chats by TdLibEngine.chatsState
     val contacts by TdLibEngine.contactsState
     val contactsLoading by TdLibEngine.contactsLoadingState
@@ -4402,24 +4410,12 @@ private fun ColumnScope.GroupsScreen(onChatClick: (TelegramChatRow) -> Unit) {
         chats.filter { it.isGroup || it.isChannel }
             .filter { query.isBlank() || it.title.contains(query, true) }
     }
-    Column(Modifier.fillMaxWidth().weight(1f)) {
+    Box(Modifier.fillMaxWidth().weight(1f)) {
+    var showCreateMenu by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Groups & Channels", color = ThemeText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = {
-                groupTitle = ""
-                selectedUserIds.clear()
-                createMessage = ""
-                showCreateDialog = true
-                if (contacts.isEmpty()) TdLibEngine.loadContacts()
-            }) { Text("＋ Cipta Group", color = AccentColor) }
-            TextButton(onClick = {
-                channelTitle = ""
-                channelDescription = ""
-                channelUsername = ""
-                channelCreateMessage = ""
-                showCreateChannelDialog = true
-            }) { Text("＋ Channel", color = AccentColor) }
             Text("${groups.size}", color = MutedText, fontSize = 12.sp)
         }
         OutlinedTextField(
@@ -4459,6 +4455,53 @@ private fun ColumnScope.GroupsScreen(onChatClick: (TelegramChatRow) -> Unit) {
                 }
             }
         }
+    }
+    Box(Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 18.dp)) {
+        FloatingActionButton(
+            onClick = { showCreateMenu = true },
+            containerColor = AccentColor,
+            contentColor = Color.White,
+            shape = CircleShape
+        ) { Icon(Icons.Default.Add, contentDescription = "Cipta baharu") }
+        DropdownMenu(
+            expanded = showCreateMenu,
+            onDismissRequest = { showCreateMenu = false },
+            modifier = Modifier.background(PanelColor)
+        ) {
+            DropdownMenuItem(
+                text = { Text("New Group", color = ThemeText) },
+                leadingIcon = { Icon(Icons.Default.Groups, contentDescription = null, tint = AccentColor) },
+                onClick = {
+                    showCreateMenu = false
+                    groupTitle = ""
+                    selectedUserIds.clear()
+                    createMessage = ""
+                    showCreateDialog = true
+                    if (contacts.isEmpty()) TdLibEngine.loadContacts()
+                }
+            )
+            DropdownMenuItem(
+                text = { Text("New Channel", color = ThemeText) },
+                leadingIcon = { Icon(Icons.Default.Campaign, contentDescription = null, tint = AccentColor) },
+                onClick = {
+                    showCreateMenu = false
+                    channelTitle = ""
+                    channelDescription = ""
+                    channelUsername = ""
+                    channelCreateMessage = ""
+                    showCreateChannelDialog = true
+                }
+            )
+            DropdownMenuItem(
+                text = { Text("New Private Chat", color = ThemeText) },
+                leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, tint = AccentColor) },
+                onClick = {
+                    showCreateMenu = false
+                    onOpenContacts()
+                }
+            )
+        }
+    }
     }
     if (showCreateDialog) {
         AlertDialog(
