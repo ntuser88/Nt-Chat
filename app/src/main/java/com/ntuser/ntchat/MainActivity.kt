@@ -2814,8 +2814,8 @@ private fun ColumnScope.ChatScreen(
         }
         if (showBulkDeleteConfirm) {
             AlertDialog(onDismissRequest = { showBulkDeleteConfirm = false }, containerColor = PanelColor,
-                title = { Text("Padam mesej dipilih?", color = ThemeText) },
-                text = { Text("Anda akan memadam ${selectedMessageIds.size} mesej daripada perbualan ini.", color = MutedText) },
+                title = { Text(localizedText(appLanguage, "Padam mesej dipilih?", "Delete selected messages?"), color = ThemeText) },
+                text = { Text(localizedText(appLanguage, "Anda akan memadam ${selectedMessageIds.size} mesej daripada perbualan ini.", "${selectedMessageIds.size} messages will be deleted from this chat."), color = MutedText) },
                 confirmButton = { TextButton(onClick = {
                     val idsToDelete = selectedMessageIds.toList()
                     pendingMessageRemovalIds.addAll(idsToDelete.filterNot { pendingMessageRemovalIds.contains(it) })
@@ -2828,13 +2828,13 @@ private fun ColumnScope.ChatScreen(
                         pendingMessageRemovalIds.removeAll(idsToDelete.toSet())
                     }
                     showBulkDeleteConfirm = false
-                }) { Text("Padam", color = Color(0xFFFF8A80)) } },
-                dismissButton = { TextButton(onClick = { showBulkDeleteConfirm = false }) { Text("Batal", color = AccentColor) } }
+                }) { Text(localizedText(appLanguage, "Padam", "Delete"), color = Color(0xFFFF8A80)) } },
+                dismissButton = { TextButton(onClick = { showBulkDeleteConfirm = false }) { Text(localizedText(appLanguage, "Batal", "Cancel"), color = AccentColor) } }
             )
         }
         if (showBulkForwardPicker) {
             AlertDialog(onDismissRequest = { showBulkForwardPicker = false }, containerColor = PanelColor,
-                title = { Text("Forward ${selectedMessageIds.size} mesej ke...", color = ThemeText) },
+                title = { Text(localizedText(appLanguage, "Forward ${selectedMessageIds.size} mesej ke...", "Forward ${selectedMessageIds.size} messages to..."), color = ThemeText) },
                 text = {
                     LazyColumn(Modifier.heightIn(max = 420.dp)) {
                         items(chatList.filter { it.id != currentChatId }, key = { it.id }) { chat ->
@@ -2846,7 +2846,7 @@ private fun ColumnScope.ChatScreen(
                         }
                     }
                 },
-                confirmButton = { TextButton(onClick = { showBulkForwardPicker = false }) { Text("Batal", color = AccentColor) } }
+                confirmButton = { TextButton(onClick = { showBulkForwardPicker = false }) { Text(localizedText(appLanguage, "Batal", "Cancel"), color = AccentColor) } }
             )
         }
         if (selectedForActions != null && messageActions == null) {
@@ -2858,7 +2858,7 @@ private fun ColumnScope.ChatScreen(
                     CircularProgressIndicator(color = AccentColor, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                     Text(" " + localizedText(appLanguage, "Menyemak pilihan...", "Checking actions..."), color = MutedText, fontSize = 12.sp)
                 } },
-                confirmButton = { TextButton(onClick = { selectedForActions = null }) { Text("Tutup", color = AccentColor) } }
+                confirmButton = { TextButton(onClick = { selectedForActions = null }) { Text(localizedText(appLanguage, "Tutup", "Close"), color = AccentColor) } }
             )
         }
         if (selectedForActions != null && messageActions != null) {
@@ -3036,7 +3036,7 @@ private fun ColumnScope.ChatScreen(
             AlertDialog(
                 onDismissRequest = { editingMessage = null },
                 containerColor = PanelColor,
-                title = { Text("Edit mesej", color = ThemeText) },
+                title = { Text(localizedText(appLanguage, "Edit mesej", "Edit message"), color = ThemeText) },
                 text = {
                     OutlinedTextField(
                         value = editDraft,
@@ -3055,7 +3055,7 @@ private fun ColumnScope.ChatScreen(
                     TextButton(onClick = {
                         editingMessage?.let { TdLibEngine.editText(it.id, editDraft) }
                         editingMessage = null
-                    }) { Text("Simpan", color = AccentColor) }
+                    }) { Text(localizedText(appLanguage, "Simpan", "Save"), color = AccentColor) }
                 },
                 dismissButton = { TextButton(onClick = { editingMessage = null }) { Text("Batal", color = MutedText) } }
             )
@@ -3065,11 +3065,11 @@ private fun ColumnScope.ChatScreen(
             AlertDialog(
                 onDismissRequest = { deletingMessage = null },
                 containerColor = PanelColor,
-                title = { Text("Padam mesej?", color = ThemeText) },
+                title = { Text(localizedText(appLanguage, "Padam mesej?", "Delete message?"), color = ThemeText) },
                 text = {
                     Text(
-                        if (canDeleteForAll) "Mesej ini akan dipadam untuk semua ahli perbualan."
-                        else "Mesej ini akan dipadam untuk anda sahaja.",
+                        if (canDeleteForAll) localizedText(appLanguage, "Mesej ini akan dipadam untuk semua ahli perbualan.", "This message will be deleted for everyone in the chat.")
+                        else localizedText(appLanguage, "Mesej ini akan dipadam untuk anda sahaja.", "This message will be deleted only for you."),
                         color = MutedText
                     )
                 },
@@ -3085,7 +3085,7 @@ private fun ColumnScope.ChatScreen(
                             }
                         }
                         deletingMessage = null
-                    }) { Text("Padam", color = Color(0xFFFF8A80)) }
+                    }) { Text(localizedText(appLanguage, "Padam", "Delete"), color = Color(0xFFFF8A80)) }
                 },
                 dismissButton = { TextButton(onClick = { deletingMessage = null }) { Text("Batal", color = MutedText) } }
             )
@@ -3094,10 +3094,10 @@ private fun ColumnScope.ChatScreen(
             AlertDialog(
                 onDismissRequest = { forwardingTo = null },
                 containerColor = PanelColor,
-                title = { Text("Forward mesej", color = ThemeText) },
+                title = { Text(localizedText(appLanguage, "Forward mesej", "Forward message"), color = ThemeText) },
                 text = {
                     Column {
-                        Text("Pilih perbualan penerima:", color = MutedText, fontSize = 13.sp)
+                        Text(localizedText(appLanguage, "Pilih perbualan penerima:", "Choose a recipient chat:"), color = MutedText, fontSize = 13.sp)
                         Spacer(Modifier.height(8.dp))
                         LazyColumn(Modifier.heightIn(max = 320.dp)) {
                             items(chatList.filter { it.id != currentChatId }, key = { it.id }) { chat ->
@@ -3116,7 +3116,7 @@ private fun ColumnScope.ChatScreen(
                         }
                     }
                 },
-                confirmButton = { TextButton(onClick = { forwardingTo = null }) { Text("Batal", color = AccentColor) } }
+                confirmButton = { TextButton(onClick = { forwardingTo = null }) { Text(localizedText(appLanguage, "Batal", "Cancel"), color = AccentColor) } }
             )
         }
         val composerPanelAnimationDuration = when (AnimationMode) {
@@ -3214,7 +3214,7 @@ private fun ColumnScope.ChatScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("Membalas mesej", color = AccentColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(localizedText(appLanguage, "Membalas mesej", "Replying to message"), color = AccentColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Text(replyingTo?.text ?: "", color = ThemeText, fontSize = 12.sp, maxLines = 1)
                 }
                 TextButton(onClick = { replyingTo = null }) {
@@ -3225,7 +3225,7 @@ private fun ColumnScope.ChatScreen(
         if (showCreatePoll) {
             AlertDialog(
                 onDismissRequest = { showCreatePoll = false },
-                title = { Text("Cipta Poll / Undian", color = ThemeText) },
+                title = { Text(localizedText(appLanguage, "Cipta Poll / Undian", "Create Poll"), color = ThemeText) },
                 text = {
                     Column(
                         modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
@@ -3235,25 +3235,25 @@ private fun ColumnScope.ChatScreen(
                             value = pollQuestionDraft,
                             onValueChange = { pollQuestionDraft = it.take(255) },
                             modifier = Modifier.fillMaxWidth(),
-                            label = { Text("Soalan") }
+                            label = { Text(localizedText(appLanguage, "Soalan", "Question")) }
                         )
                         pollAnswerDrafts.forEachIndexed { index, answer ->
                             OutlinedTextField(
                                 value = answer,
                                 onValueChange = { pollAnswerDrafts[index] = it.take(100) },
                                 modifier = Modifier.fillMaxWidth(),
-                                label = { Text("Pilihan ${index + 1}") },
+                                label = { Text(localizedText(appLanguage, "Pilihan ${index + 1}", "Option ${index + 1}")) },
                                 singleLine = true
                             )
                         }
                         TextButton(enabled = pollAnswerDrafts.size < 10, onClick = { pollAnswerDrafts.add("") }) {
-                            Text("+ Tambah pilihan")
+                            Text(localizedText(appLanguage, "+ Tambah pilihan", "+ Add option"))
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = pollMultipleAnswers, onCheckedChange = { pollMultipleAnswers = it })
-                            Text("Benarkan beberapa jawapan", color = ThemeText, fontSize = 13.sp)
+                            Text(localizedText(appLanguage, "Benarkan beberapa jawapan", "Allow multiple answers"), color = ThemeText, fontSize = 13.sp)
                         }
-                        Text("Undian tanpa nama", color = MutedText, fontSize = 11.sp)
+                        Text(localizedText(appLanguage, "Undian tanpa nama", "Anonymous poll"), color = MutedText, fontSize = 11.sp)
                     }
                 },
                 confirmButton = {
@@ -3263,7 +3263,7 @@ private fun ColumnScope.ChatScreen(
                             TdLibEngine.sendPoll(pollQuestionDraft, pollAnswerDrafts.toList(), pollMultipleAnswers)
                             showCreatePoll = false
                         }
-                    ) { Text("Hantar") }
+                    ) { Text(localizedText(appLanguage, "Hantar", "Send")) }
                 },
                 dismissButton = { TextButton(onClick = { showCreatePoll = false }) { Text("Batal") } },
                 containerColor = PanelColor,
@@ -3335,18 +3335,18 @@ private fun ColumnScope.ChatScreen(
                         }
                     }
                     AttachmentAction("✕", "Close") { showAttachmentMenu = false }
-                    AttachmentAction("🖼️", "Gallery") { showAttachmentMenu = false; mediaPicker.launch("image/*") }
-                    AttachmentAction("📁", "File") { showAttachmentMenu = false; mediaPicker.launch("*/*") }
-                    AttachmentAction("📍", "Location") {
+                    AttachmentAction("🖼️", localizedText(appLanguage, "Galeri", "Gallery")) { showAttachmentMenu = false; mediaPicker.launch("image/*") }
+                    AttachmentAction("📁", localizedText(appLanguage, "Fail", "File")) { showAttachmentMenu = false; mediaPicker.launch("*/*") }
+                    AttachmentAction("📍", localizedText(appLanguage, "Lokasi", "Location")) {
                         showAttachmentMenu = false
                         try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=location")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                        catch (_: Exception) { android.widget.Toast.makeText(context, "Aplikasi peta tidak tersedia", android.widget.Toast.LENGTH_SHORT).show() }
+                        catch (_: Exception) { android.widget.Toast.makeText(context, localizedText(appLanguage, "Aplikasi peta tidak tersedia", "No map app available"), android.widget.Toast.LENGTH_SHORT).show() }
                     }
-                    AttachmentAction("📰", "Article") {
+                    AttachmentAction("📰", localizedText(appLanguage, "Artikel", "Article")) {
                         showAttachmentMenu = false
                         draft = if (draft.isBlank()) "📰 " else draft + " 📰 "
                     }
-                    AttachmentAction("📊", "Poll") {
+                    AttachmentAction("📊", localizedText(appLanguage, "Undian", "Poll")) {
                         showAttachmentMenu = false
                         pollQuestionDraft = ""
                         pollAnswerDrafts.clear()
@@ -3354,16 +3354,16 @@ private fun ColumnScope.ChatScreen(
                         pollMultipleAnswers = false
                         showCreatePoll = true
                     }
-                    AttachmentAction("☑️", "Checklist") {
+                    AttachmentAction("☑️", localizedText(appLanguage, "Senarai semak", "Checklist")) {
                         showAttachmentMenu = false
                         draft = if (draft.isBlank()) "☐ " else draft + "\n☐ "
                     }
-                    AttachmentAction("👤", "Contact") {
+                    AttachmentAction("👤", localizedText(appLanguage, "Kenalan", "Contact")) {
                         showAttachmentMenu = false
                         try { context.startActivity(Intent(Intent.ACTION_PICK, android.provider.ContactsContract.Contacts.CONTENT_URI)) }
-                        catch (_: Exception) { android.widget.Toast.makeText(context, "Pemilih kenalan tidak tersedia", android.widget.Toast.LENGTH_SHORT).show() }
+                        catch (_: Exception) { android.widget.Toast.makeText(context, localizedText(appLanguage, "Pemilih kenalan tidak tersedia", "Contact picker unavailable"), android.widget.Toast.LENGTH_SHORT).show() }
                     }
-                    AttachmentAction("🎵", "Music") { showAttachmentMenu = false; mediaPicker.launch("audio/*") }
+                    AttachmentAction("🎵", localizedText(appLanguage, "Muzik", "Music")) { showAttachmentMenu = false; mediaPicker.launch("audio/*") }
                 }
             }
             AnimatedVisibility(visible = !showAttachmentMenu, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
@@ -3384,7 +3384,7 @@ private fun ColumnScope.ChatScreen(
                     if (it.isNotBlank()) TdLibEngine.sendTypingAction()
                 },
                 modifier = Modifier.weight(1f),
-                placeholder = { Text("Mesej...", color = MutedText) },
+                placeholder = { Text(localizedText(appLanguage, "Mesej...", "Message..."), color = MutedText) },
                 maxLines = 4,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color.White,
@@ -4020,7 +4020,7 @@ private fun ColumnScope.ContactsScreen(appLanguage: String, onContactClick: (Tel
         OutlinedTextField(
             value = query, onValueChange = { query = it },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-            singleLine = true, placeholder = { Text("Cari kenalan...", color = MutedText) },
+            singleLine = true, placeholder = { Text(localizedText(appLanguage, "Cari kenalan...", "Search contacts..."), color = MutedText) },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = MutedText) },
             colors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = Color.White,
