@@ -974,6 +974,28 @@ object TdLibEngine {
     }
 
 
+    fun sendContact(phoneNumber: String, firstName: String, lastName: String = "") {
+        val chatId = activeChatIdState.value ?: return
+        val phone = phoneNumber.trim()
+        val first = firstName.trim().ifBlank { "Contact" }.take(64)
+        val last = lastName.trim().take(64)
+        if (phone.isBlank()) {
+            messageErrorState.value = "Nombor telefon kenalan tidak tersedia."
+            return
+        }
+        messageErrorState.value = ""
+        val contact = TdApi.Contact(phone, first, last, "", 0L)
+        client?.send(TdApi.SendMessage(chatId, null, null, null, null, TdApi.InputMessageContact(contact))) { result ->
+            if (result is TdApi.Error) {
+                messageErrorState.value = "Gagal menghantar kenalan (${result.code}): ${result.message}"
+            } else if (result is TdApi.Message) {
+                messages[result.id] = result
+                publishMessages()
+                messageErrorState.value = ""
+            }
+        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+    }
+
     fun sendLocation(latitude: Double, longitude: Double, accuracyMeters: Double = 0.0) {
         val chatId = activeChatIdState.value ?: return
         if (latitude !in -90.0..90.0 || longitude !in -180.0..180.0) {
