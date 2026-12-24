@@ -1077,6 +1077,8 @@ private fun ColumnScope.ChatScreen(
     var deletingMessage by remember { mutableStateOf<TelegramMessageRow?>(null) }
     var expandedMedia by remember { mutableStateOf<List<TelegramMessageRow>>(emptyList()) }
     var expandedMediaIndex by remember { mutableIntStateOf(0) }
+    var mediaMenuExpanded by remember { mutableStateOf(false) }
+    var showMediaInfo by remember { mutableStateOf(false) }
     var showMessageSearch by remember { mutableStateOf(false) }
     var messageSearchQuery by remember { mutableStateOf("") }
     var pendingPinnedScroll by remember { mutableStateOf<Long?>(null) }
@@ -2656,14 +2658,15 @@ private fun ColumnScope.ChatScreen(
                     }
                     Row(
                         Modifier.align(Alignment.TopCenter).fillMaxWidth()
-                            .background(Color(0x99000000)).padding(horizontal = 12.dp, vertical = 10.dp),
+                            .background(Color(0x99000000)).padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text("${expandedMediaIndex + 1} / ${expandedMedia.size}", color = Color.White, modifier = Modifier.weight(1f))
                         AnimatedPressIconButton(
                             onClick = {
-                                val mediaPath = expandedMedia.getOrNull(expandedMediaIndex)?.mediaPath
+                                val item = expandedMedia.getOrNull(expandedMediaIndex)
+                                val mediaPath = item?.mediaPath
                                 if (!mediaPath.isNullOrBlank()) {
                                     try {
                                         val file = java.io.File(mediaPath)
@@ -2672,7 +2675,7 @@ private fun ColumnScope.ChatScreen(
                                         )
                                         val mime = android.webkit.MimeTypeMap.getSingleton()
                                             .getMimeTypeFromExtension(file.extension.lowercase(Locale.ROOT))
-                                            ?: if (expandedMedia.getOrNull(expandedMediaIndex)?.mediaType == "video") "video/*" else "image/*"
+                                            ?: if (item?.mediaType == "video") "video/*" else "image/*"
                                         val shareIntent = Intent(Intent.ACTION_SEND).apply {
                                             type = mime
                                             putExtra(Intent.EXTRA_STREAM, uri)
@@ -2684,17 +2687,127 @@ private fun ColumnScope.ChatScreen(
                                         android.widget.Toast.makeText(context, "Media tidak dapat dikongsi.", android.widget.Toast.LENGTH_SHORT).show()
                                     }
                                 }
+                            },
+                            modifier = Modifier.size(42.dp).background(Color.White.copy(alpha = 0.16f), CircleShape)
+                        ) { Icon(Icons.Default.Share, contentDescription = "Kongsi media", tint = Color.White, modifier = Modifier.size(21.dp)) }
+                        Box {
+                            AnimatedPressIconButton(
+                                onClick = { mediaMenuExpanded = true },
+                                modifier = Modifier.size(42.dp).background(Color.White.copy(alpha = 0.16f), CircleShape)
+                            ) { Icon(Icons.Default.MoreVert, contentDescription = "Lagi", tint = Color.White) }
+                            DropdownMenu(
+                                expanded = mediaMenuExpanded,
+                                onDismissRequest = { mediaMenuExpanded = false },
+                                modifier = Modifier.background(PanelColor)
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("Simpan ke Galeri", color = ThemeText) },
+                                    onClick = {
+                                        mediaMenuExpanded = false
+                                        val item = expandedMedia.getOrNull(expandedMediaIndex)
+                                        val mediaPath = item?.mediaPath
+                                        if (!mediaPath.isNullOrBlank()) {
+                                            var savedUri: Uri? = null
+                                            try {
+                                                val file = java.io.File(mediaPath)
+                                                val isVideo = item?.mediaType == "video"
+                                                val mime = android.webkit.MimeTypeMap.getSingleton()
+                                                    .getMimeTypeFromExtension(file.extension.lowercase(Locale.ROOT))
+                                                    ?: if (isVideo) "video/*" else "image/*"
+                                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                                    val collection = if (isVideo)
+                                                        android.provider.MediaStore.Video.Media.getContentUri(android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                                                    else
+                                                        android.provider.MediaStore.Images.Media.getContentUri(android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                                                    val values = android.content.ContentValues().apply {
+                                                        put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, file.name)
+                                                        put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime)
+                                                        put(
+                                                            android.provider.MediaStore.MediaColumns.RELATIVE_PATH,
+                                                            (if (isVideo) android.os.Environment.DIRECTORY_MOVIES else android.os.Environment.DIRECTORY_PICTURES) + "/NT-CHAT"
+                                                        )
+                                                        put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
+                                                    }
+                                                    savedUri = context.contentResolver.insert(collection, values)
+                                                        ?: throw IllegalStateException("Tidak dapat mencipta fail galeri")
+                                                    context.contentResolver.openOutputStream(savedUri!!)?.use { output ->
+                                                        file.inputStream().use { input -> input.copyTo(output) }
+                                                    } ?: throw IllegalStateException("Tidak dapat menulis fail galeri")
+                                                    val ready = android.content.ContentValues().apply {
+                                                        put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0)
+                                                    }
+                                                    context.contentResolver.update(savedUri!!, ready, null, null)
+                                                    android.widget.Toast.makeText(context, "Media disimpan ke Galeri.", android.widget.Toast.LENGTH_SHORT).show()
+                                                } else {
+                                                    throw IllegalStateException("Simpan ke Galeri memerlukan Android 10 atau lebih baharu.")
+                                                }
+                                            } catch (e: Exception) {
+                                                savedUri?.let { runCatching { context.contentResolver.delete(it, null, null) } }
+                                                android.widget.Toast.makeText(context, e.message ?: "Media tidak dapat disimpan.", android.widget.Toast.LENGTH_LONG).show()
+                                            }
+                                        }
+                                    }
+                                )
+                                if (expandedMedia.getOrNull(expandedMediaIndex)?.mediaType == "photo") {
+                                    DropdownMenuItem(
+                                        text = { Text("Tetapkan sebagai", color = ThemeText) },
+                                        onClick = {
+                                            mediaMenuExpanded = false
+                                            val file = expandedMedia.getOrNull(expandedMediaIndex)?.mediaPath?.let { java.io.File(it) }
+                                            if (file != null && file.exists()) {
+                                                try {
+                                                    val uri = androidx.core.content.FileProvider.getUriForFile(
+                                                        context, "${context.packageName}.fileprovider", file
+                                                    )
+                                                    val mime = android.webkit.MimeTypeMap.getSingleton()
+                                                        .getMimeTypeFromExtension(file.extension.lowercase(Locale.ROOT)) ?: "image/*"
+                                                    val intent = Intent(Intent.ACTION_ATTACH_DATA).apply {
+                                                        setDataAndType(uri, mime)
+                                                        addCategory(Intent.CATEGORY_DEFAULT)
+                                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                                    }
+                                                    context.startActivity(Intent.createChooser(intent, "Tetapkan gambar"))
+                                                } catch (_: Exception) {
+                                                    android.widget.Toast.makeText(context, "Tiada aplikasi yang boleh menetapkan gambar ini.", android.widget.Toast.LENGTH_SHORT).show()
+                                                }
+                                            }
+                                        }
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text("Maklumat media", color = ThemeText) },
+                                    onClick = { mediaMenuExpanded = false; showMediaInfo = true }
+                                )
                             }
-                        ) { Icon(Icons.Default.Share, contentDescription = "Kongsi media", tint = Color.White) }
-                        AnimatedPressIconButton(onClick = { expandedMedia = emptyList() }) {
-                            Icon(Icons.Default.Close, contentDescription = "Tutup", tint = Color.White)
                         }
+                        AnimatedPressIconButton(
+                            onClick = { mediaMenuExpanded = false; expandedMedia = emptyList() },
+                            modifier = Modifier.size(42.dp).background(Color.White.copy(alpha = 0.16f), CircleShape)
+                        ) { Icon(Icons.Default.Close, contentDescription = "Tutup", tint = Color.White) }
                     }
                     if (expandedMediaIndex > 0) AnimatedPressIconButton(onClick = { expandedMediaIndex-- }, modifier = Modifier.align(Alignment.CenterStart)) { Icon(Icons.Default.ArrowBack, contentDescription = "Sebelumnya", tint = Color.White) }
                     if (expandedMediaIndex < expandedMedia.lastIndex) AnimatedPressIconButton(onClick = { expandedMediaIndex++ }, modifier = Modifier.align(Alignment.CenterEnd)) { Icon(Icons.Default.ArrowBack, contentDescription = "Seterusnya", tint = Color.White, modifier = Modifier.graphicsLayer(rotationZ = 180f)) }
                 }
                 }
             }
+        }
+        if (showMediaInfo) {
+            val infoItem = expandedMedia.getOrNull(expandedMediaIndex)
+            val infoFile = infoItem?.mediaPath?.let { java.io.File(it) }
+            AlertDialog(
+                onDismissRequest = { showMediaInfo = false },
+                containerColor = PanelColor,
+                title = { Text("Maklumat media", color = ThemeText) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Nama: ${infoFile?.name ?: "Tidak diketahui"}", color = ThemeText)
+                        Text("Jenis: ${if (infoItem?.mediaType == "video") "Video" else "Gambar"}", color = MutedText)
+                        Text("Saiz: ${infoFile?.takeIf { it.exists() }?.let { String.format(Locale.getDefault(), "%.2f MB", it.length() / 1048576.0) } ?: "Tidak diketahui"}", color = MutedText)
+                        Text("Lokasi: ${infoFile?.parent ?: "Tidak diketahui"}", color = MutedText)
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showMediaInfo = false }) { Text("Tutup", color = AccentColor) } }
+            )
         }
         if (error.isNotBlank()) {
             Text(error, Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp), color = Color(0xFFFF8A80), fontSize = 12.sp)
