@@ -2208,9 +2208,63 @@ private fun ColumnScope.ChatScreen(
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = AccentColor)
             }
-        } else if (messages.isEmpty()) {
-            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                Text("Belum ada mesej. Mulakan perbualan di bawah.", color = MutedText, fontSize = 13.sp)
+        } else if (messages.isEmpty() || (currentChat?.isPrivate == true && messages.none { !it.isServiceMessage })) {
+            Box(
+                Modifier.fillMaxWidth().weight(1f),
+                contentAlignment = Alignment.Center
+            ) {
+                if (currentChat?.isPrivate == true) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
+                    ) {
+                        Text(
+                            localizedText(appLanguage, "Belum ada mesej di sini", "No messages here yet"),
+                            color = ThemeText,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            localizedText(appLanguage, "Hantar mesej atau pilih ucapan di bawah.", "Send a message or tap a greeting below."),
+                            color = MutedText,
+                            fontSize = 13.sp,
+                            textAlign = TextAlign.Center
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            listOf(
+                                localizedText(appLanguage, "Hai 👋", "Hi 👋"),
+                                localizedText(appLanguage, "Apa khabar?", "How are you?"),
+                                localizedText(appLanguage, "Salam!", "Hello!")
+                            ).forEach { greeting ->
+                                Surface(
+                                    onClick = { TdLibEngine.sendText(greeting) },
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = ThemePanelAlt,
+                                    border = BorderStroke(1.dp, ThemeOutline)
+                                ) {
+                                    Text(
+                                        greeting,
+                                        color = AccentColor,
+                                        fontSize = 12.sp,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Text(
+                        localizedText(appLanguage, "Belum ada mesej. Mulakan perbualan di bawah.", "No messages yet. Start the conversation below."),
+                        color = MutedText,
+                        fontSize = 13.sp,
+                        textAlign = TextAlign.Center
+                    )
+                }
             }
         } else {
             Box(Modifier.fillMaxWidth().weight(1f)) {
