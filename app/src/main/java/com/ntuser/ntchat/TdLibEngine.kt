@@ -528,6 +528,41 @@ object TdLibEngine {
         } ?: onResult(false, "TDLib belum bersedia.")
     }
 
+    fun createChannel(title: String, description: String, publicUsername: String, onResult: (Boolean, String) -> Unit) {
+        val cleanTitle = title.trim()
+        val cleanDescription = description.trim()
+        val username = publicUsername.trim().removePrefix("@")
+        if (cleanTitle.isBlank()) { onResult(false, "Nama channel perlu diisi."); return }
+        if (cleanTitle.length > 128) { onResult(false, "Nama channel maksimum 128 aksara."); return }
+        if (username.isNotBlank() && !username.matches(Regex("[A-Za-z][A-Za-z0-9_]{4,31}"))) {
+            onResult(false, "Username awam mesti 5–32 aksara, bermula dengan huruf dan hanya mengandungi huruf, nombor atau _ .")
+            return
+        }
+        client?.send(TdApi.CreateNewSupergroupChat(cleanTitle, true, false, cleanDescription, null, 0, false)) { result ->
+            if (result is TdApi.Chat) {
+                chats[result.id] = result
+                publishChats()
+                val supergroupId = (result.type as? TdApi.ChatTypeSupergroup)?.supergroupId
+                if (username.isBlank() || supergroupId == null) {
+                    onResult(true, "Channel berjaya dicipta sebagai peribadi.")
+                } else {
+                    client?.send(TdApi.SetSupergroupUsername(supergroupId, username)) { usernameResult ->
+                        if (usernameResult is TdApi.Ok) {
+                            onResult(true, "Channel awam berjaya dicipta: t.me/$username")
+                        } else if (usernameResult is TdApi.Error) {
+                            onResult(true, "Channel dicipta, tetapi username gagal ditetapkan: ${usernameResult.message}")
+                        }
+                        client?.send(TdApi.GetChat(result.id)) { updated ->
+                            if (updated is TdApi.Chat) { chats[updated.id] = updated; publishChats() }
+                        }
+                    } ?: onResult(true, "Channel dicipta, tetapi TDLib tidak tersedia untuk menetapkan username.")
+                }
+            } else if (result is TdApi.Error) {
+                onResult(false, "Gagal mencipta channel (${result.code}): ${result.message}")
+            }
+        } ?: onResult(false, "TDLib belum bersedia.")
+    }
+
     fun loadGroupInfo(chatId: Long) {
         val chat = chats[chatId]
         if (chat == null) { groupInfoState.value = TelegramGroupInfo(chatId, "", "", 0, emptyList(), error = "Maklumat group tidak ditemui."); return }
