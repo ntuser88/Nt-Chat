@@ -6271,8 +6271,12 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                             onClearRequest = { showClearSelected = true }
                         )
                         OutlinedButton(onClick = { showClearCache = true }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, localizedText(appLanguage, "Kosongkan cache", "Clear cache"), "Clear cache"), color = Color(0xFFFF8A80)) }
-                        HorizontalDivider(color = ThemeDivider)
+                    }
+                    Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(16.dp)) {
                         NetworkUsageSection(appLanguage) { formatStorageSize(it) }
+                    }
+                    Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(localizedText(appLanguage, "Muat turun media automatik", "Automatic media download"), color = ThemeText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                         Text(localizedText(appLanguage, "Muat turun automatik melalui Wi-Fi", "Automatic downloads over Wi-Fi"), color = ThemeText, fontWeight = FontWeight.SemiBold)
                         storageSwitch("Foto", autoPhotoWifi) { autoPhotoWifi = it; dataPrefs.edit().putBoolean("auto_photo_wifi", it).apply() ; TdLibEngine.syncAutoDownloadSettings() }
                         storageSwitch("Video", autoVideoWifi) { autoVideoWifi = it; dataPrefs.edit().putBoolean("auto_video_wifi", it).apply() ; TdLibEngine.syncAutoDownloadSettings() }
