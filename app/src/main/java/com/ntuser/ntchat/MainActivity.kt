@@ -507,7 +507,7 @@ private fun NtChatApp(
                         0 -> ChatsScreen(appLanguage = appLanguage, onChatClick = { chat ->
                             openChatId = chat.id
                             TdLibEngine.openChat(chat.id)
-                        })
+                        }, onOpenCreateMenu = { selectedTab = 2 }, onOpenContacts = { selectedTab = 1 })
                         1 -> ContactsScreen(
                             appLanguage = appLanguage,
                             onContactClick = { contact ->
@@ -591,7 +591,7 @@ private fun LoginScreen(step: String, error: String) {
 
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramChatRow) -> Unit) {
+private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramChatRow) -> Unit, onOpenCreateMenu: () -> Unit, onOpenContacts: () -> Unit) {
     val chats by TdLibEngine.chatsState
     var searchQuery by remember { mutableStateOf("") }
     var selectedChatForMute by remember { mutableStateOf<TelegramChatRow?>(null) }
@@ -905,6 +905,8 @@ private fun ColumnScope.CallHistoryScreen(appLanguage: String) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(localizedText(appLanguage, "Sejarah panggilan", "Call history"), color = ThemeText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.weight(1f))
+            var showNewCallPicker by remember { mutableStateOf(false) }
+            AnimatedPressIconButton(onClick = { TdLibEngine.loadContacts(); showNewCallPicker = true }) { Icon(Icons.Default.Add, contentDescription = localizedText(appLanguage, "Panggilan baharu", "New call"), tint = AccentColor) }
             AnimatedPressIconButton(onClick = { TdLibEngine.loadCallHistory(missedOnly) }) { Icon(Icons.Default.Refresh, contentDescription = localizedText(appLanguage, "Muat semula", "Refresh"), tint = AccentColor) }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -952,6 +954,39 @@ private fun ColumnScope.CallHistoryScreen(appLanguage: String) {
                 }
             }
         }
+    }
+    if (showNewCallPicker) {
+        val contacts by TdLibEngine.contactsState
+        AlertDialog(
+            onDismissRequest = { showNewCallPicker = false },
+            title = { Text(localizedText(appLanguage, "Panggilan baharu", "New call"), color = ThemeText) },
+            text = {
+                if (contacts.isEmpty()) {
+                    Text(localizedText(appLanguage, "Tiada kenalan Telegram. Tambah kenalan dahulu.", "No Telegram contacts. Add a contact first."), color = MutedText)
+                } else {
+                    LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                        items(contacts, key = { it.userId }) { contact ->
+                            Row(
+                                Modifier.fillMaxWidth().clickable {
+                                    showNewCallPicker = false
+                                    TdLibEngine.openPrivateChat(contact.userId) { chatId -> TdLibEngine.startVoiceCallToChat(chatId) }
+                                }.padding(vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(Modifier.size(38.dp).clip(CircleShape).background(PanelColor), contentAlignment = Alignment.Center) {
+                                    Text(contact.name.take(1).uppercase(), color = AccentColor)
+                                }
+                                Text(contact.name, color = ThemeText, modifier = Modifier.padding(start = 12.dp))
+                                Spacer(Modifier.weight(1f))
+                                Icon(Icons.Default.Call, contentDescription = null, tint = AccentColor)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showNewCallPicker = false }) { Text(localizedText(appLanguage, "Tutup", "Close"), color = AccentColor) } },
+            containerColor = PanelColor
+        )
     }
 }
 @Composable
@@ -4278,7 +4313,7 @@ private fun ColumnScope.ContactsScreen(appLanguage: String, onContactClick: (Tel
             Text(localizedText(appLanguage, "Kenalan Telegram", "Telegram Contacts"), color = ThemeText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.weight(1f))
             AnimatedPressIconButton(onClick = { showAddDialog = true; addContactMessage = "" }) {
-                Icon(Icons.Default.Person, contentDescription = localizedText(appLanguage, "Tambah kenalan", "Add contact"), tint = AccentColor)
+                Icon(Icons.Default.Add, contentDescription = localizedText(appLanguage, "Tambah kenalan", "Add contact"), tint = AccentColor)
             }
             AnimatedPressIconButton(onClick = { TdLibEngine.loadContacts() }) {
                 Icon(Icons.Default.Refresh, contentDescription = localizedText(appLanguage, "Muat semula kenalan", "Refresh contacts"), tint = AccentColor)
