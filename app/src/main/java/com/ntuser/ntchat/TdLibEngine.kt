@@ -16,9 +16,11 @@ data class TelegramNetworkUsage(
     val callSentBytes: Long,
     val callReceivedBytes: Long,
     val sinceDate: Int,
-    val networks: List<TelegramNetworkUsageByType>
+    val networks: List<TelegramNetworkUsageByType>,
+    val mediaTypes: List<TelegramNetworkUsageByMedia>
 )
 data class TelegramNetworkUsageByType(val type: String, val sentBytes: Long, val receivedBytes: Long)
+data class TelegramNetworkUsageByMedia(val type: String, val sentBytes: Long, val receivedBytes: Long)
 
 data class TelegramStorageCategory(val type: String, val sizeBytes: Long, val fileCount: Int)
 data class TelegramStorageUsage(
@@ -1530,13 +1532,18 @@ object TdLibEngine {
                 .map { (type, rows) ->
                     TelegramNetworkUsageByType(type, rows.sumOf { it.sentBytes }, rows.sumOf { it.receivedBytes })
                 }.sortedByDescending { it.sentBytes + it.receivedBytes }
+            val mediaTypes = files.groupBy { it.fileType?.javaClass?.simpleName ?: "FileTypeUnknown" }
+                .map { (type, rows) ->
+                    TelegramNetworkUsageByMedia(type, rows.sumOf { it.sentBytes }, rows.sumOf { it.receivedBytes })
+                }.sortedByDescending { it.sentBytes + it.receivedBytes }
             val usage = TelegramNetworkUsage(
                 files.sumOf { it.sentBytes },
                 files.sumOf { it.receivedBytes },
                 calls.sumOf { it.sentBytes },
                 calls.sumOf { it.receivedBytes },
                 result.sinceDate,
-                networks
+                networks,
+                mediaTypes
             )
             mainHandler.post { callback(usage) }
         }
