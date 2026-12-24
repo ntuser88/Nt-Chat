@@ -1184,6 +1184,8 @@ private fun ColumnScope.ChatScreen(
     var expandedMedia by remember { mutableStateOf<List<TelegramMessageRow>>(emptyList()) }
     var expandedMediaIndex by remember { mutableIntStateOf(0) }
     var mediaFullscreen by remember { mutableStateOf(false) }
+    var showChatMediaGallery by remember { mutableStateOf(false) }
+    var mediaGalleryTab by remember { mutableIntStateOf(0) }
     var mediaMenuExpanded by remember { mutableStateOf(false) }
     var showMediaInfo by remember { mutableStateOf(false) }
     var showMessageSearch by remember { mutableStateOf(false) }
@@ -1194,6 +1196,19 @@ private fun ColumnScope.ChatScreen(
     var pendingPinnedScroll by remember { mutableStateOf<Long?>(null) }
     val searchResults by TdLibEngine.searchResultsState
     val searchLoading by TdLibEngine.searchLoadingState
+    LaunchedEffect(showChatMediaGallery, mediaGalleryTab, currentChatId) {
+        if (showChatMediaGallery) {
+            val filter = when (mediaGalleryTab) {
+                0 -> TdApi.SearchMessagesFilterPhoto()
+                1 -> TdApi.SearchMessagesFilterVideo()
+                2 -> TdApi.SearchMessagesFilterDocument()
+                3 -> TdApi.SearchMessagesFilterUrl()
+                4 -> TdApi.SearchMessagesFilterAudio()
+                else -> TdApi.SearchMessagesFilterVoiceNote()
+            }
+            TdLibEngine.searchMessages("", filter)
+        }
+    }
     val listState = rememberLazyListState()
     val chatCoroutineScope = rememberCoroutineScope()
     val showScrollToBottom by remember(listState) {
@@ -1524,7 +1539,9 @@ private fun ColumnScope.ChatScreen(
             AnimatedPressIconButton(onClick = onBack) {
                 Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Color.White)
             }
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable(enabled = isGroupChat) {
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable {
+                showChatMediaGallery = true
+                mediaGalleryTab = 0
                 renameDraft = title
                 renameMessage = ""
                 showGroupInfo = true
@@ -1609,6 +1626,135 @@ private fun ColumnScope.ChatScreen(
             }) {
                 Icon(Icons.Default.Search, contentDescription = "Cari mesej", tint = AccentColor)
             }
+            }
+        }
+        if (showChatMediaGallery) {
+            val galleryTabs = listOf("Photos", "Videos", "Files", "Links", "Music", "Voice")
+            val galleryItems = searchResults
+            Dialog(
+                onDismissRequest = { showChatMediaGallery = false; TdLibEngine.searchMessages("") },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                Column(
+                    Modifier.fillMaxSize().background(PanelColor)
+                        .padding(top = 8.dp, bottom = 8.dp)
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AnimatedPressIconButton(onClick = {
+                            showChatMediaGallery = false
+                            TdLibEngine.searchMessages("")
+                        }) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = ThemeText) }
+                        Column(Modifier.weight(1f)) {
+                            Text(title, color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text("Media dikongsi", color = MutedText, fontSize = 11.sp)
+                        }
+                        if (searchLoading) CircularProgressIndicator(Modifier.size(20.dp), color = AccentColor, strokeWidth = 2.dp)
+                    }
+                    ScrollableTabRow(
+                        selectedTabIndex = mediaGalleryTab,
+                        containerColor = PanelColor,
+                        contentColor = AccentColor,
+                        edgePadding = 8.dp
+                    ) {
+                        galleryTabs.forEachIndexed { index, label ->
+                            Tab(
+                                selected = mediaGalleryTab == index,
+                                onClick = { mediaGalleryTab = index },
+                                text = { Text(label, maxLines = 1, fontSize = 12.sp) }
+                            )
+                        }
+                    }
+                    if (searchLoading && galleryItems.isEmpty()) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = AccentColor)
+                        }
+                    } else if (galleryItems.isEmpty()) {
+                        Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    listOf("▧", "▶", "📎", "🔗", "♫", "🎙")[mediaGalleryTab],
+                                    fontSize = 38.sp
+                                )
+                                Text("Belum ada kandungan", color = ThemeText, fontWeight = FontWeight.SemiBold)
+                                Text("Media yang dikongsi dalam chat ini akan dipaparkan di sini.", color = MutedText, fontSize = 12.sp, textAlign = TextAlign.Center)
+                            }
+                        }
+                    } else if (mediaGalleryTab == 0 || mediaGalleryTab == 1) {
+                        LazyColumn(
+                            Modifier.fillMaxSize().padding(horizontal = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            items(galleryItems.chunked(2), key = { chunk -> chunk.firstOrNull()?.id ?: 0L }) { chunk ->
+                                MediaAlbumGrid(chunk, onImageClick = { item ->
+                                    val playable = galleryItems.filter {
+                                        (it.mediaType == "photo" || it.mediaType == "video") && !it.mediaPath.isNullOrBlank()
+                                    }
+                                    val selected = playable.indexOfFirst { it.id == item.id }
+                                    if (item.mediaPath.isNullOrBlank()) TdLibEngine.downloadMedia(item.id)
+                                    else if (playable.isNotEmpty()) {
+                                        expandedMedia = playable
+                                        expandedMediaIndex = selected.coerceAtLeast(0)
+                                    }
+                                })
+                            }
+                        }
+                    } else {
+                        LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
+                            items(galleryItems, key = { it.id }) { item ->
+                                Row(
+                                    Modifier.fillMaxWidth().clickable {
+                                        val path = item.mediaPath
+                                        if (mediaGalleryTab == 3) {
+                                            val url = Regex("(https?://[^\\s]+|www\\.[^\\s]+)", RegexOption.IGNORE_CASE)
+                                                .find(item.text)?.value
+                                            if (!url.isNullOrBlank()) {
+                                                runCatching {
+                                                    startActivity(context, Intent(Intent.ACTION_VIEW, Uri.parse(if (url.startsWith("www.")) "https://$url" else url)), null)
+                                                }
+                                            }
+                                        } else if (path.isNullOrBlank()) {
+                                            TdLibEngine.downloadMedia(item.id)
+                                        } else {
+                                            runCatching {
+                                                val file = java.io.File(path)
+                                                val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                                                val mime = android.webkit.MimeTypeMap.getSingleton()
+                                                    .getMimeTypeFromExtension(file.extension.lowercase(Locale.ROOT)) ?: "*/*"
+                                                startActivity(context, Intent(Intent.ACTION_VIEW).apply {
+                                                    setDataAndType(uri, mime)
+                                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                                }, null)
+                                            }
+                                        }
+                                    }.padding(vertical = 10.dp, horizontal = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(10.dp)).background(ThemePanelAlt), contentAlignment = Alignment.Center) {
+                                        Text(listOf("", "", "📄", "🔗", "♫", "🎙")[mediaGalleryTab], fontSize = 20.sp)
+                                    }
+                                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                                        Text(
+                                            item.mediaFileName?.takeIf { it.isNotBlank() }
+                                                ?: item.text.takeIf { it.isNotBlank() }?.take(70)
+                                                ?: galleryTabs[mediaGalleryTab].dropLast(1),
+                                            color = ThemeText, fontSize = 13.sp, maxLines = 2
+                                        )
+                                        Text(Date(item.date * 1000L).let { SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()).format(it) }, color = MutedText, fontSize = 10.sp)
+                                    }
+                                    if (item.mediaPath.isNullOrBlank() && mediaGalleryTab != 3) {
+                                        Icon(Icons.Default.Download, contentDescription = "Muat turun", tint = AccentColor)
+                                    } else {
+                                        Icon(Icons.Default.ArrowBack, contentDescription = "Buka", tint = MutedText, modifier = Modifier.graphicsLayer { rotationZ = 180f })
+                                    }
+                                }
+                                HorizontalDivider(color = ThemeOutline.copy(alpha = 0.35f))
+                            }
+                        }
+                    }
+                }
             }
         }
         if (showGroupInfo && currentChat != null) {
