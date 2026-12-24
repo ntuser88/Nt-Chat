@@ -7537,11 +7537,37 @@ private fun VideoMediaPlayer(pagePath: String, onFullscreenChange: (Boolean) -> 
                 modifier = Modifier.padding(12.dp)
                     .background(Color.Black.copy(alpha = 0.62f), CircleShape)
             ) {
-                Icon(
-                    if (fullscreen) Icons.Default.OpenInFull else Icons.Default.CloseFullscreen,
-                    contentDescription = if (fullscreen) "Keluar skrin penuh" else "Skrin penuh",
-                    tint = Color.White
-                )
+                androidx.compose.foundation.Canvas(modifier = Modifier.size(22.dp)) {
+                    val w = size.width
+                    val h = size.height
+                    val stroke = 2.2.dp.toPx()
+                    val a = w * 0.12f
+                    val b = w * 0.38f
+                    val c = w * 0.62f
+                    val d = w * 0.88f
+                    val segments = if (!fullscreen) listOf(
+                        androidx.compose.ui.geometry.Offset(a, b) to androidx.compose.ui.geometry.Offset(a, a),
+                        androidx.compose.ui.geometry.Offset(a, a) to androidx.compose.ui.geometry.Offset(b, a),
+                        androidx.compose.ui.geometry.Offset(c, a) to androidx.compose.ui.geometry.Offset(d, a),
+                        androidx.compose.ui.geometry.Offset(d, a) to androidx.compose.ui.geometry.Offset(d, b),
+                        androidx.compose.ui.geometry.Offset(a, c) to androidx.compose.ui.geometry.Offset(a, d),
+                        androidx.compose.ui.geometry.Offset(a, d) to androidx.compose.ui.geometry.Offset(b, d),
+                        androidx.compose.ui.geometry.Offset(c, d) to androidx.compose.ui.geometry.Offset(d, d),
+                        androidx.compose.ui.geometry.Offset(d, c) to androidx.compose.ui.geometry.Offset(d, d)
+                    ) else listOf(
+                        androidx.compose.ui.geometry.Offset(a, b) to androidx.compose.ui.geometry.Offset(b, b),
+                        androidx.compose.ui.geometry.Offset(b, b) to androidx.compose.ui.geometry.Offset(b, a),
+                        androidx.compose.ui.geometry.Offset(c, a) to androidx.compose.ui.geometry.Offset(c, b),
+                        androidx.compose.ui.geometry.Offset(c, b) to androidx.compose.ui.geometry.Offset(d, b),
+                        androidx.compose.ui.geometry.Offset(a, c) to androidx.compose.ui.geometry.Offset(b, c),
+                        androidx.compose.ui.geometry.Offset(b, c) to androidx.compose.ui.geometry.Offset(b, d),
+                        androidx.compose.ui.geometry.Offset(c, d) to androidx.compose.ui.geometry.Offset(c, c),
+                        androidx.compose.ui.geometry.Offset(c, c) to androidx.compose.ui.geometry.Offset(d, c)
+                    )
+                    segments.forEach { (start, end) ->
+                        drawLine(Color.White, start, end, strokeWidth = stroke)
+                    }
+                }
             }
         }
         if (!fullscreen) {
