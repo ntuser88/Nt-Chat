@@ -3109,7 +3109,7 @@ private fun ColumnScope.ChatScreen(
                     Modifier.fillMaxWidth()
                         .padding(horizontal = 10.dp, vertical = 8.dp)
                         .clip(RoundedCornerShape(16.dp))
-                        .background(ThemePanel)
+                        .background(ThemePanelAlt)
                         .padding(8.dp)
                 ) {
                     Text("Emoji", color = ThemeText, fontSize = 13.sp)
