@@ -1584,7 +1584,7 @@ private fun ColumnScope.ChatScreen(
                         }
                     }) { Text(if (adminActionBusy) "Mengemaskini..." else "Ya, teruskan", color = AccentColor) }
                 },
-                dismissButton = { TextButton(enabled = !adminActionBusy, onClick = { adminMemberTarget = null }) { Text("Batal", color = MutedText) } },
+                dismissButton = { TextButton(enabled = !adminActionBusy, onClick = { adminMemberTarget = null }) { Text(localizedText(appLanguage, "Batal", "Cancel"), color = MutedText) } },
                 containerColor = PanelColor
             )
         }
@@ -4006,6 +4006,13 @@ private fun ColumnScope.ContactsScreen(appLanguage: String, onContactClick: (Tel
         if (query.isBlank()) contacts
         else contacts.filter { it.name.contains(query, true) || it.username.contains(query, true) }
     }
+    val displayAddContactMessage = if (appLanguage == "English") when {
+        addContactMessage == "Nama dan nombor telefon perlu diisi." -> "Name and phone number are required."
+        addContactMessage == "Kenalan berjaya ditambah." -> "Contact added successfully."
+        addContactMessage == "TDLib belum bersedia." -> "TDLib is not ready."
+        addContactMessage.startsWith("Gagal tambah kenalan") -> addContactMessage.replaceFirst("Gagal tambah kenalan", "Failed to add contact")
+        else -> addContactMessage
+    } else addContactMessage
     Column(Modifier.fillMaxWidth().weight(1f)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(localizedText(appLanguage, "Kenalan Telegram", "Telegram Contacts"), color = ThemeText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
@@ -4040,10 +4047,10 @@ private fun ColumnScope.ContactsScreen(appLanguage: String, onContactClick: (Tel
                 Text(error, color = Color(0xFFFF8A80), modifier = Modifier.padding(20.dp))
             }
             contacts.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                Text("Tiada kenalan Telegram ditemui.", color = MutedText)
+                Text(localizedText(appLanguage, "Tiada kenalan Telegram ditemui.", "No Telegram contacts found."), color = MutedText)
             }
             filtered.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                Text("Tiada kenalan sepadan.", color = MutedText)
+                Text(localizedText(appLanguage, "Tiada kenalan sepadan.", "No matching contacts."), color = MutedText)
             }
             else -> LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
                 items(filtered, key = { it.userId }) { contact ->
@@ -4075,7 +4082,7 @@ private fun ColumnScope.ContactsScreen(appLanguage: String, onContactClick: (Tel
                                 }
                                 Column(Modifier.weight(1f).padding(start = 13.dp)) {
                                     Text(contact.name, color = ThemeText, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                    Text(if (contact.username.isNotBlank()) "@${contact.username}" else "Kenalan Telegram", color = MutedText, fontSize = 12.sp)
+                                    Text(if (contact.username.isNotBlank()) "@${contact.username}" else localizedText(appLanguage, "Kenalan Telegram", "Telegram contact"), color = MutedText, fontSize = 12.sp)
                                 }
                             }
                             HorizontalDivider(color = PanelColor, thickness = 0.7.dp)
@@ -4088,13 +4095,13 @@ private fun ColumnScope.ContactsScreen(appLanguage: String, onContactClick: (Tel
     if (showAddDialog) {
         AlertDialog(
             onDismissRequest = { if (!addContactBusy) showAddDialog = false },
-            title = { Text("Tambah Contact", color = ThemeText) },
+            title = { Text(localizedText(appLanguage, "Tambah Kenalan", "Add Contact"), color = ThemeText) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(value = newContactName, onValueChange = { newContactName = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Nama") }, placeholder = { Text("Nama kenalan") })
-                    OutlinedTextField(value = newContactLastName, onValueChange = { newContactLastName = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Nama keluarga (pilihan)") })
-                    OutlinedTextField(value = newContactPhone, onValueChange = { newContactPhone = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Nombor telefon") }, placeholder = { Text("+60123456789") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
-                    if (addContactMessage.isNotBlank()) Text(addContactMessage, color = if (addContactMessage.startsWith("Kenalan berjaya")) Color(0xFF75D69A) else Color(0xFFFF8A80), fontSize = 12.sp)
+                    OutlinedTextField(value = newContactName, onValueChange = { newContactName = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(localizedText(appLanguage, "Nama", "First name")) }, placeholder = { Text(localizedText(appLanguage, "Nama kenalan", "Contact name")) })
+                    OutlinedTextField(value = newContactLastName, onValueChange = { newContactLastName = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(localizedText(appLanguage, "Nama keluarga (pilihan)", "Last name (optional)")) })
+                    OutlinedTextField(value = newContactPhone, onValueChange = { newContactPhone = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(localizedText(appLanguage, "Nombor telefon", "Phone number")) }, placeholder = { Text("+60123456789") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
+                    if (displayAddContactMessage.isNotBlank()) Text(displayAddContactMessage, color = if (addContactMessage.startsWith("Kenalan berjaya")) Color(0xFF75D69A) else Color(0xFFFF8A80), fontSize = 12.sp)
                 }
             },
             confirmButton = {
@@ -4111,7 +4118,7 @@ private fun ColumnScope.ContactsScreen(appLanguage: String, onContactClick: (Tel
                             showAddDialog = false
                         }
                     }
-                }) { Text(if (addContactBusy) "Menyimpan..." else "Simpan", color = AccentColor) }
+                }) { Text(if (addContactBusy) localizedText(appLanguage, "Menyimpan...", "Saving...") else localizedText(appLanguage, "Simpan", "Save"), color = AccentColor) }
             },
             dismissButton = { TextButton(enabled = !addContactBusy, onClick = { showAddDialog = false }) { Text("Batal", color = MutedText) } },
             containerColor = PanelColor, titleContentColor = Color.White, textContentColor = Color.White
