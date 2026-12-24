@@ -2110,9 +2110,78 @@ private fun ColumnScope.ChatScreen(
                                     }
                                 }
                             }
-                            if (message.mediaType == "document" || message.mediaType == "animation" ||
-                                message.mediaType == "audio" || message.mediaType == "sticker" ||
-                                message.mediaType == "video_note") {
+                            if (message.mediaType == "sticker") {
+                                val stickerPath = message.mediaPath
+                                if (stickerPath.isNullOrBlank()) {
+                                    Row(
+                                        Modifier.clip(RoundedCornerShape(12.dp)).clickable { TdLibEngine.downloadMedia(message.id) }.padding(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text("🎭", fontSize = 24.sp)
+                                        Text("Muat turun pelekat", color = AccentColor, fontSize = 12.sp)
+                                        Icon(Icons.Default.Download, contentDescription = "Muat turun pelekat", tint = AccentColor)
+                                    }
+                                } else {
+                                    val stickerBitmap by produceState<android.graphics.Bitmap?>(initialValue = null, stickerPath) {
+                                        value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(stickerPath) }
+                                    }
+                                    if (stickerBitmap != null) {
+                                        Image(
+                                            bitmap = stickerBitmap!!.asImageBitmap(),
+                                            contentDescription = "Pelekat Telegram",
+                                            modifier = Modifier.sizeIn(maxWidth = 190.dp, maxHeight = 190.dp),
+                                            contentScale = ContentScale.Fit
+                                        )
+                                    } else {
+                                        Text("Pelekat Telegram", color = MutedText, fontSize = 12.sp)
+                                    }
+                                }
+                            }
+                            if (message.mediaType == "animation") {
+                                val animationPath = message.mediaPath
+                                if (animationPath.isNullOrBlank()) {
+                                    Row(
+                                        Modifier.clip(RoundedCornerShape(12.dp)).clickable { TdLibEngine.downloadMedia(message.id) }.padding(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text("GIF", color = AccentColor, fontWeight = FontWeight.Bold)
+                                        Text("Muat turun GIF", color = AccentColor, fontSize = 12.sp)
+                                        Icon(Icons.Default.Download, contentDescription = "Muat turun GIF", tint = AccentColor)
+                                    }
+                                } else {
+                                    key(message.id, animationPath) {
+                                        AndroidView(
+                                            modifier = Modifier.fillMaxWidth().heightIn(max = 230.dp).clip(RoundedCornerShape(10.dp)),
+                                            factory = { viewContext ->
+                                                VideoView(viewContext).apply {
+                                                    tag = animationPath
+                                                    setVideoPath(animationPath)
+                                                    setOnPreparedListener { player ->
+                                                        player.isLooping = true
+                                                        player.setVolume(0f, 0f)
+                                                        start()
+                                                    }
+                                                }
+                                            },
+                                            update = { videoView ->
+                                                if (videoView.tag != animationPath) {
+                                                    videoView.tag = animationPath
+                                                    videoView.setVideoPath(animationPath)
+                                                    videoView.setOnPreparedListener { player ->
+                                                        player.isLooping = true
+                                                        player.setVolume(0f, 0f)
+                                                        videoView.start()
+                                                    }
+                                                }
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                            if (message.mediaType == "document" ||
+                                message.mediaType == "audio" || message.mediaType == "video_note") {
                                 val defaultMediaName = when (message.mediaType) {
                                     "animation" -> "GIF Telegram"
                                     "audio" -> "Audio Telegram"
