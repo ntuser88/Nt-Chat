@@ -2682,9 +2682,9 @@ private fun ColumnScope.ChatScreen(
                                             clipData = ClipData.newUri(context.contentResolver, file.name, uri)
                                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                         }
-                                        context.startActivity(Intent.createChooser(shareIntent, "Kongsi media"))
+                                        context.startActivity(Intent.createChooser(shareIntent, localizedText(appLanguage, "Kongsi media", "Share media")))
                                     } catch (_: Exception) {
-                                        android.widget.Toast.makeText(context, "Media tidak dapat dikongsi.", android.widget.Toast.LENGTH_SHORT).show()
+                                        android.widget.Toast.makeText(context, localizedText(appLanguage, "Media tidak dapat dikongsi.", "Unable to share media."), android.widget.Toast.LENGTH_SHORT).show()
                                     }
                                 }
                             },
@@ -2701,7 +2701,7 @@ private fun ColumnScope.ChatScreen(
                                 modifier = Modifier.background(PanelColor)
                             ) {
                                 DropdownMenuItem(
-                                    text = { Text("Simpan ke Galeri", color = ThemeText) },
+                                    text = { Text(localizedText(appLanguage, "Simpan ke Galeri", "Save to Gallery"), color = ThemeText) },
                                     onClick = {
                                         mediaMenuExpanded = false
                                         val item = expandedMedia.getOrNull(expandedMediaIndex)
@@ -2729,28 +2729,28 @@ private fun ColumnScope.ChatScreen(
                                                         put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
                                                     }
                                                     savedUri = context.contentResolver.insert(collection, values)
-                                                        ?: throw IllegalStateException("Tidak dapat mencipta fail galeri")
+                                                        ?: throw IllegalStateException(localizedText(appLanguage, "Tidak dapat mencipta fail galeri", "Unable to create gallery file"))
                                                     context.contentResolver.openOutputStream(savedUri!!)?.use { output ->
                                                         file.inputStream().use { input -> input.copyTo(output) }
-                                                    } ?: throw IllegalStateException("Tidak dapat menulis fail galeri")
+                                                    } ?: throw IllegalStateException(localizedText(appLanguage, "Tidak dapat menulis fail galeri", "Unable to write gallery file"))
                                                     val ready = android.content.ContentValues().apply {
                                                         put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0)
                                                     }
                                                     context.contentResolver.update(savedUri!!, ready, null, null)
-                                                    android.widget.Toast.makeText(context, "Media disimpan ke Galeri.", android.widget.Toast.LENGTH_SHORT).show()
+                                                    android.widget.Toast.makeText(context, localizedText(appLanguage, "Media disimpan ke Galeri.", "Media saved to Gallery."), android.widget.Toast.LENGTH_SHORT).show()
                                                 } else {
-                                                    throw IllegalStateException("Simpan ke Galeri memerlukan Android 10 atau lebih baharu.")
+                                                    throw IllegalStateException(localizedText(appLanguage, "Simpan ke Galeri memerlukan Android 10 atau lebih baharu.", "Saving to Gallery requires Android 10 or later."))
                                                 }
                                             } catch (e: Exception) {
                                                 savedUri?.let { runCatching { context.contentResolver.delete(it, null, null) } }
-                                                android.widget.Toast.makeText(context, e.message ?: "Media tidak dapat disimpan.", android.widget.Toast.LENGTH_LONG).show()
+                                                android.widget.Toast.makeText(context, localizedText(appLanguage, "Media tidak dapat disimpan.", "Unable to save media."), android.widget.Toast.LENGTH_LONG).show()
                                             }
                                         }
                                     }
                                 )
                                 if (expandedMedia.getOrNull(expandedMediaIndex)?.mediaType == "photo") {
                                     DropdownMenuItem(
-                                        text = { Text("Tetapkan sebagai", color = ThemeText) },
+                                        text = { Text(localizedText(appLanguage, "Tetapkan sebagai", "Set As"), color = ThemeText) },
                                         onClick = {
                                             mediaMenuExpanded = false
                                             val file = expandedMedia.getOrNull(expandedMediaIndex)?.mediaPath?.let { java.io.File(it) }
@@ -2766,16 +2766,16 @@ private fun ColumnScope.ChatScreen(
                                                         addCategory(Intent.CATEGORY_DEFAULT)
                                                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                                     }
-                                                    context.startActivity(Intent.createChooser(intent, "Tetapkan gambar"))
+                                                    context.startActivity(Intent.createChooser(intent, localizedText(appLanguage, "Tetapkan gambar", "Set image")))
                                                 } catch (_: Exception) {
-                                                    android.widget.Toast.makeText(context, "Tiada aplikasi yang boleh menetapkan gambar ini.", android.widget.Toast.LENGTH_SHORT).show()
+                                                    android.widget.Toast.makeText(context, localizedText(appLanguage, "Tiada aplikasi yang boleh menetapkan gambar ini.", "No app can set this image."), android.widget.Toast.LENGTH_SHORT).show()
                                                 }
                                             }
                                         }
                                     )
                                 }
                                 DropdownMenuItem(
-                                    text = { Text("Maklumat media", color = ThemeText) },
+                                    text = { Text(localizedText(appLanguage, "Maklumat media", "Media info"), color = ThemeText) },
                                     onClick = { mediaMenuExpanded = false; showMediaInfo = true }
                                 )
                             }
@@ -2797,16 +2797,16 @@ private fun ColumnScope.ChatScreen(
             AlertDialog(
                 onDismissRequest = { showMediaInfo = false },
                 containerColor = PanelColor,
-                title = { Text("Maklumat media", color = ThemeText) },
+                title = { Text(localizedText(appLanguage, "Maklumat media", "Media info"), color = ThemeText) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Nama: ${infoFile?.name ?: "Tidak diketahui"}", color = ThemeText)
-                        Text("Jenis: ${if (infoItem?.mediaType == "video") "Video" else "Gambar"}", color = MutedText)
-                        Text("Saiz: ${infoFile?.takeIf { it.exists() }?.let { String.format(Locale.getDefault(), "%.2f MB", it.length() / 1048576.0) } ?: "Tidak diketahui"}", color = MutedText)
-                        Text("Lokasi: ${infoFile?.parent ?: "Tidak diketahui"}", color = MutedText)
+                        Text(localizedText(appLanguage, "Nama: ${infoFile?.name ?: "Tidak diketahui"}", "Name: ${infoFile?.name ?: "Unknown"}"), color = ThemeText)
+                        Text(localizedText(appLanguage, "Jenis: ${if (infoItem?.mediaType == "video") "Video" else "Gambar"}", "Type: ${if (infoItem?.mediaType == "video") "Video" else "Photo"}"), color = MutedText)
+                        Text(localizedText(appLanguage, "Saiz: ${infoFile?.takeIf { it.exists() }?.let { String.format(Locale.getDefault(), "%.2f MB", it.length() / 1048576.0) } ?: "Tidak diketahui"}", "Size: ${infoFile?.takeIf { it.exists() }?.let { String.format(Locale.getDefault(), "%.2f MB", it.length() / 1048576.0) } ?: "Unknown"}"), color = MutedText)
+                        Text(localizedText(appLanguage, "Lokasi: ${infoFile?.parent ?: "Tidak diketahui"}", "Location: ${infoFile?.parent ?: "Unknown"}"), color = MutedText)
                     }
                 },
-                confirmButton = { TextButton(onClick = { showMediaInfo = false }) { Text("Tutup", color = AccentColor) } }
+                confirmButton = { TextButton(onClick = { showMediaInfo = false }) { Text(localizedText(appLanguage, "Tutup", "Close"), color = AccentColor) } }
             )
         }
         if (error.isNotBlank()) {
