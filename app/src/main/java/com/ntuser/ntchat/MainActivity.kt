@@ -1972,7 +1972,7 @@ private fun ColumnScope.ChatScreen(
                         onClick = {
                             messageSearchMediaFilter = key
                             TdLibEngine.searchMessages(messageSearchQuery, when (key) {
-                                "photo_video" -> TdApi.SearchMessagesFilterPhotoVideo()
+                                "photo_video" -> TdApi.SearchMessagesFilterPhotoAndVideo()
                                 "document" -> TdApi.SearchMessagesFilterDocument()
                                 "audio" -> TdApi.SearchMessagesFilterAudio()
                                 "voice" -> TdApi.SearchMessagesFilterVoiceNote()
