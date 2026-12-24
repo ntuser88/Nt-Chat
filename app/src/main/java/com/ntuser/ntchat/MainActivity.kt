@@ -3311,28 +3311,6 @@ private fun ColumnScope.ChatScreen(
                             }
                             }
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(top = 3.dp),
-                                horizontalArrangement = Arrangement.End
-                            ) {
-                                Text(
-                                    text = "☺",
-                                    color = MutedText,
-                                    fontSize = 16.sp,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .clickable {
-                                            reactionPickerMessage = message
-                                            reactionPickerEmojis = emptyList()
-                                            reactionPickerLoading = true
-                                            TdLibEngine.loadAvailableMessageReactions(message.id) { emojis ->
-                                                reactionPickerEmojis = emojis
-                                                reactionPickerLoading = false
-                                            }
-                                        }
-                                        .padding(horizontal = 5.dp, vertical = 1.dp)
-                                )
-                            }
-                            Row(
                                 modifier = Modifier.fillMaxWidth().padding(top = if (message.mediaType == "voice") 0.dp else 4.dp),
                                 horizontalArrangement = Arrangement.End,
                                 verticalAlignment = Alignment.CenterVertically
