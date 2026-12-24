@@ -1328,9 +1328,17 @@ object TdLibEngine {
         if (optionIds.isEmpty()) return
         client?.send(TdApi.SetPollAnswer(chatId, messageId, optionIds)) { result ->
             if (result is TdApi.Error) {
-                messageErrorState.value = "Undian gagal (\${result.code}): \${result.message}"
+                messageErrorState.value = "Undian gagal (${result.code}): ${result.message}"
             } else {
                 messageErrorState.value = ""
+                // Muat semula mesej selepas undian supaya peratusan, jumlah undi
+                // dan tanda pilihan dikemas kini serta-merta.
+                client?.send(TdApi.GetMessage(chatId, messageId)) { refreshed ->
+                    if (refreshed is TdApi.Message) {
+                        messages[messageId] = refreshed
+                        publishMessages()
+                    }
+                }
             }
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
     }
