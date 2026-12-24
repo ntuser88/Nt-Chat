@@ -1541,6 +1541,12 @@ object TdLibEngine {
                         is TdApi.MessageAudio -> "audio"
                         is TdApi.MessageVideoNote -> "video_note"
                         is TdApi.MessageSticker -> "sticker"
+                        is TdApi.MessageLocation -> "location"
+                        is TdApi.MessageLiveLocation -> "live_location"
+                        is TdApi.MessageVenue -> "venue"
+                        is TdApi.MessageContact -> "contact"
+                        is TdApi.MessagePoll -> "poll"
+                        is TdApi.MessageDice -> "dice"
                         is TdApi.MessageChatAddMembers,
                         is TdApi.MessageChatDeleteMember,
                         is TdApi.MessageBasicGroupChatCreate,
@@ -1665,9 +1671,24 @@ object TdLibEngine {
             is TdApi.MessageVoiceNote -> "Mesej suara"
             is TdApi.MessageCall -> { val reason = content.discardReason?.javaClass?.simpleName.orEmpty(); val label = if (message.isOutgoing) "Panggilan keluar" else if (reason.contains("Missed", true)) "Panggilan tidak dijawab" else if (reason.contains("Declined", true)) "Panggilan ditolak" else "Panggilan masuk"; if (content.duration > 0) "$label • ${content.duration / 60}:${(content.duration % 60).toString().padStart(2, '0')}" else label }
             is TdApi.MessageVideoNote -> "Video bulat"
-            is TdApi.MessageLocation -> "Lokasi"
-            is TdApi.MessageContact -> "Kenalan"
-            is TdApi.MessagePoll -> "Undian"
+            is TdApi.MessageLocation -> {
+                val location = content.location
+                serviceText("Lokasi: %.5f, %.5f".format(java.util.Locale.ROOT, location.latitude, location.longitude),
+                    "Location: %.5f, %.5f".format(java.util.Locale.ROOT, location.latitude, location.longitude))
+            }
+            is TdApi.MessageLiveLocation -> {
+                val location = content.location.location
+                serviceText("Lokasi langsung: %.5f, %.5f".format(java.util.Locale.ROOT, location.latitude, location.longitude),
+                    "Live location: %.5f, %.5f".format(java.util.Locale.ROOT, location.latitude, location.longitude))
+            }
+            is TdApi.MessageVenue -> serviceText("Tempat: ${content.venue.title}\n${content.venue.address}", "Place: ${content.venue.title}\n${content.venue.address}")
+            is TdApi.MessageContact -> {
+                val contact = content.contact
+                val name = listOf(contact.firstName, contact.lastName).filter { it.isNotBlank() }.joinToString(" ")
+                serviceText("Kenalan: $name\nTelefon: ${contact.phoneNumber}", "Contact: $name\nPhone: ${contact.phoneNumber}")
+            }
+            is TdApi.MessagePoll -> content.poll.question.text
+            is TdApi.MessageDice -> "${content.emoji} ${content.value}"
             is TdApi.MessageBasicGroupChatCreate -> serviceText("Kumpulan \"${content.title}\" telah diwujudkan", "Group \"${content.title}\" was created")
             is TdApi.MessageSupergroupChatCreate -> serviceText("Kumpulan \"${content.title}\" telah diwujudkan", "Group \"${content.title}\" was created")
             is TdApi.MessageChatChangeTitle -> {
