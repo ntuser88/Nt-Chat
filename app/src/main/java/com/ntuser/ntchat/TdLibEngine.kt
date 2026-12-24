@@ -1453,22 +1453,23 @@ object TdLibEngine {
             return
         }
         val prefs = context.getSharedPreferences("ntchat_data_storage", Context.MODE_PRIVATE)
-        fun settings(wifi: Boolean): TdApi.AutoDownloadSettings {
+        fun settings(profile: String, wifi: Boolean): TdApi.AutoDownloadSettings {
             if (isPowerSavingActive(context)) {
                 return TdApi.AutoDownloadSettings(false, 0, 0L, 0L, 0, false, false, false, false)
             }
-            val photoEnabled = prefs.getBoolean(if (wifi) "auto_photo_wifi" else "auto_photo_mobile", true)
-            val videoEnabled = prefs.getBoolean(if (wifi) "auto_video_wifi" else "auto_video_mobile", wifi)
-            val fileEnabled = prefs.getBoolean(if (wifi) "auto_file_wifi" else "auto_file_mobile", false)
+            val photoEnabled = prefs.getBoolean("auto_photo_$profile", if (wifi) true else false)
+            val videoEnabled = prefs.getBoolean("auto_video_$profile", wifi)
+            val fileEnabled = prefs.getBoolean("auto_file_$profile", false)
             val photoLimit = if (!photoEnabled) 0 else if (wifi) 20 * 1024 * 1024 else 5 * 1024 * 1024
             val videoLimit = if (!videoEnabled) 0L else if (wifi) 50L * 1024L * 1024L else 15L * 1024L * 1024L
             val fileLimit = if (!fileEnabled) 0L else if (wifi) 25L * 1024L * 1024L else 8L * 1024L * 1024L
             val enabled = photoLimit > 0 || videoLimit > 0L || fileLimit > 0L
             return TdApi.AutoDownloadSettings(enabled, photoLimit, videoLimit, fileLimit, 0, false, false, false, false)
         }
-        val wifiSettings = settings(true)
-        val mobileSettings = settings(false)
-        android.util.Log.i("NTCHAT_DOWNLOAD", "Mula sync auth=${authStepState.value}; WiFi=${wifiSettings}; Mobile=${mobileSettings}")
+        val wifiSettings = settings("wifi", true)
+        val mobileSettings = settings("mobile", false)
+        val roamingSettings = settings("roaming", false)
+        android.util.Log.i("NTCHAT_DOWNLOAD", "Mula sync auth=${authStepState.value}; WiFi=$wifiSettings; Mobile=$mobileSettings; Roaming=$roamingSettings")
         fun setAndRead(network: TdApi.NetworkType, label: String, value: TdApi.AutoDownloadSettings) {
             tdClient.send(TdApi.SetAutoDownloadSettings(value, network)) { result ->
                 if (result is TdApi.Error) {
@@ -1480,7 +1481,7 @@ object TdLibEngine {
         }
         setAndRead(TdApi.NetworkTypeWiFi(), "WiFi", wifiSettings)
         setAndRead(TdApi.NetworkTypeMobile(), "Mobile", mobileSettings)
-        setAndRead(TdApi.NetworkTypeMobileRoaming(), "Roaming", mobileSettings)
+        setAndRead(TdApi.NetworkTypeMobileRoaming(), "Roaming", roamingSettings)
     }
 
     /** Semak tetapan jimat kuasa manual dan automatik berdasarkan paras bateri. */
@@ -1514,30 +1515,34 @@ object TdLibEngine {
         val capabilities = connectivity.getNetworkCapabilities(network) ?: return
         val wifi = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+        val roaming = !wifi &&
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) &&
+            !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING)
+        val profile = if (wifi) "wifi" else if (roaming) "roaming" else "mobile"
         val prefs = context.getSharedPreferences("ntchat_data_storage", Context.MODE_PRIVATE)
         val content = message.content
         val enabled: Boolean
         val limit: Long
         when (content) {
             is TdApi.MessagePhoto -> {
-                enabled = prefs.getBoolean(if (wifi) "auto_photo_wifi" else "auto_photo_mobile", true)
+                enabled = prefs.getBoolean("auto_photo_$profile", true)
                 limit = if (wifi) 20L * 1024L * 1024L else 5L * 1024L * 1024L
             }
             is TdApi.MessageVideo -> {
-                enabled = prefs.getBoolean(if (wifi) "auto_video_wifi" else "auto_video_mobile", wifi)
+                enabled = prefs.getBoolean("auto_video_$profile", wifi)
                 limit = if (wifi) 50L * 1024L * 1024L else 15L * 1024L * 1024L
             }
             is TdApi.MessageDocument, is TdApi.MessageAnimation -> {
-                enabled = prefs.getBoolean(if (wifi) "auto_file_wifi" else "auto_file_mobile", false)
+                enabled = prefs.getBoolean("auto_file_$profile", false)
                 limit = if (wifi) 25L * 1024L * 1024L else 8L * 1024L * 1024L
             }
             else -> return
         }
         if (!enabled || file.size <= 0L || file.size > limit) {
-            android.util.Log.i("NTCHAT_DOWNLOAD", "Auto-download skip fileId=${file.id} wifi=$wifi enabled=$enabled size=${file.size} limit=$limit")
+            android.util.Log.i("NTCHAT_DOWNLOAD", "Auto-download skip fileId=${file.id} profile=$profile enabled=$enabled size=${file.size} limit=$limit")
             return
         }
-        android.util.Log.i("NTCHAT_DOWNLOAD", "Auto-download start chat=${message.chatId} message=${message.id} fileId=${file.id} wifi=$wifi size=${file.size} limit=$limit")
+        android.util.Log.i("NTCHAT_DOWNLOAD", "Auto-download start chat=${message.chatId} message=${message.id} fileId=${file.id} profile=$profile size=${file.size} limit=$limit")
         client?.send(TdApi.DownloadFile(file.id, 20, 0L, 0L, false)) { result ->
             if (result is TdApi.Error) {
                 android.util.Log.e("NTCHAT_DOWNLOAD", "Auto-download ERROR fileId=${file.id}: ${result.code} ${result.message}")
