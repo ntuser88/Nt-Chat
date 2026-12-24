@@ -110,6 +110,8 @@ data class TelegramMessageRow(
     val pollOptions: List<TelegramPollOptionRow> = emptyList(),
     val pollTotalVoters: Int = 0,
     val pollIsClosed: Boolean = false,
+    val pollIsAnonymous: Boolean = true,
+    val pollCanGetVoters: Boolean = false,
     val pollAllowsMultipleAnswers: Boolean = false,
     val linkPreviewTitle: String = "",
     val linkPreviewSite: String = "",
@@ -123,6 +125,8 @@ data class TelegramPollOptionRow(
     val votePercentage: Int,
     val isChosen: Boolean
 )
+
+data class TelegramPollVoterRow(val name: String, val date: Int)
 
 data class TelegramReactionRow(
     val emoji: String,
@@ -164,6 +168,9 @@ object TdLibEngine {
     val olderMessagesLoadingState = mutableStateOf(false)
     val hasOlderMessagesState = mutableStateOf(false)
     val messageErrorState = mutableStateOf("")
+    val pollVotersState = mutableStateOf<List<TelegramPollVoterRow>>(emptyList())
+    val pollVotersLoadingState = mutableStateOf(false)
+    val pollVotersErrorState = mutableStateOf("")
     val linkPreviewState = mutableStateOf<TdApi.LinkPreview?>(null)
     private var linkPreviewRequestVersion = 0
     val messageActionsState = mutableStateOf<TelegramMessageActions?>(null)
@@ -1343,6 +1350,36 @@ object TdLibEngine {
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
     }
 
+    fun loadPollVoters(chatId: Long, messageId: Long, optionId: Int) {
+        pollVotersState.value = emptyList()
+        pollVotersErrorState.value = ""
+        pollVotersLoadingState.value = true
+        client?.send(TdApi.GetPollVoters(chatId, messageId, optionId, 0, 50)) { result ->
+            if (result is TdApi.Error) {
+                pollVotersErrorState.value = "Gagal memuat pengundi (${result.code}): ${result.message}"
+                pollVotersLoadingState.value = false
+            } else if (result is TdApi.PollVoters) {
+                val voters = result.voters.map { voter ->
+                    val sender = voter.voterId
+                    val name = when (sender) {
+                        is TdApi.MessageSenderUser -> userDisplayName(sender.userId)
+                        is TdApi.MessageSenderChat -> chats[sender.chatId]?.title ?: "Akaun chat"
+                        else -> "Pengguna Telegram"
+                    }
+                    TelegramPollVoterRow(name, voter.date)
+                }
+                pollVotersState.value = voters
+                pollVotersLoadingState.value = false
+            } else {
+                pollVotersErrorState.value = "Senarai pengundi tidak tersedia."
+                pollVotersLoadingState.value = false
+            }
+        } ?: run {
+            pollVotersErrorState.value = "TDLib belum bersedia."
+            pollVotersLoadingState.value = false
+        }
+    }
+
     fun stopPoll(chatId: Long, messageId: Long) {
         client?.send(TdApi.StopPoll(chatId, messageId, null)) { result ->
             if (result is TdApi.Error) {
@@ -1968,6 +2005,8 @@ object TdLibEngine {
                         } ?: emptyList(),
                     pollTotalVoters = (message.content as? TdApi.MessagePoll)?.poll?.totalVoterCount ?: 0,
                     pollIsClosed = (message.content as? TdApi.MessagePoll)?.poll?.isClosed ?: false,
+                    pollIsAnonymous = (message.content as? TdApi.MessagePoll)?.poll?.isAnonymous ?: true,
+                    pollCanGetVoters = (message.content as? TdApi.MessagePoll)?.poll?.canGetVoters ?: false,
                     pollAllowsMultipleAnswers = (message.content as? TdApi.MessagePoll)?.poll?.allowsMultipleAnswers ?: false,
                     linkPreviewTitle = (message.content as? TdApi.MessageText)?.linkPreview?.title.orEmpty(),
                     linkPreviewSite = (message.content as? TdApi.MessageText)?.linkPreview?.siteName.orEmpty(),
