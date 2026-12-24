@@ -3346,20 +3346,23 @@ private fun ColumnScope.ChatScreen(
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
                     )
-                    Row(
-                        modifier = Modifier.height(26.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl
                     ) {
-                        // Susun waveform secara songsang supaya paparan rakaman
-                        // bermula dari sebelah kanan dan berkembang ke kiri.
-                        recordingWaveform.asReversed().forEach { level ->
-                            Box(
-                                Modifier.width(3.dp)
-                                    .height((5f + level * 19f).dp)
-                                    .clip(CircleShape)
-                                    .background(AccentColor)
-                            )
+                        Row(
+                            modifier = Modifier.height(26.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            // RTL bersama susunan songsang memastikan bar terbaru kekal di kanan.
+                            recordingWaveform.asReversed().forEach { level ->
+                                Box(
+                                    Modifier.width(3.dp)
+                                        .height((5f + level * 19f).dp)
+                                        .clip(CircleShape)
+                                        .background(AccentColor)
+                                )
+                            }
                         }
                     }
                     Text(
