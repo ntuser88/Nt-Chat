@@ -2466,7 +2466,11 @@ private fun ColumnScope.ChatScreen(
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
                                         Text(
-                                            if (message.pollAllowsMultipleAnswers) localizedText(appLanguage, "UNDIAN · PILIH BEBERAPA", "POLL · MULTIPLE ANSWERS") else localizedText(appLanguage, "UNDIAN", "POLL"),
+                                            when {
+                                                message.pollIsQuiz -> localizedText(appLanguage, "KUIZ", "QUIZ")
+                                                message.pollAllowsMultipleAnswers -> localizedText(appLanguage, "UNDIAN · PILIH BEBERAPA", "POLL · MULTIPLE ANSWERS")
+                                                else -> localizedText(appLanguage, "UNDIAN", "POLL")
+                                            },
                                             color = AccentColor, fontSize = 10.sp, fontWeight = FontWeight.Bold
                                         )
                                         if (message.pollIsClosed) {
@@ -2478,7 +2482,14 @@ private fun ColumnScope.ChatScreen(
                                         Column(
                                             Modifier.fillMaxWidth()
                                                 .clip(RoundedCornerShape(9.dp))
-                                                .background(if (option.isChosen) AccentColor.copy(alpha = 0.14f) else PanelColor.copy(alpha = 0.55f))
+                                                .background(
+                                                    when {
+                                                        message.pollIsQuiz && option.isCorrect -> Color(0xFF2E9B62).copy(alpha = 0.18f)
+                                                        message.pollIsQuiz && option.isChosen && !option.isCorrect -> Color(0xFFE05252).copy(alpha = 0.18f)
+                                                        option.isChosen -> AccentColor.copy(alpha = 0.14f)
+                                                        else -> PanelColor.copy(alpha = 0.55f)
+                                                    }
+                                                )
                                                 .clickable(enabled = canVote) {
                                                     val selected = message.pollOptions.mapIndexedNotNull { index, item ->
                                                         if (item.isChosen) index else null
@@ -2504,8 +2515,17 @@ private fun ColumnScope.ChatScreen(
                                                 horizontalArrangement = Arrangement.SpaceBetween
                                             ) {
                                                 Text(
-                                                    (if (option.isChosen) "✓ " else "") + option.text,
-                                                    color = ThemeText, fontSize = 13.sp, modifier = Modifier.weight(1f)
+                                                    (when {
+                                                        message.pollIsQuiz && option.isCorrect -> "✓ "
+                                                        message.pollIsQuiz && option.isChosen -> "✕ "
+                                                        option.isChosen -> "✓ "
+                                                        else -> ""
+                                                    }) + option.text,
+                                                    color = when {
+                                                        message.pollIsQuiz && option.isCorrect -> Color(0xFF36B875)
+                                                        message.pollIsQuiz && option.isChosen && !option.isCorrect -> Color(0xFFE05252)
+                                                        else -> ThemeText
+                                                    }, fontSize = 13.sp, modifier = Modifier.weight(1f)
                                                 )
                                                 TextButton(
                                                     onClick = {
@@ -2534,10 +2554,22 @@ private fun ColumnScope.ChatScreen(
                                                 Box(
                                                     Modifier.fillMaxWidth((option.votePercentage.coerceIn(0, 100) / 100f))
                                                         .height(5.dp).clip(RoundedCornerShape(5.dp))
-                                                        .background(AccentColor)
+                                                        .background(
+                                                            when {
+                                                                message.pollIsQuiz && option.isCorrect -> Color(0xFF36B875)
+                                                                message.pollIsQuiz && option.isChosen && !option.isCorrect -> Color(0xFFE05252)
+                                                                else -> AccentColor
+                                                            }
+                                                        )
                                                 )
                                             }
                                         }
+                                    }
+                                    if (message.pollIsQuiz && message.pollOptions.any { it.isChosen } && message.pollExplanation.isNotBlank()) {
+                                        Text(
+                                            localizedText(appLanguage, "Penjelasan: ", "Explanation: ") + message.pollExplanation,
+                                            color = MutedText, fontSize = 12.sp
+                                        )
                                     }
                                     Text(
                                         "${message.pollTotalVoters} " + localizedText(appLanguage, "undian", "votes"),
