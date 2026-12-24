@@ -3335,7 +3335,7 @@ private fun ColumnScope.ChatScreen(
                         Text(localizedText(appLanguage, "Batal", "Cancel"), color = MutedText)
                     }
                 },
-                containerColor = ThemePanel
+                containerColor = ThemePanelAlt
             )
         }
         if (showArticleLinkDialog) {
