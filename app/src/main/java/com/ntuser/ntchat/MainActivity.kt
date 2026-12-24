@@ -3349,7 +3349,9 @@ private fun ColumnScope.ChatScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        recordingWaveform.forEach { level ->
+                        // Susun waveform secara songsang supaya paparan rakaman
+                        // bermula dari sebelah kanan dan berkembang ke kiri.
+                        recordingWaveform.asReversed().forEach { level ->
                             Box(
                                 Modifier.width(3.dp)
                                     .height((5f + level * 19f).dp)
