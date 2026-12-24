@@ -1141,12 +1141,6 @@ private fun ColumnScope.ChatScreen(
     val loading by TdLibEngine.messagesLoadingState
     val error by TdLibEngine.messageErrorState
     var draft by remember { mutableStateOf("") }
-    var showSendOptionsMenu by remember { mutableStateOf(false) }
-    var showScheduledMessagesDialog by remember { mutableStateOf(false) }
-    var showEditScheduledDialog by remember { mutableStateOf(false) }
-    var scheduledEditMessage by remember { mutableStateOf<TdApi.Message?>(null) }
-    var scheduledEditDraft by remember { mutableStateOf("") }
-    val scheduledMessages by TdLibEngine.scheduledMessagesState
     val linkPreview by TdLibEngine.linkPreviewState
     var includeLinkPreview by remember { mutableStateOf(true) }
     var showAttachmentMenu by remember { mutableStateOf(false) }
