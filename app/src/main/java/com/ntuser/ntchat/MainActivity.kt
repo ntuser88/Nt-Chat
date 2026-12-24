@@ -1045,6 +1045,7 @@ private fun ColumnScope.ChatScreen(
     val availableContacts by TdLibEngine.contactsState
     val contactsLoading by TdLibEngine.contactsLoadingState
     var showAddMembers by remember { mutableStateOf(false) }
+    var addMembersQuery by remember { mutableStateOf("") }
     var memberToRemove by remember { mutableStateOf<TelegramContactRow?>(null) }
     var removeMemberBusy by remember { mutableStateOf(false) }
     var removeMemberMessage by remember { mutableStateOf("") }
@@ -1475,6 +1476,7 @@ private fun ColumnScope.ChatScreen(
                             Spacer(Modifier.weight(1f))
                             TextButton(onClick = {
                                 selectedMemberIds.clear()
+                                addMembersQuery = ""
                                 addMembersMessage = ""
                                 showAddMembers = true
                                 if (availableContacts.isEmpty()) TdLibEngine.loadContacts()
@@ -1610,19 +1612,46 @@ private fun ColumnScope.ChatScreen(
             )
         }
         if (showAddMembers && currentChat != null) {
+            val addableContacts = availableContacts.filter { member ->
+                groupInfo?.members?.none { it.userId == member.userId } != false
+            }.filter { contact ->
+                addMembersQuery.isBlank() ||
+                    contact.name.contains(addMembersQuery, ignoreCase = true) ||
+                    contact.username.contains(addMembersQuery, ignoreCase = true) ||
+                    contact.phoneNumber.contains(addMembersQuery, ignoreCase = true)
+            }
             AlertDialog(
                 onDismissRequest = { if (!addMembersBusy) showAddMembers = false },
                 title = { Text("Tambah Ahli Group", color = ThemeText) },
                 text = {
                     Column(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Pilih kenalan untuk ditambah ke group.", color = MutedText, fontSize = 12.sp)
+                        OutlinedTextField(
+                            value = addMembersQuery,
+                            onValueChange = { addMembersQuery = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            placeholder = { Text("Cari nama atau username...", color = MutedText) },
+                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = MutedText) },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = Color.White,
+                                unfocusedTextColor = Color.White,
+                                cursorColor = AccentColor,
+                                focusedBorderColor = AccentColor,
+                                unfocusedBorderColor = ThemeOutline,
+                                focusedContainerColor = ThemePanelAlt,
+                                unfocusedContainerColor = ThemePanelAlt
+                            )
+                        )
                         if (contactsLoading && availableContacts.isEmpty()) {
                             Box(Modifier.fillMaxWidth().height(100.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AccentColor) }
                         } else if (availableContacts.isEmpty()) {
                             Text("Tiada kenalan tersedia. Tambah kenalan dahulu.", color = MutedText)
+                        } else if (addableContacts.isEmpty()) {
+                            Text("Tiada kenalan sepadan.", color = MutedText, modifier = Modifier.padding(vertical = 12.dp))
                         } else {
                             LazyColumn(Modifier.weight(1f, fill = false)) {
-                                items(availableContacts.filter { member -> groupInfo?.members?.none { it.userId == member.userId } != false }, key = { it.userId }) { contact ->
+                                items(addableContacts, key = { it.userId }) { contact ->
                                     val addMemberAnimationDuration = when (AnimationMode) {
                                         "off" -> 0
                                         "subtle" -> 110
