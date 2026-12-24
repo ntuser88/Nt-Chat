@@ -2540,6 +2540,19 @@ private fun ColumnScope.ChatScreen(
                                             } catch (_: Exception) {
                                                 android.widget.Toast.makeText(context, "Pautan tidak dapat dibuka.", android.widget.Toast.LENGTH_SHORT).show()
                                             }
+                                        } else if (annotatedMessage.text.getOrNull(offset) == '☐' || annotatedMessage.text.getOrNull(offset) == '☑') {
+                                            val lines = message.text.lines().toMutableList()
+                                            var charIndex = 0
+                                            val lineIndex = lines.indexOfFirst { line ->
+                                                val start = charIndex
+                                                charIndex += line.length + 1
+                                                offset in start until (start + line.length) && line.firstOrNull() in listOf('☐', '☑')
+                                            }
+                                            if (lineIndex >= 0) {
+                                                val line = lines[lineIndex]
+                                                lines[lineIndex] = (if (line.startsWith("☐")) "☑" else "☐") + line.drop(1)
+                                                TdLibEngine.editText(message.id, lines.joinToString("\n"))
+                                            }
                                         } else if (selectedMessageIds.isNotEmpty()) {
                                             if (selectedMessageIds.contains(message.id)) selectedMessageIds.remove(message.id)
                                             else selectedMessageIds.add(message.id)
