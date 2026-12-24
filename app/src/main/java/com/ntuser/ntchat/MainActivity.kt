@@ -5447,6 +5447,9 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                     var autoPhotoMobile by remember { mutableStateOf(dataPrefs.getBoolean("auto_photo_mobile", true)) }
                     var autoVideoMobile by remember { mutableStateOf(dataPrefs.getBoolean("auto_video_mobile", false)) }
                     var autoFileMobile by remember { mutableStateOf(dataPrefs.getBoolean("auto_file_mobile", false)) }
+                    var autoPhotoRoaming by remember { mutableStateOf(dataPrefs.getBoolean("auto_photo_roaming", false)) }
+                    var autoVideoRoaming by remember { mutableStateOf(dataPrefs.getBoolean("auto_video_roaming", false)) }
+                    var autoFileRoaming by remember { mutableStateOf(dataPrefs.getBoolean("auto_file_roaming", false)) }
                     var cacheBytes by remember { mutableLongStateOf(0L) }
                     var storageUsage by remember { mutableStateOf<TelegramStorageUsage?>(null) }
                     var storageLoading by remember { mutableStateOf(false) }
@@ -5554,8 +5557,13 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                         Text(localizedText(appLanguage, "Muat turun automatik melalui data mudah alih", "Automatic downloads over mobile data"), color = ThemeText, fontWeight = FontWeight.SemiBold)
                         storageSwitch("Foto", autoPhotoMobile) { autoPhotoMobile = it; dataPrefs.edit().putBoolean("auto_photo_mobile", it).apply() ; TdLibEngine.syncAutoDownloadSettings() }
                         storageSwitch("Video", autoVideoMobile) { autoVideoMobile = it; dataPrefs.edit().putBoolean("auto_video_mobile", it).apply() ; TdLibEngine.syncAutoDownloadSettings() }
-                        storageSwitch("Fail", autoFileMobile) { autoFileMobile = it; dataPrefs.edit().putBoolean("auto_file_mobile", it).apply() ; TdLibEngine.syncAutoDownloadSettings() }
-                        Text(localizedText(appLanguage, "Muat turun automatik kini disambungkan kepada TDLib. Had saiz: foto 20 MB, video 50 MB dan fail 25 MB melalui Wi-Fi; had lebih rendah digunakan untuk data mudah alih.", "Automatic downloads are now managed by TDLib. Size limits: photos 20 MB, videos 50 MB and files 25 MB over Wi-Fi; lower limits apply to mobile data."), color = MutedText, fontSize = 11.sp)
+                        storageSwitch("Fail", autoFileMobile) { autoFileMobile = it; dataPrefs.edit().putBoolean("auto_file_mobile", it).apply(); TdLibEngine.syncAutoDownloadSettings() }
+                        HorizontalDivider(color = ThemeDivider)
+                        Text(localizedText(appLanguage, "Muat turun automatik melalui perayauan", "Automatic downloads while roaming"), color = ThemeText, fontWeight = FontWeight.SemiBold)
+                        storageSwitch("Foto", autoPhotoRoaming) { autoPhotoRoaming = it; dataPrefs.edit().putBoolean("auto_photo_roaming", it).apply(); TdLibEngine.syncAutoDownloadSettings() }
+                        storageSwitch("Video", autoVideoRoaming) { autoVideoRoaming = it; dataPrefs.edit().putBoolean("auto_video_roaming", it).apply(); TdLibEngine.syncAutoDownloadSettings() }
+                        storageSwitch("Fail", autoFileRoaming) { autoFileRoaming = it; dataPrefs.edit().putBoolean("auto_file_roaming", it).apply(); TdLibEngine.syncAutoDownloadSettings() }
+                        Text(localizedText(appLanguage, "Had saiz muat turun automatik: Wi-Fi — foto 20 MB, video 50 MB, fail 25 MB. Data mudah alih dan perayauan — foto 5 MB, video 15 MB, fail 8 MB. Muat turun perayauan dimatikan secara lalai.", "Automatic download size limits: Wi-Fi — photos 20 MB, videos 50 MB, files 25 MB. Mobile data and roaming — photos 5 MB, videos 15 MB, files 8 MB. Roaming downloads are off by default."), color = MutedText, fontSize = 11.sp)
                     }
                     if (showClearCache) {
                         AlertDialog(
