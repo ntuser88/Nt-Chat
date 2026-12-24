@@ -1457,7 +1457,7 @@ object TdLibEngine {
             if (isPowerSavingActive(context)) {
                 return TdApi.AutoDownloadSettings(false, 0, 0L, 0L, 0, false, false, false, false)
             }
-            val photoEnabled = prefs.getBoolean("auto_photo_$profile", if (wifi) true else false)
+            val photoEnabled = prefs.getBoolean("auto_photo_$profile", profile != "roaming")
             val videoEnabled = prefs.getBoolean("auto_video_$profile", wifi)
             val fileEnabled = prefs.getBoolean("auto_file_$profile", false)
             val photoLimit = if (!photoEnabled) 0 else if (wifi) 20 * 1024 * 1024 else 5 * 1024 * 1024
