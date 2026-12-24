@@ -3646,7 +3646,7 @@ private fun ColumnScope.ChatScreen(
                                 Modifier.fillMaxSize().background(AppBackground),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text("Menunggu video penerima...", color = ThemeText, fontSize = 14.sp)
+                                Text(localizedText(appLanguage, "Menunggu video penerima...", "Waiting for recipient video..."), color = ThemeText, fontSize = 14.sp)
                             }
                         }
                         Column(
@@ -3659,8 +3659,8 @@ private fun ColumnScope.ChatScreen(
                                     .background(Color.Black.copy(alpha = 0.48f))
                                     .padding(horizontal = 16.dp, vertical = 12.dp)
                             ) {
-                                Text(title.ifBlank { "Pengguna Telegram" }, color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                Text("Panggilan video  •  $callDuration", color = ThemeText.copy(alpha = 0.82f), fontSize = 13.sp)
+                                Text(title.ifBlank { localizedText(appLanguage, "Pengguna Telegram", "Telegram user") }, color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                Text(localizedText(appLanguage, "Panggilan video  •  $callDuration", "Video call  •  $callDuration"), color = ThemeText.copy(alpha = 0.82f), fontSize = 13.sp)
                                 if (voiceCallError.isNotBlank()) {
                                     Text(voiceCallError, color = Color(0xFFFF8A80), fontSize = 12.sp)
                                 }
@@ -3682,9 +3682,9 @@ private fun ColumnScope.ChatScreen(
                                         modifier = Modifier.size(50.dp).clip(CircleShape)
                                             .background(if (voiceMuted) AccentColor else ThemePanelAlt)
                                     ) {
-                                        Icon(if (voiceMuted) Icons.Default.MicOff else Icons.Default.Mic, contentDescription = "Mikrofon", tint = Color.White)
+                                        Icon(if (voiceMuted) Icons.Default.MicOff else Icons.Default.Mic, contentDescription = localizedText(appLanguage, "Mikrofon", "Microphone"), tint = Color.White)
                                     }
-                                    Text(if (voiceMuted) "Mic off" else "Mute", color = ThemeText, fontSize = 10.sp)
+                                    Text(if (voiceMuted) localizedText(appLanguage, "Mikrofon ditutup", "Mic off") else localizedText(appLanguage, "Senyapkan", "Mute"), color = ThemeText, fontSize = 10.sp)
                                 }
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     AnimatedPressIconButton(
@@ -3692,9 +3692,9 @@ private fun ColumnScope.ChatScreen(
                                         modifier = Modifier.size(50.dp).clip(CircleShape)
                                             .background(if (speakerEnabled) AccentColor else ThemePanelAlt)
                                     ) {
-                                        Icon(Icons.Default.VolumeUp, contentDescription = "Speaker", tint = Color.White)
+                                        Icon(Icons.Default.VolumeUp, contentDescription = localizedText(appLanguage, "Pembesar suara", "Speaker"), tint = Color.White)
                                     }
-                                    Text("Speaker", color = ThemeText, fontSize = 10.sp)
+                                    Text(localizedText(appLanguage, "Pembesar suara", "Speaker"), color = ThemeText, fontSize = 10.sp)
                                 }
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     AnimatedPressIconButton(
@@ -3705,18 +3705,18 @@ private fun ColumnScope.ChatScreen(
                                         modifier = Modifier.size(50.dp).clip(CircleShape)
                                             .background(if (cameraEnabled) ThemePanelAlt else AccentColor)
                                     ) {
-                                        Icon(if (cameraEnabled) Icons.Default.Videocam else Icons.Default.VideocamOff, contentDescription = "Kamera", tint = Color.White)
+                                        Icon(if (cameraEnabled) Icons.Default.Videocam else Icons.Default.VideocamOff, contentDescription = localizedText(appLanguage, "Kamera", "Camera"), tint = Color.White)
                                     }
-                                    Text(if (cameraEnabled) "Kamera" else "Kamera off", color = ThemeText, fontSize = 10.sp)
+                                    Text(if (cameraEnabled) localizedText(appLanguage, "Kamera", "Camera") else localizedText(appLanguage, "Kamera ditutup", "Camera off"), color = ThemeText, fontSize = 10.sp)
                                 }
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     AnimatedPressIconButton(
                                         onClick = { TdLibEngine.switchVoiceCallCamera() },
                                         modifier = Modifier.size(50.dp).clip(CircleShape).background(ThemePanelAlt)
                                     ) {
-                                        Icon(Icons.Default.FlipCameraAndroid, contentDescription = "Tukar kamera", tint = Color.White)
+                                        Icon(Icons.Default.FlipCameraAndroid, contentDescription = localizedText(appLanguage, "Tukar kamera", "Switch camera"), tint = Color.White)
                                     }
-                                    Text("Tukar", color = ThemeText, fontSize = 10.sp)
+                                    Text(localizedText(appLanguage, "Tukar", "Switch"), color = ThemeText, fontSize = 10.sp)
                                 }
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     AnimatedPressIconButton(
@@ -3726,9 +3726,9 @@ private fun ColumnScope.ChatScreen(
                                         },
                                         modifier = Modifier.size(50.dp).clip(CircleShape).background(Color(0xFFD94343))
                                     ) {
-                                        Icon(Icons.Default.CallEnd, contentDescription = "Tamatkan panggilan", tint = Color.White)
+                                        Icon(Icons.Default.CallEnd, contentDescription = localizedText(appLanguage, "Tamatkan panggilan", "End call"), tint = Color.White)
                                     }
-                                    Text("Tamat", color = ThemeText, fontSize = 10.sp)
+                                    Text(localizedText(appLanguage, "Tamat", "End"), color = ThemeText, fontSize = 10.sp)
                                 }
                             }
                         }
@@ -3750,10 +3750,10 @@ private fun ColumnScope.ChatScreen(
                 ) {
                     Text(
                         if (!active.outgoing && !active.connected) {
-                            if (active.isVideo) "PANGGILAN VIDEO MASUK" else "PANGGILAN SUARA MASUK"
+                            if (active.isVideo) localizedText(appLanguage, "PANGGILAN VIDEO MASUK", "INCOMING VIDEO CALL") else localizedText(appLanguage, "PANGGILAN SUARA MASUK", "INCOMING VOICE CALL")
                         } else if (active.connected) {
-                            if (active.isVideo) "PANGGILAN VIDEO" else "PANGGILAN SUARA"
-                        } else if (active.isVideo) "MEMANGGIL VIDEO" else "MEMANGGIL",
+                            if (active.isVideo) localizedText(appLanguage, "PANGGILAN VIDEO", "VIDEO CALL") else localizedText(appLanguage, "PANGGILAN SUARA", "VOICE CALL")
+                        } else if (active.isVideo) localizedText(appLanguage, "MEMANGGIL VIDEO", "CALLING VIDEO") else localizedText(appLanguage, "MEMANGGIL", "CALLING"),
                         color = AccentColor,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
@@ -3771,14 +3771,14 @@ private fun ColumnScope.ChatScreen(
                         )
                     }
                     Text(
-                        title.ifBlank { "Pengguna Telegram" },
+                        title.ifBlank { localizedText(appLanguage, "Pengguna Telegram", "Telegram user") },
                         color = ThemeText,
                         fontSize = 22.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1
                     )
                     Text(
-                        if (active.connected) "Disambungkan" else active.status,
+                        if (active.connected) localizedText(appLanguage, "Disambungkan", "Connected") else active.status,
                         color = if (active.connected) Color(0xFF69E39A) else MutedText,
                         fontSize = 14.sp
                     )
@@ -3803,7 +3803,7 @@ private fun ColumnScope.ChatScreen(
                                         }
                                     }
                                 )
-                                if (!remoteVideoAvailable) Text("Menunggu video penerima...", color = ThemeText, fontSize = 13.sp)
+                                if (!remoteVideoAvailable) Text(localizedText(appLanguage, "Menunggu video penerima...", "Waiting for recipient video..."), color = ThemeText, fontSize = 13.sp)
                             }
                         }
                         Text(
@@ -3829,11 +3829,11 @@ private fun ColumnScope.ChatScreen(
                                 ) {
                                     Icon(
                                         if (voiceMuted) Icons.Default.MicOff else Icons.Default.Mic,
-                                        contentDescription = if (voiceMuted) "Hidupkan mikrofon" else "Senyapkan mikrofon",
+                                        contentDescription = if (voiceMuted) localizedText(appLanguage, "Hidupkan mikrofon", "Unmute microphone") else localizedText(appLanguage, "Senyapkan mikrofon", "Mute microphone"),
                                         tint = Color.White
                                     )
                                 }
-                                Text(if (voiceMuted) "Mic off" else "Mute", color = MutedText, fontSize = 12.sp)
+                                Text(if (voiceMuted) localizedText(appLanguage, "Mikrofon ditutup", "Mic off") else localizedText(appLanguage, "Senyapkan", "Mute"), color = MutedText, fontSize = 12.sp)
                             }
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 AnimatedPressIconButton(
@@ -3843,11 +3843,11 @@ private fun ColumnScope.ChatScreen(
                                 ) {
                                     Icon(
                                         Icons.Default.VolumeUp,
-                                        contentDescription = if (speakerEnabled) "Tutup speaker" else "Speaker",
+                                        contentDescription = if (speakerEnabled) localizedText(appLanguage, "Tutup pembesar suara", "Turn speaker off") else localizedText(appLanguage, "Pembesar suara", "Speaker"),
                                         tint = Color.White
                                     )
                                 }
-                                Text(if (speakerEnabled) "Speaker on" else "Speaker", color = MutedText, fontSize = 12.sp)
+                                Text(if (speakerEnabled) localizedText(appLanguage, "Pembesar suara hidup", "Speaker on") else localizedText(appLanguage, "Pembesar suara", "Speaker"), color = MutedText, fontSize = 12.sp)
                             }
                             if (active.isVideo) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -3855,13 +3855,13 @@ private fun ColumnScope.ChatScreen(
                                         cameraEnabled = !cameraEnabled
                                         TdLibEngine.setVoiceCallCameraEnabled(cameraEnabled)
                                     }, modifier = Modifier.size(58.dp).clip(CircleShape).background(if (cameraEnabled) AccentColor else ThemePanelAlt)) {
-                                        Icon(if (cameraEnabled) Icons.Default.Videocam else Icons.Default.VideocamOff, contentDescription = "Kamera", tint = Color.White)
+                                        Icon(if (cameraEnabled) Icons.Default.Videocam else Icons.Default.VideocamOff, contentDescription = localizedText(appLanguage, "Kamera", "Camera"), tint = Color.White)
                                     }
-                                    Text(if (cameraEnabled) "Kamera on" else "Kamera off", color = MutedText, fontSize = 12.sp)
+                                    Text(if (cameraEnabled) localizedText(appLanguage, "Kamera hidup", "Camera on") else localizedText(appLanguage, "Kamera ditutup", "Camera off"), color = MutedText, fontSize = 12.sp)
                                 }
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     AnimatedPressIconButton(onClick = { TdLibEngine.switchVoiceCallCamera() }, modifier = Modifier.size(58.dp).clip(CircleShape).background(ThemePanelAlt)) {
-                                        Icon(Icons.Default.FlipCameraAndroid, contentDescription = "Tukar kamera", tint = Color.White)
+                                        Icon(Icons.Default.FlipCameraAndroid, contentDescription = localizedText(appLanguage, "Tukar kamera", "Switch camera"), tint = Color.White)
                                     }
                                     Text("Tukar", color = MutedText, fontSize = 12.sp)
                                 }
@@ -3875,7 +3875,7 @@ private fun ColumnScope.ChatScreen(
                                     modifier = Modifier.size(58.dp).clip(CircleShape)
                                         .background(Color(0xFFD94343))
                                 ) {
-                                    Icon(Icons.Default.CallEnd, contentDescription = "Tamatkan panggilan", tint = Color.White)
+                                    Icon(Icons.Default.CallEnd, contentDescription = localizedText(appLanguage, "Tamatkan panggilan", "End call"), tint = Color.White)
                                 }
                                 Text("Tamat", color = MutedText, fontSize = 12.sp)
                             }
@@ -3891,9 +3891,9 @@ private fun ColumnScope.ChatScreen(
                                     onClick = { TdLibEngine.declineVoiceCall() },
                                     modifier = Modifier.size(64.dp).clip(CircleShape).background(Color(0xFFD94343))
                                 ) {
-                                    Icon(Icons.Default.CallEnd, contentDescription = "Tolak panggilan", tint = Color.White)
+                                    Icon(Icons.Default.CallEnd, contentDescription = localizedText(appLanguage, "Tolak panggilan", "Decline call"), tint = Color.White)
                                 }
-                                Text("Tolak", color = MutedText, fontSize = 12.sp)
+                                Text(localizedText(appLanguage, "Tolak", "Decline"), color = MutedText, fontSize = 12.sp)
                             }
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 AnimatedPressIconButton(
@@ -3912,9 +3912,9 @@ private fun ColumnScope.ChatScreen(
                                     },
                                     modifier = Modifier.size(64.dp).clip(CircleShape).background(Color(0xFF20A464))
                                 ) {
-                                    Icon(Icons.Default.Call, contentDescription = "Jawab panggilan", tint = Color.White)
+                                    Icon(Icons.Default.Call, contentDescription = localizedText(appLanguage, "Jawab panggilan", "Answer call"), tint = Color.White)
                                 }
-                                Text("Jawab", color = MutedText, fontSize = 12.sp)
+                                Text(localizedText(appLanguage, "Jawab", "Answer"), color = MutedText, fontSize = 12.sp)
                             }
                         }
                     } else {
@@ -3922,9 +3922,9 @@ private fun ColumnScope.ChatScreen(
                             onClick = { TdLibEngine.endVoiceCall() },
                             modifier = Modifier.padding(top = 18.dp).size(64.dp).clip(CircleShape).background(Color(0xFFD94343))
                         ) {
-                            Icon(Icons.Default.CallEnd, contentDescription = "Batalkan panggilan", tint = Color.White)
+                            Icon(Icons.Default.CallEnd, contentDescription = localizedText(appLanguage, "Batalkan panggilan", "Cancel call"), tint = Color.White)
                         }
-                        Text("Batal", color = MutedText, fontSize = 12.sp)
+                        Text(localizedText(appLanguage, "Batal", "Cancel"), color = MutedText, fontSize = 12.sp)
                     }
                     if (voiceCallError.isNotBlank()) {
                         Text(voiceCallError, color = Color(0xFFFF8A80), fontSize = 12.sp)
