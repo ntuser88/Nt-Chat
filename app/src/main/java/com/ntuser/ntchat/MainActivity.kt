@@ -70,6 +70,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Person
@@ -2399,6 +2400,36 @@ private fun ColumnScope.ChatScreen(
                                                 contentDescription = "Muat turun fail",
                                                 tint = AccentColor,
                                                 modifier = Modifier.size(22.dp)
+                                            )
+                                        }
+                                    } else {
+                                        AnimatedPressIconButton(
+                                            onClick = {
+                                                try {
+                                                    val file = java.io.File(message.mediaPath!!)
+                                                    val uri = androidx.core.content.FileProvider.getUriForFile(
+                                                        context, "${context.packageName}.fileprovider", file
+                                                    )
+                                                    val mime = android.webkit.MimeTypeMap.getSingleton()
+                                                        .getMimeTypeFromExtension(file.extension.lowercase(Locale.ROOT)) ?: "*/*"
+                                                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                                        type = mime
+                                                        putExtra(Intent.EXTRA_STREAM, uri)
+                                                        clipData = ClipData.newUri(context.contentResolver, file.name, uri)
+                                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                                    }
+                                                    context.startActivity(Intent.createChooser(shareIntent, "Kongsi fail"))
+                                                } catch (_: Exception) {
+                                                    android.widget.Toast.makeText(context, "Fail tidak dapat dikongsi.", android.widget.Toast.LENGTH_SHORT).show()
+                                                }
+                                            },
+                                            modifier = Modifier.size(34.dp)
+                                        ) {
+                                            Icon(
+                                                Icons.Default.Share,
+                                                contentDescription = "Kongsi fail",
+                                                tint = AccentColor,
+                                                modifier = Modifier.size(21.dp)
                                             )
                                         }
                                     }
