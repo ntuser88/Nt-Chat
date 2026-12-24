@@ -1034,6 +1034,8 @@ private fun ColumnScope.ChatScreen(
     var showCreatePoll by remember { mutableStateOf(false) }
     var showArticleLinkDialog by remember { mutableStateOf(false) }
     var articleUrlDraft by remember { mutableStateOf("") }
+    var showChecklistDialog by remember { mutableStateOf(false) }
+    var checklistDraft by remember { mutableStateOf("") }
     var pollQuestionDraft by remember { mutableStateOf("") }
     val pollAnswerDrafts = remember { mutableStateListOf("", "") }
     var pollMultipleAnswers by remember { mutableStateOf(false) }
@@ -3283,6 +3285,46 @@ private fun ColumnScope.ChatScreen(
                 }
             }
         }
+        if (showChecklistDialog) {
+            AlertDialog(
+                onDismissRequest = { showChecklistDialog = false },
+                title = { Text(localizedText(appLanguage, "Senarai semak", "Checklist"), color = ThemeText) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            localizedText(appLanguage, "Masukkan satu tugasan pada setiap baris. Senarai akan dihantar sebagai mesej.", "Enter one task per line. The checklist will be sent as a message."),
+                            color = MutedText,
+                            fontSize = 13.sp
+                        )
+                        OutlinedTextField(
+                            value = checklistDraft,
+                            onValueChange = { checklistDraft = it.take(4000) },
+                            modifier = Modifier.fillMaxWidth(),
+                            minLines = 3,
+                            maxLines = 8,
+                            placeholder = { Text("Contoh: Beli barang\nSiapkan kerja\nHantar laporan") }
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = checklistDraft.lines().any { it.isNotBlank() },
+                        onClick = {
+                            val items = checklistDraft.lines().map { it.trim() }.filter { it.isNotEmpty() }
+                            val checklist = items.joinToString("\n") { "☐ $it" }
+                            draft = if (draft.isBlank()) checklist else draft.trimEnd() + "\n" + checklist
+                            showChecklistDialog = false
+                        }
+                    ) { Text(localizedText(appLanguage, "Masukkan", "Insert"), color = AccentColor) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showChecklistDialog = false }) {
+                        Text(localizedText(appLanguage, "Batal", "Cancel"), color = MutedText)
+                    }
+                },
+                containerColor = ThemePanel
+            )
+        }
         if (showArticleLinkDialog) {
             AlertDialog(
                 onDismissRequest = { showArticleLinkDialog = false },
@@ -3461,7 +3503,8 @@ private fun ColumnScope.ChatScreen(
                     }
                     AttachmentAction("☑️", localizedText(appLanguage, "Senarai semak", "Checklist")) {
                         showAttachmentMenu = false
-                        draft = if (draft.isBlank()) "☐ " else draft + "\n☐ "
+                        checklistDraft = ""
+                        showChecklistDialog = true
                     }
                     AttachmentAction("👤", localizedText(appLanguage, "Kenalan", "Contact")) {
                         showAttachmentMenu = false
