@@ -5077,6 +5077,108 @@ private fun AutoMediaDownloadSettingsSection(appLanguage: String) {
                     }
 }
 
+private fun cacheFilesRecursively(directory: java.io.File): List<java.io.File> =
+    directory.listFiles()?.flatMap { file ->
+        if (file.isDirectory) cacheFilesRecursively(file) else listOf(file)
+    } ?: emptyList()
+
+private suspend fun applyAutomaticCacheCleanup(cacheDir: java.io.File, retentionDays: Int, maximumMb: Int): Long =
+    withContext(Dispatchers.IO) {
+        val cutoff = System.currentTimeMillis() - retentionDays.toLong() * 86400000L
+        var files = cacheFilesRecursively(cacheDir).filter { it.exists() }
+        if (retentionDays > 0) files.filter { it.lastModified() < cutoff }.forEach { it.delete() }
+        files = cacheFilesRecursively(cacheDir).filter { it.exists() }.sortedBy { it.lastModified() }
+        if (maximumMb > 0) {
+            var total = files.sumOf { it.length() }
+            val limit = maximumMb.toLong() * 1024L * 1024L
+            for (file in files) {
+                if (total <= limit) break
+                val size = file.length()
+                if (file.delete()) total -= size
+            }
+        }
+        cacheFilesRecursively(cacheDir).sumOf { it.length() }
+    }
+
+@Composable
+private fun StoragePolicySection(
+    appLanguage: String,
+    cacheBytes: Long,
+    formatSize: (Long) -> String,
+    onCacheUpdated: (Long) -> Unit
+) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("ntchat_storage_policy", android.content.Context.MODE_PRIVATE) }
+    var automaticCleanup by remember { mutableStateOf(prefs.getBoolean("automatic_cleanup", false)) }
+    var retentionDays by remember { mutableIntStateOf(prefs.getInt("retention_days", 30)) }
+    var maximumMb by remember { mutableIntStateOf(prefs.getInt("maximum_cache_mb", 500)) }
+    var running by remember { mutableStateOf(false) }
+    var lastCleanup by remember { mutableLongStateOf(prefs.getLong("last_cleanup", 0L)) }
+    LaunchedEffect(automaticCleanup, retentionDays, maximumMb) {
+        if (automaticCleanup && System.currentTimeMillis() - lastCleanup >= 86400000L) {
+            running = true
+            val size = applyAutomaticCacheCleanup(context.cacheDir, retentionDays, maximumMb)
+            onCacheUpdated(size)
+            lastCleanup = System.currentTimeMillis()
+            prefs.edit().putLong("last_cleanup", lastCleanup).apply()
+            running = false
+        }
+    }
+    val retentionOptions = listOf(1 to "1 hari", 7 to "7 hari", 30 to "30 hari", 90 to "90 hari", 0 to "Tanpa had")
+    val sizeOptions = listOf(100 to "100 MB", 250 to "250 MB", 500 to "500 MB", 1000 to "1 GB", 2000 to "2 GB", 0 to "Tiada had")
+    Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(localizedText(appLanguage, "Pengurusan cache", "Cache management"), color = ThemeText, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(localizedText(appLanguage, "Hanya fail sementara NT-CHAT diurus. Mesej, media Telegram dan fail yang disimpan tidak dipadam.", "Only temporary NT-CHAT files are managed. Telegram messages, media and saved files are not deleted."), color = MutedText, fontSize = 12.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(localizedText(appLanguage, "Pembersihan automatik", "Automatic cleanup"), color = ThemeText, fontWeight = FontWeight.SemiBold)
+                Text(localizedText(appLanguage, "Semak sekali sehari apabila halaman storan dibuka.", "Checks once a day when the storage page is opened."), color = MutedText, fontSize = 11.sp)
+            }
+            Switch(checked = automaticCleanup, onCheckedChange = {
+                automaticCleanup = it
+                prefs.edit().putBoolean("automatic_cleanup", it).apply()
+                if (it) lastCleanup = 0L
+            })
+        }
+        HorizontalDivider(color = ThemeDivider)
+        Text(localizedText(appLanguage, "Tempoh simpanan cache", "Cache retention period"), color = ThemeText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+        retentionOptions.forEach { (days, label) ->
+            Row(Modifier.fillMaxWidth().clickable {
+                retentionDays = days
+                prefs.edit().putInt("retention_days", days).apply()
+                if (automaticCleanup) lastCleanup = 0L
+            }, verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(selected = retentionDays == days, onClick = {
+                    retentionDays = days
+                    prefs.edit().putInt("retention_days", days).apply()
+                    if (automaticCleanup) lastCleanup = 0L
+                })
+                Text(localizedText(appLanguage, label, when (days) { 1 -> "1 day"; 7 -> "7 days"; 30 -> "30 days"; 90 -> "90 days"; else -> "No limit" }), color = ThemeText, fontSize = 13.sp)
+            }
+        }
+        HorizontalDivider(color = ThemeDivider)
+        Text(localizedText(appLanguage, "Had penggunaan cache", "Cache size limit"), color = ThemeText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+        sizeOptions.forEach { (mb, label) ->
+            Row(Modifier.fillMaxWidth().clickable {
+                maximumMb = mb
+                prefs.edit().putInt("maximum_cache_mb", mb).apply()
+                if (automaticCleanup) lastCleanup = 0L
+            }, verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(selected = maximumMb == mb, onClick = {
+                    maximumMb = mb
+                    prefs.edit().putInt("maximum_cache_mb", mb).apply()
+                    if (automaticCleanup) lastCleanup = 0L
+                })
+                Text(label, color = ThemeText, fontSize = 13.sp)
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(localizedText(appLanguage, "Cache semasa: ", "Current cache: ") + formatSize(cacheBytes), color = MutedText, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            if (running) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+        }
+    }
+}
+
 @Composable
 private fun NetworkUsageSection(appLanguage: String, formatSize: (Long) -> String) {
     val context = LocalContext.current
@@ -6331,6 +6433,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                             onSelectionChanged = { selectedStorageTypes = it },
                             onClearRequest = { showClearSelected = true }
                         )
+                        StoragePolicySection(appLanguage, cacheBytes, ::formatStorageSize) { cacheBytes = it }
                         OutlinedButton(onClick = { showClearCache = true }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, localizedText(appLanguage, "Kosongkan cache", "Clear cache"), "Clear cache"), color = Color(0xFFFF8A80)) }
                     }
                     if (showClearCache) {
