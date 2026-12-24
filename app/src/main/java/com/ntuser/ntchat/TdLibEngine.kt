@@ -110,7 +110,11 @@ data class TelegramMessageRow(
     val pollOptions: List<TelegramPollOptionRow> = emptyList(),
     val pollTotalVoters: Int = 0,
     val pollIsClosed: Boolean = false,
-    val pollAllowsMultipleAnswers: Boolean = false
+    val pollAllowsMultipleAnswers: Boolean = false,
+    val linkPreviewTitle: String = "",
+    val linkPreviewSite: String = "",
+    val linkPreviewDescription: String = "",
+    val linkPreviewUrl: String = ""
 )
 
 data class TelegramPollOptionRow(
@@ -1865,6 +1869,10 @@ object TdLibEngine {
                     pollTotalVoters = (message.content as? TdApi.MessagePoll)?.poll?.totalVoterCount ?: 0,
                     pollIsClosed = (message.content as? TdApi.MessagePoll)?.poll?.isClosed ?: false,
                     pollAllowsMultipleAnswers = (message.content as? TdApi.MessagePoll)?.poll?.allowsMultipleAnswers ?: false,
+                    linkPreviewTitle = (message.content as? TdApi.MessageText)?.linkPreview?.title.orEmpty(),
+                    linkPreviewSite = (message.content as? TdApi.MessageText)?.linkPreview?.siteName.orEmpty(),
+                    linkPreviewDescription = (message.content as? TdApi.MessageText)?.linkPreview?.description?.text.orEmpty(),
+                    linkPreviewUrl = (message.content as? TdApi.MessageText)?.linkPreview?.displayUrl.orEmpty(),
                     waveform = (message.content as? TdApi.MessageVoiceNote)?.voiceNote?.waveform?.let { decodeVoiceWaveform(it) } ?: emptyList(),
                     sendingStatus = when (val state = message.sendingState) {
                         is TdApi.MessageSendingStatePending -> "Menghantar ke Telegram..."
