@@ -2513,6 +2513,18 @@ private fun ColumnScope.ChatScreen(
                                         "${message.pollTotalVoters} undian",
                                         color = MutedText, fontSize = 11.sp
                                     )
+                                    if (message.outgoing && !message.pollIsClosed) {
+                                        TextButton(
+                                            onClick = {
+                                                activeChatId?.let { chatId ->
+                                                    TdLibEngine.stopPoll(chatId, message.id)
+                                                }
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp)
+                                        ) {
+                                            Text("Tutup undian", color = AccentColor, fontSize = 12.sp)
+                                        }
+                                    }
                                 }
                             }
                             if (message.mediaType == "document" ||
