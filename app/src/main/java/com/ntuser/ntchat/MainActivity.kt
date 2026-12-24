@@ -2475,6 +2475,29 @@ private fun ColumnScope.ChatScreen(
                                     }
                                 }
                             }
+                            if (message.linkPreviewUrl.isNotBlank()) {
+                                Column(
+                                    Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(ThemePanelAlt)
+                                        .clickable {
+                                            val target = if (message.linkPreviewUrl.startsWith("http", true)) message.linkPreviewUrl else "https://" + message.linkPreviewUrl
+                                            try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target))) } catch (_: Exception) { }
+                                        }
+                                        .padding(10.dp)
+                                ) {
+                                    if (message.linkPreviewSite.isNotBlank()) {
+                                        Text(message.linkPreviewSite, color = AccentColor, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                    }
+                                    if (message.linkPreviewTitle.isNotBlank()) {
+                                        Text(message.linkPreviewTitle, color = ThemeText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 3)
+                                    }
+                                    if (message.linkPreviewDescription.isNotBlank()) {
+                                        Text(message.linkPreviewDescription, color = MutedText, fontSize = 11.sp, maxLines = 3)
+                                    }
+                                    Text(message.linkPreviewUrl, color = AccentColor, fontSize = 10.sp, maxLines = 1)
+                                }
+                            }
                             if (!(message.mediaType == "photo" && message.text == "📷 Foto") &&
                                 !(message.mediaType == "video" && message.text == "🎥 Video") &&
                                 message.mediaType != "document" &&
