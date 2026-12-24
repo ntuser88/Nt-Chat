@@ -1312,6 +1312,22 @@ private fun ColumnScope.ChatScreen(
         }
     }
 
+    val contactPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            contactPicker.launch(null)
+        } else {
+            TdLibEngine.reportMediaError(
+                localizedText(
+                    appLanguage,
+                    "Kebenaran membaca kenalan diperlukan untuk berkongsi nombor telefon.",
+                    "Contacts permission is required to share a phone number."
+                )
+            )
+        }
+    }
+
     val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris: List<Uri> ->
         if (uris.isNotEmpty()) {
             try {
@@ -3593,7 +3609,14 @@ private fun ColumnScope.ChatScreen(
                     }
                     AttachmentAction("👤", localizedText(appLanguage, "Kenalan", "Contact")) {
                         showAttachmentMenu = false
-                        contactPicker.launch(null)
+                        if (androidx.core.content.ContextCompat.checkSelfPermission(
+                                context, Manifest.permission.READ_CONTACTS
+                            ) == PackageManager.PERMISSION_GRANTED
+                        ) {
+                            contactPicker.launch(null)
+                        } else {
+                            contactPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
+                        }
                     }
                     AttachmentAction("🎵", localizedText(appLanguage, "Muzik", "Music")) { showAttachmentMenu = false; mediaPicker.launch("audio/*") }
                 }
