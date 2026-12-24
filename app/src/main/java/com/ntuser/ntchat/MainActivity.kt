@@ -1209,6 +1209,16 @@ private fun ColumnScope.ChatScreen(
     var revokeInviteMessage by remember { mutableStateOf("") }
     val messageActions by TdLibEngine.messageActionsState
     var selectedForActions by remember { mutableStateOf<TelegramMessageRow?>(null) }
+    var actionReactionEmojis by remember { mutableStateOf<List<String>>(emptyList()) }
+    LaunchedEffect(selectedForActions?.id) {
+        val target = selectedForActions
+        actionReactionEmojis = emptyList()
+        if (target != null) {
+            TdLibEngine.loadAvailableMessageReactions(target.id) { emojis ->
+                if (selectedForActions?.id == target.id) actionReactionEmojis = emojis
+            }
+        }
+    }
     var reactionPickerMessage by remember { mutableStateOf<TelegramMessageRow?>(null) }
     var reactionPickerEmojis by remember { mutableStateOf<List<String>>(emptyList()) }
     var reactionPickerLoading by remember { mutableStateOf(false) }
@@ -3705,21 +3715,23 @@ private fun ColumnScope.ChatScreen(
                         horizontalAlignment = Alignment.End,
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.widthIn(max = 220.dp),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            listOf("👍", "❤️", "😂", "😮", "😢", "🔥", "👏").forEach { emoji ->
-                                Text(
-                                    text = emoji,
-                                    fontSize = 21.sp,
-                                    modifier = Modifier.size(29.dp).clickable {
-                                        TdLibEngine.toggleMessageReaction(selected.id, emoji)
-                                        selectedForActions = null
-                                    },
-                                    textAlign = TextAlign.Center
-                                )
+                        if (actionReactionEmojis.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier.widthIn(max = 260.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                actionReactionEmojis.forEach { emoji ->
+                                    Text(
+                                        text = emoji,
+                                        fontSize = 21.sp,
+                                        modifier = Modifier.size(29.dp).clickable {
+                                            TdLibEngine.toggleMessageReaction(selected.id, emoji)
+                                            selectedForActions = null
+                                        },
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
                             }
                         }
                         Column(
