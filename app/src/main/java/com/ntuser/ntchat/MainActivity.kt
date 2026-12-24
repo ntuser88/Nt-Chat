@@ -1174,6 +1174,7 @@ private fun ColumnScope.ChatScreen(
     var revokeInviteMessage by remember { mutableStateOf("") }
     val messageActions by TdLibEngine.messageActionsState
     var selectedForActions by remember { mutableStateOf<TelegramMessageRow?>(null) }
+    var reactionPickerMessage by remember { mutableStateOf<TelegramMessageRow?>(null) }
     val selectedMessageIds = remember { mutableStateListOf<Long>() }
     val pendingMessageRemovalIds = remember { mutableStateListOf<Long>() }
     var showBulkDeleteConfirm by remember { mutableStateOf(false) }
@@ -3272,6 +3273,20 @@ private fun ColumnScope.ChatScreen(
                             }
                             }
                             Row(
+                                modifier = Modifier.fillMaxWidth().padding(top = 3.dp),
+                                horizontalArrangement = Arrangement.End
+                            ) {
+                                Text(
+                                    text = "☺",
+                                    color = MutedText,
+                                    fontSize = 16.sp,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .clickable { reactionPickerMessage = message }
+                                        .padding(horizontal = 5.dp, vertical = 1.dp)
+                                )
+                            }
+                            Row(
                                 modifier = Modifier.fillMaxWidth().padding(top = if (message.mediaType == "voice") 0.dp else 4.dp),
                                 horizontalArrangement = Arrangement.End,
                                 verticalAlignment = Alignment.CenterVertically
@@ -3582,6 +3597,43 @@ private fun ColumnScope.ChatScreen(
                 },
                 confirmButton = { TextButton(onClick = { showBulkForwardPicker = false }) { Text(localizedText(appLanguage, "Batal", "Cancel"), color = AccentColor) } }
             )
+        }
+        if (reactionPickerMessage != null) {
+            val reactionTarget = reactionPickerMessage!!
+            Dialog(onDismissRequest = { reactionPickerMessage = null }) {
+                Column(
+                    modifier = Modifier
+                        .background(PanelColor, RoundedCornerShape(20.dp))
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        localizedText(appLanguage, "Beri reaksi", "Add reaction"),
+                        color = ThemeText,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        listOf("👍", "❤️", "😂", "😮", "😢", "🔥", "👏").forEach { emoji ->
+                            Text(
+                                text = emoji,
+                                fontSize = 25.sp,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable {
+                                        TdLibEngine.toggleMessageReaction(reactionTarget.id, emoji)
+                                        reactionPickerMessage = null
+                                    }
+                                    .padding(4.dp)
+                            )
+                        }
+                    }
+                }
+            }
         }
         if (selectedForActions != null && messageActions == null) {
             AlertDialog(
