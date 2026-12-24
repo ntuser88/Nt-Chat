@@ -1348,6 +1348,46 @@ object TdLibEngine {
         }
     }
 
+    /** Padam cache media TDLib mengikut kategori tanpa menyentuh mesej atau pangkalan data. */
+    fun clearStorageCategory(type: String, callback: (Boolean) -> Unit) {
+        val tdClient = client
+        val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+        if (tdClient == null) {
+            mainHandler.post { callback(false) }
+            return
+        }
+        val fileType: TdApi.FileType = when (type) {
+            "FileTypePhoto" -> TdApi.FileTypePhoto()
+            "FileTypeVideo" -> TdApi.FileTypeVideo()
+            "FileTypeDocument" -> TdApi.FileTypeDocument()
+            "FileTypeAudio" -> TdApi.FileTypeAudio()
+            "FileTypeVoiceNote" -> TdApi.FileTypeVoiceNote()
+            "FileTypeVideoNote" -> TdApi.FileTypeVideoNote()
+            "FileTypeAnimation" -> TdApi.FileTypeAnimation()
+            "FileTypeProfilePhoto" -> TdApi.FileTypeProfilePhoto()
+            "FileTypeWallpaper" -> TdApi.FileTypeWallpaper()
+            "FileTypeSticker" -> TdApi.FileTypeSticker()
+            else -> {
+                mainHandler.post { callback(false) }
+                return
+            }
+        }
+        val request = TdApi.OptimizeStorage().apply {
+            size = 0L
+            ttl = 0
+            count = 0
+            immunityDelay = 0
+            fileTypes = arrayOf(fileType)
+            returnDeletedFileStatistics = true
+            chatLimit = 0
+        }
+        tdClient.send(request) { result ->
+            val success = result is TdApi.StorageStatistics
+            if (!success) android.util.Log.e("NTCHAT_STORAGE", "OptimizeStorage gagal untuk $type: $result")
+            mainHandler.post { callback(success) }
+        }
+    }
+
     /** Selaraskan suis Data & Storage dengan auto-download asli TDLib. */
     fun syncAutoDownloadSettings() {
         val context = appContext
