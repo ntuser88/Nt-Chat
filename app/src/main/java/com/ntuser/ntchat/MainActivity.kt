@@ -2582,7 +2582,8 @@ private fun ColumnScope.ChatScreen(
                     )
                 }
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp)
+                        .clickable(enabled = showAttachmentMenu) { showAttachmentMenu = false },
                     state = listState,
                     verticalArrangement = Arrangement.spacedBy(chatSpacing),
                     contentPadding = PaddingValues(vertical = if (chatSpacing == 4.dp) 8.dp else 12.dp)
@@ -4339,7 +4340,6 @@ private fun ColumnScope.ChatScreen(
                             Text(label, color = ThemeText, fontSize = 8.sp, maxLines = 1)
                         }
                     }
-                    AttachmentAction("✕", "Close") { showAttachmentMenu = false }
                     AttachmentAction("🖼️", localizedText(appLanguage, "Galeri", "Gallery")) { showAttachmentMenu = false; mediaPicker.launch("image/*") }
                     AttachmentAction("📁", localizedText(appLanguage, "Fail", "File")) { showAttachmentMenu = false; mediaPicker.launch("*/*") }
                     AttachmentAction("📍", localizedText(appLanguage, "Lokasi", "Location")) {
