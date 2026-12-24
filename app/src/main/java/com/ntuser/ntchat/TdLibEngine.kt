@@ -974,6 +974,25 @@ object TdLibEngine {
     }
 
 
+    fun sendLocation(latitude: Double, longitude: Double, accuracyMeters: Double = 0.0) {
+        val chatId = activeChatIdState.value ?: return
+        if (latitude !in -90.0..90.0 || longitude !in -180.0..180.0) {
+            messageErrorState.value = "Koordinat lokasi tidak sah."
+            return
+        }
+        messageErrorState.value = ""
+        val location = TdApi.Location(latitude, longitude, accuracyMeters.coerceAtLeast(0.0))
+        client?.send(TdApi.SendMessage(chatId, null, null, null, null, TdApi.InputMessageLocation(location))) { result ->
+            if (result is TdApi.Error) {
+                messageErrorState.value = "Gagal menghantar lokasi (${result.code}): ${result.message}"
+            } else if (result is TdApi.Message) {
+                messages[result.id] = result
+                publishMessages()
+                messageErrorState.value = ""
+            }
+        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+    }
+
     fun toggleMessageReaction(messageId: Long, emoji: String) {
         val chatId = activeChatIdState.value ?: return
         val message = messages[messageId]
