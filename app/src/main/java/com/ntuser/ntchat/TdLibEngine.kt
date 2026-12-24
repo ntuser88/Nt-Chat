@@ -1348,6 +1348,52 @@ object TdLibEngine {
         }
     }
 
+    /** Dapatkan statistik penggunaan rangkaian daripada TDLib. */
+    fun getNetworkUsage(callback: (TelegramNetworkUsage?) -> Unit) {
+        val tdClient = client
+        val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+        if (tdClient == null) {
+            mainHandler.post { callback(null) }
+            return
+        }
+        tdClient.send(TdApi.GetNetworkStatistics(false)) { result ->
+            if (result !is TdApi.NetworkStatistics) {
+                android.util.Log.e("NTCHAT_NETWORK", "GetNetworkStatistics gagal: $result")
+                mainHandler.post { callback(null) }
+                return@send
+            }
+            val entries = result.entries.orEmpty()
+            val files = entries.filterIsInstance<TdApi.NetworkStatisticsEntryFile>()
+            val calls = entries.filterIsInstance<TdApi.NetworkStatisticsEntryCall>()
+            val networks = files.groupBy { it.networkType?.javaClass?.simpleName ?: "NetworkTypeUnknown" }
+                .map { (type, rows) ->
+                    TelegramNetworkUsageByType(type, rows.sumOf { it.sentBytes }, rows.sumOf { it.receivedBytes })
+                }.sortedByDescending { it.sentBytes + it.receivedBytes }
+            val usage = TelegramNetworkUsage(
+                files.sumOf { it.sentBytes },
+                files.sumOf { it.receivedBytes },
+                calls.sumOf { it.sentBytes },
+                calls.sumOf { it.receivedBytes },
+                result.sinceDate,
+                networks
+            )
+            mainHandler.post { callback(usage) }
+        }
+    }
+
+    /** Reset statistik rangkaian TDLib selepas pengesahan pengguna. */
+    fun resetNetworkUsage(callback: (Boolean) -> Unit) {
+        val tdClient = client
+        val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+        if (tdClient == null) {
+            mainHandler.post { callback(false) }
+            return
+        }
+        tdClient.send(TdApi.ResetNetworkStatistics()) { result ->
+            mainHandler.post { callback(result is TdApi.Ok) }
+        }
+    }
+
     /** Padam cache media TDLib mengikut kategori tanpa menyentuh mesej atau pangkalan data. */
     fun clearStorageCategory(type: String, callback: (Boolean) -> Unit) {
         val tdClient = client
