@@ -1079,6 +1079,9 @@ private fun ColumnScope.ChatScreen(
     var callPermissionAction by remember { mutableStateOf("start") }
     val activeChatId by TdLibEngine.activeChatIdState
     val messages by TdLibEngine.messagesState
+    val pollVoters by TdLibEngine.pollVotersState
+    val pollVotersLoading by TdLibEngine.pollVotersLoadingState
+    val pollVotersError by TdLibEngine.pollVotersErrorState
     val pinnedMessageId by TdLibEngine.pinnedMessageIdState
     val pinnedMessages by TdLibEngine.pinnedMessagesState
     val pinnedMessagesLoading by TdLibEngine.pinnedMessagesLoadingState
@@ -1091,6 +1094,8 @@ private fun ColumnScope.ChatScreen(
     var showAttachmentMenu by remember { mutableStateOf(false) }
     var showEmojiPicker by remember { mutableStateOf(false) }
     var showCreatePoll by remember { mutableStateOf(false) }
+    var showPollVotersDialog by remember { mutableStateOf(false) }
+    var selectedPollOptionName by remember { mutableStateOf("") }
     var showArticleLinkDialog by remember { mutableStateOf(false) }
     var articleUrlDraft by remember { mutableStateOf("") }
     var showChecklistDialog by remember { mutableStateOf(false) }
@@ -2495,7 +2500,21 @@ private fun ColumnScope.ChatScreen(
                                                     (if (option.isChosen) "✓ " else "") + option.text,
                                                     color = ThemeText, fontSize = 13.sp, modifier = Modifier.weight(1f)
                                                 )
-                                                Text("${option.votePercentage.coerceIn(0, 100)}% · ${option.voterCount} " + localizedText(appLanguage, "undi", "votes"), color = MutedText, fontSize = 12.sp)
+                                                TextButton(
+                                                    onClick = {
+                                                        if (!message.pollIsAnonymous && message.pollCanGetVoters) {
+                                                            selectedPollOptionName = option.text
+                                                            activeChatId?.let { chatId ->
+                                                                TdLibEngine.loadPollVoters(chatId, message.id, optionIndex)
+                                                                showPollVotersDialog = true
+                                                            }
+                                                        }
+                                                    },
+                                                    enabled = !message.pollIsAnonymous && message.pollCanGetVoters,
+                                                    contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp)
+                                                ) {
+                                                    Text("${option.votePercentage.coerceIn(0, 100)}% · ${option.voterCount} " + localizedText(appLanguage, "undi", "votes"), color = if (!message.pollIsAnonymous && message.pollCanGetVoters) AccentColor else MutedText, fontSize = 12.sp)
+                                                }
                                             }
                                             Box(
                                                 Modifier.fillMaxWidth().height(5.dp)
@@ -3532,6 +3551,47 @@ private fun ColumnScope.ChatScreen(
                 dismissButton = {
                     TextButton(onClick = { showArticleLinkDialog = false }) {
                         Text(localizedText(appLanguage, "Batal", "Cancel"), color = MutedText)
+                    }
+                },
+                containerColor = PanelColor,
+                titleContentColor = ThemeText,
+                textContentColor = ThemeText
+            )
+        }
+        if (showPollVotersDialog) {
+            AlertDialog(
+                onDismissRequest = { showPollVotersDialog = false },
+                title = { Text(localizedText(appLanguage, "Pengundi: $selectedPollOptionName", "Voters: $selectedPollOptionName"), color = ThemeText) },
+                text = {
+                    Column(
+                        Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        when {
+                            pollVotersLoading -> Text(localizedText(appLanguage, "Memuatkan senarai pengundi...", "Loading voters..."), color = MutedText)
+                            pollVotersError.isNotBlank() -> Text(pollVotersError, color = MutedText)
+                            pollVoters.isEmpty() -> Text(localizedText(appLanguage, "Belum ada pengundi untuk pilihan ini.", "No voters for this option yet."), color = MutedText)
+                            else -> pollVoters.forEachIndexed { index, voter ->
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Box(
+                                        Modifier.size(34.dp).clip(CircleShape).background(AccentColor.copy(alpha = 0.16f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(voter.name.take(1).uppercase(), color = AccentColor, fontWeight = FontWeight.Bold)
+                                    }
+                                    Text(voter.name, color = ThemeText, fontSize = 13.sp)
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showPollVotersDialog = false }) {
+                        Text(localizedText(appLanguage, "Tutup", "Close"), color = AccentColor)
                     }
                 },
                 containerColor = PanelColor,
