@@ -1205,8 +1205,9 @@ private fun ColumnScope.ChatScreen(
             val activeMillis = SystemClock.elapsedRealtime() - recordingStartedAt - recordingPausedTotalMillis
             recordingElapsedSeconds = (activeMillis / 1000L).toInt()
             val amplitude = try { recorder?.maxAmplitude ?: 0 } catch (_: Exception) { 0 }
-            recordingWaveform.add((amplitude / 32767f).coerceIn(0.08f, 1f))
-            if (recordingWaveform.size > 24) recordingWaveform.removeAt(0)
+            // Sampel terbaru dimasukkan di hadapan; paparan RTL meletakkannya di hujung kanan.
+            recordingWaveform.add(0, (amplitude / 32767f).coerceIn(0.08f, 1f))
+            if (recordingWaveform.size > 24) recordingWaveform.removeAt(recordingWaveform.lastIndex)
             delay(100)
         }
     }
@@ -3354,8 +3355,8 @@ private fun ColumnScope.ChatScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            // RTL bersama susunan songsang memastikan bar terbaru kekal di kanan.
-                            recordingWaveform.asReversed().forEach { level ->
+                            // Senarai bermula dengan sampel terbaru; RTL meletakkannya di kanan dan sampel lama bergerak ke kiri.
+                            recordingWaveform.forEach { level ->
                                 Box(
                                     Modifier.width(3.dp)
                                         .height((5f + level * 19f).dp)
