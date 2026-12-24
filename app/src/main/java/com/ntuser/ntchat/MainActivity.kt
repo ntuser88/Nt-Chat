@@ -55,6 +55,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import kotlin.math.roundToInt
@@ -111,6 +113,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
@@ -3226,15 +3229,9 @@ private fun ColumnScope.ChatScreen(
                         val pageMedia = expandedMedia.getOrNull(pageIndex)
                         val pagePath = pageMedia?.mediaPath.orEmpty()
                         if (pageMedia?.mediaType == "video" && pagePath.isNotBlank()) {
-                            AndroidView(modifier = Modifier.fillMaxWidth().heightIn(max = 620.dp), factory = { viewContext ->
-                                VideoView(viewContext).apply { setMediaController(MediaController(viewContext)); setVideoPath(pagePath) }
-                            })
+                            VideoMediaPlayer(pagePath = pagePath)
                         } else {
-                            val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, pagePath) {
-                                value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(pagePath) }
-                            }
-                            if (bitmap != null) Image(bitmap = bitmap!!.asImageBitmap(), contentDescription = "Media Telegram", modifier = Modifier.fillMaxWidth(), contentScale = ContentScale.Fit)
-                            else CircularProgressIndicator(color = AccentColor)
+                            ZoomableMediaImage(pagePath = pagePath)
                         }
                     }
                     Row(
@@ -7404,6 +7401,157 @@ private fun VoiceNotePlayer(path: String, waveform: List<Float>) {
                     color = AccentColor,
                     fontSize = 10.sp
                 )
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun ZoomableMediaImage(pagePath: String) {
+    val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, pagePath) {
+        value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(pagePath) }
+    }
+    var scale by remember(pagePath) { mutableFloatStateOf(1f) }
+    var offset by remember(pagePath) { mutableStateOf(Offset.Zero) }
+    val transformState = rememberTransformableState { zoomChange, panChange, _ ->
+        val nextScale = (scale * zoomChange).coerceIn(1f, 5f)
+        scale = nextScale
+        offset = if (nextScale <= 1f) Offset.Zero else offset + panChange
+    }
+    Box(
+        Modifier.fillMaxWidth().fillMaxHeight(0.82f)
+            .transformable(state = transformState),
+        contentAlignment = Alignment.Center
+    ) {
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap!!.asImageBitmap(),
+                contentDescription = "Media Telegram",
+                modifier = Modifier.fillMaxWidth().graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                    translationX = offset.x
+                    translationY = offset.y
+                },
+                contentScale = ContentScale.Fit
+            )
+        } else {
+            CircularProgressIndicator(color = AccentColor)
+        }
+    }
+}
+
+@Composable
+private fun VideoMediaPlayer(pagePath: String) {
+    val context = LocalContext.current
+    val player = remember(pagePath) {
+        androidx.media3.exoplayer.ExoPlayer.Builder(context).build().apply {
+            setMediaItem(
+                androidx.media3.common.MediaItem.fromUri(
+                    android.net.Uri.fromFile(java.io.File(pagePath))
+                )
+            )
+            prepare()
+            playWhenReady = true
+        }
+    }
+    var isPlaying by remember(pagePath) { mutableStateOf(true) }
+    var position by remember(pagePath) { mutableLongStateOf(0L) }
+    var duration by remember(pagePath) { mutableLongStateOf(0L) }
+    var speed by remember(pagePath) { mutableFloatStateOf(1f) }
+
+    DisposableEffect(player) {
+        onDispose { player.release() }
+    }
+    LaunchedEffect(player) {
+        while (true) {
+            position = player.currentPosition.coerceAtLeast(0L)
+            duration = player.duration.takeIf { it > 0L } ?: 0L
+            isPlaying = player.isPlaying
+            delay(250)
+        }
+    }
+    LaunchedEffect(speed, player) {
+        player.setPlaybackSpeed(speed)
+    }
+
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        AndroidView(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 520.dp),
+            factory = { viewContext ->
+                androidx.media3.ui.PlayerView(viewContext).apply {
+                    this.player = player
+                    useController = false
+                    resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    setShowBuffering(androidx.media3.ui.PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                }
+            },
+            update = { it.player = player }
+        )
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            IconButton(onClick = {
+                if (player.isPlaying) player.pause() else player.play()
+                isPlaying = player.isPlaying
+            }) {
+                Icon(
+                    if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    contentDescription = if (isPlaying) "Jeda video" else "Main video",
+                    tint = Color.White
+                )
+            }
+            Text(
+                "%d:%02d".format(position / 60000, (position / 1000) % 60),
+                color = Color.White,
+                fontSize = 11.sp
+            )
+            Slider(
+                value = if (duration > 0L) position.toFloat().coerceIn(0f, duration.toFloat()) else 0f,
+                onValueChange = { position = it.toLong() },
+                onValueChangeFinished = { player.seekTo(position) },
+                valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
+                enabled = duration > 0L,
+                modifier = Modifier.weight(1f),
+                colors = SliderDefaults.colors(
+                    thumbColor = AccentColor,
+                    activeTrackColor = AccentColor,
+                    inactiveTrackColor = Color.Gray
+                )
+            )
+            Text(
+                "%d:%02d".format(duration / 60000, (duration / 1000) % 60),
+                color = Color.White,
+                fontSize = 11.sp
+            )
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Kelajuan", color = Color.LightGray, fontSize = 12.sp)
+            Spacer(Modifier.width(10.dp))
+            listOf(1f, 1.5f, 2f).forEach { rate ->
+                val selected = speed == rate
+                Text(
+                    when (rate) { 1f -> "1×"; 1.5f -> "1.5×"; else -> "2×" },
+                    color = if (selected) Color.White else Color.LightGray,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (selected) AccentColor else Color(0xFF303030))
+                        .clickable { speed = rate }
+                        .padding(horizontal = 13.dp, vertical = 7.dp)
+                )
+                Spacer(Modifier.width(7.dp))
             }
         }
     }
