@@ -1319,7 +1319,7 @@ object TdLibEngine {
         val content = TdApi.InputMessagePoll(
             TdApi.FormattedText(cleanQuestion, emptyArray()), options, null, null,
             true, allowsMultipleAnswers, false, false, emptyArray(), false, false,
-            if (isQuiz) TdApi.InputPollTypeQuiz(TdApi.FormattedText(explanation.trim(), emptyArray()), correctOptionId) else TdApi.InputPollTypeRegular(isAnonymous), 0, 0, false
+            if (isQuiz) TdApi.InputPollTypeQuiz(intArrayOf(correctOptionId), TdApi.FormattedText(explanation.trim(), emptyArray()), null) else TdApi.InputPollTypeRegular(isAnonymous), 0, 0, false
         )
         messageErrorState.value = ""
         client?.send(TdApi.SendMessage(chatId, null, null, null, null, content)) { result ->
