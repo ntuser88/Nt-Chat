@@ -1182,6 +1182,7 @@ private fun ColumnScope.ChatScreen(
     var deletingMessage by remember { mutableStateOf<TelegramMessageRow?>(null) }
     var expandedMedia by remember { mutableStateOf<List<TelegramMessageRow>>(emptyList()) }
     var expandedMediaIndex by remember { mutableIntStateOf(0) }
+    var mediaFullscreen by remember { mutableStateOf(false) }
     var mediaMenuExpanded by remember { mutableStateOf(false) }
     var showMediaInfo by remember { mutableStateOf(false) }
     var showMessageSearch by remember { mutableStateOf(false) }
@@ -3194,14 +3195,14 @@ private fun ColumnScope.ChatScreen(
         if (expandedMedia.isNotEmpty()) {
             val currentMedia = expandedMedia.getOrNull(expandedMediaIndex)
             val mediaPath = currentMedia?.mediaPath.orEmpty()
-            Dialog(onDismissRequest = { expandedMedia = emptyList() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Dialog(onDismissRequest = { expandedMedia = emptyList(); mediaFullscreen = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 AnimatedVisibility(
                     visible = true,
                     enter = fadeIn(tween(when (AnimationMode) { "off" -> 0; "subtle" -> 120; "dynamic" -> 280; else -> 190 })) +
                         androidx.compose.animation.scaleIn(initialScale = 0.92f, animationSpec = tween(when (AnimationMode) { "off" -> 0; "subtle" -> 120; "dynamic" -> 280; else -> 190 }))
                 ) {
                 Box(
-                    Modifier.fillMaxWidth().fillMaxHeight(0.92f).background(Color.Black)
+                    (if (mediaFullscreen) Modifier.fillMaxSize() else Modifier.fillMaxWidth().fillMaxHeight(0.92f)).background(Color.Black)
                         .pointerInput(expandedMediaIndex, expandedMedia.size) {
                             var dragDistance = 0f
                             detectHorizontalDragGestures(
@@ -3229,12 +3230,12 @@ private fun ColumnScope.ChatScreen(
                         val pageMedia = expandedMedia.getOrNull(pageIndex)
                         val pagePath = pageMedia?.mediaPath.orEmpty()
                         if (pageMedia?.mediaType == "video" && pagePath.isNotBlank()) {
-                            VideoMediaPlayer(pagePath = pagePath)
+                            VideoMediaPlayer(pagePath = pagePath, onFullscreenChange = { mediaFullscreen = it })
                         } else {
                             ZoomableMediaImage(pagePath = pagePath)
                         }
                     }
-                    Row(
+                    if (!mediaFullscreen) Row(
                         Modifier.align(Alignment.TopCenter).fillMaxWidth()
                             .background(Color(0x99000000)).padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
