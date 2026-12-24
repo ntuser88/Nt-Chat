@@ -213,6 +213,7 @@ private fun AnimatedPressSurface(
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun AnimatedPressIconButton(
     onClick: () -> Unit,
