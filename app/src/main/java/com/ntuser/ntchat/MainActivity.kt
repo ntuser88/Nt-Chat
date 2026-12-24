@@ -1539,20 +1539,28 @@ private fun ColumnScope.ChatScreen(
             AnimatedPressIconButton(onClick = onBack) {
                 Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Color.White)
             }
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable {
-                showChatMediaGallery = true
-                mediaGalleryTab = 0
-                renameDraft = title
-                renameMessage = ""
-                showGroupInfo = true
-                groupInviteLink = ""
-                inviteLinkMessage = ""
-                revokeInviteMessage = ""
-                currentChatId?.let {
-                    TdLibEngine.loadGroupInfo(it)
-                    TdLibEngine.loadGroupInviteLinks(it)
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).combinedClickable(
+                onClick = {
+                    showGroupInfo = false
+                    showChatMediaGallery = true
+                    mediaGalleryTab = 0
+                },
+                onLongClick = {
+                    if (isGroupChat && currentChatId != null) {
+                        showChatMediaGallery = false
+                        renameDraft = title
+                        renameMessage = ""
+                        showGroupInfo = true
+                        groupInviteLink = ""
+                        inviteLinkMessage = ""
+                        revokeInviteMessage = ""
+                        currentChatId?.let {
+                            TdLibEngine.loadGroupInfo(it)
+                            TdLibEngine.loadGroupInviteLinks(it)
+                        }
+                    }
                 }
-            }.padding(vertical = 4.dp)) {
+            ).padding(vertical = 4.dp)) {
                 Text(title, color = ThemeText, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 val chatStatusAnimationDuration = when (AnimationMode) {
                     "off" -> 0
@@ -1629,7 +1637,7 @@ private fun ColumnScope.ChatScreen(
             }
         }
         if (showChatMediaGallery) {
-            val galleryTabs = listOf("Photos", "Videos", "Files", "Links", "Music", "Voice")
+            val galleryTabs = if (appLanguage == "en") listOf("Photos", "Videos", "Files", "Links", "Music", "Voice") else listOf("Foto", "Video", "Fail", "Pautan", "Muzik", "Suara")
             val galleryItems = searchResults
             Dialog(
                 onDismissRequest = { showChatMediaGallery = false; TdLibEngine.searchMessages("") },
@@ -1649,7 +1657,7 @@ private fun ColumnScope.ChatScreen(
                         }) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = ThemeText) }
                         Column(Modifier.weight(1f)) {
                             Text(title, color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                            Text("Media dikongsi", color = MutedText, fontSize = 11.sp)
+                            Text(localizedText(appLanguage, "Media dikongsi", "Shared media"), color = MutedText, fontSize = 11.sp)
                         }
                         if (searchLoading) CircularProgressIndicator(Modifier.size(20.dp), color = AccentColor, strokeWidth = 2.dp)
                     }
