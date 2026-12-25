@@ -8624,6 +8624,8 @@ private data class BotMiniAppLaunch(
 private class BotMiniAppJsBridge(
     private val onClose: () -> Unit,
     private val onReady: () -> Unit,
+    private val onRequestTheme: () -> Unit,
+    private val onRequestViewport: () -> Unit,
     private val onSendData: (String) -> Unit
 ) {
     @android.webkit.JavascriptInterface
@@ -8631,15 +8633,24 @@ private class BotMiniAppJsBridge(
         when (eventType) {
             "web_app_close" -> onClose()
             "web_app_ready" -> onReady()
+            "web_app_request_theme" -> onRequestTheme()
+            "web_app_request_viewport", "web_app_expand" -> onRequestViewport()
             "web_app_data_send" -> {
                 try {
                     val data = JSONObject(eventData.orEmpty()).optString("data")
                     if (data.isNotEmpty()) onSendData(data)
                 } catch (_: Exception) { }
             }
-            "web_app_expand", "web_app_setup_closing_behavior" -> Unit
+            "web_app_setup_closing_behavior" -> Unit
         }
     }
+}
+
+private fun miniAppColorHex(color: Color): String {
+    val red = (color.red * 255).toInt().coerceIn(0, 255)
+    val green = (color.green * 255).toInt().coerceIn(0, 255)
+    val blue = (color.blue * 255).toInt().coerceIn(0, 255)
+    return "#%02X%02X%02X".format(red, green, blue)
 }
 
 @Composable
@@ -8743,6 +8754,33 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                                 BotMiniAppJsBridge(
                                     onClose = { post { onDismiss() } },
                                     onReady = { post { loading = false } },
+                                    onRequestTheme = {
+                                        post {
+                                            val themeParams = JSONObject()
+                                                .put("bg_color", miniAppColorHex(AppBackground))
+                                                .put("text_color", miniAppColorHex(ThemeText))
+                                                .put("hint_color", miniAppColorHex(MutedText))
+                                                .put("button_color", miniAppColorHex(AccentColor))
+                                                .put("button_text_color", "#FFFFFF")
+                                            val eventParams = JSONObject().put("theme_params", themeParams)
+                                            evaluateJavascript(
+                                                "window.Telegram && window.Telegram.WebView && window.Telegram.WebView.receiveEvent('theme_changed', $eventParams)",
+                                                null
+                                            )
+                                        }
+                                    },
+                                    onRequestViewport = {
+                                        post {
+                                            val viewport = JSONObject()
+                                                .put("height", height.coerceAtLeast(1))
+                                                .put("is_state_stable", true)
+                                                .put("is_expanded", true)
+                                            evaluateJavascript(
+                                                "window.Telegram && window.Telegram.WebView && window.Telegram.WebView.receiveEvent('viewport_changed', $viewport)",
+                                                null
+                                            )
+                                        }
+                                    },
                                     onSendData = { data ->
                                         post {
                                             TdLibEngine.sendBotMiniAppData(launch.botUserId, launch.buttonText, data)
