@@ -10920,3 +10920,4 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
         }
     }
 }
+// Trigger build for latest bot profile changes.
