@@ -8665,7 +8665,7 @@ private fun BotMiniAppDialog(url: String, onDismiss: () -> Unit) {
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Icon(Icons.Default.CloudOff, contentDescription = null, tint = MutedText, modifier = Modifier.size(42.dp))
+                        Icon(Icons.Default.Close, contentDescription = null, tint = MutedText, modifier = Modifier.size(42.dp))
                         Spacer(Modifier.height(12.dp))
                         Text("Mini App tidak dapat dimuatkan", color = ThemeText, fontWeight = FontWeight.SemiBold)
                         Text(loadError.orEmpty(), color = MutedText, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
