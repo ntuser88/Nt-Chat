@@ -56,6 +56,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -9416,9 +9417,25 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                     }
                 } else Box(Modifier.fillMaxWidth().weight(if (miniAppExpanded) 1f else 0.55f)) {
                     AndroidView(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().onSizeChanged { size ->
+                        val density = context.resources.displayMetrics.density
+                        val cssHeight = (size.height / density).toInt().coerceAtLeast(1)
+                        webView?.post {
+                            val viewport = JSONObject()
+                                .put("height", cssHeight)
+                                .put("is_state_stable", true)
+                                .put("is_expanded", miniAppExpanded)
+                            webView?.evaluateJavascript(
+                                "window.Telegram && window.Telegram.WebView && window.Telegram.WebView.receiveEvent('viewport_changed', $viewport)",
+                                null
+                            )
+                        }
+                    },
                     factory = { context ->
                         android.webkit.WebView(context).apply {
+                            isVerticalScrollBarEnabled = true
+                            overScrollMode = android.view.View.OVER_SCROLL_IF_CONTENT_SCROLLS
+                            settings.setSupportZoom(false)
                             webView = this
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
