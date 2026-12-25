@@ -3663,11 +3663,7 @@ private fun ColumnScope.ChatScreen(
                                         if (username != null) {
                                             TdLibEngine.openPublicChat(username.item)
                                         } else if (link != null) {
-                                            try {
-                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link.item)))
-                                            } catch (_: Exception) {
-                                                android.widget.Toast.makeText(context, "Pautan tidak dapat dibuka.", android.widget.Toast.LENGTH_SHORT).show()
-                                            }
+                                            openBotExternalUrl(link.item)
                                         } else {
                                             val lines = message.text.lines().toMutableList()
                                             val safeOffset = offset.coerceIn(0, annotatedMessage.length)
