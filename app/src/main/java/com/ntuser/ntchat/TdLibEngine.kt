@@ -78,7 +78,8 @@ data class TelegramContactRow(
     val username: String,
     val isAdmin: Boolean = false,
     val isOwner: Boolean = false,
-    val canBeEdited: Boolean = false
+    val canBeEdited: Boolean = false,
+    val lastSeenTime: Long = 0L
 )
 
 data class TelegramGroupInfo(val chatId: Long, val title: String, val description: String, val memberCount: Int, val members: List<TelegramContactRow>, val loading: Boolean = false, val error: String = "")
@@ -472,10 +473,15 @@ object TdLibEngine {
                                 val name = listOf(userResult.firstName, userResult.lastName)
                                     .filter { it.isNotBlank() }.joinToString(" ")
                                     .ifBlank { "Pengguna Telegram" }
-                                rows[userId] = TelegramContactRow(userId, name, "")
+                                val lastSeen = when (val status = userResult.status) {
+                                    is TdApi.UserStatusOnline -> status.expires.toLong()
+                                    is TdApi.UserStatusOffline -> status.wasOnline.toLong()
+                                    else -> 0L
+                                }
+                                rows[userId] = TelegramContactRow(userId, name, "", lastSeenTime = lastSeen)
                             }
                             if (remaining.decrementAndGet() == 0) {
-                                contactsState.value = rows.values.sortedBy { it.name.lowercase() }
+                                contactsState.value = rows.values.sortedWith(compareByDescending<TelegramContactRow> { it.lastSeenTime }.thenBy { it.name.lowercase() })
                                 contactsLoadingState.value = false
                             }
                         }
