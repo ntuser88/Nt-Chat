@@ -835,7 +835,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                         val chatAvatarColor = contactAvatarColor(chat.id)
                         Box(
                             Modifier.size(52.dp).clip(CircleShape)
-                                .background(chatAvatarColor.copy(alpha = 0.19f)),
+                                .background(chatAvatarColor),
                             contentAlignment = Alignment.Center
                         ) {
                             if (chatAvatarBitmap != null) {
@@ -848,7 +848,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                             } else {
                                 Text(
                                     chat.title.trim().take(1).uppercase().ifBlank { "T" },
-                                    color = chatAvatarColor,
+                                    color = Color.White,
                                     fontSize = 20.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -5314,8 +5314,8 @@ private fun ColumnScope.ContactsScreen(appLanguage: String, onContactClick: (Tel
                                 Modifier.fillMaxWidth().clickable { onContactClick(contact) }.padding(horizontal = 18.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Box(Modifier.size(46.dp).clip(CircleShape).background(contactAvatarColor(contact.userId).copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
-                                    Text(contact.name.trim().take(1).uppercase().ifBlank { "?" }, color = contactAvatarColor(contact.userId), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                Box(Modifier.size(46.dp).clip(CircleShape).background(contactAvatarColor(contact.userId)), contentAlignment = Alignment.Center) {
+                                    Text(contact.name.trim().take(1).uppercase().ifBlank { "?" }, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                                 }
                                 Column(Modifier.weight(1f).padding(start = 13.dp)) {
                                     Text(contact.name, color = ThemeText, fontWeight = FontWeight.SemiBold, maxLines = 1)
@@ -5476,7 +5476,7 @@ private fun ColumnScope.GroupsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(Modifier.size(46.dp).clip(CircleShape).background(contactAvatarColor(contact.userId).copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
-                                Text(contact.name.trim().take(1).uppercase().ifBlank { "?" }, color = contactAvatarColor(contact.userId), fontWeight = FontWeight.Bold)
+                                Text(contact.name.trim().take(1).uppercase().ifBlank { "?" }, color = Color.White, fontWeight = FontWeight.Bold)
                             }
                             Column(Modifier.weight(1f).padding(start = 13.dp)) {
                                 Text(contact.name, color = ThemeText, fontWeight = FontWeight.SemiBold, maxLines = 1)
