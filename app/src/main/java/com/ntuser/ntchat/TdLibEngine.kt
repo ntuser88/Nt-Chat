@@ -73,6 +73,8 @@ data class TelegramChatRow(
     val photoPath: String? = null
 )
 
+data class TelegramGlobalSearchRow(val chatId: Long, val chatTitle: String, val text: String, val date: Int)
+
 data class TelegramContactRow(
     val userId: Long,
     val name: String,
@@ -199,6 +201,10 @@ object TdLibEngine {
     val messageActionsState = mutableStateOf<TelegramMessageActions?>(null)
     val searchResultsState = mutableStateOf<List<TelegramMessageRow>>(emptyList())
     val searchLoadingState = mutableStateOf(false)
+    val globalSearchMessagesState = mutableStateOf<List<TelegramGlobalSearchRow>>(emptyList())
+    val globalSearchChatsState = mutableStateOf<List<TelegramChatRow>>(emptyList())
+    val globalSearchLoadingState = mutableStateOf(false)
+    private var globalSearchRequestVersion = 0
     val voiceCallState = mutableStateOf<TelegramVoiceCall?>(null)
     val voiceCallErrorState = mutableStateOf("")
     val remoteVideoAvailableState = mutableStateOf(false)
@@ -1190,6 +1196,65 @@ object TdLibEngine {
             olderMessagesLoadingState.value = false
         } ?: run { olderMessagesLoadingState.value = false; android.util.Log.e("NTCHAT_HISTORY", "TDLib client unavailable") }
     }
+    fun searchGlobal(query: String) {
+        val value = query.trim()
+        val version = ++globalSearchRequestVersion
+        if (value.isBlank()) {
+            globalSearchMessagesState.value = emptyList()
+            globalSearchChatsState.value = emptyList()
+            globalSearchLoadingState.value = false
+            return
+        }
+        globalSearchLoadingState.value = true
+        globalSearchMessagesState.value = emptyList()
+        globalSearchChatsState.value = emptyList()
+        val tdClient = client ?: run { globalSearchLoadingState.value = false; return }
+        tdClient.send(TdApi.SearchMessages(null, false, value, "", 50, null, 0, 0)) { result ->
+            if (version != globalSearchRequestVersion) return@send
+            if (result is TdApi.FoundMessages) {
+                val found = result.messages.filterNotNull()
+                globalSearchMessagesState.value = found.map { message ->
+                    TelegramGlobalSearchRow(message.chatId, chats[message.chatId]?.title ?: "Telegram", messageBody(message), message.date)
+                }
+                found.map { it.chatId }.distinct().filter { chats[it] == null }.forEach { chatId ->
+                    tdClient.send(TdApi.GetChat(chatId)) { chatResult ->
+                        if (version == globalSearchRequestVersion && chatResult is TdApi.Chat) {
+                            chats[chatId] = chatResult
+                            globalSearchMessagesState.value = globalSearchMessagesState.value.map {
+                                if (it.chatId == chatId) it.copy(chatTitle = chatResult.title.ifBlank { "Telegram" }) else it
+                            }
+                        }
+                    }
+                }
+            }
+            if (version == globalSearchRequestVersion) globalSearchLoadingState.value = false
+        }
+        if (value.length >= 5) {
+            tdClient.send(TdApi.SearchPublicChats(value)) { result ->
+                if (version != globalSearchRequestVersion) return@send
+                if (result is TdApi.Chats) {
+                    result.chatIds.filter { it != 0L }.distinct().forEach { chatId ->
+                        tdClient.send(TdApi.GetChat(chatId)) { chatResult ->
+                            if (version == globalSearchRequestVersion && chatResult is TdApi.Chat) {
+                                chats[chatId] = chatResult
+                                val chat = chatResult
+                                val row = TelegramChatRow(
+                                    id = chat.id, title = chat.title.ifBlank { "Telegram" },
+                                    preview = messagePreview(chat.lastMessage), unreadCount = chat.unreadCount,
+                                    isPrivate = chat.type is TdApi.ChatTypePrivate,
+                                    isGroup = chat.type is TdApi.ChatTypeBasicGroup ||
+                                        ((chat.type as? TdApi.ChatTypeSupergroup)?.isChannel == false),
+                                    isChannel = (chat.type as? TdApi.ChatTypeSupergroup)?.isChannel == true
+                                )
+                                globalSearchChatsState.value = globalSearchChatsState.value.filterNot { it.id == row.id } + row
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     fun searchMessages(query: String, filter: TdApi.SearchMessagesFilter? = null) {
         val chatId = activeChatIdState.value ?: return
         val value = query.trim()
