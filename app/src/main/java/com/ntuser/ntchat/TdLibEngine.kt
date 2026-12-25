@@ -1173,6 +1173,29 @@ object TdLibEngine {
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
     }
 
+    fun shareBotRequestedUsers(messageId: Long, buttonId: Int, userIds: List<Long>) {
+        val chatId = activeChatIdState.value ?: return
+        if (userIds.isEmpty()) return
+        val source = TdApi.KeyboardButtonSourceMessage(chatId, messageId)
+        client?.send(TdApi.ShareUsersWithBot(source, buttonId, userIds.toLongArray(), false)) { result ->
+            when (result) {
+                is TdApi.Ok -> messageErrorState.value = "Kenalan berjaya dikongsi dengan bot."
+                is TdApi.Error -> messageErrorState.value = "Gagal berkongsi kenalan (${result.code}): ${result.message}"
+            }
+        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+    }
+
+    fun shareBotRequestedChat(messageId: Long, buttonId: Int, sharedChatId: Long) {
+        val chatId = activeChatIdState.value ?: return
+        val source = TdApi.KeyboardButtonSourceMessage(chatId, messageId)
+        client?.send(TdApi.ShareChatWithBot(source, buttonId, sharedChatId, false)) { result ->
+            when (result) {
+                is TdApi.Ok -> messageErrorState.value = "Chat berjaya dikongsi dengan bot."
+                is TdApi.Error -> messageErrorState.value = "Gagal berkongsi chat (${result.code}): ${result.message}"
+            }
+        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+    }
+
     fun pressBotInlineButton(messageId: Long, encodedData: String) {
         val chatId = activeChatIdState.value ?: return
         val data = try {
@@ -2300,6 +2323,8 @@ object TdLibEngine {
                                     is TdApi.KeyboardButtonTypeRequestPhoneNumber -> TelegramBotButton(button.text, "request_phone")
                                     is TdApi.KeyboardButtonTypeRequestLocation -> TelegramBotButton(button.text, "request_location")
                                     is TdApi.KeyboardButtonTypeRequestPoll -> TelegramBotButton(button.text, "request_poll", "${type.forceRegular},${type.forceQuiz}")
+                                    is TdApi.KeyboardButtonTypeRequestUsers -> TelegramBotButton(button.text, "request_users", "${type.id},${type.maxQuantity}")
+                                    is TdApi.KeyboardButtonTypeRequestChat -> TelegramBotButton(button.text, "request_chat", "${type.id},${type.chatIsChannel}")
                                     else -> null
                                 }
                             }
