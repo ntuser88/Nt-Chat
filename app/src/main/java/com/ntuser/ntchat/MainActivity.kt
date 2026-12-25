@@ -1180,7 +1180,7 @@ private fun ColumnScope.ChatScreen(
     val loading by TdLibEngine.messagesLoadingState
     val error by TdLibEngine.messageErrorState
     var botAlertText by remember { mutableStateOf("") }
-    var botMiniAppUrl by remember { mutableStateOf<String?>(null) }
+    var botMiniAppLaunch by remember { mutableStateOf<BotMiniAppLaunch?>(null) }
     LaunchedEffect(error) {
         if (error.startsWith("BOT_ALERT:")) {
             botAlertText = error.removePrefix("BOT_ALERT:").trim()
@@ -1190,18 +1190,35 @@ private fun ColumnScope.ChatScreen(
             TdLibEngine.messageErrorState.value = ""
             if (notice.isNotBlank()) android.widget.Toast.makeText(appContext, notice, android.widget.Toast.LENGTH_LONG).show()
         } else if (error.startsWith("BOT_URL:")) {
-            val botUrl = error.removePrefix("BOT_URL:").trim()
+            val payload = error.removePrefix("BOT_URL:").trim()
             TdLibEngine.messageErrorState.value = ""
-            val uri = Uri.parse(botUrl)
-            if ((uri.scheme == "https" || uri.scheme == "http") && !uri.host.isNullOrBlank()) {
-                botMiniAppUrl = botUrl
-            } else {
-                android.widget.Toast.makeText(appContext, "Pautan Mini App tidak sah.", android.widget.Toast.LENGTH_SHORT).show()
+            try {
+                val launch = JSONObject(payload)
+                val botUrl = launch.getString("url")
+                val uri = Uri.parse(botUrl)
+                if ((uri.scheme == "https" || uri.scheme == "http") && !uri.host.isNullOrBlank()) {
+                    botMiniAppLaunch = BotMiniAppLaunch(
+                        url = botUrl,
+                        launchId = launch.getLong("launchId"),
+                        botUserId = launch.getLong("botUserId"),
+                        buttonText = launch.optString("buttonText")
+                    )
+                } else {
+                    android.widget.Toast.makeText(appContext, "Pautan Mini App tidak sah.", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            } catch (_: Exception) {
+                android.widget.Toast.makeText(appContext, "Maklumat Mini App tidak sah.", android.widget.Toast.LENGTH_SHORT).show()
             }
         }
     }
-    botMiniAppUrl?.let { url ->
-        BotMiniAppDialog(url = url, onDismiss = { botMiniAppUrl = null })
+    botMiniAppLaunch?.let { launch ->
+        BotMiniAppDialog(
+            launch = launch,
+            onDismiss = {
+                TdLibEngine.closeBotMiniApp(launch.launchId)
+                botMiniAppLaunch = null
+            }
+        )
     }
     val botInlineResults by TdLibEngine.botInlineResultsState
     val botInlineLoading by TdLibEngine.botInlineLoadingState
@@ -3567,7 +3584,7 @@ private fun ColumnScope.ChatScreen(
                                                                 android.widget.Toast.makeText(context, "Teks disalin.", android.widget.Toast.LENGTH_SHORT).show()
                                                             }
                                                             "login_url" -> botButton.payload.toLongOrNull()?.let { TdLibEngine.openBotLoginUrl(message.id, it) }
-                                                            "web_app" -> TdLibEngine.openBotWebApp(botButton.payload)
+                                                            "web_app" -> TdLibEngine.openBotWebApp(botButton.payload, botButton.text)
                                                             "switch_inline" -> {
                                                                 val query = botButton.payload.substringAfter("|", botButton.payload)
                                                                 TdLibEngine.prepareBotInlineQuery(query)
@@ -8597,8 +8614,35 @@ private fun VideoMediaPlayer(pagePath: String, onFullscreenChange: (Boolean) -> 
 }
 
 
+private data class BotMiniAppLaunch(
+    val url: String,
+    val launchId: Long,
+    val botUserId: Long,
+    val buttonText: String
+)
+
+private class BotMiniAppJsBridge(
+    private val onClose: () -> Unit,
+    private val onSendData: (String) -> Unit
+) {
+    @android.webkit.JavascriptInterface
+    fun postEvent(eventType: String, eventData: String?) {
+        when (eventType) {
+            "web_app_close" -> onClose()
+            "web_app_data_send" -> {
+                try {
+                    val data = JSONObject(eventData.orEmpty()).optString("data")
+                    if (data.isNotEmpty()) onSendData(data)
+                } catch (_: Exception) { }
+            }
+            "web_app_ready", "web_app_expand", "web_app_setup_closing_behavior" -> Unit
+        }
+    }
+}
+
 @Composable
-private fun BotMiniAppDialog(url: String, onDismiss: () -> Unit) {
+private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
+    val url = launch.url
     var webView by remember { mutableStateOf<android.webkit.WebView?>(null) }
     var pageTitle by remember(url) { mutableStateOf("Mini App") }
     var loading by remember(url) { mutableStateOf(true) }
@@ -8693,13 +8737,25 @@ private fun BotMiniAppDialog(url: String, onDismiss: () -> Unit) {
                             settings.javaScriptCanOpenWindowsAutomatically = false
                             settings.setSupportMultipleWindows(false)
                             settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                            addJavascriptInterface(
+                                BotMiniAppJsBridge(
+                                    onClose = { post { onDismiss() } },
+                                    onSendData = { data ->
+                                        post {
+                                            TdLibEngine.sendBotMiniAppData(launch.botUserId, launch.buttonText, data)
+                                        }
+                                    }
+                                ),
+                                "TelegramWebviewProxy"
+                            )
                             webViewClient = object : android.webkit.WebViewClient() {
                                 override fun shouldOverrideUrlLoading(
                                     view: android.webkit.WebView,
                                     request: android.webkit.WebResourceRequest
                                 ): Boolean {
                                     val target = request.url
-                                    return target.scheme != "https" && target.scheme != "http"
+                                    val originalHost = Uri.parse(url).host
+                                    return target.scheme != "https" || !target.host.equals(originalHost, ignoreCase = true)
                                 }
 
                                 override fun onPageStarted(
@@ -8748,6 +8804,7 @@ private fun BotMiniAppDialog(url: String, onDismiss: () -> Unit) {
     DisposableEffect(url) {
         onDispose {
             webView?.apply {
+                removeJavascriptInterface("TelegramWebviewProxy")
                 stopLoading()
                 loadUrl("about:blank")
                 removeAllViews()
