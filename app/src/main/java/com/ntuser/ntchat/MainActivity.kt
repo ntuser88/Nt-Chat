@@ -1163,6 +1163,8 @@ private fun ColumnScope.ChatScreen(
     var voiceMuted by remember { mutableStateOf(false) }
     var callPermissionAction by remember { mutableStateOf("start") }
     val activeChatId by TdLibEngine.activeChatIdState
+    val botCommands by TdLibEngine.botCommandsState
+    var showBotCommands by remember { mutableStateOf(false) }
     val messages by TdLibEngine.messagesState
     val pollVoters by TdLibEngine.pollVotersState
     val pollVotersLoading by TdLibEngine.pollVotersLoadingState
@@ -4550,11 +4552,44 @@ private fun ColumnScope.ChatScreen(
                     AttachmentAction("🎵", localizedText(appLanguage, "Muzik", "Music")) { showAttachmentMenu = false; mediaPicker.launch("audio/*") }
                 }
             }
+            AnimatedVisibility(visible = showBotCommands && botCommands.isNotEmpty() && !showAttachmentMenu, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
+                        .clip(RoundedCornerShape(12.dp)).background(ThemePanelAlt).padding(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text("Arahan bot", color = MutedText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    botCommands.forEach { botCommand ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    if (botCommand.command.equals("start", true)) TdLibEngine.sendBotStart()
+                                    else TdLibEngine.sendBotCommand("/" + botCommand.command)
+                                    showBotCommands = false
+                                }.padding(horizontal = 8.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("/" + botCommand.command, color = AccentColor, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            if (botCommand.description.isNotBlank()) {
+                                Text(botCommand.description, color = MutedText, fontSize = 11.sp, modifier = Modifier.padding(start = 10.dp), maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            }
             AnimatedVisibility(visible = !showAttachmentMenu, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                if (botCommands.isNotEmpty()) {
+                    AnimatedPressIconButton(onClick = {
+                        showBotCommands = !showBotCommands
+                        if (showBotCommands) { showEmojiPicker = false; showAttachmentMenu = false }
+                    }, modifier = Modifier.size(34.dp)) {
+                        Icon(Icons.Default.Terminal, contentDescription = "Arahan bot", tint = if (showBotCommands) AccentColor else ThemeText)
+                    }
+                }
                 AnimatedPressIconButton(onClick = {
                     showEmojiPicker = !showEmojiPicker
                     if (showEmojiPicker) showAttachmentMenu = false
