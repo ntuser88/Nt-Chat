@@ -1179,6 +1179,7 @@ private fun ColumnScope.ChatScreen(
     val error by TdLibEngine.messageErrorState
     var draft by remember { mutableStateOf("") }
     var draftLoadedForChatId by remember { mutableStateOf<Long?>(null) }
+    var draftUserEdited by remember { mutableStateOf(false) }
     val draftPrefs = remember(appContext) {
         appContext.getSharedPreferences("ntchat_message_drafts", android.content.Context.MODE_PRIVATE)
     }
@@ -1187,6 +1188,7 @@ private fun ColumnScope.ChatScreen(
         val chatId = activeChatId
         if (chatId != null) {
             draftLoadedForChatId = null
+            draftUserEdited = false
             draft = draftPrefs.getString("chat_$chatId", "").orEmpty()
             draftLoadedForChatId = chatId
         } else {
@@ -1208,6 +1210,15 @@ private fun ColumnScope.ChatScreen(
         onDispose {
             if (chatId != null && draftLoadedForChatId == chatId) {
                 draftPrefs.edit().putString("chat_$chatId", latestDraft).apply()
+            }
+        }
+    }
+    LaunchedEffect(draft, currentChatId, draftLoadedForChatId, draftUserEdited) {
+        val chatId = currentChatId
+        if (chatId != null && draftLoadedForChatId == chatId && draftUserEdited) {
+            delay(700)
+            if (currentChatId == chatId && draftLoadedForChatId == chatId && draftUserEdited) {
+                TdLibEngine.syncChatDraft(chatId, draft)
             }
         }
     }
@@ -4513,6 +4524,7 @@ private fun ColumnScope.ChatScreen(
                 value = draft,
                 onValueChange = {
                     draft = it
+                    draftUserEdited = true
                     if (it.isNotBlank()) TdLibEngine.sendTypingAction()
                 },
                 modifier = Modifier.weight(1f),
