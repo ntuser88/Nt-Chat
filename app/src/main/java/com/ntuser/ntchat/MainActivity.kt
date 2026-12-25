@@ -9387,63 +9387,150 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                                     onBiometry = { eventType, raw ->
                                         webView?.post {
                                             val available = Build.VERSION.SDK_INT >= 28 &&
-                                                context.packageManager.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT)
+                                                context.packageManager.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT) &&
+                                                hostActivity != null
                                             val granted = biometryPrefs.getBoolean("access_granted", false)
                                             val deviceId = runCatching {
                                                 val id = android.provider.Settings.Secure.getString(context.contentResolver, android.provider.Settings.Secure.ANDROID_ID).orEmpty()
                                                 java.security.MessageDigest.getInstance("SHA-256").digest(id.toByteArray())
                                                     .joinToString("") { "%02x".format(it) }.take(32)
                                             }.getOrDefault("")
+                                            val alias = "ntchat_miniapp_bio_${launch.botUserId}"
+                                            val keyStore = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+                                            fun makeCipher(mode: Int, iv: ByteArray? = null): javax.crypto.Cipher {
+                                                if (!keyStore.containsAlias(alias)) {
+                                                    val generator = javax.crypto.KeyGenerator.getInstance("AES", "AndroidKeyStore")
+                                                    val spec = android.security.keystore.KeyGenParameterSpec.Builder(
+                                                        alias,
+                                                        android.security.keystore.KeyProperties.PURPOSE_ENCRYPT or android.security.keystore.KeyProperties.PURPOSE_DECRYPT
+                                                    ).setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
+                                                        .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
+                                                        .setUserAuthenticationRequired(true)
+                                                        .setUserAuthenticationValidityDurationSeconds(-1)
+                                                        .setRandomizedEncryptionRequired(true)
+                                                        .build()
+                                                    generator.init(spec)
+                                                    generator.generateKey()
+                                                }
+                                                val secret = keyStore.getKey(alias, null) as java.security.Key
+                                                return javax.crypto.Cipher.getInstance("AES/GCM/NoPadding").apply {
+                                                    if (mode == javax.crypto.Cipher.ENCRYPT_MODE) init(mode, secret)
+                                                    else init(mode, secret, javax.crypto.spec.GCMParameterSpec(128, requireNotNull(iv)))
+                                                }
+                                            }
+                                            fun emit(event: String, payload: JSONObject) {
+                                                evaluateJavascript("window.Telegram.WebView.receiveEvent('$event', $payload)", null)
+                                            }
+                                            fun showPrompt(cipher: javax.crypto.Cipher?, onSuccess: (javax.crypto.Cipher?) -> Unit, onError: (String) -> Unit) {
+                                                val activity = hostActivity ?: run { onError("BIOMETRY_UNAVAILABLE"); return }
+                                                try {
+                                                    val prompt = android.hardware.biometrics.BiometricPrompt.Builder(activity)
+                                                        .setTitle("Pengesahan NT-CHAT")
+                                                        .setSubtitle("Sahkan identiti untuk meneruskan")
+                                                        .setNegativeButton("Batal", activity.mainExecutor) { _, _ -> onError("USER_CANCELLED") }
+                                                        .build()
+                                                    val callback = object : android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
+                                                        override fun onAuthenticationSucceeded(result: android.hardware.biometrics.BiometricPrompt.AuthenticationResult) {
+                                                            onSuccess(result.cryptoObject?.cipher)
+                                                        }
+                                                        override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                                                            onError(if (errorCode == 5 || errorCode == 10) "USER_CANCELLED" else "AUTH_FAILED")
+                                                        }
+                                                        override fun onAuthenticationFailed() { }
+                                                    }
+                                                    if (cipher != null) prompt.authenticate(
+                                                        android.hardware.biometrics.BiometricPrompt.CryptoObject(cipher),
+                                                        android.os.CancellationSignal(), activity.mainExecutor, callback
+                                                    ) else prompt.authenticate(android.os.CancellationSignal(), activity.mainExecutor, callback)
+                                                } catch (_: Exception) { onError("BIOMETRY_UNAVAILABLE") }
+                                            }
                                             when (eventType) {
                                                 "web_app_biometry_get_info" -> {
-                                                    val payload = JSONObject().put("available", available).put("type", if (available) "finger" else "")
+                                                    val saved = biometryPrefs.contains("token_iv") && biometryPrefs.contains("token_data")
+                                                    emit("biometry_info_received", JSONObject().put("available", available)
+                                                        .put("type", if (available) "finger" else "")
                                                         .put("access_requested", granted).put("access_granted", granted)
-                                                        .put("token_saved", false).put("device_id", deviceId)
-                                                    evaluateJavascript("window.Telegram.WebView.receiveEvent('biometry_info_received', $payload)", null)
+                                                        .put("token_saved", saved).put("device_id", deviceId))
                                                 }
                                                 "web_app_biometry_request_access" -> {
                                                     if (!available) {
-                                                        evaluateJavascript("window.Telegram.WebView.receiveEvent('biometry_info_received', {available:false,type:'',access_requested:false,access_granted:false,token_saved:false})", null)
+                                                        emit("biometry_info_received", JSONObject().put("available", false).put("type", "")
+                                                            .put("access_requested", false).put("access_granted", false).put("token_saved", false))
                                                     } else if (granted) {
-                                                        evaluateJavascript("window.Telegram.WebView.receiveEvent('biometry_info_received', {available:true,type:'finger',access_requested:true,access_granted:true,token_saved:false})", null)
+                                                        emit("biometry_info_received", JSONObject().put("available", true).put("type", "finger")
+                                                            .put("access_requested", true).put("access_granted", true)
+                                                            .put("token_saved", biometryPrefs.contains("token_data")).put("device_id", deviceId))
                                                     } else biometryAccessPrompt = true
                                                 }
-                                                "web_app_biometry_request_auth" -> {
+                                                "web_app_biometry_update_token" -> {
+                                                    val token = runCatching { JSONObject(raw).optString("token") }.getOrDefault("")
                                                     if (!available || !granted) {
-                                                        evaluateJavascript("window.Telegram.WebView.receiveEvent('biometry_auth_requested', {status:'failed',token:''})", null)
+                                                        emit("biometry_token_updated", JSONObject().put("status", "failed").put("error", "BIOMETRY_ACCESS_DENIED"))
+                                                    } else if (token.isEmpty()) {
+                                                        runCatching { keyStore.deleteEntry(alias) }
+                                                        biometryPrefs.edit().remove("token_iv").remove("token_data").apply()
+                                                        emit("biometry_token_updated", JSONObject().put("status", "removed"))
                                                     } else {
                                                         try {
-                                                            val prompt = android.hardware.biometrics.BiometricPrompt.Builder(context)
-                                                                .setTitle("Pengesahan NT-CHAT")
-                                                                .setSubtitle("Sahkan identiti untuk meneruskan")
-                                                                .setNegativeButton("Batal", context.mainExecutor) { _, _ ->
-                                                                    evaluateJavascript("window.Telegram.WebView.receiveEvent('biometry_auth_requested', {status:'cancelled',token:''})", null)
-                                                                }.build()
-                                                            prompt.authenticate(android.os.CancellationSignal(), context.mainExecutor,
-                                                                object : android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
-                                                                    override fun onAuthenticationSucceeded(result: android.hardware.biometrics.BiometricPrompt.AuthenticationResult) {
-                                                                        webView?.post { webView?.evaluateJavascript("window.Telegram.WebView.receiveEvent('biometry_auth_requested', {status:'authorized',token:''})", null) }
-                                                                    }
-                                                                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                                                                        webView?.post { webView?.evaluateJavascript("window.Telegram.WebView.receiveEvent('biometry_auth_requested', {status:'failed',token:''})", null) }
-                                                                    }
-                                                                    override fun onAuthenticationFailed() { }
-                                                                })
+                                                            val cipher = makeCipher(javax.crypto.Cipher.ENCRYPT_MODE)
+                                                            showPrompt(cipher, { authenticatedCipher ->
+                                                                runCatching {
+                                                                    val encrypted = requireNotNull(authenticatedCipher).doFinal(token.toByteArray(Charsets.UTF_8))
+                                                                    biometryPrefs.edit()
+                                                                        .putString("token_iv", android.util.Base64.encodeToString(authenticatedCipher.iv, android.util.Base64.NO_WRAP))
+                                                                        .putString("token_data", android.util.Base64.encodeToString(encrypted, android.util.Base64.NO_WRAP))
+                                                                        .apply()
+                                                                    webView?.post { webView?.evaluateJavascript("window.Telegram.WebView.receiveEvent('biometry_token_updated', {status:'updated'})", null) }
+                                                                }.onFailure {
+                                                                    webView?.post { webView?.evaluateJavascript("window.Telegram.WebView.receiveEvent('biometry_token_updated', {status:'failed',error:'TOKEN_ENCRYPTION_FAILED'})", null) }
+                                                                }
+                                                            }, { error ->
+                                                                webView?.post { webView?.evaluateJavascript("window.Telegram.WebView.receiveEvent('biometry_token_updated', {status:'failed',error:'$error'})", null) }
+                                                            })
                                                         } catch (_: Exception) {
-                                                            evaluateJavascript("window.Telegram.WebView.receiveEvent('biometry_auth_requested', {status:'failed',token:''})", null)
+                                                            emit("biometry_token_updated", JSONObject().put("status", "failed").put("error", "SECURE_STORAGE_UNAVAILABLE"))
                                                         }
                                                     }
                                                 }
-                                                "web_app_biometry_update_token" -> {
-                                                    val payload = JSONObject().put("status", "failed").put("error", "SECURE_TOKEN_STORAGE_NOT_AVAILABLE")
-                                                    evaluateJavascript("window.Telegram.WebView.receiveEvent('biometry_token_updated', $payload)", null)
-                                                }
-                                                "web_app_biometry_open_settings" -> {
-                                                    runCatching {
-                                                        context.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                                                            data = Uri.parse("package:${context.packageName}")
-                                                        })
+                                                "web_app_biometry_request_auth" -> {
+                                                    if (!available || !granted) {
+                                                        emit("biometry_auth_requested", JSONObject().put("status", "failed").put("token", ""))
+                                                    } else {
+                                                        val savedIv = biometryPrefs.getString("token_iv", null)
+                                                        val savedData = biometryPrefs.getString("token_data", null)
+                                                        if (savedIv != null && savedData != null) {
+                                                            try {
+                                                                val iv = android.util.Base64.decode(savedIv, android.util.Base64.NO_WRAP)
+                                                                val cipher = makeCipher(javax.crypto.Cipher.DECRYPT_MODE, iv)
+                                                                showPrompt(cipher, { authenticatedCipher ->
+                                                                    runCatching {
+                                                                        val token = requireNotNull(authenticatedCipher).doFinal(android.util.Base64.decode(savedData, android.util.Base64.NO_WRAP)).toString(Charsets.UTF_8)
+                                                                        val payload = JSONObject().put("status", "authorized").put("token", token)
+                                                                        webView?.post { webView?.evaluateJavascript("window.Telegram.WebView.receiveEvent('biometry_auth_requested', $payload)", null) }
+                                                                    }.onFailure {
+                                                                        webView?.post { webView?.evaluateJavascript("window.Telegram.WebView.receiveEvent('biometry_auth_requested', {status:'failed',token:''})", null) }
+                                                                    }
+                                                                }, { error ->
+                                                                    val status = if (error == "USER_CANCELLED") "cancelled" else "failed"
+                                                                    webView?.post { webView?.evaluateJavascript("window.Telegram.WebView.receiveEvent('biometry_auth_requested', {status:'$status',token:''})", null) }
+                                                                })
+                                                            } catch (_: Exception) {
+                                                                emit("biometry_auth_requested", JSONObject().put("status", "failed").put("token", ""))
+                                                            }
+                                                        } else {
+                                                            showPrompt(null, {
+                                                                webView?.post { webView?.evaluateJavascript("window.Telegram.WebView.receiveEvent('biometry_auth_requested', {status:'authorized',token:''})", null) }
+                                                            }, { error ->
+                                                                val status = if (error == "USER_CANCELLED") "cancelled" else "failed"
+                                                                webView?.post { webView?.evaluateJavascript("window.Telegram.WebView.receiveEvent('biometry_auth_requested', {status:'$status',token:''})", null) }
+                                                            })
+                                                        }
                                                     }
+                                                }
+                                                "web_app_biometry_open_settings" -> runCatching {
+                                                    context.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                                        data = Uri.parse("package:${context.packageName}")
+                                                    })
                                                 }
                                             }
                                         }
