@@ -86,6 +86,8 @@ data class TelegramContactRow(
     val lastSeenTime: Long = 0L
 )
 
+data class TelegramChatProfile(val userId: Long, val phoneNumber: String = "", val username: String = "", val status: String = "", val isOnline: Boolean = false)
+data class TelegramCommonGroupRow(val chatId: Long, val title: String, val photoPath: String? = null)
 data class TelegramGroupInfo(val chatId: Long, val title: String, val description: String, val memberCount: Int, val members: List<TelegramContactRow>, val loading: Boolean = false, val error: String = "")
 data class TelegramInviteLinkRow(val inviteLink: String, val name: String, val memberCount: Int, val memberLimit: Int, val isPrimary: Boolean)
 
@@ -173,6 +175,9 @@ object TdLibEngine {
     val contactsLoadingState = mutableStateOf(false)
     val contactsErrorState = mutableStateOf("")
     val groupInfoState = mutableStateOf<TelegramGroupInfo?>(null)
+    val chatProfileState = mutableStateOf<TelegramChatProfile?>(null)
+    val commonGroupsState = mutableStateOf<List<TelegramCommonGroupRow>>(emptyList())
+    val commonGroupsLoadingState = mutableStateOf(false)
     val groupInviteLinksState = mutableStateOf<List<TelegramInviteLinkRow>>(emptyList())
     val groupInviteLinksErrorState = mutableStateOf("")
     val activeChatIdState = mutableStateOf<Long?>(null)
@@ -898,6 +903,55 @@ object TdLibEngine {
         return chats.values.firstOrNull { chat ->
             (chat.type as? TdApi.ChatTypePrivate)?.userId == userId
         }?.id
+    }
+
+    fun loadPrivateChatProfile(chatId: Long) {
+        chatProfileState.value = null
+        commonGroupsState.value = emptyList()
+        commonGroupsLoadingState.value = false
+        val chat = chats[chatId] ?: return
+        val userId = (chat.type as? TdApi.ChatTypePrivate)?.userId ?: return
+        client?.send(TdApi.GetUser(userId)) { result ->
+            if (activeChatIdState.value != chatId) return@send
+            val user = result as? TdApi.User ?: return@send
+            val statusText = when (val status = user.status) {
+                is TdApi.UserStatusOnline -> "Online"
+                is TdApi.UserStatusOffline -> "Last seen " + java.text.SimpleDateFormat("dd MMM, HH:mm", java.util.Locale.getDefault()).format(java.util.Date(status.wasOnline * 1000L))
+                is TdApi.UserStatusRecently -> "Last seen recently"
+                is TdApi.UserStatusLastWeek -> "Last seen within a week"
+                is TdApi.UserStatusLastMonth -> "Last seen within a month"
+                else -> "Status unavailable"
+            }
+            val username = user.usernames?.activeUsernames?.firstOrNull().orEmpty()
+            chatProfileState.value = TelegramChatProfile(userId, user.phoneNumber.orEmpty(), username, statusText, user.status is TdApi.UserStatusOnline)
+            commonGroupsLoadingState.value = true
+            client?.send(TdApi.GetGroupsInCommon(userId, 0L, 100)) { groupsResult ->
+                if (activeChatIdState.value != chatId) return@send
+                if (groupsResult is TdApi.Chats) {
+                    val ids = groupsResult.chatIds
+                    if (ids.isEmpty()) {
+                        commonGroupsState.value = emptyList()
+                        commonGroupsLoadingState.value = false
+                    } else {
+                        val rows = ConcurrentHashMap<Long, TelegramCommonGroupRow>()
+                        val remaining = java.util.concurrent.atomic.AtomicInteger(ids.size)
+                        ids.forEach { commonId ->
+                            client?.send(TdApi.GetChat(commonId)) { chatResult ->
+                                if (chatResult is TdApi.Chat) {
+                                    val photo = chatResult.photo?.small
+                                    val path = photo?.local?.takeIf { it.isDownloadingCompleted && it.path.isNotBlank() }?.path
+                                    rows[commonId] = TelegramCommonGroupRow(commonId, chatResult.title, path)
+                                }
+                                if (remaining.decrementAndGet() == 0 && activeChatIdState.value == chatId) {
+                                    commonGroupsState.value = rows.values.sortedBy { it.title.lowercase() }
+                                    commonGroupsLoadingState.value = false
+                                }
+                            } ?: run { if (remaining.decrementAndGet() == 0) commonGroupsLoadingState.value = false }
+                        }
+                    }
+                } else commonGroupsLoadingState.value = false
+            } ?: run { commonGroupsLoadingState.value = false }
+        }
     }
 
     fun loadChatAutoDeleteTime(chatId: Long) {
