@@ -658,7 +658,7 @@ object TdLibEngine {
             is TdApi.ChatTypeSupergroup -> {
                 client?.send(TdApi.GetSupergroup(type.supergroupId)) { basic ->
                     if (basic is TdApi.Supergroup && groupInfoState.value?.chatId == chatId) {
-                        groupInfoState.value = groupInfoState.value?.copy(username = basic.username.orEmpty())
+                        groupInfoState.value = groupInfoState.value?.copy(username = basic.usernames?.activeUsernames?.firstOrNull().orEmpty())
                     }
                 }
                 client?.send(TdApi.GetSupergroupFullInfo(type.supergroupId)) { full ->
