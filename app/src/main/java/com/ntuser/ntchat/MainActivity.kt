@@ -9037,6 +9037,8 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
     var biometryAccessPrompt by remember(url) { mutableStateOf(false) }
     var miniAppChatRequest by remember(url) { mutableStateOf<Triple<String, Int, Boolean>?>(null) }
     var miniAppPreparedMessage by remember(url) { mutableStateOf<MiniAppPreparedMessage?>(null) }
+    var telegramShareText by remember(url) { mutableStateOf<String?>(null) }
+    var telegramShareSending by remember(url) { mutableStateOf(false) }
     var miniAppFullscreen by remember(url) { mutableStateOf(false) }
     var allowMiniAppSwipe by remember(url) { mutableStateOf(true) }
     var miniAppExpanded by remember(url) { mutableStateOf(true) }
@@ -9308,6 +9310,60 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                     val payload = JSONObject().put("error", "USER_DECLINED")
                     webView?.evaluateJavascript("window.Telegram.WebView.receiveEvent('prepared_message_failed', $payload)", null)
                 }) { Text("Batal", color = AccentColor) }
+            },
+            containerColor = PanelColor,
+            titleContentColor = ThemeText,
+            textContentColor = ThemeText
+        )
+    }
+    telegramShareText?.let { shareContent ->
+        AlertDialog(
+            onDismissRequest = {
+                if (!telegramShareSending) telegramShareText = null
+            },
+            title = { Text("Kongsi ke chat", color = ThemeText) },
+            text = {
+                Column {
+                    Text("Pilih chat atau kumpulan untuk menghantar pautan ini.", color = MutedText, fontSize = 13.sp)
+                    Spacer(Modifier.height(8.dp))
+                    LazyColumn(Modifier.heightIn(max = 380.dp)) {
+                        items(miniAppChats, key = { it.id }) { chat ->
+                            Row(
+                                Modifier.fillMaxWidth().clickable(enabled = !telegramShareSending) {
+                                    telegramShareSending = true
+                                    TdLibEngine.sendTextToChat(chat.id, shareContent) { success, error ->
+                                        webView?.post {
+                                            telegramShareSending = false
+                                            if (success) {
+                                                telegramShareText = null
+                                                android.widget.Toast.makeText(context, "Berjaya dikongsi ke ${chat.title}", android.widget.Toast.LENGTH_SHORT).show()
+                                            } else {
+                                                android.widget.Toast.makeText(context, "Gagal berkongsi: ${error ?: "Ralat"}", android.widget.Toast.LENGTH_LONG).show()
+                                            }
+                                        }
+                                    }
+                                }.padding(vertical = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(chat.title, color = ThemeText, fontSize = 14.sp, maxLines = 1)
+                            }
+                            Divider(color = ThemePanelAlt)
+                        }
+                    }
+                    if (telegramShareSending) {
+                        Spacer(Modifier.height(8.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = AccentColor)
+                            Text("Menghantar…", color = MutedText, fontSize = 12.sp)
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { if (!telegramShareSending) telegramShareText = null }) {
+                    Text("Batal", color = AccentColor)
+                }
             },
             containerColor = PanelColor,
             titleContentColor = ThemeText,
@@ -9775,12 +9831,25 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                                     onOpenTelegramLink = { path ->
                                         post {
                                             try {
-                                                val parsed = Uri.parse(path)
-                                                if (parsed.isRelative || parsed.host.equals("t.me", true) || parsed.host.equals("telegram.me", true)) {
-                                                    val target = if (parsed.isRelative) Uri.parse("https://t.me" + path) else parsed
-                                                    if (target.scheme == "https" && (target.host.equals("t.me", true) || target.host.equals("telegram.me", true))) {
-                                                        context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, target))
+                                                val raw = path.trim()
+                                                val parsed = Uri.parse(
+                                                    when {
+                                                        raw.startsWith("//") -> "https:$raw"
+                                                        raw.startsWith("/") -> "https://t.me$raw"
+                                                        raw.matches(Regex("^[A-Za-z][A-Za-z0-9+.-]*:.*")) -> raw
+                                                        else -> "https://$raw"
                                                     }
+                                                )
+                                                val host = parsed.host.orEmpty().lowercase(Locale.ROOT)
+                                                if (host == "t.me" || host == "telegram.me" || host == "www.t.me" || host == "www.telegram.me") {
+                                                    val shareContent = if (parsed.pathSegments.firstOrNull() == "share" && parsed.pathSegments.getOrNull(1) == "url") {
+                                                        listOf(parsed.getQueryParameter("url"), parsed.getQueryParameter("text"))
+                                                            .filterNot { it.isNullOrBlank() }
+                                                            .joinToString("\n")
+                                                    } else {
+                                                        parsed.toString()
+                                                    }
+                                                    if (shareContent.isNotBlank()) telegramShareText = shareContent
                                                 }
                                             } catch (_: Exception) { }
                                         }
