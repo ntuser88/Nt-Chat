@@ -6403,7 +6403,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                     Box(Modifier.align(Alignment.BottomEnd).size(34.dp).clip(CircleShape).background(AccentColor)
                         .border(2.dp, ThemeBackground, CircleShape).clickable { profilePhotoPicker.launch("image/*") },
                         contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Refresh, contentDescription = localizedText(appLanguage, "Tukar gambar profil", "Change profile photo"), tint = Color.White, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.Videocam, contentDescription = localizedText(appLanguage, "Tukar gambar profil", "Change profile photo"), tint = Color.White, modifier = Modifier.size(18.dp))
                     }
                 }
                 Text(settingsAccount?.name?.ifBlank { "NT-CHAT" } ?: "NT-CHAT", color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
@@ -7032,28 +7032,22 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
             } else {
                 val entries = topics.firstOrNull { it.first == selectedTopic }?.second.orEmpty()
                 if (selectedSubtopic == null) {
-                    Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        entries.forEachIndexed { index, entry ->
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        entries.forEach { entry ->
                             Row(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                                    .clickable { selectedSubtopic = entry.first }
-                                    .padding(vertical = 10.dp, horizontal = 6.dp),
+                                Modifier.fillMaxWidth().clickable { selectedSubtopic = entry.first }
+                                    .padding(vertical = 9.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        settingsEntryTitle(appLanguage, entry.first),
-                                        color = ThemeText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold
-                                    )
-                                    Text(
-                                        settingsEntryDescription(appLanguage, entry.first, entry.second),
-                                        color = MutedText, fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp)
-                                    )
+                                SettingsIconTile(entry.first, 38)
+                                Column(Modifier.weight(1f).padding(start = 13.dp)) {
+                                    Text(settingsEntryTitle(appLanguage, entry.first), color = ThemeText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(settingsEntryDescription(appLanguage, entry.first, entry.second), color = MutedText, fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp))
                                 }
-                                Icon(Icons.Default.ArrowBack, contentDescription = null, tint = MutedText, modifier = Modifier.size(17.dp).graphicsLayer { rotationZ = 180f })
+                                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MutedText, modifier = Modifier.size(18.dp))
                             }
-                            if (index != entries.lastIndex) HorizontalDivider(color = ThemeDivider, thickness = 0.7.dp)
                         }
+                    }
                     }
                 } else if (selectedTopic == "Notifications" && selectedSubtopic == "Sounds") {
                     val notificationPrefs = remember { context.getSharedPreferences("ntchat_notifications", android.content.Context.MODE_PRIVATE) }
