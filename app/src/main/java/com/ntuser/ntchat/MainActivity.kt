@@ -1300,6 +1300,15 @@ private fun ColumnScope.ChatScreen(
     var pollIsQuiz by remember { mutableStateOf(false) }
     var botPollForceRegular by remember { mutableStateOf(false) }
     var botPollForceQuiz by remember { mutableStateOf(false) }
+    var showBotUsersPicker by remember { mutableStateOf(false) }
+    var botUsersMessageId by remember { mutableLongStateOf(0L) }
+    var botUsersButtonId by remember { mutableIntStateOf(0) }
+    var botUsersMaxQuantity by remember { mutableIntStateOf(1) }
+    val botSelectedUserIds = remember { mutableStateListOf<Long>() }
+    var showBotChatPicker by remember { mutableStateOf(false) }
+    var botChatMessageId by remember { mutableLongStateOf(0L) }
+    var botChatButtonId by remember { mutableIntStateOf(0) }
+    var botChatRequiresChannel by remember { mutableStateOf(false) }
     var pollCorrectOption by remember { mutableIntStateOf(0) }
     var pollExplanationDraft by remember { mutableStateOf("") }
     var replyingTo by remember { mutableStateOf<TelegramMessageRow?>(null) }
@@ -3481,6 +3490,22 @@ private fun ColumnScope.ChatScreen(
                                                                 Manifest.permission.ACCESS_FINE_LOCATION,
                                                                 Manifest.permission.ACCESS_COARSE_LOCATION
                                                             ))
+                                                            "request_users" -> {
+                                                                val values = botButton.payload.split(",")
+                                                                botUsersButtonId = values.getOrNull(0)?.toIntOrNull() ?: 0
+                                                                botUsersMaxQuantity = (values.getOrNull(1)?.toIntOrNull() ?: 1).coerceIn(1, 10)
+                                                                botUsersMessageId = message.id
+                                                                botSelectedUserIds.clear()
+                                                                TdLibEngine.loadContacts()
+                                                                showBotUsersPicker = true
+                                                            }
+                                                            "request_chat" -> {
+                                                                val values = botButton.payload.split(",")
+                                                                botChatButtonId = values.getOrNull(0)?.toIntOrNull() ?: 0
+                                                                botChatRequiresChannel = values.getOrNull(1).toBoolean()
+                                                                botChatMessageId = message.id
+                                                                showBotChatPicker = true
+                                                            }
                                                             "request_poll" -> {
                                                                 val flags = botButton.payload.split(",")
                                                                 botPollForceRegular = flags.getOrNull(0).toBoolean()
@@ -4444,6 +4469,94 @@ private fun ColumnScope.ChatScreen(
                         Text(localizedText(appLanguage, "Tutup", "Close"), color = AccentColor)
                     }
                 },
+                containerColor = PanelColor,
+                titleContentColor = ThemeText,
+                textContentColor = ThemeText
+            )
+        }
+        if (showBotUsersPicker) {
+            val botContacts by TdLibEngine.contactsState
+            val botContactsLoading by TdLibEngine.contactsLoadingState
+            AlertDialog(
+                onDismissRequest = { showBotUsersPicker = false; botSelectedUserIds.clear() },
+                title = { Text(localizedText(appLanguage, "Pilih kenalan", "Select users"), color = ThemeText) },
+                text = {
+                    Column(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
+                        Text(
+                            localizedText(appLanguage, "Pilih sehingga $botUsersMaxQuantity pengguna.", "Select up to $botUsersMaxQuantity users."),
+                            color = MutedText, fontSize = 12.sp
+                        )
+                        if (botContactsLoading) {
+                            CircularProgressIndicator(Modifier.padding(16.dp), color = AccentColor)
+                        } else if (botContacts.isEmpty()) {
+                            Text(localizedText(appLanguage, "Tiada kenalan Telegram tersedia.", "No Telegram contacts available."), color = MutedText, modifier = Modifier.padding(vertical = 16.dp))
+                        } else {
+                            LazyColumn(Modifier.heightIn(max = 350.dp)) {
+                                items(botContacts, key = { it.userId }) { contact ->
+                                    val checked = botSelectedUserIds.contains(contact.userId)
+                                    Row(
+                                        Modifier.fillMaxWidth().clickable {
+                                            if (checked) botSelectedUserIds.remove(contact.userId)
+                                            else if (botSelectedUserIds.size < botUsersMaxQuantity) botSelectedUserIds.add(contact.userId)
+                                        }.padding(vertical = 7.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Checkbox(
+                                            checked = checked,
+                                            onCheckedChange = { value ->
+                                                if (value && !checked && botSelectedUserIds.size < botUsersMaxQuantity) botSelectedUserIds.add(contact.userId)
+                                                else if (!value) botSelectedUserIds.remove(contact.userId)
+                                            }
+                                        )
+                                        Text(contact.name, color = ThemeText, fontSize = 14.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = botSelectedUserIds.isNotEmpty() && !botContactsLoading,
+                        onClick = {
+                            TdLibEngine.shareBotRequestedUsers(botUsersMessageId, botUsersButtonId, botSelectedUserIds.toList())
+                            showBotUsersPicker = false
+                            botSelectedUserIds.clear()
+                        }
+                    ) { Text(localizedText(appLanguage, "Kongsi", "Share")) }
+                },
+                dismissButton = { TextButton(onClick = { showBotUsersPicker = false; botSelectedUserIds.clear() }) { Text(localizedText(appLanguage, "Batal", "Cancel")) } },
+                containerColor = PanelColor,
+                titleContentColor = ThemeText,
+                textContentColor = ThemeText
+            )
+        }
+        if (showBotChatPicker) {
+            val eligibleBotChats = chatList.filter { if (botChatRequiresChannel) it.isChannel else it.isGroup }
+            AlertDialog(
+                onDismissRequest = { showBotChatPicker = false },
+                title = { Text(if (botChatRequiresChannel) localizedText(appLanguage, "Pilih channel", "Select a channel") else localizedText(appLanguage, "Pilih kumpulan", "Select a group"), color = ThemeText) },
+                text = {
+                    if (eligibleBotChats.isEmpty()) {
+                        Text(if (botChatRequiresChannel) localizedText(appLanguage, "Tiada channel tersedia dalam senarai chat.", "No channels available in the chat list.") else localizedText(appLanguage, "Tiada kumpulan tersedia dalam senarai chat.", "No groups available in the chat list."), color = MutedText)
+                    } else {
+                        LazyColumn(Modifier.heightIn(max = 380.dp)) {
+                            items(eligibleBotChats, key = { it.id }) { item ->
+                                Row(
+                                    Modifier.fillMaxWidth().clickable {
+                                        TdLibEngine.shareBotRequestedChat(botChatMessageId, botChatButtonId, item.id)
+                                        showBotChatPicker = false
+                                    }.padding(vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(item.title, color = ThemeText, fontSize = 14.sp)
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {},
+                dismissButton = { TextButton(onClick = { showBotChatPicker = false }) { Text(localizedText(appLanguage, "Tutup", "Close")) } },
                 containerColor = PanelColor,
                 titleContentColor = ThemeText,
                 textContentColor = ThemeText
