@@ -8632,6 +8632,16 @@ private data class MiniAppMainButton(
     val isProgress: Boolean = false
 )
 
+private data class MiniAppSecondaryButton(
+    val text: String = "",
+    val color: String = "#202B3B",
+    val textColor: String = "#FFFFFF",
+    val isVisible: Boolean = false,
+    val isActive: Boolean = true,
+    val isProgress: Boolean = false,
+    val position: String = "left"
+)
+
 private data class MiniAppPrompt(
     val title: String,
     val message: String,
@@ -8659,7 +8669,8 @@ private class BotMiniAppJsBridge(
     private val onSwitchInlineQuery: (String) -> Unit,
     private val onRequestWriteAccess: () -> Unit,
     private val onRequestPhone: () -> Unit,
-    private val onSetupSettingsButton: (Boolean) -> Unit
+    private val onSetupSettingsButton: (Boolean) -> Unit,
+    private val onSetupSecondaryButton: (String) -> Unit
 ) {
     @android.webkit.JavascriptInterface
     fun postEvent(eventType: String, eventData: String?) {
@@ -8706,6 +8717,7 @@ private class BotMiniAppJsBridge(
                 val visible = runCatching { JSONObject(eventData.orEmpty()).optBoolean("is_visible", false) }.getOrDefault(false)
                 onSetupSettingsButton(visible)
             }
+            "web_app_setup_secondary_button" -> onSetupSecondaryButton(eventData.orEmpty())
         }
     }
 }
@@ -8732,6 +8744,7 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
     var writeAccessPrompt by remember(url) { mutableStateOf(false) }
     var phoneRequestPrompt by remember(url) { mutableStateOf(false) }
     var settingsButtonVisible by remember(url) { mutableStateOf(false) }
+    var secondaryButton by remember(url) { mutableStateOf(MiniAppSecondaryButton()) }
     val context = LocalContext.current
 
     BackHandler(enabled = true) {
@@ -9133,6 +9146,22 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                                     },
                                     onSetupSettingsButton = { visible ->
                                         webView?.post { settingsButtonVisible = visible }
+                                    },
+                                    onSetupSecondaryButton = { raw ->
+                                        webView?.post {
+                                            try {
+                                                val json = JSONObject(raw)
+                                                secondaryButton = MiniAppSecondaryButton(
+                                                    text = json.optString("text", ""),
+                                                    color = json.optString("color", "#202B3B"),
+                                                    textColor = json.optString("text_color", "#FFFFFF"),
+                                                    isVisible = json.optBoolean("is_visible", false),
+                                                    isActive = json.optBoolean("is_active", true),
+                                                    isProgress = json.optBoolean("is_progress_visible", false),
+                                                    position = json.optString("position", "left").lowercase(Locale.ROOT)
+                                                )
+                                            } catch (_: Exception) { }
+                                        }
                                     }
                                 ),
                                 "TelegramWebviewProxy"
@@ -9186,37 +9215,77 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                         if (view.url != url && view.originalUrl == null) view.loadUrl(url)
                     }
                     )
-                    if (mainButton.isVisible && mainButton.text.isNotBlank()) {
-                        val buttonColor = runCatching { Color(android.graphics.Color.parseColor(mainButton.color)) }
-                            .getOrDefault(AccentColor)
-                        val buttonTextColor = runCatching { Color(android.graphics.Color.parseColor(mainButton.textColor)) }
-                            .getOrDefault(Color.White)
-                        Button(
-                            onClick = {
-                                webView?.evaluateJavascript(
-                                    "window.Telegram && window.Telegram.WebView && window.Telegram.WebView.receiveEvent('main_button_pressed', {})",
-                                    null
-                                )
-                            },
-                            enabled = mainButton.isActive && !mainButton.isProgress,
-                            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(12.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = buttonColor,
-                                contentColor = buttonTextColor,
-                                disabledContainerColor = buttonColor.copy(alpha = 0.55f),
-                                disabledContentColor = buttonTextColor.copy(alpha = 0.7f)
-                            ),
-                            shape = RoundedCornerShape(12.dp)
+                    val showMainButton = mainButton.isVisible && mainButton.text.isNotBlank()
+                    val showSecondaryButton = secondaryButton.isVisible && secondaryButton.text.isNotBlank()
+                    if (showMainButton || showSecondaryButton) {
+                        val mainColor = runCatching { Color(android.graphics.Color.parseColor(mainButton.color)) }.getOrDefault(AccentColor)
+                        val mainTextColor = runCatching { Color(android.graphics.Color.parseColor(mainButton.textColor)) }.getOrDefault(Color.White)
+                        val secondaryColor = runCatching { Color(android.graphics.Color.parseColor(secondaryButton.color)) }.getOrDefault(ThemePanelAlt)
+                        val secondaryTextColor = runCatching { Color(android.graphics.Color.parseColor(secondaryButton.textColor)) }.getOrDefault(Color.White)
+                        @Composable
+                        fun MiniAppActionButton(
+                            text: String,
+                            color: Color,
+                            textColor: Color,
+                            active: Boolean,
+                            progress: Boolean,
+                            eventName: String,
+                            modifier: Modifier = Modifier
                         ) {
-                            if (mainButton.isProgress) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    color = buttonTextColor,
-                                    strokeWidth = 2.dp
-                                )
-                                Spacer(Modifier.width(8.dp))
+                            Button(
+                                onClick = {
+                                    webView?.evaluateJavascript(
+                                        "window.Telegram && window.Telegram.WebView && window.Telegram.WebView.receiveEvent('$eventName', {})",
+                                        null
+                                    )
+                                },
+                                enabled = active && !progress,
+                                modifier = modifier,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = color,
+                                    contentColor = textColor,
+                                    disabledContainerColor = color.copy(alpha = 0.55f),
+                                    disabledContentColor = textColor.copy(alpha = 0.7f)
+                                ),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                if (progress) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        color = textColor,
+                                        strokeWidth = 2.dp
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                }
+                                Text(text, fontWeight = FontWeight.SemiBold, maxLines = 1)
                             }
-                            Text(mainButton.text, fontWeight = FontWeight.SemiBold)
+                        }
+                        val secondaryFirst = secondaryButton.position == "left" || !showMainButton
+                        Column(
+                            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (showSecondaryButton && showMainButton && secondaryButton.position == "top") {
+                                MiniAppActionButton(secondaryButton.text, secondaryColor, secondaryTextColor, secondaryButton.isActive, secondaryButton.isProgress, "secondary_button_pressed", Modifier.fillMaxWidth())
+                            }
+                            if (showMainButton && showSecondaryButton && (secondaryButton.position == "left" || secondaryButton.position == "right")) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                    if (secondaryFirst) {
+                                        MiniAppActionButton(secondaryButton.text, secondaryColor, secondaryTextColor, secondaryButton.isActive, secondaryButton.isProgress, "secondary_button_pressed", Modifier.weight(1f))
+                                        MiniAppActionButton(mainButton.text, mainColor, mainTextColor, mainButton.isActive, mainButton.isProgress, "main_button_pressed", Modifier.weight(1f))
+                                    } else {
+                                        MiniAppActionButton(mainButton.text, mainColor, mainTextColor, mainButton.isActive, mainButton.isProgress, "main_button_pressed", Modifier.weight(1f))
+                                        MiniAppActionButton(secondaryButton.text, secondaryColor, secondaryTextColor, secondaryButton.isActive, secondaryButton.isProgress, "secondary_button_pressed", Modifier.weight(1f))
+                                    }
+                                }
+                            } else if (showMainButton) {
+                                MiniAppActionButton(mainButton.text, mainColor, mainTextColor, mainButton.isActive, mainButton.isProgress, "main_button_pressed", Modifier.fillMaxWidth())
+                            } else if (showSecondaryButton && secondaryButton.position != "top" && secondaryButton.position != "bottom") {
+                                MiniAppActionButton(secondaryButton.text, secondaryColor, secondaryTextColor, secondaryButton.isActive, secondaryButton.isProgress, "secondary_button_pressed", Modifier.fillMaxWidth())
+                            }
+                            if (showSecondaryButton && showMainButton && secondaryButton.position == "bottom") {
+                                MiniAppActionButton(secondaryButton.text, secondaryColor, secondaryTextColor, secondaryButton.isActive, secondaryButton.isProgress, "secondary_button_pressed", Modifier.fillMaxWidth())
+                            }
                         }
                     }
                 }
