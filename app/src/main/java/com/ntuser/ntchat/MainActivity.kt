@@ -4451,7 +4451,7 @@ private fun ColumnScope.ChatScreen(
         }
         if (showCreatePoll) {
             AlertDialog(
-                onDismissRequest = { showCreatePoll = false },
+                onDismissRequest = { showCreatePoll = false; botPollForceRegular = false; botPollForceQuiz = false },
                 title = { Text(localizedText(appLanguage, "Cipta Poll / Undian", "Create Poll"), color = ThemeText) },
                 text = {
                     Column(
