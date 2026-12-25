@@ -9450,7 +9450,7 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                                     onRequestViewport = {
                                         post {
                                             val viewport = JSONObject()
-                                                .put("height", height.coerceAtLeast(1))
+                                                .put("height", (height / resources.displayMetrics.density).toInt().coerceAtLeast(1))
                                                 .put("is_state_stable", true)
                                                 .put("is_expanded", true)
                                             evaluateJavascript(
@@ -10037,6 +10037,15 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                                 override fun onPageFinished(view: android.webkit.WebView, pageUrl: String?) {
                                     loading = false
                                     pageTitle = view.title?.takeIf { it.isNotBlank() } ?: "Mini App"
+                                    val viewportHeight = (view.height / view.resources.displayMetrics.density).toInt().coerceAtLeast(1)
+                                    val viewport = JSONObject()
+                                        .put("height", viewportHeight)
+                                        .put("is_state_stable", true)
+                                        .put("is_expanded", miniAppExpanded)
+                                    view.evaluateJavascript(
+                                        "window.Telegram && window.Telegram.WebView && window.Telegram.WebView.receiveEvent('viewport_changed', $viewport)",
+                                        null
+                                    )
                                 }
 
                                 override fun onReceivedError(
