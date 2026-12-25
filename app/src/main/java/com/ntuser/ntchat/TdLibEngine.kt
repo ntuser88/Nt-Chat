@@ -1402,7 +1402,7 @@ object TdLibEngine {
         val chatId = activeChatIdState.value ?: return
         client?.send(TdApi.GetLoginUrl(chatId, messageId, buttonId, false)) { result ->
             when (result) {
-                is TdApi.HttpUrl -> messageErrorState.value = "BOT_URL:" + result.url
+                is TdApi.HttpUrl -> messageErrorState.value = "BOT_EXTERNAL_URL:" + result.url
                 is TdApi.Error -> messageErrorState.value = "Butang log masuk gagal (" + result.code + "): " + result.message
             }
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
@@ -1498,7 +1498,7 @@ object TdLibEngine {
             when (result) {
                 is TdApi.CallbackQueryAnswer -> {
                     if (result.text.isNotBlank()) messageErrorState.value = (if (result.showAlert) "BOT_ALERT:" else "BOT_NOTICE:") + result.text
-                    if (result.url.isNotBlank()) messageErrorState.value = "BOT_URL:" + result.url
+                    if (result.url.isNotBlank()) messageErrorState.value = "BOT_EXTERNAL_URL:" + result.url
                 }
                 is TdApi.Error -> messageErrorState.value = "Butang bot gagal (" + result.code + "): " + result.message
             }
