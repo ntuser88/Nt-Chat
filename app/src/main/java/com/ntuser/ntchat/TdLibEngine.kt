@@ -1329,6 +1329,35 @@ object TdLibEngine {
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
     }
 
+    fun getPreparedMiniAppMessage(botUserId: Long, preparedMessageId: String, callback: (Long?, String?, String?, TdApi.TargetChatTypes?, String?) -> Unit) {
+        client?.send(TdApi.GetPreparedInlineMessage(botUserId, preparedMessageId)) { result ->
+            if (result is TdApi.PreparedInlineMessage) {
+                val resultId = runCatching { result.result.javaClass.getField("id").get(result.result) as? String }.getOrNull()
+                if (resultId.isNullOrBlank()) {
+                    callback(null, null, null, null, "Prepared message has no valid result ID.")
+                } else {
+                    val title = runCatching { result.result.javaClass.getField("title").get(result.result) as? String }.getOrNull().orEmpty()
+                    val description = runCatching { result.result.javaClass.getField("description").get(result.result) as? String }.getOrNull().orEmpty()
+                    val preview = listOf(title, description).filter { it.isNotBlank() }.joinToString("\n")
+                    callback(result.inlineQueryId, resultId, preview, result.chatTypes, null)
+                }
+            } else {
+                val error = if (result is TdApi.Error) result.message else "Prepared message is not supported."
+                callback(null, null, null, null, error)
+            }
+        } ?: callback(null, null, null, null, "TDLib is not ready.")
+    }
+
+    fun sendMiniAppPreparedMessage(chatId: Long, queryId: Long, resultId: String, callback: (Boolean, String?) -> Unit) {
+        client?.send(TdApi.SendInlineQueryResultMessage(chatId, null, null, null, queryId, resultId, false)) { result ->
+            when (result) {
+                is TdApi.Message -> callback(true, null)
+                is TdApi.Error -> callback(false, result.message)
+                else -> callback(false, "Unexpected Telegram response.")
+            }
+        } ?: callback(false, "TDLib is not ready.")
+    }
+
     fun getPreparedMiniAppChatButton(botUserId: Long, preparedButtonId: String, callback: (Int?, Boolean?, String?) -> Unit) {
         client?.send(TdApi.GetPreparedKeyboardButton(botUserId, preparedButtonId)) { result ->
             if (result is TdApi.KeyboardButton && result.type is TdApi.KeyboardButtonTypeRequestChat) {
