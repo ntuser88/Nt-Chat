@@ -1145,12 +1145,49 @@ object TdLibEngine {
             messageErrorState.value = "TDLib belum bersedia."
             return
         }
-        tdClient.send(TdApi.JoinChatByInviteLink(inviteLink)) { result ->
-            when (result) {
-                is TdApi.Chat -> openChat(result.id)
-                is TdApi.Error -> messageErrorState.value =
-                    if (result.code == 406) "Pautan jemputan kumpulan telah tamat atau tidak sah."
-                    else "Gagal menyertai kumpulan (${result.code}): ${result.message}"
+
+        // Semak dahulu sama ada akaun sudah menjadi ahli. TDLib memulangkan
+        // chatId apabila pautan itu merujuk kepada kumpulan yang telah disertai.
+        tdClient.send(TdApi.CheckChatInviteLink(inviteLink)) { checkResult ->
+            when (checkResult) {
+                is TdApi.ChatInviteLinkInfo -> {
+                    if (checkResult.chatId != 0L) {
+                        openChat(checkResult.chatId)
+                    } else {
+                        tdClient.send(TdApi.JoinChatByInviteLink(inviteLink)) { joinResult ->
+                            when (joinResult) {
+                                is TdApi.Chat -> openChat(joinResult.id)
+                                is TdApi.Error -> {
+                                    // Jika server menyatakan sudah menjadi ahli,
+                                    // semak semula pautan untuk mendapatkan chatId.
+                                    if (joinResult.message.contains("already", true) ||
+                                        joinResult.message.contains("member", true)) {
+                                        tdClient.send(TdApi.CheckChatInviteLink(inviteLink)) { retryCheck ->
+                                            if (retryCheck is TdApi.ChatInviteLinkInfo && retryCheck.chatId != 0L) {
+                                                openChat(retryCheck.chatId)
+                                            } else {
+                                                messageErrorState.value = "Kumpulan sudah disertai, tetapi chat tidak dapat dikenal pasti. Cuba buka semula pautan."
+                                            }
+                                        }
+                                    } else {
+                                        messageErrorState.value = when (joinResult.code) {
+                                            429 -> "Terlalu banyak permintaan. Tunggu sebentar sebelum cuba lagi."
+                                            406 -> "Pautan jemputan kumpulan telah tamat atau tidak sah."
+                                            else -> "Gagal menyertai kumpulan (${joinResult.code}): ${joinResult.message}"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                is TdApi.Error -> {
+                    messageErrorState.value = when (checkResult.code) {
+                        429 -> "Terlalu banyak permintaan. Tunggu sebentar sebelum cuba lagi."
+                        406 -> "Pautan jemputan kumpulan telah tamat atau tidak sah."
+                        else -> "Gagal menyemak pautan kumpulan (${checkResult.code}): ${checkResult.message}"
+                    }
+                }
             }
         }
     }
