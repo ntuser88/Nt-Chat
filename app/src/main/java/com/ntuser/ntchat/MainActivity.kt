@@ -8930,7 +8930,11 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
     miniAppChatRequest?.let { request ->
         val eligibleChats = miniAppChats.filter { if (request.third) it.isChannel else it.isGroup }
         AlertDialog(
-            onDismissRequest = { miniAppChatRequest = null },
+            onDismissRequest = {
+                miniAppChatRequest = null
+                val payload = JSONObject().put("req_id", request.first).put("error", "USER_CANCELLED")
+                webView?.evaluateJavascript("window.Telegram.WebView.receiveEvent('requested_chat_failed', $payload)", null)
+            },
             title = { Text(if (request.third) "Pilih channel" else "Pilih kumpulan", color = ThemeText) },
             text = {
                 if (eligibleChats.isEmpty()) {
@@ -8940,7 +8944,14 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                         items(eligibleChats, key = { it.id }) { chat ->
                             Row(
                                 Modifier.fillMaxWidth().clickable {
-                                    TdLibEngine.shareMiniAppRequestedChat(launch.botUserId, request.first, request.second, chat.id)
+                                    TdLibEngine.shareMiniAppRequestedChat(launch.botUserId, request.first, request.second, chat.id) { success, error ->
+                                        webView?.post {
+                                            val payload = JSONObject().put("req_id", request.first)
+                                            val event = if (success) "requested_chat_sent" else "requested_chat_failed"
+                                            if (!success) payload.put("error", error ?: "REQUEST_FAILED")
+                                            webView?.evaluateJavascript("window.Telegram.WebView.receiveEvent('$event', $payload)", null)
+                                        }
+                                    }
                                     miniAppChatRequest = null
                                 }.padding(vertical = 11.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -8952,7 +8963,11 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { miniAppChatRequest = null }) { Text("Batal", color = AccentColor) } },
+            dismissButton = { TextButton(onClick = {
+                miniAppChatRequest = null
+                val payload = JSONObject().put("req_id", request.first).put("error", "USER_CANCELLED")
+                webView?.evaluateJavascript("window.Telegram.WebView.receiveEvent('requested_chat_failed', $payload)", null)
+            }) { Text("Batal", color = AccentColor) } },
             containerColor = PanelColor,
             titleContentColor = ThemeText,
             textContentColor = ThemeText
@@ -9688,10 +9703,18 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                                         post {
                                             val preparedId = runCatching { JSONObject(raw).optString("req_id") }.getOrDefault("")
                                             if (preparedId.isBlank()) {
-                                                evaluateJavascript("window.Telegram.WebView.receiveEvent('chat_shared', {status:'failed',error:'INVALID_REQUEST_ID'})", null)
+                                                val payload = JSONObject().put("req_id", preparedId).put("error", "INVALID_REQUEST_ID")
+                                                evaluateJavascript("window.Telegram.WebView.receiveEvent('requested_chat_failed', $payload)", null)
                                             } else {
-                                                TdLibEngine.getPreparedMiniAppChatButton(launch.botUserId, preparedId) { buttonId, requiresChannel ->
-                                                    post { miniAppChatRequest = Triple(preparedId, buttonId, requiresChannel) }
+                                                TdLibEngine.getPreparedMiniAppChatButton(launch.botUserId, preparedId) { buttonId, requiresChannel, error ->
+                                                    post {
+                                                        if (buttonId != null && requiresChannel != null) {
+                                                            miniAppChatRequest = Triple(preparedId, buttonId, requiresChannel)
+                                                        } else {
+                                                            val payload = JSONObject().put("req_id", preparedId).put("error", error ?: "REQUEST_FAILED")
+                                                            evaluateJavascript("window.Telegram.WebView.receiveEvent('requested_chat_failed', $payload)", null)
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
