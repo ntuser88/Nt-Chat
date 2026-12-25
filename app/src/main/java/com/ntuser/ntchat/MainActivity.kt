@@ -1179,6 +1179,23 @@ private fun ColumnScope.ChatScreen(
     val chatAutoDeleteTime by TdLibEngine.chatAutoDeleteTimeState
     val loading by TdLibEngine.messagesLoadingState
     val error by TdLibEngine.messageErrorState
+    LaunchedEffect(error) {
+        if (error.startsWith("BOT_URL:")) {
+            val botUrl = error.removePrefix("BOT_URL:").trim()
+            TdLibEngine.messageErrorState.value = ""
+            try {
+                val uri = Uri.parse(botUrl)
+                val scheme = uri.scheme?.lowercase()
+                if (scheme == "http" || scheme == "https" || scheme == "tg") {
+                    appContext.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                } else {
+                    android.widget.Toast.makeText(appContext, "Pautan bot tidak sah.", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            } catch (_: Exception) {
+                android.widget.Toast.makeText(appContext, "Tidak dapat membuka pautan bot.", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
     var draft by remember { mutableStateOf("") }
     var draftLoadedForChatId by remember { mutableStateOf<Long?>(null) }
     var draftUserEdited by remember { mutableStateOf(false) }
