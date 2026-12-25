@@ -288,6 +288,12 @@ object TdLibEngine {
                             chats[update.chat.id] = update.chat
                             publishChats()
                         }
+                        is TdApi.UpdateChatPhoto -> {
+                            chats[update.chatId]?.let { chat ->
+                                chat.photo = update.photo
+                                publishChats()
+                            }
+                        }
                         is TdApi.UpdateChatAction -> {
                             if (update.chatId == activeChatIdState.value) {
                                 chatActionState.value = when (update.action) {
@@ -327,7 +333,8 @@ object TdLibEngine {
                                 searchResultsState.value = searchResultsState.value.map { result ->
                                     if (result.mediaFileId == file.id) result.copy(mediaPath = file.local.path) else result
                                 }
-                                if (pendingChatPhotoDownloads.remove(file.id)) publishChats()
+                                val isChatPhoto = chats.values.any { it.photo?.small?.id == file.id }
+                                if (pendingChatPhotoDownloads.remove(file.id) || isChatPhoto) publishChats()
                             }
                         }
                         is TdApi.UpdateMessageInteractionInfo -> {
@@ -2433,7 +2440,10 @@ object TdLibEngine {
                 )
                 .map { chat ->
                     val photoFile = chat.photo?.small
-                    val photoPath = photoFile?.local?.takeIf { it.isDownloadingCompleted && it.path.isNotBlank() }?.path
+                    val photoPath = photoFile?.let { file ->
+                        mediaPaths[file.id]
+                            ?: file.local?.takeIf { it.isDownloadingCompleted && it.path.isNotBlank() }?.path
+                    }
                     if (photoFile != null && photoPath == null &&
                         photoFile.id > 0 && pendingChatPhotoDownloads.add(photoFile.id)
                     ) {
