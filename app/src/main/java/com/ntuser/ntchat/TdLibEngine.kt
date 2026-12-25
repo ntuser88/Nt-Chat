@@ -1829,6 +1829,48 @@ object TdLibEngine {
         } ?: run { chatListActionState.value = "Gagal: TDLib belum bersedia." }
     }
 
+    fun clearBotChatHistory(chatId: Long) {
+        client?.send(TdApi.DeleteChatHistory(chatId, false, false)) { result ->
+            if (result is TdApi.Error) {
+                messageErrorState.value = "Gagal mengosongkan sejarah (" + result.code + "): " + result.message
+            } else {
+                messages.clear()
+                messagesState.value = emptyList()
+                messageErrorState.value = ""
+            }
+        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+    }
+
+    fun reportBotChat(chatId: Long) {
+        client?.send(TdApi.ReportChat(chatId, byteArrayOf(), longArrayOf(), "")) { result ->
+            messageErrorState.value = if (result is TdApi.Error) "Laporan gagal (" + result.code + "): " + result.message else "Laporan bot telah dihantar."
+        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+    }
+
+    fun deleteAndBlockBot(chatId: Long) {
+        val userId = (chats[chatId]?.type as? TdApi.ChatTypePrivate)?.userId
+        if (userId == null || !botUserIds.contains(userId)) {
+            messageErrorState.value = "Chat ini bukan bot yang dikenal pasti."
+            return
+        }
+        client?.send(TdApi.BlockMessageSender(TdApi.MessageSenderUser(userId))) { blockResult ->
+            if (blockResult is TdApi.Error) {
+                messageErrorState.value = "Gagal menyekat bot (" + blockResult.code + "): " + blockResult.message
+            } else {
+                client?.send(TdApi.DeleteChatHistory(chatId, true, true)) { deleteResult ->
+                    if (deleteResult is TdApi.Error) {
+                        messageErrorState.value = "Bot disekat, tetapi sejarah chat gagal dipadam: " + deleteResult.message
+                    } else {
+                        activeChatIdState.value = null
+                        messages.clear()
+                        messagesState.value = emptyList()
+                        chats.remove(chatId)
+                        publishChats()
+                    }
+                }
+            }
+        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+    }
     fun setChatMute(chatId: Long, muteForSeconds: Int) {
         val chat = chats[chatId] ?: run {
             chatListActionState.value = "Gagal: chat tidak ditemui."
