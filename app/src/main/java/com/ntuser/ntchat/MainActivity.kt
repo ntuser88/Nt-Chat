@@ -3451,6 +3451,11 @@ private fun ColumnScope.ChatScreen(
                                                     onClick = {
                                                         when (botButton.type) {
                                                             "text" -> TdLibEngine.sendBotKeyboardText(botButton.text)
+                                                            "request_phone" -> TdLibEngine.sendBotRequestedPhoneNumber()
+                                                            "request_location" -> locationPermissionLauncher.launch(arrayOf(
+                                                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                                                Manifest.permission.ACCESS_COARSE_LOCATION
+                                                            ))
                                                             "callback" -> TdLibEngine.pressBotInlineButton(message.id, botButton.payload)
                                                             "url" -> try {
                                                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(botButton.payload)))
