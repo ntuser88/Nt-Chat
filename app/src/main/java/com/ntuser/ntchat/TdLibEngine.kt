@@ -1140,7 +1140,7 @@ object TdLibEngine {
         client?.send(TdApi.GetCallbackQueryAnswer(chatId, messageId, TdApi.CallbackQueryPayloadData(data))) { result ->
             when (result) {
                 is TdApi.CallbackQueryAnswer -> {
-                    if (result.text.isNotBlank()) messageErrorState.value = result.text
+                    if (result.text.isNotBlank()) messageErrorState.value = "BOT_NOTICE:" + result.text
                     if (result.url.isNotBlank()) messageErrorState.value = "BOT_URL:" + result.url
                 }
                 is TdApi.Error -> messageErrorState.value = "Butang bot gagal (" + result.code + "): " + result.message
