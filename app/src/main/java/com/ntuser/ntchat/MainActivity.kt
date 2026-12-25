@@ -1578,7 +1578,7 @@ private fun ColumnScope.ChatScreen(
                 TdLibEngine.reportMediaError(localizedText(appLanguage, "Sila hidupkan perkhidmatan lokasi telefon.", "Please turn on your phone's location services."))
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 TdLibEngine.reportMediaError(localizedText(appLanguage, "Mendapatkan lokasi semasa...", "Getting current location..."))
-                manager.getCurrentLocation(provider, null, context.mainExecutor) { location ->
+                manager.getCurrentLocation(provider, null, context.context.mainExecutor) { location ->
                     if (location != null) {
                         TdLibEngine.sendLocation(location.latitude, location.longitude, location.accuracy.toDouble())
                     } else {
@@ -8857,13 +8857,13 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
     var writeAccessPrompt by remember(url) { mutableStateOf(false) }
     var phoneRequestPrompt by remember(url) { mutableStateOf(false) }
     var biometryAccessPrompt by remember(url) { mutableStateOf(false) }
-    val biometryPrefs = remember(url) { context.getSharedPreferences("mini_app_biometry_${launch.botUserId}", android.content.Context.MODE_PRIVATE) }
     var settingsButtonVisible by remember(url) { mutableStateOf(false) }
     var secondaryButton by remember(url) { mutableStateOf(MiniAppSecondaryButton()) }
     var bottomBarColor by remember(url) { mutableStateOf(ThemePanelAlt) }
     var miniAppBackgroundColor by remember(url) { mutableStateOf(AppBackground) }
     var miniAppHeaderColor by remember(url) { mutableStateOf(PanelColor) }
     val context = LocalContext.current
+    val biometryPrefs = remember(url) { context.getSharedPreferences("mini_app_biometry_${launch.botUserId}", android.content.Context.MODE_PRIVATE) }
     val hostActivity = context as? Activity
     val originalOrientation = remember(url) { hostActivity?.requestedOrientation ?: android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
     val sensorController = remember(url) {
@@ -9416,10 +9416,10 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                                                             val prompt = android.hardware.biometrics.BiometricPrompt.Builder(context)
                                                                 .setTitle("Pengesahan NT-CHAT")
                                                                 .setSubtitle("Sahkan identiti untuk meneruskan")
-                                                                .setNegativeButton("Batal", mainExecutor) { _, _ ->
+                                                                .setNegativeButton("Batal", context.mainExecutor) { _, _ ->
                                                                     evaluateJavascript("window.Telegram.WebView.receiveEvent('biometry_auth_requested', {status:'cancelled',token:''})", null)
                                                                 }.build()
-                                                            prompt.authenticate(android.os.CancellationSignal(), mainExecutor,
+                                                            prompt.authenticate(android.os.CancellationSignal(), context.mainExecutor,
                                                                 object : android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
                                                                     override fun onAuthenticationSucceeded(result: android.hardware.biometrics.BiometricPrompt.AuthenticationResult) {
                                                                         webView?.post { webView?.evaluateJavascript("window.Telegram.WebView.receiveEvent('biometry_auth_requested', {status:'authorized',token:''})", null) }
