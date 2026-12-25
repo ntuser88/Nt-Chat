@@ -8623,19 +8623,21 @@ private data class BotMiniAppLaunch(
 
 private class BotMiniAppJsBridge(
     private val onClose: () -> Unit,
+    private val onReady: () -> Unit,
     private val onSendData: (String) -> Unit
 ) {
     @android.webkit.JavascriptInterface
     fun postEvent(eventType: String, eventData: String?) {
         when (eventType) {
             "web_app_close" -> onClose()
+            "web_app_ready" -> onReady()
             "web_app_data_send" -> {
                 try {
                     val data = JSONObject(eventData.orEmpty()).optString("data")
                     if (data.isNotEmpty()) onSendData(data)
                 } catch (_: Exception) { }
             }
-            "web_app_ready", "web_app_expand", "web_app_setup_closing_behavior" -> Unit
+            "web_app_expand", "web_app_setup_closing_behavior" -> Unit
         }
     }
 }
@@ -8740,6 +8742,7 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                             addJavascriptInterface(
                                 BotMiniAppJsBridge(
                                     onClose = { post { onDismiss() } },
+                                    onReady = { post { loading = false } },
                                     onSendData = { data ->
                                         post {
                                             TdLibEngine.sendBotMiniAppData(launch.botUserId, launch.buttonText, data)
