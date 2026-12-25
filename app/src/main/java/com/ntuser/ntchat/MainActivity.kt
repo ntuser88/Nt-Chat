@@ -3422,8 +3422,7 @@ private fun ColumnScope.ChatScreen(
                         if (message.mediaType == "photo" || message.mediaType == "video" || message.mediaType == "document") {
                             AnimatedPressIconButton(
                                 onClick = {
-                                    selectedForActions = message
-                                    currentChatId?.let { TdLibEngine.loadMessageActions(it, message.id) }
+                                    openMessageActions(message)
                                 },
                                 modifier = Modifier.size(34.dp)
                             ) {
