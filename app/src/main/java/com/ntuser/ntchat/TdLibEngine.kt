@@ -1145,6 +1145,16 @@ object TdLibEngine {
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
     }
 
+    fun openBotLoginUrl(messageId: Long, buttonId: Long) {
+        val chatId = activeChatIdState.value ?: return
+        client?.send(TdApi.GetLoginUrl(chatId, messageId, buttonId, false)) { result ->
+            when (result) {
+                is TdApi.HttpUrl -> messageErrorState.value = "BOT_URL:" + result.url
+                is TdApi.Error -> messageErrorState.value = "Butang log masuk gagal (" + result.code + "): " + result.message
+            }
+        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+    }
+
     fun pressBotInlineButton(messageId: Long, encodedData: String) {
         val chatId = activeChatIdState.value ?: return
         val data = try {
@@ -2281,6 +2291,7 @@ object TdLibEngine {
                                     is TdApi.InlineKeyboardButtonTypeCallback -> TelegramBotButton(button.text, "callback", android.util.Base64.encodeToString(type.data ?: byteArrayOf(), android.util.Base64.NO_WRAP))
                                     is TdApi.InlineKeyboardButtonTypeUrl -> TelegramBotButton(button.text, "url", type.url)
                                     is TdApi.InlineKeyboardButtonTypeCopyText -> TelegramBotButton(button.text, "copy", type.text)
+                                    is TdApi.InlineKeyboardButtonTypeLoginUrl -> TelegramBotButton(button.text, "login_url", type.id.toString())
                                     else -> null
                                 }
                             }
