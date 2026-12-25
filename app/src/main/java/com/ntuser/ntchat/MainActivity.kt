@@ -8760,7 +8760,8 @@ private class BotMiniAppJsBridge(
     private val onBiometry: (String, String) -> Unit,
     private val onRequestChat: (String) -> Unit,
     private val onSendPreparedMessage: (String) -> Unit,
-    private val onFullscreen: (Boolean, Boolean) -> Unit
+    private val onFullscreen: (Boolean, Boolean) -> Unit,
+    private val onRequestSafeArea: (Boolean) -> Unit
 ) {
     @android.webkit.JavascriptInterface
     fun postEvent(eventType: String, eventData: String?) {
@@ -8774,6 +8775,8 @@ private class BotMiniAppJsBridge(
                 onFullscreen(true, blur)
             }
             "web_app_exit_fullscreen" -> onFullscreen(false, false)
+            "web_app_request_safe_area" -> onRequestSafeArea(false)
+            "web_app_request_content_safe_area" -> onRequestSafeArea(true)
             "web_app_data_send" -> {
                 try {
                     val data = JSONObject(eventData.orEmpty()).optString("data")
@@ -9815,6 +9818,28 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                                                 }
                                             }
                                         }
+                                    },
+                                    onRequestSafeArea = { contentArea ->
+                                        val view = miniAppSystemUiView
+                                        val density = context.resources.displayMetrics.density.coerceAtLeast(1f)
+                                        val insets = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                            view.rootWindowInsets?.getInsets(
+                                                android.view.WindowInsets.Type.systemBars() or
+                                                    android.view.WindowInsets.Type.displayCutout()
+                                            )
+                                        } else null
+                                        val legacy = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) view.rootWindowInsets else null
+                                        val left = (insets?.left ?: legacy?.systemWindowInsetLeft ?: 0) / density
+                                        val top = (insets?.top ?: legacy?.systemWindowInsetTop ?: 0) / density
+                                        val right = (insets?.right ?: legacy?.systemWindowInsetRight ?: 0) / density
+                                        val bottom = (insets?.bottom ?: legacy?.systemWindowInsetBottom ?: 0) / density
+                                        val payload = JSONObject()
+                                            .put("left", left.toInt())
+                                            .put("top", top.toInt())
+                                            .put("right", right.toInt())
+                                            .put("bottom", bottom.toInt())
+                                        val event = if (contentArea) "content_safe_area_changed" else "safe_area_changed"
+                                        webView?.post { webView?.evaluateJavascript("window.Telegram.WebView.receiveEvent('$event', $payload)", null) }
                                     },
                                     onFullscreen = { enabled, _ ->
                                         miniAppFullscreen = enabled
