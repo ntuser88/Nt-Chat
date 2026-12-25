@@ -1704,15 +1704,17 @@ private fun ColumnScope.ChatScreen(
 
     LaunchedEffect(showChatMediaGallery, mediaGalleryTab, activeChatId) {
         if (showChatMediaGallery) {
-            val filter = when (mediaGalleryTab) {
-                0 -> TdApi.SearchMessagesFilterPhoto()
-                1 -> TdApi.SearchMessagesFilterVideo()
-                2 -> TdApi.SearchMessagesFilterDocument()
-                3 -> TdApi.SearchMessagesFilterUrl()
-                4 -> TdApi.SearchMessagesFilterAudio()
-                else -> TdApi.SearchMessagesFilterVoiceNote()
+            if (mediaGalleryTab != 4) {
+                val filter = when (mediaGalleryTab) {
+                    0 -> TdApi.SearchMessagesFilterPhoto()
+                    1 -> TdApi.SearchMessagesFilterVideo()
+                    2 -> TdApi.SearchMessagesFilterDocument()
+                    3 -> TdApi.SearchMessagesFilterUrl()
+                    5 -> TdApi.SearchMessagesFilterAudio()
+                    else -> TdApi.SearchMessagesFilterVoiceNote()
+                }
+                TdLibEngine.searchMessages("", filter)
             }
-            TdLibEngine.searchMessages("", filter)
         }
     }
     val listState = rememberLazyListState()
@@ -2050,6 +2052,7 @@ private fun ColumnScope.ChatScreen(
                     showGroupInfo = false
                     showChatMediaGallery = true
                     mediaGalleryTab = 0
+                    if (currentChat?.isPrivate == true) activeChatId?.let { TdLibEngine.loadPrivateChatProfile(it) }
                 },
                 onLongClick = {
                     if (isGroupChat && activeChatId != null) {
@@ -2200,8 +2203,11 @@ private fun ColumnScope.ChatScreen(
             }
         }
         if (showChatMediaGallery) {
-            val galleryTabs = if (appLanguage == "en") listOf("Photos", "Videos", "Files", "Links", "Music", "Voice") else listOf("Foto", "Video", "Fail", "Pautan", "Muzik", "Suara")
+            val galleryTabs = if (appLanguage == "en") listOf("Photos", "Videos", "Files", "Links", "Groups", "Music", "Voice") else listOf("Foto", "Video", "Fail", "Pautan", "Kumpulan", "Muzik", "Suara")
             val galleryItems = searchResults
+            val privateProfile = TdLibEngine.chatProfileState.value
+            val commonGroups = TdLibEngine.commonGroupsState.value
+            val commonGroupsLoading = TdLibEngine.commonGroupsLoadingState.value
             Dialog(
                 onDismissRequest = { showChatMediaGallery = false; TdLibEngine.searchMessages("") },
                 properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -2224,6 +2230,68 @@ private fun ColumnScope.ChatScreen(
                         }
                         if (searchLoading) CircularProgressIndicator(Modifier.size(20.dp), color = AccentColor, strokeWidth = 2.dp)
                     }
+                    if (currentChat?.isPrivate == true) {
+                        val avatarBitmap = remember(currentChat.photoPath) {
+                            currentChat.photoPath?.takeIf { it.isNotBlank() }?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() }
+                        }
+                        Column(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Box(Modifier.size(76.dp).clip(CircleShape).background(ThemePanelAlt), contentAlignment = Alignment.Center) {
+                                if (avatarBitmap != null) Image(bitmap = avatarBitmap, contentDescription = "Gambar profil", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                else Text(currentChat.title.take(1).uppercase(), color = AccentColor, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Text(currentChat.title, color = ThemeText, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(
+                                privateProfile?.status ?: "Memuatkan status...",
+                                color = if (privateProfile?.isOnline == true) Color(0xFF4CAF50) else MutedText,
+                                fontSize = 12.sp
+                            )
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                                @Composable fun ProfileAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+                                    Column(Modifier.weight(1f).clickable(onClick = onClick).padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Icon(icon, contentDescription = label, tint = AccentColor)
+                                        Text(label, color = ThemeText, fontSize = 10.sp, maxLines = 1)
+                                    }
+                                }
+                                ProfileAction(Icons.Default.Chat, "Message") { showChatMediaGallery = false }
+                                ProfileAction(if (currentChat.isMuted) Icons.Default.NotificationsOff else Icons.Default.Notifications, if (currentChat.isMuted) "Unmute" else "Mute") {
+                                    TdLibEngine.setChatMute(currentChat.id, if (currentChat.isMuted) 0 else 31536000)
+                                }
+                                if (!currentChat.isBot) {
+                                    ProfileAction(Icons.Default.Call, "Call") {
+                                        showChatMediaGallery = false
+                                        callPermissionAction = "start"
+                                        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) TdLibEngine.startVoiceCall()
+                                        else callMicrophonePermission.launch(Manifest.permission.RECORD_AUDIO)
+                                    }
+                                    ProfileAction(Icons.Default.Videocam, "Video") {
+                                        showChatMediaGallery = false
+                                        callPermissionAction = "start_video"
+                                        val audioGranted = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                                        val cameraGranted = context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+                                        if (audioGranted && cameraGranted) TdLibEngine.startVoiceCall(isVideo = true)
+                                        else callVideoPermission.launch(arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA))
+                                    }
+                                }
+                            }
+                            if (!privateProfile?.phoneNumber.isNullOrBlank()) {
+                                Row(Modifier.fillMaxWidth().padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.Call, contentDescription = null, tint = MutedText, modifier = Modifier.size(17.dp))
+                                    Text(privateProfile!!.phoneNumber, color = ThemeText, fontSize = 12.sp, modifier = Modifier.padding(start = 10.dp))
+                                }
+                            }
+                            if (!privateProfile?.username.isNullOrBlank()) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.Person, contentDescription = null, tint = MutedText, modifier = Modifier.size(17.dp))
+                                    Text("@${privateProfile!!.username}", color = ThemeText, fontSize = 12.sp, modifier = Modifier.padding(start = 10.dp))
+                                }
+                            }
+                        }
+                        HorizontalDivider(color = ThemeOutline.copy(alpha = 0.35f))
+                    }
                     ScrollableTabRow(
                         selectedTabIndex = mediaGalleryTab,
                         containerColor = PanelColor,
@@ -2238,7 +2306,34 @@ private fun ColumnScope.ChatScreen(
                             )
                         }
                     }
-                    if (searchLoading && galleryItems.isEmpty()) {
+                    if (mediaGalleryTab == 4) {
+                        when {
+                            commonGroupsLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AccentColor) }
+                            commonGroups.isEmpty() -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                                Text("Tiada kumpulan bersama.", color = MutedText, textAlign = TextAlign.Center)
+                            }
+                            else -> LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
+                                items(commonGroups, key = { it.chatId }) { group ->
+                                    Row(
+                                        Modifier.fillMaxWidth().clickable {
+                                            showChatMediaGallery = false
+                                            TdLibEngine.openChat(group.chatId)
+                                        }.padding(vertical = 9.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(Modifier.size(42.dp).clip(CircleShape).background(ThemePanelAlt), contentAlignment = Alignment.Center) {
+                                            val bitmap = remember(group.photoPath) { group.photoPath?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } }
+                                            if (bitmap != null) Image(bitmap = bitmap, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                            else Icon(Icons.Default.Groups, contentDescription = null, tint = AccentColor)
+                                        }
+                                        Text(group.title, color = ThemeText, fontSize = 14.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
+                                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MutedText)
+                                    }
+                                    HorizontalDivider(color = ThemeOutline.copy(alpha = 0.3f))
+                                }
+                            }
+                        }
+                    } else if (searchLoading && galleryItems.isEmpty()) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator(color = AccentColor)
                         }
@@ -2246,7 +2341,7 @@ private fun ColumnScope.ChatScreen(
                         Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
-                                    listOf("▧", "▶", "📎", "🔗", "♫", "🎙")[mediaGalleryTab],
+                                    listOf("▧", "▶", "📎", "🔗", "👥", "♫", "🎙")[mediaGalleryTab],
                                     fontSize = 38.sp
                                 )
                                 Text("Belum ada kandungan", color = ThemeText, fontWeight = FontWeight.SemiBold)
@@ -2304,7 +2399,7 @@ private fun ColumnScope.ChatScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Box(Modifier.size(42.dp).clip(RoundedCornerShape(10.dp)).background(ThemePanelAlt), contentAlignment = Alignment.Center) {
-                                        Text(listOf("", "", "📄", "🔗", "♫", "🎙")[mediaGalleryTab], fontSize = 20.sp)
+                                        Text(listOf("", "", "📄", "🔗", "👥", "♫", "🎙")[mediaGalleryTab], fontSize = 20.sp)
                                     }
                                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
                                         Text(
