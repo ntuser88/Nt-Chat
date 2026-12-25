@@ -1313,7 +1313,7 @@ private fun ColumnScope.ChatScreen(
             if (path == "share/url" || (uri.scheme.equals("tg", true) && host == "msg_url")) {
                 val sharedUrl = uri.getQueryParameter("url").orEmpty()
                 val sharedText = uri.getQueryParameter("text").orEmpty()
-                val content = listOf(sharedText, sharedUrl).filter { it.isNotBlank() }.joinToString("\\n")
+                val content = listOf(sharedText, sharedUrl).filter { it.isNotBlank() }.joinToString("\n")
                 if (content.isNotBlank()) {
                     val sendIntent = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
