@@ -1329,25 +1329,27 @@ object TdLibEngine {
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
     }
 
-    fun getPreparedMiniAppChatButton(botUserId: Long, preparedButtonId: String, callback: (Int, Boolean) -> Unit) {
+    fun getPreparedMiniAppChatButton(botUserId: Long, preparedButtonId: String, callback: (Int?, Boolean?, String?) -> Unit) {
         client?.send(TdApi.GetPreparedKeyboardButton(botUserId, preparedButtonId)) { result ->
             if (result is TdApi.KeyboardButton && result.type is TdApi.KeyboardButtonTypeRequestChat) {
                 val request = result.type as TdApi.KeyboardButtonTypeRequestChat
-                callback(request.id, request.chatIsChannel)
+                callback(request.id, request.chatIsChannel, null)
             } else {
-                messageErrorState.value = if (result is TdApi.Error) "Gagal mendapatkan permintaan chat: ${result.message}" else "Butang permintaan chat tidak sah."
+                val error = if (result is TdApi.Error) result.message else "Prepared chat button is not supported."
+                callback(null, null, error)
             }
-        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+        } ?: callback(null, null, "TDLib is not ready.")
     }
 
-    fun shareMiniAppRequestedChat(botUserId: Long, preparedButtonId: String, buttonId: Int, sharedChatId: Long) {
+    fun shareMiniAppRequestedChat(botUserId: Long, preparedButtonId: String, buttonId: Int, sharedChatId: Long, callback: (Boolean, String?) -> Unit) {
         val source = TdApi.KeyboardButtonSourceWebApp(botUserId, preparedButtonId)
         client?.send(TdApi.ShareChatWithBot(source, buttonId, sharedChatId, false)) { result ->
             when (result) {
-                is TdApi.Ok -> messageErrorState.value = "Chat berjaya dikongsi dengan bot."
-                is TdApi.Error -> messageErrorState.value = "Gagal berkongsi chat (${result.code}): ${result.message}"
+                is TdApi.Ok -> callback(true, null)
+                is TdApi.Error -> callback(false, result.message)
+                else -> callback(false, "Unexpected Telegram response.")
             }
-        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+        } ?: callback(false, "TDLib is not ready.")
     }
 
     fun shareBotRequestedChat(messageId: Long, buttonId: Int, sharedChatId: Long) {
