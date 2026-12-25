@@ -3471,6 +3471,11 @@ private fun ColumnScope.ChatScreen(
                                                                 Manifest.permission.ACCESS_COARSE_LOCATION
                                                             ))
                                                             "callback" -> TdLibEngine.pressBotInlineButton(message.id, botButton.payload)
+                                                            "copy" -> {
+                                                                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                                                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Telegram bot", botButton.payload))
+                                                                android.widget.Toast.makeText(context, "Teks disalin.", android.widget.Toast.LENGTH_SHORT).show()
+                                                            }
                                                             "url" -> try {
                                                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(botButton.payload)))
                                                             } catch (_: Exception) {
