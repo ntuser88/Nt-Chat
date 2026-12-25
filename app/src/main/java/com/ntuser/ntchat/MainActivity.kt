@@ -8755,7 +8755,8 @@ private class BotMiniAppJsBridge(
     private val onStopSensor: (String) -> Unit,
     private val onLockOrientation: () -> Unit,
     private val onUnlockOrientation: () -> Unit,
-    private val onBiometry: (String, String) -> Unit
+    private val onBiometry: (String, String) -> Unit,
+    private val onRequestChat: (String) -> Unit
 ) {
     @android.webkit.JavascriptInterface
     fun postEvent(eventType: String, eventData: String?) {
@@ -8797,6 +8798,7 @@ private class BotMiniAppJsBridge(
                 onSwitchInlineQuery(query)
             }
             "web_app_request_write_access" -> onRequestWriteAccess()
+            "web_app_request_chat" -> onRequestChat(eventData.orEmpty())
             "web_app_request_phone" -> onRequestPhone()
             "web_app_setup_settings_button" -> {
                 val visible = runCatching { JSONObject(eventData.orEmpty()).optBoolean("is_visible", false) }.getOrDefault(false)
@@ -8861,6 +8863,8 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
     var writeAccessPrompt by remember(url) { mutableStateOf(false) }
     var phoneRequestPrompt by remember(url) { mutableStateOf(false) }
     var biometryAccessPrompt by remember(url) { mutableStateOf(false) }
+    var miniAppChatRequest by remember(url) { mutableStateOf<Triple<String, Int, Boolean>?>(null) }
+    val miniAppChats by TdLibEngine.chatsState
     var settingsButtonVisible by remember(url) { mutableStateOf(false) }
     var secondaryButton by remember(url) { mutableStateOf(MiniAppSecondaryButton()) }
     var bottomBarColor by remember(url) { mutableStateOf(ThemePanelAlt) }
@@ -8923,6 +8927,37 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
         }
     }
 
+    miniAppChatRequest?.let { request ->
+        val eligibleChats = miniAppChats.filter { if (request.third) it.isChannel else it.isGroup }
+        AlertDialog(
+            onDismissRequest = { miniAppChatRequest = null },
+            title = { Text(if (request.third) "Pilih channel" else "Pilih kumpulan", color = ThemeText) },
+            text = {
+                if (eligibleChats.isEmpty()) {
+                    Text(if (request.third) "Tiada channel tersedia." else "Tiada kumpulan tersedia.", color = MutedText)
+                } else {
+                    LazyColumn(Modifier.heightIn(max = 380.dp)) {
+                        items(eligibleChats, key = { it.id }) { chat ->
+                            Row(
+                                Modifier.fillMaxWidth().clickable {
+                                    TdLibEngine.shareMiniAppRequestedChat(launch.botUserId, request.first, request.second, chat.id)
+                                    miniAppChatRequest = null
+                                }.padding(vertical = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(chat.title, color = ThemeText, fontSize = 14.sp)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { miniAppChatRequest = null }) { Text("Batal", color = AccentColor) } },
+            containerColor = PanelColor,
+            titleContentColor = ThemeText,
+            textContentColor = ThemeText
+        )
+    }
     if (confirmClose) {
         AlertDialog(
             onDismissRequest = { confirmClose = false },
@@ -9649,6 +9684,18 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                                         }
                                     }
                                 },
+                                    onRequestChat = { raw ->
+                                        post {
+                                            val preparedId = runCatching { JSONObject(raw).optString("req_id") }.getOrDefault("")
+                                            if (preparedId.isBlank()) {
+                                                evaluateJavascript("window.Telegram.WebView.receiveEvent('chat_shared', {status:'failed',error:'INVALID_REQUEST_ID'})", null)
+                                            } else {
+                                                TdLibEngine.getPreparedMiniAppChatButton(launch.botUserId, preparedId) { buttonId, requiresChannel ->
+                                                    post { miniAppChatRequest = Triple(preparedId, buttonId, requiresChannel) }
+                                                }
+                                            }
+                                        }
+                                    }
                                 ),
                                 "TelegramWebviewProxy"
                             )
