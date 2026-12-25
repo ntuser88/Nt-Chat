@@ -95,6 +95,8 @@ data class TelegramBotInlineResult(val id: String, val title: String, val descri
 
 data class TelegramMessageRow(
     val id: Long,
+    val chatId: Long = 0L,
+    val senderBotUserId: Long? = null,
     val text: String,
     val outgoing: Boolean,
     val date: Int,
@@ -1481,8 +1483,11 @@ object TdLibEngine {
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
     }
 
-    fun pressBotInlineButton(messageId: Long, encodedData: String) {
-        val chatId = activeChatIdState.value ?: return
+    fun pressBotInlineButton(chatId: Long, messageId: Long, encodedData: String) {
+        if (chatId == 0L) {
+            messageErrorState.value = "Chat asal butang bot tidak sah."
+            return
+        }
         val data = try {
             android.util.Base64.decode(encodedData, android.util.Base64.NO_WRAP)
         } catch (_: Exception) {
@@ -2496,6 +2501,8 @@ object TdLibEngine {
             .map { message ->
                 TelegramMessageRow(
                     id = message.id,
+                    chatId = message.chatId,
+                    senderBotUserId = (message.senderId as? TdApi.MessageSenderUser)?.userId,
                     text = messageBody(message),
                     outgoing = message.isOutgoing,
                     date = message.date,
