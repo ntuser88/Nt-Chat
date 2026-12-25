@@ -8890,6 +8890,7 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
     val originalMiniAppSystemUi = remember(url) { miniAppSystemUiView.systemUiVisibility }
     val biometryPrefs = remember(url) { context.getSharedPreferences("mini_app_biometry_${launch.botUserId}", android.content.Context.MODE_PRIVATE) }
     val hostActivity = context as? Activity
+    val miniAppLifecycleOwner = hostActivity as? androidx.lifecycle.LifecycleOwner
     val originalOrientation = remember(url) { hostActivity?.requestedOrientation ?: android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
     val sensorController = remember(url) {
         MiniAppSensorController(context) { eventName, payload ->
@@ -8897,7 +8898,7 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
         }
     }
     DisposableEffect(hostActivity, url) {
-        val lifecycle = hostActivity?.lifecycle
+        val lifecycle = miniAppLifecycleOwner?.lifecycle
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             when (event) {
                 androidx.lifecycle.Lifecycle.Event.ON_RESUME -> {
@@ -8919,7 +8920,7 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
         onDispose { lifecycle?.removeObserver(observer) }
     }
     LaunchedEffect(webView, hostActivity) {
-        if (hostActivity?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true) {
+        if (miniAppLifecycleOwner?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true) {
             webView?.evaluateJavascript("window.Telegram && window.Telegram.WebView && window.Telegram.WebView.receiveEvent('visibility_changed', {is_visible:true})", null)
             webView?.evaluateJavascript("window.Telegram && window.Telegram.WebView && window.Telegram.WebView.receiveEvent('activated', {})", null)
         }
