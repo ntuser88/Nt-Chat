@@ -1298,6 +1298,8 @@ private fun ColumnScope.ChatScreen(
     var pollMultipleAnswers by remember { mutableStateOf(false) }
     var pollAnonymous by remember { mutableStateOf(true) }
     var pollIsQuiz by remember { mutableStateOf(false) }
+    var botPollForceRegular by remember { mutableStateOf(false) }
+    var botPollForceQuiz by remember { mutableStateOf(false) }
     var pollCorrectOption by remember { mutableIntStateOf(0) }
     var pollExplanationDraft by remember { mutableStateOf("") }
     var replyingTo by remember { mutableStateOf<TelegramMessageRow?>(null) }
@@ -3479,6 +3481,20 @@ private fun ColumnScope.ChatScreen(
                                                                 Manifest.permission.ACCESS_FINE_LOCATION,
                                                                 Manifest.permission.ACCESS_COARSE_LOCATION
                                                             ))
+                                                            "request_poll" -> {
+                                                                val flags = botButton.payload.split(",")
+                                                                botPollForceRegular = flags.getOrNull(0).toBoolean()
+                                                                botPollForceQuiz = flags.getOrNull(1).toBoolean()
+                                                                pollQuestionDraft = ""
+                                                                pollAnswerDrafts.clear()
+                                                                pollAnswerDrafts.addAll(listOf("", ""))
+                                                                pollMultipleAnswers = false
+                                                                pollAnonymous = true
+                                                                pollIsQuiz = botPollForceQuiz
+                                                                pollCorrectOption = 0
+                                                                pollExplanationDraft = ""
+                                                                showCreatePoll = true
+                                                            }
                                                             "callback" -> TdLibEngine.pressBotInlineButton(message.id, botButton.payload)
                                                             "copy" -> {
                                                                 val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
@@ -4470,9 +4486,16 @@ private fun ColumnScope.ChatScreen(
                         TextButton(enabled = pollAnswerDrafts.size < 10, onClick = { pollAnswerDrafts.add("") }) {
                             Text(localizedText(appLanguage, "+ Tambah pilihan", "+ Add option"))
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = pollIsQuiz, onCheckedChange = { pollIsQuiz = it; if (it) pollMultipleAnswers = false })
-                            Text(localizedText(appLanguage, "Mod kuiz", "Quiz mode"), color = ThemeText, fontSize = 13.sp)
+                        if (!botPollForceRegular && !botPollForceQuiz) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(checked = pollIsQuiz, onCheckedChange = { pollIsQuiz = it; if (it) pollMultipleAnswers = false })
+                                Text(localizedText(appLanguage, "Mod kuiz", "Quiz mode"), color = ThemeText, fontSize = 13.sp)
+                            }
+                        } else {
+                            Text(
+                                if (botPollForceQuiz) localizedText(appLanguage, "Bot meminta undian mod kuiz.", "Bot requested a quiz poll.") else localizedText(appLanguage, "Bot meminta undian biasa.", "Bot requested a regular poll."),
+                                color = MutedText, fontSize = 12.sp
+                            )
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = pollMultipleAnswers, enabled = !pollIsQuiz, onCheckedChange = { pollMultipleAnswers = it })
@@ -4495,12 +4518,14 @@ private fun ColumnScope.ChatScreen(
                             TdLibEngine.sendPoll(pollQuestionDraft, pollAnswerDrafts.toList(), pollMultipleAnswers, pollAnonymous, pollIsQuiz, pollCorrectOption.coerceIn(0, pollAnswerDrafts.lastIndex), pollExplanationDraft)
                             showCreatePoll = false
                             pollIsQuiz = false
+                            botPollForceRegular = false
+                            botPollForceQuiz = false
                             pollCorrectOption = 0
                             pollExplanationDraft = ""
                         }
                     ) { Text(localizedText(appLanguage, "Hantar", "Send")) }
                 },
-                dismissButton = { TextButton(onClick = { showCreatePoll = false }) { Text(localizedText(appLanguage, "Batal", "Cancel")) } },
+                dismissButton = { TextButton(onClick = { showCreatePoll = false; botPollForceRegular = false; botPollForceQuiz = false }) { Text(localizedText(appLanguage, "Batal", "Cancel")) } },
                 containerColor = PanelColor,
                 titleContentColor = ThemeText,
                 textContentColor = ThemeText
