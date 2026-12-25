@@ -8621,6 +8621,8 @@ private data class BotMiniAppLaunch(
     val buttonText: String
 )
 
+private data class MiniAppBackButton(val isVisible: Boolean = false)
+
 private data class MiniAppMainButton(
     val text: String = "",
     val color: String = "#25A8E0",
@@ -8636,6 +8638,7 @@ private class BotMiniAppJsBridge(
     private val onRequestTheme: () -> Unit,
     private val onRequestViewport: () -> Unit,
     private val onSetupMainButton: (String) -> Unit,
+    private val onSetupBackButton: (String) -> Unit,
     private val onSendData: (String) -> Unit
 ) {
     @android.webkit.JavascriptInterface
@@ -8652,6 +8655,7 @@ private class BotMiniAppJsBridge(
                 } catch (_: Exception) { }
             }
             "web_app_setup_main_button" -> onSetupMainButton(eventData.orEmpty())
+            "web_app_setup_back_button" -> onSetupBackButton(eventData.orEmpty())
             "web_app_setup_closing_behavior" -> Unit
         }
     }
@@ -8672,10 +8676,18 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
     var loading by remember(url) { mutableStateOf(true) }
     var loadError by remember(url) { mutableStateOf<String?>(null) }
     var mainButton by remember(url) { mutableStateOf(MiniAppMainButton()) }
+    var miniAppBackButton by remember(url) { mutableStateOf(MiniAppBackButton()) }
 
     BackHandler(enabled = true) {
-        val current = webView
-        if (current?.canGoBack() == true) current.goBack() else onDismiss()
+        if (miniAppBackButton.isVisible) {
+            webView?.evaluateJavascript(
+                "window.Telegram && window.Telegram.WebView && window.Telegram.WebView.receiveEvent('back_button_pressed', {})",
+                null
+            )
+        } else {
+            val current = webView
+            if (current?.canGoBack() == true) current.goBack() else onDismiss()
+        }
     }
 
     Dialog(
@@ -8699,6 +8711,16 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                         .padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    if (miniAppBackButton.isVisible) {
+                        IconButton(onClick = {
+                            webView?.evaluateJavascript(
+                                "window.Telegram && window.Telegram.WebView && window.Telegram.WebView.receiveEvent('back_button_pressed', {})",
+                                null
+                            )
+                        }) {
+                            Icon(Icons.Default.ArrowBack, contentDescription = "Kembali dalam Mini App", tint = ThemeText)
+                        }
+                    }
                     IconButton(onClick = onDismiss) {
                         Icon(Icons.Default.Close, contentDescription = "Tutup Mini App", tint = ThemeText)
                     }
@@ -8805,6 +8827,15 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                                                     isVisible = json.optBoolean("is_visible", false),
                                                     isActive = json.optBoolean("is_active", true),
                                                     isProgress = json.optBoolean("is_progress_visible", false)
+                                                )
+                                            } catch (_: Exception) { }
+                                        }
+                                    },
+                                    onSetupBackButton = { raw ->
+                                        post {
+                                            try {
+                                                miniAppBackButton = MiniAppBackButton(
+                                                    isVisible = JSONObject(raw).optBoolean("is_visible", false)
                                                 )
                                             } catch (_: Exception) { }
                                         }
