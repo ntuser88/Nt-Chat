@@ -8632,6 +8632,13 @@ private data class MiniAppMainButton(
     val isProgress: Boolean = false
 )
 
+private data class MiniAppPrompt(
+    val title: String,
+    val message: String,
+    val buttons: List<Pair<String, String>>,
+    val isAlert: Boolean = false
+)
+
 private class BotMiniAppJsBridge(
     private val onClose: () -> Unit,
     private val onReady: () -> Unit,
@@ -8639,7 +8646,14 @@ private class BotMiniAppJsBridge(
     private val onRequestViewport: () -> Unit,
     private val onSetupMainButton: (String) -> Unit,
     private val onSetupBackButton: (String) -> Unit,
-    private val onSendData: (String) -> Unit
+    private val onSendData: (String) -> Unit,
+    private val onClosingBehavior: (Boolean) -> Unit,
+    private val onPrompt: (String, String) -> Unit,
+    private val onHaptic: (String) -> Unit,
+    private val onClipboardWrite: (String) -> Unit,
+    private val onClipboardRead: () -> Unit,
+    private val onScanQr: () -> Unit,
+    private val onCloseQr: () -> Unit
 ) {
     @android.webkit.JavascriptInterface
     fun postEvent(eventType: String, eventData: String?) {
@@ -8656,7 +8670,18 @@ private class BotMiniAppJsBridge(
             }
             "web_app_setup_main_button" -> onSetupMainButton(eventData.orEmpty())
             "web_app_setup_back_button" -> onSetupBackButton(eventData.orEmpty())
-            "web_app_setup_closing_behavior" -> Unit
+            "web_app_setup_closing_behavior" -> {
+                val required = runCatching { JSONObject(eventData.orEmpty()).optBoolean("need_confirmation", false) }.getOrDefault(false)
+                onClosingBehavior(required)
+            }
+            "web_app_show_popup" -> onPrompt("popup", eventData.orEmpty())
+            "web_app_show_alert" -> onPrompt("alert", eventData.orEmpty())
+            "web_app_show_confirm" -> onPrompt("confirm", eventData.orEmpty())
+            "web_app_trigger_haptic_feedback" -> onHaptic(eventData.orEmpty())
+            "web_app_set_clipboard_text" -> onClipboardWrite(runCatching { JSONObject(eventData.orEmpty()).optString("text") }.getOrDefault(""))
+            "web_app_read_text_from_clipboard" -> onClipboardRead()
+            "web_app_open_scan_qr_popup" -> onScanQr()
+            "web_app_close_scan_qr_popup" -> onCloseQr()
         }
     }
 }
@@ -8677,17 +8702,64 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
     var loadError by remember(url) { mutableStateOf<String?>(null) }
     var mainButton by remember(url) { mutableStateOf(MiniAppMainButton()) }
     var miniAppBackButton by remember(url) { mutableStateOf(MiniAppBackButton()) }
+    var requireCloseConfirmation by remember(url) { mutableStateOf(false) }
+    var confirmClose by remember(url) { mutableStateOf(false) }
+    var nativePrompt by remember(url) { mutableStateOf<MiniAppPrompt?>(null) }
+    val context = LocalContext.current
 
     BackHandler(enabled = true) {
-        if (miniAppBackButton.isVisible) {
+        if (nativePrompt != null) {
+            nativePrompt = null
+        } else if (miniAppBackButton.isVisible) {
             webView?.evaluateJavascript(
                 "window.Telegram && window.Telegram.WebView && window.Telegram.WebView.receiveEvent('back_button_pressed', {})",
                 null
             )
         } else {
             val current = webView
-            if (current?.canGoBack() == true) current.goBack() else onDismiss()
+            if (current?.canGoBack() == true) current.goBack()
+            else if (requireCloseConfirmation) confirmClose = true else onDismiss()
         }
+    }
+
+    if (confirmClose) {
+        AlertDialog(
+            onDismissRequest = { confirmClose = false },
+            title = { Text("Tutup Mini App?") },
+            text = { Text("Aplikasi ini meminta pengesahan sebelum ditutup.") },
+            confirmButton = {
+                TextButton(onClick = { confirmClose = false; onDismiss() }) { Text("Tutup") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClose = false }) { Text("Batal") }
+            }
+        )
+    }
+
+    nativePrompt?.let { prompt ->
+        AlertDialog(
+            onDismissRequest = {
+                nativePrompt = null
+                webView?.evaluateJavascript("window.Telegram && window.Telegram.WebView && window.Telegram.WebView.receiveEvent('popup_closed', {button_id: null})", null)
+            },
+            title = { Text(prompt.title) },
+            text = { Text(prompt.message) },
+            confirmButton = {
+                TextButton(onClick = {
+                    nativePrompt = null
+                    val buttonId = prompt.buttons.firstOrNull()?.first
+                    val event = JSONObject().put("button_id", buttonId)
+                    webView?.evaluateJavascript("window.Telegram && window.Telegram.WebView && window.Telegram.WebView.receiveEvent('popup_closed', $event)", null)
+                }) { Text(prompt.buttons.firstOrNull()?.second ?: "OK") }
+            },
+            dismissButton = {
+                if (prompt.buttons.size > 1) TextButton(onClick = {
+                    nativePrompt = null
+                    val event = JSONObject().put("button_id", prompt.buttons.getOrNull(1)?.first)
+                    webView?.evaluateJavascript("window.Telegram && window.Telegram.WebView && window.Telegram.WebView.receiveEvent('popup_closed', $event)", null)
+                }) { Text(prompt.buttons.getOrNull(1)?.second ?: "Batal") }
+            }
+        )
     }
 
     Dialog(
@@ -8844,7 +8916,83 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                                         post {
                                             TdLibEngine.sendBotMiniAppData(launch.botUserId, launch.buttonText, data)
                                         }
-                                    }
+                                    },
+                                    onClosingBehavior = { required -> post { requireCloseConfirmation = required } },
+                                    onPrompt = { type, raw ->
+                                        post {
+                                            try {
+                                                val json = JSONObject(raw)
+                                                val buttonsJson = json.optJSONArray("buttons")
+                                                val buttons = mutableListOf<Pair<String, String>>()
+                                                if (buttonsJson != null) for (index in 0 until buttonsJson.length()) {
+                                                    val item = buttonsJson.optJSONObject(index) ?: continue
+                                                    buttons += item.optString("id") to item.optString("type", "default").let { item.optString("text", it) }
+                                                }
+                                                if (buttons.isEmpty()) buttons += "ok" to "OK"
+                                                if (type == "confirm" && buttons.size == 1) buttons += "cancel" to "Batal"
+                                                nativePrompt = MiniAppPrompt(
+                                                    json.optString("title", "NT-CHAT"),
+                                                    json.optString("message", ""),
+                                                    buttons,
+                                                    type == "alert"
+                                                )
+                                            } catch (_: Exception) { }
+                                        }
+                                    },
+                                    onHaptic = { raw ->
+                                        post {
+                                            try {
+                                                val json = JSONObject(raw)
+                                                val vibrator = context.getSystemService(android.content.Context.VIBRATOR_SERVICE) as? android.os.Vibrator
+                                                if (Build.VERSION.SDK_INT >= 26) {
+                                                    val effect = when (json.optString("type")) {
+                                                        "impact" -> android.os.VibrationEffect.createOneShot(35, android.os.VibrationEffect.DEFAULT_AMPLITUDE)
+                                                        "notification" -> android.os.VibrationEffect.createOneShot(55, android.os.VibrationEffect.DEFAULT_AMPLITUDE)
+                                                        else -> android.os.VibrationEffect.createOneShot(18, 70)
+                                                    }
+                                                    vibrator?.vibrate(effect)
+                                                } else @Suppress("DEPRECATION") vibrator?.vibrate(35)
+                                            } catch (_: Exception) { }
+                                        }
+                                    },
+                                    onClipboardWrite = { value ->
+                                        post {
+                                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                                            clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Mini App", value))
+                                        }
+                                    },
+                                    onClipboardRead = {
+                                        post {
+                                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                                            val value = clipboard?.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+                                            val payload = JSONObject.quote(value)
+                                            evaluateJavascript("window.Telegram && window.Telegram.WebView && window.Telegram.WebView.receiveEvent('clipboard_text_received', {data: $payload})", null)
+                                        }
+                                    },
+                                    onScanQr = {
+                                        post {
+                                            try {
+                                                val scanner = com.google.mlkit.vision.codescanner.GmsBarcodeScanning.getClient(context)
+                                                scanner.startScan()
+                                                    .addOnSuccessListener { barcode ->
+                                                        val value = barcode.rawValue
+                                                        if (!value.isNullOrBlank()) {
+                                                            val payload = JSONObject().put("data", value)
+                                                            evaluateJavascript("window.Telegram && window.Telegram.WebView && window.Telegram.WebView.receiveEvent('qr_text_received', $payload)", null)
+                                                        } else evaluateJavascript("window.Telegram && window.Telegram.WebView && window.Telegram.WebView.receiveEvent('scan_qr_popup_closed', {})", null)
+                                                    }
+                                                    .addOnCanceledListener {
+                                                        evaluateJavascript("window.Telegram && window.Telegram.WebView && window.Telegram.WebView.receiveEvent('scan_qr_popup_closed', {})", null)
+                                                    }
+                                                    .addOnFailureListener {
+                                                        evaluateJavascript("window.Telegram && window.Telegram.WebView && window.Telegram.WebView.receiveEvent('scan_qr_popup_closed', {})", null)
+                                                    }
+                                            } catch (_: Exception) {
+                                                evaluateJavascript("window.Telegram && window.Telegram.WebView && window.Telegram.WebView.receiveEvent('scan_qr_popup_closed', {})", null)
+                                            }
+                                        }
+                                    },
+                                    onCloseQr = { post { } }
                                 ),
                                 "TelegramWebviewProxy"
                             )
