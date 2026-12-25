@@ -8656,7 +8656,8 @@ private class BotMiniAppJsBridge(
     private val onCloseQr: () -> Unit,
     private val onOpenLink: (String) -> Unit,
     private val onOpenTelegramLink: (String) -> Unit,
-    private val onSwitchInlineQuery: (String) -> Unit
+    private val onSwitchInlineQuery: (String) -> Unit,
+    private val onRequestWriteAccess: () -> Unit
 ) {
     @android.webkit.JavascriptInterface
     fun postEvent(eventType: String, eventData: String?) {
@@ -8697,6 +8698,7 @@ private class BotMiniAppJsBridge(
                 val query = runCatching { JSONObject(eventData.orEmpty()).optString("query") }.getOrDefault("")
                 onSwitchInlineQuery(query)
             }
+            "web_app_request_write_access" -> onRequestWriteAccess()
         }
     }
 }
@@ -8720,6 +8722,7 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
     var requireCloseConfirmation by remember(url) { mutableStateOf(false) }
     var confirmClose by remember(url) { mutableStateOf(false) }
     var nativePrompt by remember(url) { mutableStateOf<MiniAppPrompt?>(null) }
+    var writeAccessPrompt by remember(url) { mutableStateOf(false) }
     val context = LocalContext.current
 
     BackHandler(enabled = true) {
@@ -8747,6 +8750,35 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
             },
             dismissButton = {
                 TextButton(onClick = { confirmClose = false }) { Text("Batal") }
+            }
+        )
+    }
+
+
+    if (writeAccessPrompt) {
+        AlertDialog(
+            onDismissRequest = {
+                writeAccessPrompt = false
+                webView?.evaluateJavascript("window.Telegram.WebView.receiveEvent('write_access_requested', {status:'cancelled'})", null)
+            },
+            title = { Text("Kebenaran mesej bot") },
+            text = { Text("Bot ini meminta kebenaran untuk menghantar mesej kepada anda. Benarkan?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    writeAccessPrompt = false
+                    TdLibEngine.allowBotWriteAccess(launch.botUserId) { allowed ->
+                        webView?.post {
+                            val status = if (allowed) "allowed" else "cancelled"
+                            webView?.evaluateJavascript("window.Telegram.WebView.receiveEvent('write_access_requested', {status:'$status'})", null)
+                        }
+                    }
+                }) { Text("Benarkan") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    writeAccessPrompt = false
+                    webView?.evaluateJavascript("window.Telegram.WebView.receiveEvent('write_access_requested', {status:'cancelled'})", null)
+                }) { Text("Tolak") }
             }
         )
     }
@@ -9037,6 +9069,17 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                                     },
                                     onSwitchInlineQuery = { query ->
                                         post { TdLibEngine.prepareBotInlineQuery(query) }
+                                    },
+                                    onRequestWriteAccess = {
+                                        TdLibEngine.checkBotWriteAccess(launch.botUserId) { allowed ->
+                                            webView?.post {
+                                                if (allowed) {
+                                                    webView?.evaluateJavascript("window.Telegram.WebView.receiveEvent('write_access_requested', {status:'allowed'})", null)
+                                                } else {
+                                                    writeAccessPrompt = true
+                                                }
+                                            }
+                                        }
                                     }
                                 ),
                                 "TelegramWebviewProxy"
