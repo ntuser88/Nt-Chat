@@ -557,11 +557,12 @@ private fun NtChatApp(
                         3 -> SettingsScreen(appLanguage, onLanguageChange = { appLanguage = it })
                         4 -> GroupsScreen(
                             onBack = { selectedTab = 0 },
-                            onChatClick = { chat ->
-                                openChatId = chat.id
-                                TdLibEngine.openChat(chat.id)
-                            },
-                            onOpenContacts = { selectedTab = 1 }
+                            onContactClick = { contact ->
+                                TdLibEngine.openPrivateChat(contact.userId) { chatId ->
+                                    openChatId = chatId
+                                    TdLibEngine.openChat(chatId)
+                                }
+                            }
                         )
                         else -> ChatsScreen(appLanguage = appLanguage, onChatClick = { chat ->
                             openChatId = chat.id
@@ -5339,10 +5340,8 @@ private fun ColumnScope.ContactsScreen(appLanguage: String, onContactClick: (Tel
 @Composable
 private fun ColumnScope.GroupsScreen(
     onBack: () -> Unit,
-    onChatClick: (TelegramChatRow) -> Unit,
-    onOpenContacts: () -> Unit
+    onContactClick: (TelegramContactRow) -> Unit
 ) {
-    val chats by TdLibEngine.chatsState
     val contacts by TdLibEngine.contactsState
     val contactsLoading by TdLibEngine.contactsLoadingState
     var query by remember { mutableStateOf("") }
@@ -5357,103 +5356,110 @@ private fun ColumnScope.GroupsScreen(
     var channelUsername by remember { mutableStateOf("") }
     var creatingChannel by remember { mutableStateOf(false) }
     var channelCreateMessage by remember { mutableStateOf("") }
-    val groups = remember(chats, query) {
-        chats.filter { it.isGroup || it.isChannel }
-            .filter { query.isBlank() || it.title.contains(query, true) }
+    val filteredContacts = remember(contacts, query) {
+        val q = query.trim()
+        val matching = if (q.isBlank()) contacts else contacts.filter {
+            it.name.contains(q, true) || it.username.contains(q, true)
+        }
+        matching.sortedWith(compareByDescending<TelegramContactRow> { it.lastSeenTime }.thenBy { it.name.lowercase() })
     }
     Box(Modifier.fillMaxWidth().weight(1f)) {
-    var showCreateMenu by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = ThemeText) }
-            Text("Groups & Channels", color = ThemeText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.weight(1f))
-            Text("${groups.size}", color = MutedText, fontSize = 12.sp)
-        }
-        OutlinedTextField(
-            value = query, onValueChange = { query = it },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-            singleLine = true, placeholder = { Text("Cari group atau channel...", color = MutedText) },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = MutedText) },
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                cursorColor = AccentColor, focusedBorderColor = AccentColor,
-                unfocusedBorderColor = ThemeOutline,
-                focusedContainerColor = ThemePanelAlt,
-                unfocusedContainerColor = ThemePanelAlt
-            )
-        )
-        if (groups.isEmpty()) {
-            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                Text("Tiada group atau channel ditemui dalam senarai chat.", color = MutedText, modifier = Modifier.padding(24.dp))
+        Column(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = ThemeText) }
+                Text("New Message", color = ThemeText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.weight(1f))
+                AnimatedPressIconButton(onClick = { TdLibEngine.loadContacts() }) {
+                    Icon(Icons.Default.Refresh, contentDescription = "Muat semula kenalan", tint = AccentColor)
+                }
             }
-        } else {
-            LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
-                items(groups, key = { it.id }) { chat ->
-                    Row(
-                        Modifier.fillMaxWidth().clickable { onChatClick(chat) }.padding(horizontal = 18.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(Modifier.size(46.dp).clip(CircleShape).background(PanelColor), contentAlignment = Alignment.Center) {
-                            Icon(if (chat.isChannel) Icons.Default.Chat else Icons.Default.Groups, contentDescription = null, tint = AccentColor)
+            OutlinedTextField(
+                value = query, onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                singleLine = true, placeholder = { Text("Search contacts", color = MutedText) },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = MutedText) },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                    cursorColor = AccentColor, focusedBorderColor = AccentColor,
+                    unfocusedBorderColor = ThemeOutline,
+                    focusedContainerColor = ThemePanelAlt,
+                    unfocusedContainerColor = ThemePanelAlt
+                )
+            )
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Button(
+                    onClick = {
+                        groupTitle = ""
+                        selectedUserIds.clear()
+                        createMessage = ""
+                        showCreateDialog = true
+                        if (contacts.isEmpty()) TdLibEngine.loadContacts()
+                    },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = AccentColor)
+                ) {
+                    Icon(Icons.Default.Groups, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("New Group")
+                }
+                OutlinedButton(
+                    onClick = {
+                        channelTitle = ""
+                        channelDescription = ""
+                        channelUsername = ""
+                        channelCreateMessage = ""
+                        showCreateChannelDialog = true
+                    },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = AccentColor)
+                ) {
+                    Icon(Icons.Default.Campaign, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("New Channel")
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Sort by last seen time", color = MutedText, fontSize = 12.sp)
+                Spacer(Modifier.weight(1f))
+                Text("${filteredContacts.size}", color = MutedText, fontSize = 12.sp)
+            }
+            when {
+                contactsLoading && contacts.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = AccentColor)
+                }
+                filteredContacts.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                    Text(if (query.isBlank()) "Tiada kenalan Telegram." else "Tiada kenalan ditemui.", color = MutedText)
+                }
+                else -> LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
+                    items(filteredContacts, key = { it.userId }) { contact ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { onContactClick(contact) }
+                                .padding(horizontal = 18.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(Modifier.size(46.dp).clip(CircleShape).background(PanelColor), contentAlignment = Alignment.Center) {
+                                Text(contact.name.trim().take(1).uppercase().ifBlank { "?" }, color = AccentColor, fontWeight = FontWeight.Bold)
+                            }
+                            Column(Modifier.weight(1f).padding(start = 13.dp)) {
+                                Text(contact.name, color = ThemeText, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                Text(
+                                    if (contact.lastSeenTime > 0L) "Last seen recently" else "Telegram contact",
+                                    color = MutedText, fontSize = 12.sp, maxLines = 1
+                                )
+                            }
+                            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MutedText)
                         }
-                        Column(Modifier.weight(1f).padding(start = 13.dp)) {
-                            Text(chat.title, color = ThemeText, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                            Text(if (chat.isChannel) "Channel" else "Group", color = MutedText, fontSize = 12.sp)
-                        }
-                        if (chat.unreadCount > 0) Text(chat.unreadCount.coerceAtMost(999).toString(), color = AccentColor, fontSize = 12.sp)
+                        HorizontalDivider(color = PanelColor, thickness = 0.7.dp)
                     }
-                    HorizontalDivider(color = PanelColor, thickness = 0.7.dp)
                 }
             }
         }
-    }
-    Box(Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 18.dp)) {
-        FloatingActionButton(
-            onClick = { showCreateMenu = true },
-            containerColor = AccentColor,
-            contentColor = Color.White,
-            shape = CircleShape
-        ) { Icon(Icons.Default.Add, contentDescription = "Cipta baharu") }
-        DropdownMenu(
-            expanded = showCreateMenu,
-            onDismissRequest = { showCreateMenu = false },
-            modifier = Modifier.background(PanelColor)
-        ) {
-            DropdownMenuItem(
-                text = { Text("New Group", color = ThemeText) },
-                leadingIcon = { Icon(Icons.Default.Groups, contentDescription = null, tint = AccentColor) },
-                onClick = {
-                    showCreateMenu = false
-                    groupTitle = ""
-                    selectedUserIds.clear()
-                    createMessage = ""
-                    showCreateDialog = true
-                    if (contacts.isEmpty()) TdLibEngine.loadContacts()
-                }
-            )
-            DropdownMenuItem(
-                text = { Text("New Channel", color = ThemeText) },
-                leadingIcon = { Icon(Icons.Default.Campaign, contentDescription = null, tint = AccentColor) },
-                onClick = {
-                    showCreateMenu = false
-                    channelTitle = ""
-                    channelDescription = ""
-                    channelUsername = ""
-                    channelCreateMessage = ""
-                    showCreateChannelDialog = true
-                }
-            )
-            DropdownMenuItem(
-                text = { Text("New Private Chat", color = ThemeText) },
-                leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, tint = AccentColor) },
-                onClick = {
-                    showCreateMenu = false
-                    onOpenContacts()
-                }
-            )
-        }
-    }
     }
     if (showCreateDialog) {
         AlertDialog(
