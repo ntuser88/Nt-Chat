@@ -6274,8 +6274,6 @@ private fun StorageBulkClearDialog(
 }
 
 @Composable
-
-@Composable
 private fun SettingsIconTile(label: String, size: Int = 40) {
     val icon = when (label) {
         "Account", "Number", "Username", "Bio" -> Icons.Default.Person
@@ -6306,6 +6304,7 @@ private fun SettingsIconTile(label: String, size: Int = 40) {
     }
 }
 
+@Composable
 private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (String) -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("ntchat_folders", android.content.Context.MODE_PRIVATE) }
@@ -6401,7 +6400,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                         else Icon(Icons.Default.Person, contentDescription = null, tint = Color.White, modifier = Modifier.size(54.dp))
                     }
                     Box(Modifier.align(Alignment.BottomEnd).size(34.dp).clip(CircleShape).background(AccentColor)
-                        .border(2.dp, ThemeBackground, CircleShape).clickable { profilePhotoPicker.launch("image/*") },
+                        .border(2.dp, ThemePanelAlt, CircleShape).clickable { profilePhotoPicker.launch("image/*") },
                         contentAlignment = Alignment.Center) {
                         Icon(Icons.Default.Videocam, contentDescription = localizedText(appLanguage, "Tukar gambar profil", "Change profile photo"), tint = Color.White, modifier = Modifier.size(18.dp))
                     }
