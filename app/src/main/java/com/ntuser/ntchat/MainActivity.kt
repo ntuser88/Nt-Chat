@@ -8602,6 +8602,7 @@ private fun BotMiniAppDialog(url: String, onDismiss: () -> Unit) {
     var webView by remember { mutableStateOf<android.webkit.WebView?>(null) }
     var pageTitle by remember(url) { mutableStateOf("Mini App") }
     var loading by remember(url) { mutableStateOf(true) }
+    var loadError by remember(url) { mutableStateOf<String?>(null) }
 
     BackHandler(enabled = true) {
         val current = webView
@@ -8658,7 +8659,28 @@ private fun BotMiniAppDialog(url: String, onDismiss: () -> Unit) {
                         Icon(Icons.Default.Refresh, contentDescription = "Muat semula", tint = ThemeText)
                     }
                 }
-                AndroidView(
+                if (loadError != null) {
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(Icons.Default.CloudOff, contentDescription = null, tint = MutedText, modifier = Modifier.size(42.dp))
+                        Spacer(Modifier.height(12.dp))
+                        Text("Mini App tidak dapat dimuatkan", color = ThemeText, fontWeight = FontWeight.SemiBold)
+                        Text(loadError.orEmpty(), color = MutedText, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
+                        Spacer(Modifier.height(16.dp))
+                        Button(onClick = {
+                            loadError = null
+                            loading = true
+                            webView?.reload()
+                        }) {
+                            Icon(Icons.Default.Refresh, contentDescription = null)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Cuba lagi")
+                        }
+                    }
+                } else AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { context ->
                         android.webkit.WebView(context).apply {
@@ -8686,11 +8708,24 @@ private fun BotMiniAppDialog(url: String, onDismiss: () -> Unit) {
                                     favicon: android.graphics.Bitmap?
                                 ) {
                                     loading = true
+                                    loadError = null
                                 }
 
                                 override fun onPageFinished(view: android.webkit.WebView, pageUrl: String?) {
                                     loading = false
                                     pageTitle = view.title?.takeIf { it.isNotBlank() } ?: "Mini App"
+                                }
+
+                                override fun onReceivedError(
+                                    view: android.webkit.WebView,
+                                    request: android.webkit.WebResourceRequest,
+                                    error: android.webkit.WebResourceError
+                                ) {
+                                    if (request.isForMainFrame) {
+                                        loading = false
+                                        loadError = error.description?.toString()?.takeIf { it.isNotBlank() }
+                                            ?: "Semak sambungan internet dan cuba lagi."
+                                    }
                                 }
                             }
                             webChromeClient = object : android.webkit.WebChromeClient() {
