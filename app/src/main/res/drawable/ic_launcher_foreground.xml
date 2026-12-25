@@ -1,3 +1,3 @@
 <bitmap xmlns:android="http://schemas.android.com/apk/res/android"
-    android:src="@drawable/ntchat_launcher_exact"
-    android:gravity="fill" />
+    android:src="@drawable/ntchat_launcher_vector"
+    android:gravity="fill"/>
