@@ -454,7 +454,7 @@ private fun NtChatApp(
     }
     Surface(Modifier.fillMaxSize(), color = AppBackground, contentColor = ThemeText) {
         if (authStep != "ready") {
-            LoginScreen(authStep, authError)
+            LoginScreen(appLanguage, authStep, authError)
         } else {
             Column(Modifier.fillMaxSize()) {
                 val headerAccount = TdLibEngine.accountInfoState.value
@@ -589,7 +589,7 @@ private fun NtChatApp(
 }
 
 @Composable
-private fun LoginScreen(step: String, error: String) {
+private fun LoginScreen(appLanguage: String, step: String, error: String) {
     var phone by remember { mutableStateOf("+60") }
     var code by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -603,25 +603,25 @@ private fun LoginScreen(step: String, error: String) {
             contentAlignment = Alignment.Center
         ) { Icon(Icons.Default.Chat, contentDescription = null, tint = Color.White, modifier = Modifier.size(34.dp)) }
         Text("NT-CHAT", Modifier.padding(top = 18.dp), fontSize = 27.sp, fontWeight = FontWeight.Bold, color = ThemeText)
-        Text("Log masuk ke akaun Telegram anda", Modifier.padding(top = 6.dp, bottom = 28.dp), color = MutedText)
+        Text(localizedText(appLanguage, "Log masuk ke akaun Telegram anda", "Log in to your Telegram account"), Modifier.padding(top = 6.dp, bottom = 28.dp), color = MutedText)
         when (step) {
             "phone" -> {
-                Text("Nombor telefon", color = ThemeText, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                Text("Gunakan format antarabangsa, contohnya +60123456789", Modifier.padding(top = 8.dp, bottom = 16.dp), color = MutedText, fontSize = 13.sp)
-                OutlinedTextField(value = phone, onValueChange = { phone = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Nombor telefon") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
-                Button(onClick = { TdLibEngine.submitPhone(phone) }, Modifier.fillMaxWidth().padding(top = 18.dp)) { Text("Hantar kod") }
+                Text(localizedText(appLanguage, "Nombor telefon", "Phone number"), color = ThemeText, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                Text(localizedText(appLanguage, "Gunakan format antarabangsa, contohnya +60123456789", "Use international format, for example +60123456789"), Modifier.padding(top = 8.dp, bottom = 16.dp), color = MutedText, fontSize = 13.sp)
+                OutlinedTextField(value = phone, onValueChange = { phone = it }, modifier = Modifier.fillMaxWidth(), label = { Text(localizedText(appLanguage, "Nombor telefon", "Phone number")) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
+                Button(onClick = { TdLibEngine.submitPhone(phone) }, Modifier.fillMaxWidth().padding(top = 18.dp)) { Text(localizedText(appLanguage, "Hantar kod", "Send code")) }
             }
             "code" -> {
-                Text("Kod pengesahan", color = ThemeText, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                Text("Masukkan kod yang dihantar oleh Telegram kepada anda.", Modifier.padding(top = 8.dp, bottom = 16.dp), color = MutedText, fontSize = 13.sp)
-                OutlinedTextField(value = code, onValueChange = { code = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Kod Telegram") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                Button(onClick = { TdLibEngine.submitCode(code) }, Modifier.fillMaxWidth().padding(top = 18.dp)) { Text("Sahkan kod") }
+                Text(localizedText(appLanguage, "Kod pengesahan", "Verification code"), color = ThemeText, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                Text(localizedText(appLanguage, "Masukkan kod yang dihantar oleh Telegram kepada anda.", "Enter the code sent to you by Telegram."), Modifier.padding(top = 8.dp, bottom = 16.dp), color = MutedText, fontSize = 13.sp)
+                OutlinedTextField(value = code, onValueChange = { code = it }, modifier = Modifier.fillMaxWidth(), label = { Text(localizedText(appLanguage, "Kod Telegram", "Telegram code")) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                Button(onClick = { TdLibEngine.submitCode(code) }, Modifier.fillMaxWidth().padding(top = 18.dp)) { Text(localizedText(appLanguage, "Sahkan kod", "Verify code")) }
             }
             "password" -> {
-                Text("Pengesahan 2 langkah", color = ThemeText, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                Text("Masukkan kata laluan 2-Step Verification Telegram anda.", Modifier.padding(top = 8.dp, bottom = 16.dp), color = MutedText, fontSize = 13.sp)
-                OutlinedTextField(value = password, onValueChange = { password = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Kata laluan") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
-                Button(onClick = { TdLibEngine.submitPassword(password) }, Modifier.fillMaxWidth().padding(top = 18.dp)) { Text("Log masuk") }
+                Text(localizedText(appLanguage, "Pengesahan 2 langkah", "Two-step verification"), color = ThemeText, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                Text(localizedText(appLanguage, "Masukkan kata laluan 2-Step Verification Telegram anda.", "Enter your Telegram Two-Step Verification password."), Modifier.padding(top = 8.dp, bottom = 16.dp), color = MutedText, fontSize = 13.sp)
+                OutlinedTextField(value = password, onValueChange = { password = it }, modifier = Modifier.fillMaxWidth(), label = { Text(localizedText(appLanguage, "Kata laluan", "Password")) }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+                Button(onClick = { TdLibEngine.submitPassword(password) }, Modifier.fillMaxWidth().padding(top = 18.dp)) { Text(localizedText(appLanguage, "Log masuk", "Log in")) }
             }
             else -> {
                 CircularProgressIndicator(color = AccentColor)
@@ -629,7 +629,7 @@ private fun LoginScreen(step: String, error: String) {
             }
         }
         if (error.isNotBlank()) Text(error, Modifier.fillMaxWidth().padding(top = 16.dp), color = Color(0xFFFF8A80), fontSize = 13.sp)
-        Text("Sambungan selamat melalui Telegram TDLib", Modifier.padding(top = 30.dp), color = MutedText, fontSize = 11.sp)
+        Text(localizedText(appLanguage, "Sambungan selamat melalui Telegram TDLib", "Secure connection powered by Telegram TDLib"), Modifier.padding(top = 30.dp), color = MutedText, fontSize = 11.sp)
     }
 }
 
@@ -690,7 +690,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
             Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(if (showingArchived) localizedText(appLanguage, "Arkib", "Archived Chats") else "Messages", color = ThemeText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+            Text(if (showingArchived) localizedText(appLanguage, "Arkib", "Archived Chats") else localizedText(appLanguage, "Mesej", "Messages"), color = ThemeText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.weight(1f))
             TextButton(onClick = { showingArchived = !showingArchived; searchQuery = ""; selectedCategory = "Semua" }) { Text(if (showingArchived) localizedText(appLanguage, "Kembali", "Back") else "${localizedText(appLanguage, "Arkib", "Archive")} (${archivedChats.size})", color = AccentColor) }
             Text("${visibleChats.size}", color = MutedText, fontSize = 12.sp)
