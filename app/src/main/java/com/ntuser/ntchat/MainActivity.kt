@@ -568,7 +568,7 @@ private fun NtChatApp(
                         else -> ChatsScreen(appLanguage = appLanguage, onChatClick = { chat ->
                             openChatId = chat.id
                             TdLibEngine.openChat(chat.id)
-                        }, onOpenCreateMenu = { selectedTab = 4 }, onOpenContacts = { selectedTab = 1 })
+                        }, onOpenCreateMenu = { selectedTab = 4 })
                     }
                         }
                     }
@@ -635,7 +635,7 @@ private fun LoginScreen(step: String, error: String) {
 
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramChatRow) -> Unit, onOpenCreateMenu: () -> Unit, onOpenContacts: () -> Unit) {
+private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramChatRow) -> Unit, onOpenCreateMenu: () -> Unit) {
     val chats by TdLibEngine.chatsState
     var searchQuery by remember { mutableStateOf("") }
     var selectedChatForMute by remember { mutableStateOf<TelegramChatRow?>(null) }
