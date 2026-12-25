@@ -88,7 +88,7 @@ data class TelegramContactRow(
 
 data class TelegramChatProfile(val userId: Long, val phoneNumber: String = "", val username: String = "", val status: String = "", val isOnline: Boolean = false)
 data class TelegramCommonGroupRow(val chatId: Long, val title: String, val photoPath: String? = null)
-data class TelegramGroupInfo(val chatId: Long, val title: String, val description: String, val memberCount: Int, val members: List<TelegramContactRow>, val loading: Boolean = false, val error: String = "")
+data class TelegramGroupInfo(val chatId: Long, val title: String, val description: String, val memberCount: Int, val members: List<TelegramContactRow>, val loading: Boolean = false, val error: String = "", val username: String = "")
 data class TelegramInviteLinkRow(val inviteLink: String, val name: String, val memberCount: Int, val memberLimit: Int, val isPrimary: Boolean)
 
 data class TelegramBotButton(val text: String, val type: String, val payload: String = "")
@@ -655,7 +655,13 @@ object TdLibEngine {
             }
         }
         when (val type = chat.type) {
-            is TdApi.ChatTypeSupergroup -> client?.send(TdApi.GetSupergroupFullInfo(type.supergroupId)) { full ->
+            is TdApi.ChatTypeSupergroup -> {
+                client?.send(TdApi.GetSupergroup(type.supergroupId)) { basic ->
+                    if (basic is TdApi.Supergroup && groupInfoState.value?.chatId == chatId) {
+                        groupInfoState.value = groupInfoState.value?.copy(username = basic.username.orEmpty())
+                    }
+                }
+                client?.send(TdApi.GetSupergroupFullInfo(type.supergroupId)) { full ->
                 if (full is TdApi.SupergroupFullInfo) {
                     if (full.canGetMembers) client?.send(TdApi.GetSupergroupMembers(type.supergroupId, TdApi.SupergroupMembersFilterRecent(), 0, 100)) { members ->
                         if (members is TdApi.ChatMembers) publishMembers(full.description, full.memberCount, members.members)
@@ -664,12 +670,41 @@ object TdLibEngine {
                     else groupInfoState.value = TelegramGroupInfo(chatId, chat.title, full.description, full.memberCount, emptyList(), error = "Telegram tidak membenarkan paparan senarai ahli untuk akaun ini.")
                 } else if (full is TdApi.Error) groupInfoState.value = TelegramGroupInfo(chatId, chat.title, "", 0, emptyList(), error = full.message)
             } ?: run { groupInfoState.value = TelegramGroupInfo(chatId, chat.title, "", 0, emptyList(), error = "TDLib belum bersedia.") }
+            }
             is TdApi.ChatTypeBasicGroup -> client?.send(TdApi.GetBasicGroupFullInfo(type.basicGroupId)) { full ->
                 if (full is TdApi.BasicGroupFullInfo) publishMembers(full.description, full.members.size, full.members)
                 else if (full is TdApi.Error) groupInfoState.value = TelegramGroupInfo(chatId, chat.title, "", 0, emptyList(), error = full.message)
             } ?: run { groupInfoState.value = TelegramGroupInfo(chatId, chat.title, "", 0, emptyList(), error = "TDLib belum bersedia.") }
             else -> groupInfoState.value = TelegramGroupInfo(chatId, chat.title, "", 0, emptyList(), error = "Maklumat hanya tersedia untuk group.")
         }
+    }
+
+    fun leaveGroup(chatId: Long, onResult: (Boolean, String) -> Unit) {
+        client?.send(TdApi.LeaveChat(chatId)) { result ->
+            if (result is TdApi.Ok) {
+                chats.remove(chatId)
+                publishChats()
+                if (activeChatIdState.value == chatId) {
+                    activeChatIdState.value = null
+                    messages.clear()
+                    messagesState.value = emptyList()
+                }
+                onResult(true, "Berjaya keluar daripada group.")
+            } else {
+                val error = result as? TdApi.Error
+                onResult(false, error?.let { "Gagal keluar group (${it.code}): ${it.message}" } ?: "Gagal keluar group.")
+            }
+        } ?: onResult(false, "TDLib belum bersedia.")
+    }
+
+    fun createGroupVideoChat(chatId: Long, onResult: (Boolean, String) -> Unit) {
+        client?.send(TdApi.CreateVideoChat(chatId, "", 0, false)) { result ->
+            if (result is TdApi.GroupCallId) onResult(true, "Video chat group berjaya dicipta.")
+            else {
+                val error = result as? TdApi.Error
+                onResult(false, error?.let { "Tidak dapat memulakan video chat (${it.code}): ${it.message}" } ?: "Video chat tidak dapat dimulakan.")
+            }
+        } ?: onResult(false, "TDLib belum bersedia.")
     }
 
     fun canLoadMoreGroupMembers(chatId: Long): Boolean =
