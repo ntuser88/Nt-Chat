@@ -9643,7 +9643,7 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                                                 evaluateJavascript("window.Telegram && window.Telegram.WebView && window.Telegram.WebView.receiveEvent('$eventName', $response)", null)
                                             }
                                         }.onFailure {
-                                            val failed = JSONObject().put("req_id", reqIdSafe(raw)).put("error", "STORAGE_OPERATION_FAILED")
+                                            val failed = JSONObject().put("req_id", runCatching { JSONObject(raw).optString("req_id") }.getOrDefault("")).put("error", "STORAGE_OPERATION_FAILED")
                                             val eventName = if (eventType.startsWith("web_app_secure_storage_")) "secure_storage_failed" else "device_storage_failed"
                                             evaluateJavascript("window.Telegram && window.Telegram.WebView && window.Telegram.WebView.receiveEvent('$eventName', $failed)", null)
                                         }
