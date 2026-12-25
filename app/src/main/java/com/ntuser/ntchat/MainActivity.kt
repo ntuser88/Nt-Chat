@@ -8750,7 +8750,7 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
     var phoneRequestPrompt by remember(url) { mutableStateOf(false) }
     var settingsButtonVisible by remember(url) { mutableStateOf(false) }
     var secondaryButton by remember(url) { mutableStateOf(MiniAppSecondaryButton()) }
-    var bottomBarColor by remember(url) { mutableStateOf(ThemePanel) }
+    var bottomBarColor by remember(url) { mutableStateOf(ThemePanelAlt) }
     val context = LocalContext.current
 
     BackHandler(enabled = true) {
@@ -9174,7 +9174,7 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                                         webView?.post {
                                             bottomBarColor = runCatching {
                                                 Color(android.graphics.Color.parseColor(rawColor))
-                                            }.getOrDefault(ThemePanel)
+                                            }.getOrDefault(ThemePanelAlt)
                                         }
                                     }
                                 ),
