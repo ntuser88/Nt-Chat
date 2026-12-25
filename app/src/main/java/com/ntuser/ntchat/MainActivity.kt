@@ -8762,7 +8762,8 @@ private class BotMiniAppJsBridge(
     private val onSendPreparedMessage: (String) -> Unit,
     private val onFullscreen: (Boolean, Boolean) -> Unit,
     private val onRequestSafeArea: (Boolean) -> Unit,
-    private val onHideKeyboard: () -> Unit
+    private val onHideKeyboard: () -> Unit,
+    private val onSetupSwipeBehavior: (Boolean) -> Unit
 ) {
     @android.webkit.JavascriptInterface
     fun postEvent(eventType: String, eventData: String?) {
@@ -8779,6 +8780,10 @@ private class BotMiniAppJsBridge(
             "web_app_request_safe_area" -> onRequestSafeArea(false)
             "web_app_request_content_safe_area" -> onRequestSafeArea(true)
             "web_app_hide_keyboard" -> onHideKeyboard()
+            "web_app_setup_swipe_behavior" -> {
+                val allow = runCatching { JSONObject(eventData.orEmpty()).optBoolean("allow_vertical_swipe", true) }.getOrDefault(true)
+                onSetupSwipeBehavior(allow)
+            }
             "web_app_data_send" -> {
                 try {
                     val data = JSONObject(eventData.orEmpty()).optString("data")
@@ -8881,6 +8886,8 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
     var miniAppChatRequest by remember(url) { mutableStateOf<Triple<String, Int, Boolean>?>(null) }
     var miniAppPreparedMessage by remember(url) { mutableStateOf<MiniAppPreparedMessage?>(null) }
     var miniAppFullscreen by remember(url) { mutableStateOf(false) }
+    var allowMiniAppSwipe by remember(url) { mutableStateOf(true) }
+    var miniAppExpanded by remember(url) { mutableStateOf(true) }
     val miniAppChats by TdLibEngine.chatsState
     var settingsButtonVisible by remember(url) { mutableStateOf(false) }
     var secondaryButton by remember(url) { mutableStateOf(MiniAppSecondaryButton()) }
@@ -9245,8 +9252,28 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .statusBarsPadding()
-                        .height(54.dp)
+                         .height(54.dp)
                         .background(miniAppHeaderColor)
+                        .pointerInput(allowMiniAppSwipe, miniAppExpanded) {
+                            if (allowMiniAppSwipe) {
+                                var drag = 0f
+                                androidx.compose.foundation.gestures.detectVerticalDragGestures(
+                                    onVerticalDrag = { change, amount ->
+                                        drag += amount
+                                        change.consume()
+                                    },
+                                    onDragEnd = {
+                                        if (drag > 55f) miniAppExpanded = false
+                                        else if (drag < -55f) miniAppExpanded = true
+                                        if (drag > 55f || drag < -55f) {
+                                            webView?.evaluateJavascript("window.Telegram && window.Telegram.WebView && window.Telegram.WebView.receiveEvent('viewport_changed', {height:window.innerHeight,is_state_stable:true,is_expanded:${miniAppExpanded}})", null)
+                                        }
+                                        drag = 0f
+                                    },
+                                    onDragCancel = { drag = 0f }
+                                )
+                            }
+                        }
                         .padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -9320,7 +9347,7 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                             Text("Cuba lagi")
                         }
                     }
-                } else Box(Modifier.fillMaxSize()) {
+                } else Box(Modifier.fillMaxWidth().fillMaxHeight(if (miniAppExpanded) 1f else 0.55f)) {
                     AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { context ->
@@ -9857,6 +9884,7 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                                             view.clearFocus()
                                         }
                                     },
+                                    onSetupSwipeBehavior = { allow -> post { allowMiniAppSwipe = allow } },
                                     onRequestSafeArea = { contentArea ->
                                         val view = miniAppSystemUiView
                                         val density = context.resources.displayMetrics.density.coerceAtLeast(1f)
