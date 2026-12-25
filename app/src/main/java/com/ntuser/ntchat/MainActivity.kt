@@ -2330,7 +2330,7 @@ private fun ColumnScope.ChatScreen(
                                 }
                             }
                         }
-                    if (currentChat?.isPrivate == true) {
+                    if (currentChat?.isPrivate == true && !isBotChat) {
                         val avatarBitmap = remember(currentChat.photoPath) {
                             currentChat.photoPath?.takeIf { it.isNotBlank() }?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() }
                         }
@@ -2392,6 +2392,46 @@ private fun ColumnScope.ChatScreen(
                         }
                         HorizontalDivider(color = ThemeOutline.copy(alpha = 0.35f))
                     }
+                    if (isBotChat && currentChat != null) {
+                        val botAvatar = remember(currentChat.photoPath) { currentChat.photoPath?.takeIf { it.isNotBlank() }?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } }
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Box(Modifier.size(78.dp).clip(CircleShape).background(ThemePanelAlt), contentAlignment = Alignment.Center) {
+                                if (botAvatar != null) Image(bitmap = botAvatar, contentDescription = "Gambar profil bot", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                else Icon(Icons.Default.Person, contentDescription = null, tint = AccentColor, modifier = Modifier.size(38.dp))
+                            }
+                            Text(currentChat.title, color = ThemeText, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 2, textAlign = TextAlign.Center)
+                            Text("Bot Telegram • Ahli: tidak dipaparkan", color = MutedText, fontSize = 12.sp)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                                @Composable fun BotAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+                                    Column(Modifier.width(72.dp).clickable(onClick = onClick).padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Icon(icon, contentDescription = label, tint = AccentColor)
+                                        Text(label, color = ThemeText, fontSize = 10.sp, maxLines = 1)
+                                    }
+                                }
+                                BotAction(Icons.Default.Chat, "Message") { showChatMediaGallery = false; TdLibEngine.searchMessages("") }
+                                BotAction(if (currentChat.isMuted) Icons.Default.NotificationsOff else Icons.Default.Notifications, if (currentChat.isMuted) "Unmute" else "Mute") { TdLibEngine.setChatMute(currentChat.id, if (currentChat.isMuted) 0 else 31536000) }
+                                BotAction(Icons.Default.Share, "Share") {
+                                    val link = privateProfile?.username?.takeIf { it.isNotBlank() }?.let { "https://t.me/$it" } ?: "https://t.me/"
+                                    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link), "Share bot"))
+                                }
+                                BotAction(Icons.Default.Stop, "Stop") {
+                                    TdLibEngine.stopBot(currentChat.id) { _, message -> android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show() }
+                                }
+                            }
+                            if (!privateProfile?.username.isNullOrBlank()) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Person, contentDescription = null, tint = MutedText, modifier = Modifier.size(17.dp))
+                                Text("@${privateProfile!!.username}", color = ThemeText, fontSize = 12.sp, modifier = Modifier.padding(start = 10.dp))
+                            }
+                            if (botDescription.isNotBlank()) Text(botDescription, color = MutedText, fontSize = 12.sp, modifier = Modifier.fillMaxWidth())
+                            Text("Kumpulan bersama: ${commonGroups.size}", color = MutedText, fontSize = 12.sp, modifier = Modifier.fillMaxWidth())
+                            OutlinedButton(onClick = { showBotAddGroupDialog = true }, modifier = Modifier.fillMaxWidth()) {
+                                Icon(Icons.Default.Groups, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(7.dp))
+                                Text("Add to group or channel")
+                            }
+                        }
+                        HorizontalDivider(color = ThemeOutline.copy(alpha = 0.35f))
+                    }
                     if (isGroupChat && currentChat != null) {
                         val groupAvatar = remember(currentChat.photoPath) { currentChat.photoPath?.takeIf { it.isNotBlank() }?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } }
                         val info = groupInfo?.takeIf { it.chatId == currentChat.id }
@@ -2448,6 +2488,24 @@ private fun ColumnScope.ChatScreen(
                             }
                             if (profileMembers.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { Text(if (groupInfo?.loading == true) "Memuatkan ahli..." else groupInfo?.error ?: "Senarai ahli tidak tersedia.", color = MutedText) } }
                             if (groupInfo?.chatId == currentChat.id && profileMembers.size < (groupInfo?.memberCount ?: 0) && TdLibEngine.canLoadMoreGroupMembers(currentChat.id)) item { TextButton(onClick = { TdLibEngine.loadMoreGroupMembers(currentChat.id) }, modifier = Modifier.fillMaxWidth()) { Text("Muat lagi ahli", color = AccentColor) } }
+                        }
+                    } else if (isBotChat && mediaGalleryTab == 2) {
+                        when {
+                            commonGroupsLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AccentColor) }
+                            commonGroups.isEmpty() -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) { Text("Tiada kumpulan bersama.", color = MutedText, textAlign = TextAlign.Center) }
+                            else -> LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
+                                items(commonGroups, key = { it.chatId }) { group ->
+                                    Row(Modifier.fillMaxWidth().clickable { showChatMediaGallery = false; TdLibEngine.openChat(group.chatId) }.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Box(Modifier.size(42.dp).clip(CircleShape).background(ThemePanelAlt), contentAlignment = Alignment.Center) {
+                                            val bitmap = remember(group.photoPath) { group.photoPath?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } }
+                                            if (bitmap != null) Image(bitmap = bitmap, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else Icon(Icons.Default.Groups, contentDescription = null, tint = AccentColor)
+                                        }
+                                        Text(group.title, color = ThemeText, fontSize = 14.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
+                                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MutedText)
+                                    }
+                                    HorizontalDivider(color = ThemeOutline.copy(alpha = 0.3f))
+                                }
+                            }
                         }
                     } else if (isGroupChat) {
                         if (searchLoading && galleryItems.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AccentColor) }
