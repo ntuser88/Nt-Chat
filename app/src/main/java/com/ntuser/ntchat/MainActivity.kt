@@ -356,9 +356,25 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun handleMiniAppShortcutIntent(source: android.content.Intent?) {
+        if (source?.action != "com.ntuser.ntchat.OPEN_MINI_APP_SHORTCUT") return
+        val url = source.getStringExtra("mini_app_url").orEmpty()
+        val chatId = source.getLongExtra("mini_app_chat_id", 0L)
+        val botUserId = source.getLongExtra("mini_app_bot_user_id", 0L)
+        val buttonText = source.getStringExtra("mini_app_button_text").orEmpty()
+        val uri = Uri.parse(url)
+        if (uri.scheme == "https" && !uri.host.isNullOrBlank() && chatId != 0L && botUserId != 0L) {
+            TdLibEngine.pendingMiniAppShortcutState.value = MiniAppShortcutRequest(url, buttonText, chatId, botUserId)
+        } else {
+            android.widget.Toast.makeText(this, "Pintasan Mini App tidak sah.", android.widget.Toast.LENGTH_LONG).show()
+        }
+        source.action = null
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         readCallAction(intent)
+        handleMiniAppShortcutIntent(intent)
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
@@ -405,6 +421,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         readCallAction(intent)
+        handleMiniAppShortcutIntent(intent)
     }
 }
 
@@ -1186,6 +1203,18 @@ private fun ColumnScope.ChatScreen(
     val error by TdLibEngine.messageErrorState
     var botAlertText by remember { mutableStateOf("") }
     var botMiniAppLaunch by remember { mutableStateOf<BotMiniAppLaunch?>(null) }
+    val pendingMiniAppShortcut = TdLibEngine.pendingMiniAppShortcutState.value
+    LaunchedEffect(TdLibEngine.authStepState.value, pendingMiniAppShortcut) {
+        if (TdLibEngine.authStepState.value == "ready" && pendingMiniAppShortcut != null) {
+            TdLibEngine.pendingMiniAppShortcutState.value = null
+            TdLibEngine.openBotWebApp(
+                pendingMiniAppShortcut.url,
+                pendingMiniAppShortcut.buttonText,
+                pendingMiniAppShortcut.chatId,
+                pendingMiniAppShortcut.botUserId
+            )
+        }
+    }
     LaunchedEffect(error) {
         if (error.startsWith("BOT_ALERT:")) {
             botAlertText = error.removePrefix("BOT_ALERT:").trim()
@@ -1206,7 +1235,8 @@ private fun ColumnScope.ChatScreen(
                         url = botUrl,
                         launchId = launch.getLong("launchId"),
                         botUserId = launch.getLong("botUserId"),
-                        buttonText = launch.optString("buttonText")
+                        buttonText = launch.optString("buttonText"),
+                        chatId = launch.optLong("chatId", TdLibEngine.activeChatIdState.value ?: 0L)
                     )
                 } else {
                     android.widget.Toast.makeText(appContext, "Pautan Mini App tidak sah.", android.widget.Toast.LENGTH_SHORT).show()
@@ -8623,7 +8653,8 @@ private data class BotMiniAppLaunch(
     val url: String,
     val launchId: Long,
     val botUserId: Long,
-    val buttonText: String
+    val buttonText: String,
+    val chatId: Long
 )
 
 private data class MiniAppPreparedMessage(val queryId: Long, val resultId: String, val preview: String, val chatTypes: TdApi.TargetChatTypes)
@@ -9312,6 +9343,41 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                             color = AccentColor,
                             strokeWidth = 2.dp
                         )
+                    }
+                    IconButton(onClick = {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && launch.chatId != 0L) {
+                            runCatching {
+                                val shortcutIntent = android.content.Intent(context, MainActivity::class.java).apply {
+                                    action = "com.ntuser.ntchat.OPEN_MINI_APP_SHORTCUT"
+                                    putExtra("mini_app_url", launch.url)
+                                    putExtra("mini_app_chat_id", launch.chatId)
+                                    putExtra("mini_app_bot_user_id", launch.botUserId)
+                                    putExtra("mini_app_button_text", launch.buttonText)
+                                    flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP
+                                }
+                                val shortcut = android.content.pm.ShortcutInfo.Builder(
+                                    context,
+                                    "mini_app_${launch.botUserId}_${launch.chatId}"
+                                )
+                                    .setShortLabel(pageTitle.take(25).ifBlank { "Mini App" })
+                                    .setLongLabel(pageTitle.take(45).ifBlank { "Mini App Telegram" })
+                                    .setIcon(android.graphics.drawable.Icon.createWithResource(context, android.R.drawable.ic_menu_view))
+                                    .setIntent(shortcutIntent)
+                                    .build()
+                                val manager = context.getSystemService(android.content.pm.ShortcutManager::class.java)
+                                if (manager?.isRequestPinShortcutSupported == true && manager.requestPinShortcut(shortcut, null)) {
+                                    android.widget.Toast.makeText(context, "Permintaan pintasan dihantar ke skrin utama.", android.widget.Toast.LENGTH_LONG).show()
+                                } else {
+                                    android.widget.Toast.makeText(context, "Pelancar tidak menyokong pintasan skrin utama.", android.widget.Toast.LENGTH_LONG).show()
+                                }
+                            }.onFailure {
+                                android.widget.Toast.makeText(context, "Gagal menyediakan pintasan Mini App.", android.widget.Toast.LENGTH_LONG).show()
+                            }
+                        } else {
+                            android.widget.Toast.makeText(context, "Pintasan skrin utama memerlukan Android 8.0 ke atas.", android.widget.Toast.LENGTH_LONG).show()
+                        }
+                    }) {
+                        Icon(Icons.Default.Add, contentDescription = "Tambah Mini App ke skrin utama", tint = ThemeText)
                     }
                     if (settingsButtonVisible) {
                         IconButton(onClick = {
