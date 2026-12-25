@@ -86,6 +86,8 @@ data class TelegramContactRow(
 data class TelegramGroupInfo(val chatId: Long, val title: String, val description: String, val memberCount: Int, val members: List<TelegramContactRow>, val loading: Boolean = false, val error: String = "")
 data class TelegramInviteLinkRow(val inviteLink: String, val name: String, val memberCount: Int, val memberLimit: Int, val isPrimary: Boolean)
 
+data class TelegramBotButton(val text: String, val type: String, val payload: String = "")
+
 data class TelegramMessageRow(
     val id: Long,
     val text: String,
@@ -122,7 +124,8 @@ data class TelegramMessageRow(
     val linkPreviewTitle: String = "",
     val linkPreviewSite: String = "",
     val linkPreviewDescription: String = "",
-    val linkPreviewUrl: String = ""
+    val linkPreviewUrl: String = "",
+    val botButtonRows: List<List<TelegramBotButton>> = emptyList()
 )
 
 data class TelegramPollOptionRow(
@@ -1090,6 +1093,28 @@ object TdLibEngine {
         }
     }
 
+    fun sendBotKeyboardText(text: String) {
+        if (text.isNotBlank()) sendText(text)
+    }
+
+    fun pressBotInlineButton(messageId: Long, encodedData: String) {
+        val chatId = activeChatIdState.value ?: return
+        val data = try {
+            android.util.Base64.decode(encodedData, android.util.Base64.NO_WRAP)
+        } catch (_: Exception) {
+            messageErrorState.value = "Data butang bot tidak sah."
+            return
+        }
+        client?.send(TdApi.GetCallbackQueryAnswer(chatId, messageId, TdApi.CallbackQueryPayloadData(data))) { result ->
+            when (result) {
+                is TdApi.CallbackQueryAnswer -> {
+                    if (result.text.isNotBlank()) messageErrorState.value = result.text
+                    if (result.url.isNotBlank()) messageErrorState.value = "BOT_URL:" + result.url
+                }
+                is TdApi.Error -> messageErrorState.value = "Butang bot gagal (" + result.code + "): " + result.message
+            }
+        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+    }
     fun sendText(text: String, replyToMessageId: Long? = null, includeLinkPreview: Boolean = true, scheduledDate: Int? = null) {
         val chatId = activeChatIdState.value ?: return
         val value = text.trim()
@@ -2191,6 +2216,23 @@ object TdLibEngine {
                     linkPreviewSite = (message.content as? TdApi.MessageText)?.linkPreview?.siteName.orEmpty(),
                     linkPreviewDescription = (message.content as? TdApi.MessageText)?.linkPreview?.description?.text.orEmpty(),
                     linkPreviewUrl = (message.content as? TdApi.MessageText)?.linkPreview?.displayUrl.orEmpty(),
+                    botButtonRows = when (val markup = message.replyMarkup) {
+                        is TdApi.ReplyMarkupShowKeyboard -> markup.rows?.map { row ->
+                            row.mapNotNull { button ->
+                                if (button.type is TdApi.KeyboardButtonTypeText) TelegramBotButton(button.text, "text") else null
+                            }
+                        } ?: emptyList()
+                        is TdApi.ReplyMarkupInlineKeyboard -> markup.rows?.map { row ->
+                            row.mapNotNull { button ->
+                                when (val type = button.type) {
+                                    is TdApi.InlineKeyboardButtonTypeCallback -> TelegramBotButton(button.text, "callback", android.util.Base64.encodeToString(type.data ?: byteArrayOf(), android.util.Base64.NO_WRAP))
+                                    is TdApi.InlineKeyboardButtonTypeUrl -> TelegramBotButton(button.text, "url", type.url)
+                                    else -> null
+                                }
+                            }
+                        } ?: emptyList()
+                        else -> emptyList()
+                    },
                     waveform = (message.content as? TdApi.MessageVoiceNote)?.voiceNote?.waveform?.let { decodeVoiceWaveform(it) } ?: emptyList(),
                     sendingStatus = when (val state = message.sendingState) {
                         is TdApi.MessageSendingStatePending -> "Menghantar ke Telegram..."
