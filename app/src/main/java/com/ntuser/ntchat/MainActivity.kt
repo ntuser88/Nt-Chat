@@ -1183,8 +1183,8 @@ private fun ColumnScope.ChatScreen(
         appContext.getSharedPreferences("ntchat_message_drafts", android.content.Context.MODE_PRIVATE)
     }
     val latestDraft by rememberUpdatedState(draft)
-    LaunchedEffect(currentChatId) {
-        val chatId = currentChatId
+    LaunchedEffect(activeChatId) {
+        val chatId = activeChatId
         if (chatId != null) {
             draftLoadedForChatId = null
             draft = draftPrefs.getString("chat_$chatId", "").orEmpty()
@@ -1194,17 +1194,17 @@ private fun ColumnScope.ChatScreen(
             draftLoadedForChatId = null
         }
     }
-    LaunchedEffect(draft, currentChatId, draftLoadedForChatId) {
-        val chatId = currentChatId
+    LaunchedEffect(draft, activeChatId, draftLoadedForChatId) {
+        val chatId = activeChatId
         if (chatId != null && draftLoadedForChatId == chatId) {
             delay(250)
-            if (currentChatId == chatId && draftLoadedForChatId == chatId) {
+            if (activeChatId == chatId && draftLoadedForChatId == chatId) {
                 draftPrefs.edit().putString("chat_$chatId", draft).apply()
             }
         }
     }
-    DisposableEffect(currentChatId) {
-        val chatId = currentChatId
+    DisposableEffect(activeChatId) {
+        val chatId = activeChatId
         onDispose {
             if (chatId != null && draftLoadedForChatId == chatId) {
                 draftPrefs.edit().putString("chat_$chatId", latestDraft).apply()
