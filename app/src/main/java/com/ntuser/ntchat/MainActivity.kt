@@ -9844,8 +9844,14 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                                                         runCatching { store.deleteEntry(alias) }
                                                         "secure_storage_cleared"
                                                     }
+                                                    "web_app_secure_storage_restore_key" -> {
+                                                        // Android Keystore keys are device-bound and cannot be restored
+                                                        // from an iCloud-style backup. Report the platform limitation.
+                                                        response.put("error", "UNSUPPORTED")
+                                                        "secure_storage_failed"
+                                                    }
                                                     else -> {
-                                                        response.put("error", "KEY_NOT_RESTORABLE")
+                                                        response.put("error", "UNSUPPORTED")
                                                         "secure_storage_failed"
                                                     }
                                                 }
