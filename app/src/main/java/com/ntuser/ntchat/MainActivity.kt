@@ -1212,6 +1212,14 @@ private fun ColumnScope.ChatScreen(
     var revokeInviteMessage by remember { mutableStateOf("") }
     val messageActions by TdLibEngine.messageActionsState
     var selectedForActions by remember { mutableStateOf<TelegramMessageRow?>(null) }
+    fun openMessageActions(message: TelegramMessageRow) {
+        if (showAttachmentMenu) {
+            showAttachmentMenu = false
+            return
+        }
+        selectedForActions = message
+        currentChatId?.let { TdLibEngine.loadMessageActions(it, message.id) }
+    }
     var actionReactionEmojis by remember { mutableStateOf<List<String>>(emptyList()) }
     LaunchedEffect(selectedForActions?.id) {
         val target = selectedForActions
@@ -2699,8 +2707,7 @@ private fun ColumnScope.ChatScreen(
                             if (selectedMessageIds.isNotEmpty()) {
                                 if (selectedMessageIds.contains(message.id)) selectedMessageIds.remove(message.id) else selectedMessageIds.add(message.id)
                             } else {
-                                selectedForActions = message
-                                currentChatId?.let { TdLibEngine.loadMessageActions(it, message.id) }
+                                openMessageActions(message)
                             }
                         },
                         horizontalArrangement = if (message.isServiceMessage) Arrangement.Center else if (message.outgoing) Arrangement.End else Arrangement.Start
@@ -2717,8 +2724,7 @@ private fun ColumnScope.ChatScreen(
                                         if (selectedMessageIds.isNotEmpty()) {
                                             if (selectedMessageIds.contains(message.id)) selectedMessageIds.remove(message.id) else selectedMessageIds.add(message.id)
                                         } else if (message.isText) {
-                                            selectedForActions = message
-                                            currentChatId?.let { TdLibEngine.loadMessageActions(it, message.id) }
+                                            openMessageActions(message)
                                         }
                                     },
                                     onLongClick = {
@@ -3326,8 +3332,7 @@ private fun ColumnScope.ChatScreen(
                                                 if (selectedMessageIds.contains(message.id)) selectedMessageIds.remove(message.id)
                                                 else selectedMessageIds.add(message.id)
                                             } else {
-                                                selectedForActions = message
-                                                currentChatId?.let { TdLibEngine.loadMessageActions(it, message.id) }
+                                                openMessageActions(message)
                                             }
                                         }
                                     }
