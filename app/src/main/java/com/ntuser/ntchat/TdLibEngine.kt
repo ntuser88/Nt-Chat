@@ -1209,7 +1209,7 @@ object TdLibEngine {
         globalSearchMessagesState.value = emptyList()
         globalSearchChatsState.value = emptyList()
         val tdClient = client ?: run { globalSearchLoadingState.value = false; return }
-        tdClient.send(TdApi.SearchMessages(null, value, 0, 0, 50, null)) { result ->
+        tdClient.send(TdApi.SearchMessages(null, value, "", 50, null, null, 0, 0)) { result ->
             if (version != globalSearchRequestVersion) return@send
             if (result is TdApi.FoundMessages) {
                 val found = result.messages.filterNotNull()
