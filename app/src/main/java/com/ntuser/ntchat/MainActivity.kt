@@ -8657,7 +8657,8 @@ private class BotMiniAppJsBridge(
     private val onOpenLink: (String) -> Unit,
     private val onOpenTelegramLink: (String) -> Unit,
     private val onSwitchInlineQuery: (String) -> Unit,
-    private val onRequestWriteAccess: () -> Unit
+    private val onRequestWriteAccess: () -> Unit,
+    private val onRequestPhone: () -> Unit
 ) {
     @android.webkit.JavascriptInterface
     fun postEvent(eventType: String, eventData: String?) {
@@ -8699,6 +8700,7 @@ private class BotMiniAppJsBridge(
                 onSwitchInlineQuery(query)
             }
             "web_app_request_write_access" -> onRequestWriteAccess()
+            "web_app_request_phone" -> onRequestPhone()
         }
     }
 }
@@ -8723,6 +8725,7 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
     var confirmClose by remember(url) { mutableStateOf(false) }
     var nativePrompt by remember(url) { mutableStateOf<MiniAppPrompt?>(null) }
     var writeAccessPrompt by remember(url) { mutableStateOf(false) }
+    var phoneRequestPrompt by remember(url) { mutableStateOf(false) }
     val context = LocalContext.current
 
     BackHandler(enabled = true) {
@@ -8779,6 +8782,34 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                     writeAccessPrompt = false
                     webView?.evaluateJavascript("window.Telegram.WebView.receiveEvent('write_access_requested', {status:'cancelled'})", null)
                 }) { Text("Tolak") }
+            }
+        )
+    }
+
+    if (phoneRequestPrompt) {
+        AlertDialog(
+            onDismissRequest = {
+                phoneRequestPrompt = false
+                webView?.evaluateJavascript("window.Telegram.WebView.receiveEvent('phone_requested', {status:'cancelled'})", null)
+            },
+            title = { Text("Kongsi nombor telefon?") },
+            text = { Text("Mini App ini meminta nombor telefon akaun Telegram anda. Nombor hanya akan dihantar kepada bot ini selepas anda benarkan.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    phoneRequestPrompt = false
+                    TdLibEngine.sendBotMiniAppPhone(launch.botUserId) { sent ->
+                        webView?.post {
+                            val status = if (sent) "sent" else "cancelled"
+                            webView?.evaluateJavascript("window.Telegram.WebView.receiveEvent('phone_requested', {status:'$status'})", null)
+                        }
+                    }
+                }) { Text("Kongsi") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    phoneRequestPrompt = false
+                    webView?.evaluateJavascript("window.Telegram.WebView.receiveEvent('phone_requested', {status:'cancelled'})", null)
+                }) { Text("Jangan kongsi") }
             }
         )
     }
@@ -9080,6 +9111,9 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                                                 }
                                             }
                                         }
+                                    }
+,                                    onRequestPhone = {
+                                        webView?.post { phoneRequestPrompt = true }
                                     }
                                 ),
                                 "TelegramWebviewProxy"
