@@ -4587,7 +4587,7 @@ private fun ColumnScope.ChatScreen(
                         showBotCommands = !showBotCommands
                         if (showBotCommands) { showEmojiPicker = false; showAttachmentMenu = false }
                     }, modifier = Modifier.size(34.dp)) {
-                        Icon(Icons.Default.Terminal, contentDescription = "Arahan bot", tint = if (showBotCommands) AccentColor else ThemeText)
+                        Text("☷", color = if (showBotCommands) AccentColor else ThemeText, fontSize = 22.sp)
                     }
                 }
                 AnimatedPressIconButton(onClick = {
