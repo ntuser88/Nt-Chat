@@ -1213,11 +1213,11 @@ private fun ColumnScope.ChatScreen(
             }
         }
     }
-    LaunchedEffect(draft, currentChatId, draftLoadedForChatId, draftUserEdited) {
-        val chatId = currentChatId
+    LaunchedEffect(draft, activeChatId, draftLoadedForChatId, draftUserEdited) {
+        val chatId = activeChatId
         if (chatId != null && draftLoadedForChatId == chatId && draftUserEdited) {
             delay(700)
-            if (currentChatId == chatId && draftLoadedForChatId == chatId && draftUserEdited) {
+            if (activeChatId == chatId && draftLoadedForChatId == chatId && draftUserEdited) {
                 TdLibEngine.syncChatDraft(chatId, draft)
             }
         }
@@ -1257,8 +1257,8 @@ private fun ColumnScope.ChatScreen(
     var replyingTo by remember { mutableStateOf<TelegramMessageRow?>(null) }
     var forwardingTo by remember { mutableStateOf<TelegramMessageRow?>(null) }
     val chatList by TdLibEngine.chatsState
-    val currentChatId by TdLibEngine.activeChatIdState
-    val currentChat = chatList.firstOrNull { it.id == currentChatId }
+    val activeChatId by TdLibEngine.activeChatIdState
+    val currentChat = chatList.firstOrNull { it.id == activeChatId }
     val isGroupChat = currentChat?.isGroup == true || currentChat?.isChannel == true
     val groupInfo by TdLibEngine.groupInfoState
     val availableContacts by TdLibEngine.contactsState
@@ -1294,7 +1294,7 @@ private fun ColumnScope.ChatScreen(
             return
         }
         selectedForActions = message
-        currentChatId?.let { TdLibEngine.loadMessageActions(it, message.id) }
+        activeChatId?.let { TdLibEngine.loadMessageActions(it, message.id) }
     }
     var actionReactionEmojis by remember { mutableStateOf<List<String>>(emptyList()) }
     LaunchedEffect(selectedForActions?.id) {
@@ -1369,7 +1369,7 @@ private fun ColumnScope.ChatScreen(
             )
         }
 
-    LaunchedEffect(showChatMediaGallery, mediaGalleryTab, currentChatId) {
+    LaunchedEffect(showChatMediaGallery, mediaGalleryTab, activeChatId) {
         if (showChatMediaGallery) {
             val filter = when (mediaGalleryTab) {
                 0 -> TdApi.SearchMessagesFilterPhoto()
@@ -1646,9 +1646,9 @@ private fun ColumnScope.ChatScreen(
         }
     }
 
-    var didInitialScroll by remember(currentChatId) { mutableStateOf(false) }
+    var didInitialScroll by remember(activeChatId) { mutableStateOf(false) }
 
-    LaunchedEffect(currentChatId) {
+    LaunchedEffect(activeChatId) {
         snapshotFlow { listState.firstVisibleItemIndex to messages.size }
             .distinctUntilChanged()
             .collect { (firstVisibleIndex, messageCount) ->
@@ -1667,13 +1667,13 @@ private fun ColumnScope.ChatScreen(
         }
     }
 
-    LaunchedEffect(draft, currentChatId) {
+    LaunchedEffect(draft, activeChatId) {
         delay(700)
         if (draft.isNotBlank()) TdLibEngine.loadLinkPreview(draft)
         else TdLibEngine.clearLinkPreview()
     }
 
-    LaunchedEffect(currentChatId, loading, messages.size) {
+    LaunchedEffect(activeChatId, loading, messages.size) {
         if (messages.isNotEmpty() && !loading) {
             if (!didInitialScroll) {
                 listState.scrollToItem(messages.lastIndex)
@@ -1719,7 +1719,7 @@ private fun ColumnScope.ChatScreen(
                     mediaGalleryTab = 0
                 },
                 onLongClick = {
-                    if (isGroupChat && currentChatId != null) {
+                    if (isGroupChat && activeChatId != null) {
                         showChatMediaGallery = false
                         renameDraft = title
                         renameMessage = ""
@@ -1727,7 +1727,7 @@ private fun ColumnScope.ChatScreen(
                         groupInviteLink = ""
                         inviteLinkMessage = ""
                         revokeInviteMessage = ""
-                        currentChatId?.let {
+                        activeChatId?.let {
                             TdLibEngine.loadGroupInfo(it)
                             TdLibEngine.loadGroupInviteLinks(it)
                         }
@@ -2406,7 +2406,7 @@ private fun ColumnScope.ChatScreen(
                     .background(ThemePanelAlt)
                     .clickable {
                         showPinnedMessages = true
-                        currentChatId?.let { TdLibEngine.loadPinnedMessages(it) }
+                        activeChatId?.let { TdLibEngine.loadPinnedMessages(it) }
                     }
                     .padding(horizontal = 12.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -3757,9 +3757,9 @@ private fun ColumnScope.ChatScreen(
                 title = { Text(localizedText(appLanguage, "Forward ${selectedMessageIds.size} mesej ke...", "Forward ${selectedMessageIds.size} messages to..."), color = ThemeText) },
                 text = {
                     LazyColumn(Modifier.heightIn(max = 420.dp)) {
-                        items(chatList.filter { it.id != currentChatId }, key = { it.id }) { chat ->
+                        items(chatList.filter { it.id != activeChatId }, key = { it.id }) { chat ->
                             TextButton(onClick = {
-                                currentChatId?.let { TdLibEngine.forwardMessages(it, selectedMessageIds.toLongArray(), chat.id) }
+                                activeChatId?.let { TdLibEngine.forwardMessages(it, selectedMessageIds.toLongArray(), chat.id) }
                                 selectedMessageIds.clear()
                                 showBulkForwardPicker = false
                             }, modifier = Modifier.fillMaxWidth()) { Text(chat.title, color = ThemeText, maxLines = 1) }
@@ -3939,7 +3939,7 @@ private fun ColumnScope.ChatScreen(
                         if (available.canPin) {
                             TextButton(
                                 onClick = {
-                                    currentChatId?.let { TdLibEngine.setMessagePinned(it, selected.id, !selected.isPinned) }
+                                    activeChatId?.let { TdLibEngine.setMessagePinned(it, selected.id, !selected.isPinned) }
                                     selectedForActions = null
                                 },
                                 modifier = Modifier.fillMaxWidth().height(36.dp),
@@ -3954,7 +3954,7 @@ private fun ColumnScope.ChatScreen(
                         if (isGroupChat) {
                             TextButton(
                                 onClick = {
-                                    currentChatId?.let { chatId ->
+                                    activeChatId?.let { chatId ->
                                         TdLibEngine.reportMessage(chatId, selected.id)
                                         android.widget.Toast.makeText(context, localizedText(appLanguage, "Menghantar laporan...", "Sending report..."), android.widget.Toast.LENGTH_SHORT).show()
                                     }
@@ -4065,12 +4065,12 @@ private fun ColumnScope.ChatScreen(
                         Text(localizedText(appLanguage, "Pilih perbualan penerima:", "Choose a recipient chat:"), color = MutedText, fontSize = 13.sp)
                         Spacer(Modifier.height(8.dp))
                         LazyColumn(Modifier.heightIn(max = 320.dp)) {
-                            items(chatList.filter { it.id != currentChatId }, key = { it.id }) { chat ->
+                            items(chatList.filter { it.id != activeChatId }, key = { it.id }) { chat ->
                                 Text(
                                     chat.title,
                                     Modifier.fillMaxWidth().clickable {
                                         val selected = forwardingTo
-                                        val source = currentChatId
+                                        val source = activeChatId
                                         if (selected != null && source != null) TdLibEngine.forwardMessage(source, selected.id, chat.id)
                                         forwardingTo = null
                                     }.padding(vertical = 13.dp, horizontal = 6.dp),
