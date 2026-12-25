@@ -1341,6 +1341,7 @@ private fun ColumnScope.ChatScreen(
     var pollIsQuiz by remember { mutableStateOf(false) }
     var botPollForceRegular by remember { mutableStateOf(false) }
     var botPollForceQuiz by remember { mutableStateOf(false) }
+    var showBotInlineResults by remember { mutableStateOf(false) }
     var showBotUsersPicker by remember { mutableStateOf(false) }
     var botUsersMessageId by remember { mutableLongStateOf(0L) }
     var botUsersButtonId by remember { mutableIntStateOf(0) }
@@ -3570,7 +3571,8 @@ private fun ColumnScope.ChatScreen(
                                                             "login_url" -> botButton.payload.toLongOrNull()?.let { TdLibEngine.openBotLoginUrl(message.id, it) }
                                                             "switch_inline" -> {
                                                                 val query = botButton.payload.substringAfter("|", botButton.payload)
-                                                                TdLibEngine.prepareBotInlineQuery(query)
+                                                                TdLibEngine.loadBotInlineResults(query)
+                                                                showBotInlineResults = true
                                                             }
                                                             "url" -> try {
                                                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(botButton.payload)))
@@ -4507,6 +4509,52 @@ private fun ColumnScope.ChatScreen(
                 },
                 confirmButton = {
                     TextButton(onClick = { showPollVotersDialog = false }) {
+                        Text(localizedText(appLanguage, "Tutup", "Close"), color = AccentColor)
+                    }
+                },
+                containerColor = PanelColor,
+                titleContentColor = ThemeText,
+                textContentColor = ThemeText
+            )
+        }
+        if (showBotInlineResults) {
+            val inlineResults by TdLibEngine.botInlineResultsState
+            val inlineLoading by TdLibEngine.botInlineResultsLoadingState
+            val inlineError by TdLibEngine.botInlineResultsErrorState
+            AlertDialog(
+                onDismissRequest = { showBotInlineResults = false },
+                title = { Text(localizedText(appLanguage, "Hasil carian bot", "Bot search results"), color = ThemeText) },
+                text = {
+                    Column(Modifier.fillMaxWidth().heightIn(max = 440.dp)) {
+                        if (inlineLoading) {
+                            Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.Center) {
+                                CircularProgressIndicator(color = AccentColor)
+                            }
+                        } else if (inlineResults.isNotEmpty()) {
+                            LazyColumn(Modifier.heightIn(max = 400.dp)) {
+                                items(inlineResults, key = { it.id }) { item ->
+                                    Column(
+                                        Modifier.fillMaxWidth().clickable {
+                                            TdLibEngine.sendBotInlineResult(item.id)
+                                            showBotInlineResults = false
+                                        }.padding(vertical = 10.dp)
+                                    ) {
+                                        Text(item.title.ifBlank { "Hasil bot" }, color = ThemeText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                        if (item.description.isNotBlank()) {
+                                            Text(item.description, color = MutedText, fontSize = 12.sp)
+                                        }
+                                    }
+                                    Divider(color = MutedText.copy(alpha = 0.18f))
+                                }
+                            }
+                        } else {
+                            Text(inlineError.ifBlank { localizedText(appLanguage, "Tiada hasil carian.", "No search results.") }, color = MutedText)
+                        }
+                    }
+                },
+                confirmButton = {},
+                dismissButton = {
+                    TextButton(onClick = { showBotInlineResults = false }) {
                         Text(localizedText(appLanguage, "Tutup", "Close"), color = AccentColor)
                     }
                 },
