@@ -1284,7 +1284,13 @@ private fun ColumnScope.ChatScreen(
     val loading by TdLibEngine.messagesLoadingState
     val error by TdLibEngine.messageErrorState
     fun openBotExternalUrl(rawUrl: String) {
-        val uri = runCatching { Uri.parse(rawUrl.trim()) }.getOrNull()
+        val trimmedUrl = rawUrl.trim()
+        val normalizedUrl = when {
+            trimmedUrl.startsWith("//") -> "https:$trimmedUrl"
+            trimmedUrl.matches(Regex("^[A-Za-z][A-Za-z0-9+.-]*:.*")) -> trimmedUrl
+            else -> "https://$trimmedUrl"
+        }
+        val uri = runCatching { Uri.parse(normalizedUrl) }.getOrNull()
         if (uri == null) {
             android.widget.Toast.makeText(appContext, "Pautan bot tidak sah.", android.widget.Toast.LENGTH_SHORT).show()
             return
