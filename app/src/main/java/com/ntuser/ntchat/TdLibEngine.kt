@@ -1016,6 +1016,34 @@ object TdLibEngine {
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
     }
 
+    val botPrivacyPolicyState = mutableStateOf("")
+    val botDescriptionState = mutableStateOf("")
+
+    fun loadBotProfile(chatId: Long) {
+        botPrivacyPolicyState.value = ""
+        botDescriptionState.value = ""
+        val userId = (chats[chatId]?.type as? TdApi.ChatTypePrivate)?.userId ?: return
+        client?.send(TdApi.GetUserFullInfo(userId)) { result ->
+            if (activeChatIdState.value != chatId) return@send
+            val info = result as? TdApi.UserFullInfo ?: return@send
+            botPrivacyPolicyState.value = info.botInfo?.privacyPolicyUrl.orEmpty()
+            botDescriptionState.value = info.botInfo?.shortDescription?.ifBlank { info.botInfo?.description.orEmpty() }.orEmpty()
+        }
+    }
+
+    fun addBotToGroup(botChatId: Long, targetChatId: Long, onResult: (Boolean, String) -> Unit = { _, _ -> }) {
+        val userId = (chats[botChatId]?.type as? TdApi.ChatTypePrivate)?.userId
+        if (userId == null || !botUserIds.contains(userId)) {
+            onResult(false, "Bot tidak dikenal pasti.")
+            return
+        }
+        client?.send(TdApi.AddChatMember(targetChatId, userId, 0)) { result ->
+            when (result) {
+                is TdApi.Error -> onResult(false, "Gagal menambah bot (${result.code}): ${result.message}")
+                else -> onResult(true, "Permintaan tambah bot dihantar.")
+            }
+        } ?: onResult(false, "TDLib belum bersedia.")
+    }
     fun loadBotCommands(chatId: Long) {
         botCommandsState.value = emptyList()
         activeBotUserIdState.value = null
