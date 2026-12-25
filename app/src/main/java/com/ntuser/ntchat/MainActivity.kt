@@ -6486,6 +6486,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                     }
                 }
             }
+            val entries = topics.firstOrNull { it.first == selectedTopic }?.second.orEmpty()
             val topicSettingsContent: @Composable () -> Unit = {
             if (activeTopic == "Folders & Filters") {
                 val defaults = listOf("Semua", "Peribadi", "Kumpulan", "Saluran")
@@ -7029,9 +7030,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                     if (actionMessage.isNotBlank()) Text(actionMessage, color = if (actionMessage.startsWith("Gagal") || actionMessage.startsWith("Username tidak")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
                     TextButton(onClick = { TdLibEngine.loadAccountInfo() }, enabled = !loading) { Text(if (loading) localizedText(appLanguage, "Memuatkan...", "Loading...") else localizedText(appLanguage, "Muat semula profil", "Refresh profile"), color = AccentColor) }
                 }
-            } else {
-                val entries = topics.firstOrNull { it.first == selectedTopic }?.second.orEmpty()
-                }
+            }
             topicSettingsContent()
             if (selectedSubtopic == null) {
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
