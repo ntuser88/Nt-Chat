@@ -839,7 +839,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clip(RoundedCornerShape(14.dp))
                                 .combinedClickable(onClick = { onChatClick(chat) }, onLongClick = { selectedChatForMute = chat }).padding(10.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Public, contentDescription = null, tint = AccentColor, modifier = Modifier.size(22.dp))
+                                Icon(Icons.Default.Search, contentDescription = null, tint = AccentColor, modifier = Modifier.size(22.dp))
                                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                                     Text(chat.title, color = ThemeText, fontWeight = FontWeight.Medium, maxLines = 1)
                                     Text(chat.preview.ifBlank { "Chat awam Telegram" }, color = MutedText, fontSize = 12.sp, maxLines = 1)
@@ -854,7 +854,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp).clip(RoundedCornerShape(12.dp))
                                 .combinedClickable(onClick = { onChatClick(target) }, onLongClick = {}).padding(horizontal = 12.dp, vertical = 9.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Forum, contentDescription = null, tint = MutedText, modifier = Modifier.size(20.dp))
+                                Icon(Icons.Default.Message, contentDescription = null, tint = MutedText, modifier = Modifier.size(20.dp))
                                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                                     Text(result.chatTitle, color = ThemeText, fontWeight = FontWeight.Medium, maxLines = 1)
                                     Text(result.text.ifBlank { "Mesej" }, color = MutedText, fontSize = 12.sp, maxLines = 2)
