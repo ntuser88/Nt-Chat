@@ -336,6 +336,18 @@ private fun applyNtChatTheme(preset: NtChatThemePreset, lightMode: Boolean = IsL
 
 class MainActivity : ComponentActivity() {
     private var pendingNotificationAnswer by mutableStateOf<Int?>(null)
+    private var pendingTelegramLink by mutableStateOf<String?>(null)
+
+    private fun handleTelegramLinkIntent(source: Intent?) {
+        if (source?.action != Intent.ACTION_VIEW) return
+        val uri = source.data ?: return
+        val host = uri.host?.lowercase(Locale.ROOT).orEmpty()
+        if (host == "t.me" || host == "www.t.me" || host == "telegram.me" || host == "www.telegram.me" || uri.scheme == "tg") {
+            pendingTelegramLink = uri.toString()
+            source.data = null
+            source.action = null
+        }
+    }
 
     private fun readCallAction(intent: android.content.Intent?) {
         if (intent?.action == IncomingCallNotifier.ACTION_ANSWER) {
@@ -376,6 +388,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         readCallAction(intent)
         handleMiniAppShortcutIntent(intent)
+        handleTelegramLinkIntent(intent)
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
@@ -412,7 +425,9 @@ class MainActivity : ComponentActivity() {
             ) {
                 NtChatApp(
                     autoAnswerCallId = pendingNotificationAnswer,
-                    onAutoAnswerHandled = { pendingNotificationAnswer = null }
+                    onAutoAnswerHandled = { pendingNotificationAnswer = null },
+                    pendingTelegramLink = pendingTelegramLink,
+                    onTelegramLinkHandled = { pendingTelegramLink = null }
                 )
             }
         }
@@ -423,13 +438,16 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         readCallAction(intent)
         handleMiniAppShortcutIntent(intent)
+        handleTelegramLinkIntent(intent)
     }
 }
 
 @Composable
 private fun NtChatApp(
     autoAnswerCallId: Int?,
-    onAutoAnswerHandled: () -> Unit
+    onAutoAnswerHandled: () -> Unit,
+    pendingTelegramLink: String?,
+    onTelegramLinkHandled: () -> Unit
 ) {
     val tdlibStatus by TdLibEngine.statusState
     val authStep by TdLibEngine.authStepState
@@ -440,6 +458,25 @@ private fun NtChatApp(
     var appLanguage by remember { mutableStateOf(languagePrefs.getString("language", "ms") ?: "ms") }
     var openChatId by remember { mutableStateOf<Long?>(null) }
     val incomingCall by TdLibEngine.voiceCallState
+    LaunchedEffect(pendingTelegramLink, authStep) {
+        val raw = pendingTelegramLink
+        if (!raw.isNullOrBlank() && authStep == "ready") {
+            val uri = Uri.parse(raw)
+            val host = uri.host?.lowercase(Locale.ROOT).orEmpty()
+            val username = if (uri.scheme == "tg" && host == "resolve") {
+                uri.getQueryParameter("domain")
+            } else {
+                uri.pathSegments.firstOrNull { it.isNotBlank() && it != "s" && it != "share" }
+            }
+            if (!username.isNullOrBlank() && username.matches(Regex("[A-Za-z][A-Za-z0-9_]{4,31}"))) {
+                selectedTab = 0
+                TdLibEngine.openPublicChat(username)
+            } else {
+                android.widget.Toast.makeText(appContext, "Pautan Telegram ini belum disokong atau tidak sah.", android.widget.Toast.LENGTH_LONG).show()
+            }
+            onTelegramLinkHandled()
+        }
+    }
     val themePrefs = remember { appContext.getSharedPreferences("ntchat_appearance", android.content.Context.MODE_PRIVATE) }
     val animationPrefs = remember { appContext.getSharedPreferences("ntchat_animation", android.content.Context.MODE_PRIVATE) }
     LaunchedEffect(Unit) {
