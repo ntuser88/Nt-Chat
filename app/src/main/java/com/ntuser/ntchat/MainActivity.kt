@@ -3966,7 +3966,7 @@ private fun ColumnScope.ChatScreen(
                 confirmButton = { TextButton(onClick = { showMediaInfo = false }) { Text(localizedText(appLanguage, "Tutup", "Close"), color = AccentColor) } }
             )
         }
-        if (error.isNotBlank()) {
+        if (error.isNotBlank() && !error.startsWith("BOT_URL:") && !error.startsWith("BOT_ALERT:") && !error.startsWith("BOT_NOTICE:")) {
             Text(error, Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp), color = Color(0xFFFF8A80), fontSize = 12.sp)
         }
         if (showBulkDeleteConfirm) {
