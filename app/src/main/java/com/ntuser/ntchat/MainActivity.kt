@@ -468,8 +468,10 @@ private fun NtChatApp(
             } else {
                 uri.pathSegments.firstOrNull { it.isNotBlank() && it != "s" && it != "share" }
             }
+            val startParameter = uri.getQueryParameter("start")
+                ?: uri.getQueryParameter("startapp")
             if (!username.isNullOrBlank() && username.matches(Regex("[A-Za-z][A-Za-z0-9_]{4,31}"))) {
-                TdLibEngine.openPublicChat(username)
+                TdLibEngine.openPublicChat(username, startParameter)
             } else {
                 android.widget.Toast.makeText(appContext, "Pautan Telegram ini belum disokong atau tidak sah.", android.widget.Toast.LENGTH_LONG).show()
             }
@@ -1292,8 +1294,10 @@ private fun ColumnScope.ChatScreen(
         if (isTelegramLink) {
             val username = if (uri.scheme.equals("tg", true) && host == "resolve") uri.getQueryParameter("domain")
                 else uri.pathSegments.firstOrNull { it.isNotBlank() && it != "s" && it != "share" }
+            val startParameter = uri.getQueryParameter("start")
+                ?: uri.getQueryParameter("startapp")
             if (!username.isNullOrBlank() && username.matches(Regex("[A-Za-z][A-Za-z0-9_]{4,31}"))) {
-                TdLibEngine.openPublicChat(username)
+                TdLibEngine.openPublicChat(username, startParameter)
             } else {
                 android.widget.Toast.makeText(appContext, "Pautan Telegram ini belum disokong.", android.widget.Toast.LENGTH_LONG).show()
             }
