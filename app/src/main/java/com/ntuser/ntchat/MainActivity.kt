@@ -3476,6 +3476,7 @@ private fun ColumnScope.ChatScreen(
                                                                 clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Telegram bot", botButton.payload))
                                                                 android.widget.Toast.makeText(context, "Teks disalin.", android.widget.Toast.LENGTH_SHORT).show()
                                                             }
+                                                            "login_url" -> botButton.payload.toLongOrNull()?.let { TdLibEngine.openBotLoginUrl(message.id, it) }
                                                             "url" -> try {
                                                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(botButton.payload)))
                                                             } catch (_: Exception) {
