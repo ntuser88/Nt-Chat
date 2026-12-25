@@ -8945,7 +8945,7 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
             val scrollY = metrics?.optInt("scrollY", 0) ?: 0
             val safeBottom = metrics?.optInt("safeBottom", 0) ?: 0
             val contentBottom = metrics?.optInt("contentBottom", 0) ?: 0
-            viewportDiagnostics = "WV " + nativeWidth + "×" + nativeHeight + " | inner " + inner + " | app " + webAppHeight + "/" + stableHeight + " | btn " + buttonTop + "-" + buttonBottom + " " + buttonPosition + " " + visibleCount + "/" + buttonCount + " | scroll " + scrollY + " | safe " + safeBottom + "/" + contentBottom
+            viewportDiagnostics = "WV " + nativeWidth + "×" + nativeHeight + " | inner " + inner + " | app " + webAppHeight + "/" + stableHeight + "\\nbtn " + buttonTop + "-" + buttonBottom + " " + buttonPosition + " " + visibleCount + "/" + buttonCount + " | y" + scrollY + " | safe " + safeBottom + "/" + contentBottom
         }
     }
     val miniAppChats by TdLibEngine.chatsState
@@ -9312,7 +9312,7 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .statusBarsPadding()
-                         .height(72.dp)
+                         .height(86.dp)
                         .background(miniAppHeaderColor)
                         .pointerInput(allowMiniAppSwipe, miniAppExpanded) {
                             if (allowMiniAppSwipe) {
@@ -9367,8 +9367,9 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                         Text(
                             viewportDiagnostics,
                             color = MutedText,
-                            fontSize = 8.sp,
-                            maxLines = 1
+                            fontSize = 7.sp,
+                            maxLines = 2,
+                            lineHeight = 9.sp
                         )
                     }
                     if (loading) {
