@@ -1215,6 +1215,15 @@ private fun ColumnScope.ChatScreen(
         )
     }
     var draft by remember { mutableStateOf("") }
+    val botInlineQuery by TdLibEngine.botInlineQueryState
+    LaunchedEffect(botInlineQuery) {
+        val inlineText = botInlineQuery
+        if (!inlineText.isNullOrBlank()) {
+            draft = inlineText
+            draftUserEdited = true
+            TdLibEngine.botInlineQueryState.value = null
+        }
+    }
     var draftLoadedForChatId by remember { mutableStateOf<Long?>(null) }
     var draftUserEdited by remember { mutableStateOf(false) }
     val draftPrefs = remember(appContext) {
@@ -3477,6 +3486,10 @@ private fun ColumnScope.ChatScreen(
                                                                 android.widget.Toast.makeText(context, "Teks disalin.", android.widget.Toast.LENGTH_SHORT).show()
                                                             }
                                                             "login_url" -> botButton.payload.toLongOrNull()?.let { TdLibEngine.openBotLoginUrl(message.id, it) }
+                                                            "switch_inline" -> {
+                                                                val query = botButton.payload.substringAfter("|", botButton.payload)
+                                                                TdLibEngine.prepareBotInlineQuery(query)
+                                                            }
                                                             "url" -> try {
                                                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(botButton.payload)))
                                                             } catch (_: Exception) {
