@@ -3569,6 +3569,7 @@ private fun ColumnScope.ChatScreen(
                                                                 android.widget.Toast.makeText(context, "Teks disalin.", android.widget.Toast.LENGTH_SHORT).show()
                                                             }
                                                             "login_url" -> botButton.payload.toLongOrNull()?.let { TdLibEngine.openBotLoginUrl(message.id, it) }
+                                                            "web_app" -> TdLibEngine.openBotWebApp(botButton.payload)
                                                             "switch_inline" -> {
                                                                 val query = botButton.payload.substringAfter("|", botButton.payload)
                                                                 TdLibEngine.loadBotInlineResults(query)
