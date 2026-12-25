@@ -2270,7 +2270,7 @@ private fun ColumnScope.ChatScreen(
                             Text(localizedText(appLanguage, "Media dikongsi", "Shared media"), color = MutedText, fontSize = 11.sp)
                         }
                         if (searchLoading) CircularProgressIndicator(Modifier.size(20.dp), color = AccentColor, strokeWidth = 2.dp)
-                        if (isGroupChat) {
+                        if (isGroupChat && currentChat != null) {
                             Box {
                                 AnimatedPressIconButton(onClick = { showGroupProfileMenu = true }) { Icon(Icons.Default.MoreVert, contentDescription = "Menu group", tint = AccentColor) }
                                 DropdownMenu(expanded = showGroupProfileMenu, onDismissRequest = { showGroupProfileMenu = false }) {
@@ -2676,7 +2676,7 @@ private fun ColumnScope.ChatScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = groupMemberSearchQuery, onValueChange = { groupMemberSearchQuery = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Nama ahli...", color = MutedText) }, leadingIcon = { Icon(Icons.Default.Search, null, tint = MutedText) })
                     LazyColumn(Modifier.heightIn(max = 320.dp)) { items(matchingMembers, key = { it.userId }) { member ->
-                        Row(Modifier.fillMaxWidth().clickable { showGroupMemberSearch = false; TdLibEngine.openPrivateChat(member.userId) { chatId -> TdLibEngine.openChat(chatId) } }.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.Person, null, tint = AccentColor); Text(member.name, color = ThemeText, modifier = Modifier.padding(start = 10.dp)) }
+                        Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.Person, null, tint = AccentColor); Text(member.name, color = ThemeText, modifier = Modifier.padding(start = 10.dp)) }
                     }; if (matchingMembers.isEmpty()) item { Text("Tiada ahli ditemui. Pastikan senarai ahli sudah dimuatkan.", color = MutedText, fontSize = 12.sp, modifier = Modifier.padding(12.dp)) } }
                 }
             }, confirmButton = { TextButton(onClick = { showGroupMemberSearch = false }) { Text("Tutup", color = AccentColor) } }, containerColor = PanelColor)
