@@ -1040,7 +1040,8 @@ object TdLibEngine {
         client?.send(TdApi.AddChatMember(targetChatId, userId, 0)) { result ->
             when (result) {
                 is TdApi.Error -> onResult(false, "Gagal menambah bot (${result.code}): ${result.message}")
-                else -> onResult(true, "Permintaan tambah bot dihantar.")
+                is TdApi.FailedToAddMembers -> onResult(false, "Telegram tidak membenarkan bot ditambah. Semak kebenaran jemput ahli atau hak pentadbir.")
+                else -> onResult(true, "Bot berjaya ditambah.")
             }
         } ?: onResult(false, "TDLib belum bersedia.")
     }
