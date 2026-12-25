@@ -1329,6 +1329,27 @@ object TdLibEngine {
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
     }
 
+    fun getPreparedMiniAppChatButton(botUserId: Long, preparedButtonId: String, callback: (Int, Boolean) -> Unit) {
+        client?.send(TdApi.GetPreparedKeyboardButton(botUserId, preparedButtonId)) { result ->
+            if (result is TdApi.KeyboardButton && result.type is TdApi.KeyboardButtonTypeRequestChat) {
+                val request = result.type as TdApi.KeyboardButtonTypeRequestChat
+                callback(request.id, request.chatIsChannel)
+            } else {
+                messageErrorState.value = if (result is TdApi.Error) "Gagal mendapatkan permintaan chat: ${result.message}" else "Butang permintaan chat tidak sah."
+            }
+        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+    }
+
+    fun shareMiniAppRequestedChat(botUserId: Long, preparedButtonId: String, buttonId: Int, sharedChatId: Long) {
+        val source = TdApi.KeyboardButtonSourceWebApp(botUserId, preparedButtonId)
+        client?.send(TdApi.ShareChatWithBot(source, buttonId, sharedChatId, false)) { result ->
+            when (result) {
+                is TdApi.Ok -> messageErrorState.value = "Chat berjaya dikongsi dengan bot."
+                is TdApi.Error -> messageErrorState.value = "Gagal berkongsi chat (${result.code}): ${result.message}"
+            }
+        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+    }
+
     fun shareBotRequestedChat(messageId: Long, buttonId: Int, sharedChatId: Long) {
         val chatId = activeChatIdState.value ?: return
         val source = TdApi.KeyboardButtonSourceMessage(chatId, messageId)
