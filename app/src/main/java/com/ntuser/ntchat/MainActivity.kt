@@ -1298,6 +1298,34 @@ private fun ColumnScope.ChatScreen(
         val host = uri.host?.lowercase(Locale.ROOT).orEmpty()
         val isTelegramLink = uri.scheme.equals("tg", true) || host == "t.me" || host == "www.t.me" || host == "m.t.me" || host == "telegram.me" || host == "www.telegram.me"
         if (isTelegramLink) {
+            val path = uri.path.orEmpty().trim('/')
+            val inviteHash = when {
+                uri.scheme.equals("tg", true) && host == "join" -> uri.getQueryParameter("invite")
+                uri.scheme.equals("tg", true) && host == "resolve" -> null
+                path.startsWith("+") -> path.removePrefix("+").substringBefore('/')
+                path.startsWith("joinchat/") -> path.substringAfter("joinchat/").substringBefore('/')
+                else -> null
+            }
+            if (!inviteHash.isNullOrBlank()) {
+                TdLibEngine.joinChatByInviteLink("https://t.me/+" + inviteHash)
+                return
+            }
+            if (path == "share/url" || (uri.scheme.equals("tg", true) && host == "msg_url")) {
+                val sharedUrl = uri.getQueryParameter("url").orEmpty()
+                val sharedText = uri.getQueryParameter("text").orEmpty()
+                val content = listOf(sharedText, sharedUrl).filter { it.isNotBlank() }.joinToString("\\n")
+                if (content.isNotBlank()) {
+                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, content)
+                    }
+                    runCatching { appContext.startActivity(Intent.createChooser(sendIntent, "Kongsi pautan")) }
+                        .onFailure { android.widget.Toast.makeText(appContext, "Tidak dapat membuka perkongsian.", android.widget.Toast.LENGTH_SHORT).show() }
+                } else {
+                    android.widget.Toast.makeText(appContext, "Pautan perkongsian kosong.", android.widget.Toast.LENGTH_SHORT).show()
+                }
+                return
+            }
             val username = if (uri.scheme.equals("tg", true) && host == "resolve") uri.getQueryParameter("domain")
                 else uri.pathSegments.firstOrNull { it.isNotBlank() && it != "s" && it != "share" }
             val startParameter = uri.getQueryParameter("start")
