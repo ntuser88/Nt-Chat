@@ -1179,8 +1179,12 @@ private fun ColumnScope.ChatScreen(
     val chatAutoDeleteTime by TdLibEngine.chatAutoDeleteTimeState
     val loading by TdLibEngine.messagesLoadingState
     val error by TdLibEngine.messageErrorState
+    var botAlertText by remember { mutableStateOf("") }
     LaunchedEffect(error) {
-        if (error.startsWith("BOT_NOTICE:")) {
+        if (error.startsWith("BOT_ALERT:")) {
+            botAlertText = error.removePrefix("BOT_ALERT:").trim()
+            TdLibEngine.messageErrorState.value = ""
+        } else if (error.startsWith("BOT_NOTICE:")) {
             val notice = error.removePrefix("BOT_NOTICE:").trim()
             TdLibEngine.messageErrorState.value = ""
             if (notice.isNotBlank()) android.widget.Toast.makeText(appContext, notice, android.widget.Toast.LENGTH_LONG).show()
@@ -1199,6 +1203,16 @@ private fun ColumnScope.ChatScreen(
                 android.widget.Toast.makeText(appContext, "Tidak dapat membuka pautan bot.", android.widget.Toast.LENGTH_SHORT).show()
             }
         }
+    }
+    if (botAlertText.isNotBlank()) {
+        AlertDialog(
+            onDismissRequest = { botAlertText = "" },
+            title = { Text("Mesej bot") },
+            text = { Text(botAlertText) },
+            confirmButton = {
+                TextButton(onClick = { botAlertText = "" }) { Text("OK") }
+            }
+        )
     }
     var draft by remember { mutableStateOf("") }
     var draftLoadedForChatId by remember { mutableStateOf<Long?>(null) }
