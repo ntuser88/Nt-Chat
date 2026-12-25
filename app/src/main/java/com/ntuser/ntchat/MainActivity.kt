@@ -8670,7 +8670,8 @@ private class BotMiniAppJsBridge(
     private val onRequestWriteAccess: () -> Unit,
     private val onRequestPhone: () -> Unit,
     private val onSetupSettingsButton: (Boolean) -> Unit,
-    private val onSetupSecondaryButton: (String) -> Unit
+    private val onSetupSecondaryButton: (String) -> Unit,
+    private val onSetBottomBarColor: (String) -> Unit
 ) {
     @android.webkit.JavascriptInterface
     fun postEvent(eventType: String, eventData: String?) {
@@ -8718,6 +8719,10 @@ private class BotMiniAppJsBridge(
                 onSetupSettingsButton(visible)
             }
             "web_app_setup_secondary_button" -> onSetupSecondaryButton(eventData.orEmpty())
+            "web_app_set_bottom_bar_color" -> {
+                val color = runCatching { JSONObject(eventData.orEmpty()).optString("color") }.getOrDefault("")
+                onSetBottomBarColor(color)
+            }
         }
     }
 }
@@ -8745,6 +8750,7 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
     var phoneRequestPrompt by remember(url) { mutableStateOf(false) }
     var settingsButtonVisible by remember(url) { mutableStateOf(false) }
     var secondaryButton by remember(url) { mutableStateOf(MiniAppSecondaryButton()) }
+    var bottomBarColor by remember(url) { mutableStateOf(ThemePanel) }
     val context = LocalContext.current
 
     BackHandler(enabled = true) {
@@ -9163,6 +9169,14 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                                             } catch (_: Exception) { }
                                         }
                                     }
+                                    ,
+                                    onSetBottomBarColor = { rawColor ->
+                                        webView?.post {
+                                            bottomBarColor = runCatching {
+                                                Color(android.graphics.Color.parseColor(rawColor))
+                                            }.getOrDefault(ThemePanel)
+                                        }
+                                    }
                                 ),
                                 "TelegramWebviewProxy"
                             )
@@ -9262,7 +9276,8 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                         }
                         val secondaryFirst = secondaryButton.position == "left" || !showMainButton
                         Column(
-                            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(12.dp),
+                            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                                .background(bottomBarColor).padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             if (showSecondaryButton && showMainButton && secondaryButton.position == "top") {
