@@ -70,7 +70,8 @@ data class TelegramChatRow(
     val isMarkedAsUnread: Boolean = false,
     val isPinned: Boolean = false,
     val mediaAlbumId: Long = 0L,
-    val photoPath: String? = null
+    val photoPath: String? = null,
+    val isBot: Boolean = false
 )
 
 data class TelegramGlobalSearchRow(val chatId: Long, val chatTitle: String, val text: String, val date: Int)
@@ -218,6 +219,8 @@ object TdLibEngine {
     val status: String get() = statusState.value
     private var client: Client? = null
     private val chats = linkedMapOf<Long, TdApi.Chat>()
+    private val botUserIds = ConcurrentHashMap.newKeySet<Long>()
+    private val pendingBotChecks = ConcurrentHashMap.newKeySet<Long>()
     private val messages = linkedMapOf<Long, TdApi.Message>()
     private val mediaPaths = linkedMapOf<Int, String>()
     private val pendingChatPhotoDownloads = ConcurrentHashMap.newKeySet<Int>()
@@ -2985,6 +2988,18 @@ object TdLibEngine {
     }
 
     private fun publishChats() {
+        chats.values.forEach { chat ->
+            val userId = (chat.type as? TdApi.ChatTypePrivate)?.userId
+            if (userId != null && !botUserIds.contains(userId) && pendingBotChecks.add(userId)) {
+                client?.send(TdApi.GetUser(userId)) { userResult ->
+                    if (userResult is TdApi.User && userResult.type is TdApi.UserTypeBot) {
+                        botUserIds.add(userId)
+                        publishChats()
+                    }
+                    pendingBotChecks.remove(userId)
+                } ?: pendingBotChecks.remove(userId)
+            }
+        }
         fun rowsFor(archived: Boolean): List<TelegramChatRow> {
             val list: TdApi.ChatList = if (archived) TdApi.ChatListArchive() else TdApi.ChatListMain()
             return chats.values
@@ -3020,7 +3035,8 @@ object TdLibEngine {
                         isArchived = archived,
                         isMarkedAsUnread = chat.isMarkedAsUnread,
                         isPinned = chat.positions?.any { it.list.javaClass == list.javaClass && it.isPinned } == true,
-                        photoPath = photoPath
+                        photoPath = photoPath,
+                        isBot = (chat.type as? TdApi.ChatTypePrivate)?.userId?.let { botUserIds.contains(it) } == true
                     )
                 }
         }
