@@ -3574,6 +3574,7 @@ private fun ColumnScope.ChatScreen(
                                                                 TdLibEngine.loadBotInlineResults(query)
                                                                 showBotInlineResults = true
                                                             }
+                                                            "web_app" -> TdLibEngine.openBotWebApp(botButton.payload)
                                                             "url" -> try {
                                                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(botButton.payload)))
                                                             } catch (_: Exception) {
