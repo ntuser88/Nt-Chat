@@ -1740,6 +1740,7 @@ private fun ColumnScope.ChatScreen(
 
     LaunchedEffect(showChatMediaGallery, mediaGalleryTab, activeChatId, isGroupChat, isBotChat) {
         if (showChatMediaGallery) {
+            if (isBotChat) activeChatId?.let { TdLibEngine.loadBotProfile(it); TdLibEngine.loadPrivateChatProfile(it) }
             if ((isGroupChat && mediaGalleryTab == 0) || (isBotChat && mediaGalleryTab == 2) || (!isGroupChat && !isBotChat && mediaGalleryTab == 4)) return@LaunchedEffect
             val filter = if (isGroupChat) when (mediaGalleryTab) {
                 1 -> TdApi.SearchMessagesFilterPhoto()
@@ -2764,6 +2765,32 @@ private fun ColumnScope.ChatScreen(
                 },
                 confirmButton = { TextButton(enabled = !renameBusy && renameDraft.isNotBlank() && renameDraft.trim() != (groupInfo?.title ?: currentChat.title), onClick = { renameBusy = true; TdLibEngine.renameGroup(currentChat.id, renameDraft) { _, msg -> renameBusy = false; renameMessage = msg; renameDraft = renameDraft.trim() } }) { Text(if (renameBusy) "Menyimpan..." else "Simpan nama", color = AccentColor) } },
                 dismissButton = { TextButton(onClick = { showGroupInfo = false }) { Text("Tutup", color = MutedText) } },
+                containerColor = PanelColor
+            )
+        }
+        if (showBotAddGroupDialog) {
+            val botTargets = chatList.filter { it.isGroup || it.isChannel }
+            AlertDialog(
+                onDismissRequest = { showBotAddGroupDialog = false },
+                title = { Text("Add bot to group or channel", color = ThemeText) },
+                text = {
+                    if (botTargets.isEmpty()) Text("Tiada group atau channel tersedia dalam senarai chat.", color = MutedText)
+                    else LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                        items(botTargets, key = { it.id }) { target ->
+                            Row(Modifier.fillMaxWidth().clickable {
+                                val botId = activeChatId
+                                showBotAddGroupDialog = false
+                                if (botId != null) TdLibEngine.addBotToGroup(botId, target.id) { _, message ->
+                                    android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+                                }
+                            }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Groups, contentDescription = null, tint = AccentColor)
+                                Text(target.title, color = ThemeText, modifier = Modifier.padding(start = 12.dp))
+                            }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showBotAddGroupDialog = false }) { Text("Tutup", color = AccentColor) } },
                 containerColor = PanelColor
             )
         }
