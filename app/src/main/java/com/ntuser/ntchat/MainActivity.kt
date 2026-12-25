@@ -6274,6 +6274,38 @@ private fun StorageBulkClearDialog(
 }
 
 @Composable
+
+@Composable
+private fun SettingsIconTile(label: String, size: Int = 40) {
+    val icon = when (label) {
+        "Account", "Number", "Username", "Bio" -> Icons.Default.Person
+        "Chat Settings", "Wallpaper", "Chat Appearance", "Theme", "Appearance", "Animations" -> Icons.Default.Chat
+        "Privacy & Security", "Last Seen" -> Icons.Default.Lock
+        "Notifications", "Sounds", "Calls", "Badges" -> Icons.Default.Campaign
+        "Data and Storage", "Storage Usage", "Network Usage", "Automatic Media Download", "Data Usage Controls" -> Icons.Default.BarChart
+        "Folders & Filters", "Manage folders and filters" -> Icons.Default.Groups
+        "Devices", "Manage connected devices" -> Icons.Default.Videocam
+        "Power Saving", "Reduce power usage on low charge" -> Icons.Default.MicOff
+        "Language", "App language" -> Icons.Default.Settings
+        else -> Icons.Default.Settings
+    }
+    val color = when (label) {
+        "Account", "Number", "Username", "Bio" -> Color(0xFF2688E8)
+        "Chat Settings", "Wallpaper", "Chat Appearance", "Theme", "Appearance", "Animations" -> Color(0xFF26A69A)
+        "Privacy & Security", "Last Seen" -> Color(0xFF8E69D8)
+        "Notifications", "Sounds", "Calls", "Badges" -> Color(0xFFE59A32)
+        "Data and Storage", "Storage Usage", "Network Usage", "Automatic Media Download", "Data Usage Controls" -> Color(0xFF269FBD)
+        "Folders & Filters", "Manage folders and filters" -> Color(0xFFDA6B9C)
+        "Devices", "Manage connected devices" -> Color(0xFF4D9D73)
+        "Power Saving", "Reduce power usage on low charge" -> Color(0xFFB18A32)
+        "Language", "App language" -> Color(0xFF6679D8)
+        else -> Color(0xFF6679D8)
+    }
+    Box(Modifier.size(size.dp).clip(RoundedCornerShape(11.dp)).background(color), contentAlignment = Alignment.Center) {
+        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size((size * 0.52f).dp))
+    }
+}
+
 private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (String) -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("ntchat_folders", android.content.Context.MODE_PRIVATE) }
@@ -6306,6 +6338,8 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
             }
         }
     }
+    val settingsAccount by TdLibEngine.accountInfoState
+    var showLogoutConfirm by remember { mutableStateOf(false) }
     var selectedTopic by remember { mutableStateOf<String?>(null) }
     var selectedSubtopic by remember { mutableStateOf<String?>(null) }
     val activeTopic = selectedSubtopic ?: selectedTopic
@@ -6313,6 +6347,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
     var profileEditMode by remember { mutableStateOf(false) }
     var phoneChangeMode by remember { mutableStateOf(false) }
     BackHandler(enabled = selectedTopic != null) { if (selectedSubtopic != null) selectedSubtopic = null else selectedTopic = null }
+    LaunchedEffect(Unit) { TdLibEngine.loadAccountInfo() }
     LaunchedEffect(activeTopic) { if (activeTopic == "Account") TdLibEngine.loadAccountInfo(); if (activeTopic == "Last Seen") TdLibEngine.loadLastSeenPrivacy(); if (activeTopic == "Devices") TdLibEngine.loadActiveSessions() }
 
     val topics = listOf(
@@ -6341,19 +6376,58 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         if (selectedTopic == null) {
-            Text(localizedText(appLanguage, "Tetapan", "Settings"), color = ThemeText, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            topics.forEach { topic ->
-                AnimatedPressSurface(
-                    onClick = { selectedTopic = topic.first },
-                    modifier = Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp))
-                        .padding(horizontal = 16.dp, vertical = 18.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(localizedText(appLanguage, when (topic.first) { "Account" -> "Akaun"; "Chat Settings" -> "Tetapan Chat"; "Privacy & Security" -> "Privasi & Keselamatan"; "Notifications" -> localizedText(appLanguage, "Notifikasi", "Notifications"); "Data and Storage" -> "Data dan Storan"; "Folders & Filters" -> "Folder & Penapis"; "Devices" -> "Peranti"; "Power Saving" -> "Penjimatan Kuasa"; else -> "Bahasa" }, topic.first), color = ThemeText, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        Icon(Icons.Default.ArrowBack, contentDescription = null, tint = MutedText, modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = 180f })
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(localizedText(appLanguage, "Tetapan", "Settings"), color = ThemeText, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Box {
+                    AnimatedPressIconButton(onClick = { profileMenuExpanded = true }) {
+                        Icon(Icons.Default.MoreVert, contentDescription = localizedText(appLanguage, "Menu tetapan", "Settings menu"), tint = AccentColor)
+                    }
+                    DropdownMenu(expanded = profileMenuExpanded, onDismissRequest = { profileMenuExpanded = false }) {
+                        DropdownMenuItem(
+                            text = { Text(localizedText(appLanguage, "Log keluar", "Log out"), color = Color(0xFFFF7777)) },
+                            leadingIcon = { Icon(Icons.Default.LockOpen, contentDescription = null, tint = Color(0xFFFF7777)) },
+                            onClick = { profileMenuExpanded = false; showLogoutConfirm = true }
+                        )
                     }
                 }
             }
+            Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                val headerBitmap = remember(settingsAccount?.profilePhotoPath) {
+                    settingsAccount?.profilePhotoPath?.takeIf { it.isNotBlank() }?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() }
+                }
+                Box(Modifier.size(104.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxSize().clip(CircleShape).background(ThemeAvatar), contentAlignment = Alignment.Center) {
+                        if (headerBitmap != null) Image(bitmap = headerBitmap, contentDescription = "Gambar profil", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                        else Icon(Icons.Default.Person, contentDescription = null, tint = Color.White, modifier = Modifier.size(54.dp))
+                    }
+                    Box(Modifier.align(Alignment.BottomEnd).size(34.dp).clip(CircleShape).background(AccentColor)
+                        .border(2.dp, ThemeBackground, CircleShape).clickable { profilePhotoPicker.launch("image/*") },
+                        contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Refresh, contentDescription = localizedText(appLanguage, "Tukar gambar profil", "Change profile photo"), tint = Color.White, modifier = Modifier.size(18.dp))
+                    }
+                }
+                Text(settingsAccount?.name?.ifBlank { "NT-CHAT" } ?: "NT-CHAT", color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+                if (!settingsAccount?.username.isNullOrBlank()) Text("@${settingsAccount?.username}", color = MutedText, fontSize = 13.sp)
+            }
+            topics.forEach { topic ->
+                AnimatedPressSurface(
+                    onClick = { selectedTopic = topic.first },
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        SettingsIconTile(topic.first, 42)
+                        Text(localizedText(appLanguage, when (topic.first) { "Account" -> "Akaun"; "Chat Settings" -> "Tetapan Chat"; "Privacy & Security" -> "Privasi & Keselamatan"; "Notifications" -> localizedText(appLanguage, "Notifikasi", "Notifications"); "Data and Storage" -> "Data dan Storan"; "Folders & Filters" -> "Folder & Penapis"; "Devices" -> "Peranti"; "Power Saving" -> "Penjimatan Kuasa"; else -> "Bahasa" }, topic.first), color = ThemeText, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 14.dp))
+                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MutedText, modifier = Modifier.size(20.dp))
+                    }
+                }
+            }
+            if (showLogoutConfirm) AlertDialog(
+                onDismissRequest = { showLogoutConfirm = false },
+                title = { Text(localizedText(appLanguage, "Log keluar?", "Log out?"), color = ThemeText) },
+                text = { Text(localizedText(appLanguage, "Anda perlu log masuk semula ke Telegram untuk menggunakan NT-CHAT.", "You will need to sign in to Telegram again to use NT-CHAT."), color = MutedText) },
+                confirmButton = { TextButton(onClick = { showLogoutConfirm = false; TdLibEngine.logOutAccount() }) { Text(localizedText(appLanguage, "Log keluar", "Log out"), color = Color(0xFFFF7777)) } },
+                dismissButton = { TextButton(onClick = { showLogoutConfirm = false }) { Text(localizedText(appLanguage, "Batal", "Cancel"), color = AccentColor) } }
+            )
         } else {
             Row(
                 Modifier.fillMaxWidth().padding(bottom = 4.dp),
