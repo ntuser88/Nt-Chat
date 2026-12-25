@@ -1578,7 +1578,7 @@ private fun ColumnScope.ChatScreen(
                 TdLibEngine.reportMediaError(localizedText(appLanguage, "Sila hidupkan perkhidmatan lokasi telefon.", "Please turn on your phone's location services."))
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 TdLibEngine.reportMediaError(localizedText(appLanguage, "Mendapatkan lokasi semasa...", "Getting current location..."))
-                manager.getCurrentLocation(provider, null, context.context.mainExecutor) { location ->
+                manager.getCurrentLocation(provider, null, context.mainExecutor) { location ->
                     if (location != null) {
                         TdLibEngine.sendLocation(location.latitude, location.longitude, location.accuracy.toDouble())
                     } else {
