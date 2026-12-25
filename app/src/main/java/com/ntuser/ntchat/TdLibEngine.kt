@@ -991,6 +991,18 @@ object TdLibEngine {
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
     }
 
+    fun checkBotWriteAccess(botUserId: Long, callback: (Boolean) -> Unit) {
+        val current = client
+        if (current == null) { callback(false); return }
+        current.send(TdApi.CanBotSendMessages(botUserId)) { result -> callback(result is TdApi.Ok) }
+    }
+
+    fun allowBotWriteAccess(botUserId: Long, callback: (Boolean) -> Unit) {
+        val current = client
+        if (current == null) { callback(false); return }
+        current.send(TdApi.AllowBotToSendMessages(botUserId)) { result -> callback(result is TdApi.Ok) }
+    }
+
     fun closeBotMiniApp(launchId: Long) {
         if (launchId == 0L) return
         client?.send(TdApi.CloseWebApp(launchId)) { result ->
