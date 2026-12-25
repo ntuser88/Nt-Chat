@@ -1282,6 +1282,33 @@ private fun ColumnScope.ChatScreen(
     val chatAutoDeleteTime by TdLibEngine.chatAutoDeleteTimeState
     val loading by TdLibEngine.messagesLoadingState
     val error by TdLibEngine.messageErrorState
+    fun openBotExternalUrl(rawUrl: String) {
+        val uri = runCatching { Uri.parse(rawUrl.trim()) }.getOrNull()
+        if (uri == null) {
+            android.widget.Toast.makeText(appContext, "Pautan bot tidak sah.", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        val host = uri.host?.lowercase(Locale.ROOT).orEmpty()
+        val isTelegramLink = uri.scheme.equals("tg", true) || host == "t.me" || host == "www.t.me" || host == "telegram.me" || host == "www.telegram.me"
+        if (isTelegramLink) {
+            val username = if (uri.scheme.equals("tg", true) && host == "resolve") uri.getQueryParameter("domain")
+                else uri.pathSegments.firstOrNull { it.isNotBlank() && it != "s" && it != "share" }
+            if (!username.isNullOrBlank() && username.matches(Regex("[A-Za-z][A-Za-z0-9_]{4,31}"))) {
+                selectedTab = 0
+                TdLibEngine.openPublicChat(username)
+            } else {
+                android.widget.Toast.makeText(appContext, "Pautan Telegram ini belum disokong.", android.widget.Toast.LENGTH_LONG).show()
+            }
+            return
+        }
+        if (uri.scheme != "https" && uri.scheme != "http") {
+            android.widget.Toast.makeText(appContext, "Jenis pautan tidak disokong.", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        runCatching { appContext.startActivity(Intent(Intent.ACTION_VIEW, uri)) }.onFailure {
+            android.widget.Toast.makeText(appContext, "Pautan bot tidak dapat dibuka.", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
     var botAlertText by remember { mutableStateOf("") }
     var botMiniAppLaunch by remember { mutableStateOf<BotMiniAppLaunch?>(null) }
     val pendingMiniAppShortcut = TdLibEngine.pendingMiniAppShortcutState.value
@@ -1297,7 +1324,11 @@ private fun ColumnScope.ChatScreen(
         }
     }
     LaunchedEffect(error) {
-        if (error.startsWith("BOT_ALERT:")) {
+        if (error.startsWith("BOT_EXTERNAL_URL:")) {
+            val target = error.removePrefix("BOT_EXTERNAL_URL:").trim()
+            TdLibEngine.messageErrorState.value = ""
+            openBotExternalUrl(target)
+        } else if (error.startsWith("BOT_ALERT:")) {
             botAlertText = error.removePrefix("BOT_ALERT:").trim()
             TdLibEngine.messageErrorState.value = ""
         } else if (error.startsWith("BOT_NOTICE:")) {
@@ -3713,11 +3744,7 @@ private fun ColumnScope.ChatScreen(
                                                                 val query = botButton.payload.substringAfter("|", botButton.payload)
                                                                 TdLibEngine.prepareBotInlineQuery(query)
                                                             }
-                                                            "url" -> try {
-                                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(botButton.payload)))
-                                                            } catch (_: Exception) {
-                                                                android.widget.Toast.makeText(context, "Pautan bot tidak dapat dibuka.", android.widget.Toast.LENGTH_SHORT).show()
-                                                            }
+                                                            "url" -> openBotExternalUrl(botButton.payload)
                                                         }
                                                     },
                                                     modifier = Modifier.weight(1f),
