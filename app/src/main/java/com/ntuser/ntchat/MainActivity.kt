@@ -5475,7 +5475,7 @@ private fun ColumnScope.GroupsScreen(
                                 .padding(horizontal = 18.dp, vertical = 11.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(Modifier.size(46.dp).clip(CircleShape).background(contactAvatarColor(contact.userId).copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(46.dp).clip(CircleShape).background(contactAvatarColor(contact.userId)), contentAlignment = Alignment.Center) {
                                 Text(contact.name.trim().take(1).uppercase().ifBlank { "?" }, color = Color.White, fontWeight = FontWeight.Bold)
                             }
                             Column(Modifier.weight(1f).padding(start = 13.dp)) {
