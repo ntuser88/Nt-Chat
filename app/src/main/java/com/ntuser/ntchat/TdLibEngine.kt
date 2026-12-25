@@ -1129,6 +1129,22 @@ object TdLibEngine {
         if (text.isNotBlank()) sendText(text)
     }
 
+    fun sendBotRequestedPhoneNumber() {
+        val chatId = activeChatIdState.value ?: return
+        client?.send(TdApi.GetMe()) { result ->
+            val me = result as? TdApi.User
+            val phone = me?.phoneNumber.orEmpty()
+            if (phone.isBlank()) {
+                messageErrorState.value = "Nombor telefon akaun tidak tersedia."
+            } else {
+                val name = listOf(me?.firstName.orEmpty(), me?.lastName.orEmpty())
+                    .filter { it.isNotBlank() }.joinToString(" ").ifBlank { "Telegram User" }
+                val parts = name.split(Regex("\\s+"), limit = 2)
+                sendContact(phone, parts.firstOrNull().orEmpty(), parts.getOrNull(1).orEmpty())
+            }
+        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+    }
+
     fun pressBotInlineButton(messageId: Long, encodedData: String) {
         val chatId = activeChatIdState.value ?: return
         val data = try {
@@ -2251,7 +2267,12 @@ object TdLibEngine {
                     botButtonRows = when (val markup = message.replyMarkup) {
                         is TdApi.ReplyMarkupShowKeyboard -> markup.rows?.map { row ->
                             row.mapNotNull { button ->
-                                if (button.type is TdApi.KeyboardButtonTypeText) TelegramBotButton(button.text, "text") else null
+                                when (button.type) {
+                                    is TdApi.KeyboardButtonTypeText -> TelegramBotButton(button.text, "text")
+                                    is TdApi.KeyboardButtonTypeRequestPhoneNumber -> TelegramBotButton(button.text, "request_phone")
+                                    is TdApi.KeyboardButtonTypeRequestLocation -> TelegramBotButton(button.text, "request_location")
+                                    else -> null
+                                }
                             }
                         } ?: emptyList()
                         is TdApi.ReplyMarkupInlineKeyboard -> markup.rows?.map { row ->
