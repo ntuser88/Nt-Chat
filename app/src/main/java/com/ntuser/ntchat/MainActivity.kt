@@ -8754,7 +8754,8 @@ private class BotMiniAppJsBridge(
     private val onStartSensor: (String, String) -> Unit,
     private val onStopSensor: (String) -> Unit,
     private val onLockOrientation: () -> Unit,
-    private val onUnlockOrientation: () -> Unit
+    private val onUnlockOrientation: () -> Unit,
+    private val onBiometry: (String, String) -> Unit
 ) {
     @android.webkit.JavascriptInterface
     fun postEvent(eventType: String, eventData: String?) {
@@ -8825,6 +8826,11 @@ private class BotMiniAppJsBridge(
             "web_app_stop_device_orientation" -> onStopSensor("device_orientation")
             "web_app_lock_orientation" -> onLockOrientation()
             "web_app_unlock_orientation" -> onUnlockOrientation()
+            "web_app_biometry_get_info",
+            "web_app_biometry_request_access",
+            "web_app_biometry_update_token",
+            "web_app_biometry_request_auth",
+            "web_app_biometry_open_settings" -> onBiometry(eventType, eventData.orEmpty())
         }
     }
 }
@@ -8850,6 +8856,8 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
     var nativePrompt by remember(url) { mutableStateOf<MiniAppPrompt?>(null) }
     var writeAccessPrompt by remember(url) { mutableStateOf(false) }
     var phoneRequestPrompt by remember(url) { mutableStateOf(false) }
+    var biometryAccessPrompt by remember(url) { mutableStateOf(false) }
+    val biometryPrefs = remember(url) { context.getSharedPreferences("mini_app_biometry_${launch.botUserId}", android.content.Context.MODE_PRIVATE) }
     var settingsButtonVisible by remember(url) { mutableStateOf(false) }
     var secondaryButton by remember(url) { mutableStateOf(MiniAppSecondaryButton()) }
     var bottomBarColor by remember(url) { mutableStateOf(ThemePanelAlt) }
@@ -8949,6 +8957,30 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                 TextButton(onClick = {
                     writeAccessPrompt = false
                     webView?.evaluateJavascript("window.Telegram.WebView.receiveEvent('write_access_requested', {status:'cancelled'})", null)
+                }) { Text("Tolak") }
+            }
+        )
+    }
+
+    if (biometryAccessPrompt) {
+        AlertDialog(
+            onDismissRequest = {
+                biometryAccessPrompt = false
+                webView?.evaluateJavascript("window.Telegram.WebView.receiveEvent('biometry_info_received', {available:true,type:'finger',access_requested:false,access_granted:false,token_saved:false})", null)
+            },
+            title = { Text("Kebenaran biometrik") },
+            text = { Text("Mini App ini meminta kebenaran menggunakan cap jari atau biometrik peranti untuk pengesahan. Benarkan?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    biometryAccessPrompt = false
+                    biometryPrefs.edit().putBoolean("access_granted", true).apply()
+                    webView?.evaluateJavascript("window.Telegram.WebView.receiveEvent('biometry_info_received', {available:true,type:'finger',access_requested:true,access_granted:true,token_saved:false})", null)
+                }) { Text("Benarkan") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    biometryAccessPrompt = false
+                    webView?.evaluateJavascript("window.Telegram.WebView.receiveEvent('biometry_info_received', {available:true,type:'finger',access_requested:false,access_granted:false,token_saved:false})", null)
                 }) { Text("Tolak") }
             }
         )
@@ -9352,6 +9384,70 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                                     onStopSensor = { kind -> webView?.post { sensorController.stop(kind) } },
                                     onLockOrientation = { webView?.post { hostActivity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LOCKED } },
                                     onUnlockOrientation = { webView?.post { hostActivity?.requestedOrientation = originalOrientation } },
+                                    onBiometry = { eventType, raw ->
+                                        webView?.post {
+                                            val available = Build.VERSION.SDK_INT >= 28 &&
+                                                context.packageManager.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT)
+                                            val granted = biometryPrefs.getBoolean("access_granted", false)
+                                            val deviceId = runCatching {
+                                                val id = android.provider.Settings.Secure.getString(context.contentResolver, android.provider.Settings.Secure.ANDROID_ID).orEmpty()
+                                                java.security.MessageDigest.getInstance("SHA-256").digest(id.toByteArray())
+                                                    .joinToString("") { "%02x".format(it) }.take(32)
+                                            }.getOrDefault("")
+                                            when (eventType) {
+                                                "web_app_biometry_get_info" -> {
+                                                    val payload = JSONObject().put("available", available).put("type", if (available) "finger" else "")
+                                                        .put("access_requested", granted).put("access_granted", granted)
+                                                        .put("token_saved", false).put("device_id", deviceId)
+                                                    evaluateJavascript("window.Telegram.WebView.receiveEvent('biometry_info_received', $payload)", null)
+                                                }
+                                                "web_app_biometry_request_access" -> {
+                                                    if (!available) {
+                                                        evaluateJavascript("window.Telegram.WebView.receiveEvent('biometry_info_received', {available:false,type:'',access_requested:false,access_granted:false,token_saved:false})", null)
+                                                    } else if (granted) {
+                                                        evaluateJavascript("window.Telegram.WebView.receiveEvent('biometry_info_received', {available:true,type:'finger',access_requested:true,access_granted:true,token_saved:false})", null)
+                                                    } else biometryAccessPrompt = true
+                                                }
+                                                "web_app_biometry_request_auth" -> {
+                                                    if (!available || !granted) {
+                                                        evaluateJavascript("window.Telegram.WebView.receiveEvent('biometry_auth_requested', {status:'failed',token:''})", null)
+                                                    } else {
+                                                        try {
+                                                            val prompt = android.hardware.biometrics.BiometricPrompt.Builder(context)
+                                                                .setTitle("Pengesahan NT-CHAT")
+                                                                .setSubtitle("Sahkan identiti untuk meneruskan")
+                                                                .setNegativeButton("Batal", mainExecutor) { _, _ ->
+                                                                    evaluateJavascript("window.Telegram.WebView.receiveEvent('biometry_auth_requested', {status:'cancelled',token:''})", null)
+                                                                }.build()
+                                                            prompt.authenticate(android.os.CancellationSignal(), mainExecutor,
+                                                                object : android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
+                                                                    override fun onAuthenticationSucceeded(result: android.hardware.biometrics.BiometricPrompt.AuthenticationResult) {
+                                                                        webView?.post { webView?.evaluateJavascript("window.Telegram.WebView.receiveEvent('biometry_auth_requested', {status:'authorized',token:''})", null) }
+                                                                    }
+                                                                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                                                                        webView?.post { webView?.evaluateJavascript("window.Telegram.WebView.receiveEvent('biometry_auth_requested', {status:'failed',token:''})", null) }
+                                                                    }
+                                                                    override fun onAuthenticationFailed() { }
+                                                                })
+                                                        } catch (_: Exception) {
+                                                            evaluateJavascript("window.Telegram.WebView.receiveEvent('biometry_auth_requested', {status:'failed',token:''})", null)
+                                                        }
+                                                    }
+                                                }
+                                                "web_app_biometry_update_token" -> {
+                                                    val payload = JSONObject().put("status", "failed").put("error", "SECURE_TOKEN_STORAGE_NOT_AVAILABLE")
+                                                    evaluateJavascript("window.Telegram.WebView.receiveEvent('biometry_token_updated', $payload)", null)
+                                                }
+                                                "web_app_biometry_open_settings" -> {
+                                                    runCatching {
+                                                        context.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                                            data = Uri.parse("package:${context.packageName}")
+                                                        })
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    },
                                     onDeviceStorage = { eventType, raw ->
                                         webView?.post {
                                             runCatching {
