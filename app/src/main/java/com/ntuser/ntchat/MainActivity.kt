@@ -17,6 +17,10 @@ import android.graphics.BitmapFactory
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.MediaRecorder
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.Manifest
 import android.widget.MediaController
 import android.widget.VideoView
@@ -8649,6 +8653,75 @@ private data class MiniAppPrompt(
     val isAlert: Boolean = false
 )
 
+private class MiniAppSensorController(
+    context: android.content.Context,
+    private val emit: (String, JSONObject) -> Unit
+) : SensorEventListener {
+    private val manager = context.getSystemService(android.content.Context.SENSOR_SERVICE) as SensorManager
+    private val active = mutableMapOf<Int, String>()
+
+    fun start(kind: String, raw: String) {
+        val json = runCatching { JSONObject(raw) }.getOrDefault(JSONObject())
+        val type = when (kind) {
+            "accelerometer" -> Sensor.TYPE_ACCELEROMETER
+            "gyroscope" -> Sensor.TYPE_GYROSCOPE
+            else -> Sensor.TYPE_ROTATION_VECTOR
+        }
+        val sensor = manager.getDefaultSensor(type)
+        if (sensor == null) {
+            emit("${kind}_failed", JSONObject().put("error", "UNSUPPORTED"))
+            return
+        }
+        val rate = json.optInt("refresh_rate", 100).coerceIn(20, 1000)
+        active[type] = kind
+        if (!manager.registerListener(this, sensor, rate * 1000)) {
+            active.remove(type)
+            emit("${kind}_failed", JSONObject().put("error", "UNAVAILABLE"))
+        } else emit("${kind}_started", JSONObject().put("is_started", true))
+    }
+
+    fun stop(kind: String) {
+        val type = when (kind) {
+            "accelerometer" -> Sensor.TYPE_ACCELEROMETER
+            "gyroscope" -> Sensor.TYPE_GYROSCOPE
+            else -> Sensor.TYPE_ROTATION_VECTOR
+        }
+        active.remove(type)
+        manager.getDefaultSensor(type)?.let { manager.unregisterListener(this, it) }
+        emit("${kind}_stopped", JSONObject().put("is_started", false))
+    }
+
+    fun stopAll() {
+        manager.unregisterListener(this)
+        active.clear()
+    }
+
+    override fun onSensorChanged(event: SensorEvent) {
+        val kind = active[event.sensor.type] ?: return
+        val data = JSONObject()
+        when (kind) {
+            "accelerometer", "gyroscope" -> {
+                data.put("x", event.values.getOrElse(0) { 0f }.toDouble())
+                    .put("y", event.values.getOrElse(1) { 0f }.toDouble())
+                    .put("z", event.values.getOrElse(2) { 0f }.toDouble())
+            }
+            else -> {
+                val matrix = FloatArray(9)
+                val angles = FloatArray(3)
+                SensorManager.getRotationMatrixFromVector(matrix, event.values)
+                SensorManager.getOrientation(matrix, angles)
+                data.put("alpha", angles[0].toDouble())
+                    .put("beta", angles[1].toDouble())
+                    .put("gamma", angles[2].toDouble())
+                    .put("absolute", false)
+            }
+        }
+        emit("${kind}_changed", data)
+    }
+
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+}
+
 private class BotMiniAppJsBridge(
     private val onClose: () -> Unit,
     private val onReady: () -> Unit,
@@ -8677,7 +8750,11 @@ private class BotMiniAppJsBridge(
     private val onCheckLocation: () -> Unit,
     private val onRequestLocation: () -> Unit,
     private val onOpenLocationSettings: () -> Unit,
-    private val onDeviceStorage: (String, String) -> Unit
+    private val onDeviceStorage: (String, String) -> Unit,
+    private val onStartSensor: (String, String) -> Unit,
+    private val onStopSensor: (String) -> Unit,
+    private val onLockOrientation: () -> Unit,
+    private val onUnlockOrientation: () -> Unit
 ) {
     @android.webkit.JavascriptInterface
     fun postEvent(eventType: String, eventData: String?) {
@@ -8740,6 +8817,14 @@ private class BotMiniAppJsBridge(
             "web_app_device_storage_save_key",
             "web_app_device_storage_get_key",
             "web_app_device_storage_clear" -> onDeviceStorage(eventType, eventData.orEmpty())
+            "web_app_start_accelerometer" -> onStartSensor("accelerometer", eventData.orEmpty())
+            "web_app_stop_accelerometer" -> onStopSensor("accelerometer")
+            "web_app_start_gyroscope" -> onStartSensor("gyroscope", eventData.orEmpty())
+            "web_app_stop_gyroscope" -> onStopSensor("gyroscope")
+            "web_app_start_device_orientation" -> onStartSensor("device_orientation", eventData.orEmpty())
+            "web_app_stop_device_orientation" -> onStopSensor("device_orientation")
+            "web_app_lock_orientation" -> onLockOrientation()
+            "web_app_unlock_orientation" -> onUnlockOrientation()
         }
     }
 }
@@ -8771,6 +8856,19 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
     var miniAppBackgroundColor by remember(url) { mutableStateOf(AppBackground) }
     var miniAppHeaderColor by remember(url) { mutableStateOf(PanelColor) }
     val context = LocalContext.current
+    val hostActivity = context as? Activity
+    val originalOrientation = remember(url) { hostActivity?.requestedOrientation ?: android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+    val sensorController = remember(url) {
+        MiniAppSensorController(context) { eventName, payload ->
+            webView?.post { webView?.evaluateJavascript("window.Telegram && window.Telegram.WebView && window.Telegram.WebView.receiveEvent('$eventName', $payload)", null) }
+        }
+    }
+    DisposableEffect(url) {
+        onDispose {
+            sensorController.stopAll()
+            runCatching { hostActivity?.requestedOrientation = originalOrientation }
+        }
+    }
     val sendLocationResult: (Boolean) -> Unit = { granted ->
         val payload = JSONObject().put("available", false)
         if (granted) {
@@ -9250,6 +9348,10 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                                             }
                                         }
                                     },
+                                    onStartSensor = { kind, raw -> webView?.post { sensorController.start(kind, raw) } },
+                                    onStopSensor = { kind -> webView?.post { sensorController.stop(kind) } },
+                                    onLockOrientation = { webView?.post { hostActivity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LOCKED } },
+                                    onUnlockOrientation = { webView?.post { hostActivity?.requestedOrientation = originalOrientation } },
                                     onDeviceStorage = { eventType, raw ->
                                         webView?.post {
                                             runCatching {
