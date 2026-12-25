@@ -10236,7 +10236,7 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                         val secondaryFirst = secondaryButton.position == "left" || !showMainButton
                         Column(
                             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                                .background(bottomBarColor).padding(12.dp),
+                                .background(bottomBarColor).padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 28.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             if (showSecondaryButton && showMainButton && secondaryButton.position == "top") {
