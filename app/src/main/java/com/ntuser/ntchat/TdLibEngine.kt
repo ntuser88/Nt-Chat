@@ -2295,11 +2295,11 @@ object TdLibEngine {
                     botButtonRows = when (val markup = message.replyMarkup) {
                         is TdApi.ReplyMarkupShowKeyboard -> markup.rows?.map { row ->
                             row.mapNotNull { button ->
-                                when (button.type) {
+                                when (val type = button.type) {
                                     is TdApi.KeyboardButtonTypeText -> TelegramBotButton(button.text, "text")
                                     is TdApi.KeyboardButtonTypeRequestPhoneNumber -> TelegramBotButton(button.text, "request_phone")
                                     is TdApi.KeyboardButtonTypeRequestLocation -> TelegramBotButton(button.text, "request_location")
-                                    is TdApi.KeyboardButtonTypeRequestPoll -> TelegramBotButton(button.text, "request_poll", "${button.type.forceRegular},${button.type.forceQuiz}")
+                                    is TdApi.KeyboardButtonTypeRequestPoll -> TelegramBotButton(button.text, "request_poll", "${type.forceRegular},${type.forceQuiz}")
                                     else -> null
                                 }
                             }
