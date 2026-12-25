@@ -574,10 +574,10 @@ private fun NtChatApp(
                     }
                     if (selectedTab != 4) {
                         NavigationBar(containerColor = PanelColor) {
-                            NavigationBarItem(selectedTab == 0, { selectedTab = 0 }, icon = { Icon(Icons.Default.Chat, null) }, label = { Text(localizedText(appLanguage, "Chats", "Chats")) })
-                            NavigationBarItem(selectedTab == 1, { selectedTab = 1 }, icon = { Icon(Icons.Default.Person, null) }, label = { Text(localizedText(appLanguage, "Contacts", "Contacts")) })
-                            NavigationBarItem(selectedTab == 2, { selectedTab = 2 }, icon = { Icon(Icons.Default.Call, null) }, label = { Text(localizedText(appLanguage, "Panggilan", "Calls")) })
-                            NavigationBarItem(selectedTab == 3, { selectedTab = 3 }, icon = { Icon(Icons.Default.Settings, null) }, label = { Text(localizedText(appLanguage, "Tetapan", "Settings")) })
+                            NavigationBarItem(selectedTab == 0, { selectedTab = 0 }, icon = { Icon(Icons.Default.Chat, null, tint = Color(0xFF4DA3FF)) }, label = { Text(localizedText(appLanguage, "Chats", "Chats")) })
+                            NavigationBarItem(selectedTab == 1, { selectedTab = 1 }, icon = { Icon(Icons.Default.Person, null, tint = Color(0xFF35C98A)) }, label = { Text(localizedText(appLanguage, "Contacts", "Contacts")) })
+                            NavigationBarItem(selectedTab == 2, { selectedTab = 2 }, icon = { Icon(Icons.Default.Call, null, tint = Color(0xFFFFA45C)) }, label = { Text(localizedText(appLanguage, "Panggilan", "Calls")) })
+                            NavigationBarItem(selectedTab == 3, { selectedTab = 3 }, icon = { Icon(Icons.Default.Settings, null, tint = Color(0xFFB18AFF)) }, label = { Text(localizedText(appLanguage, "Tetapan", "Settings")) })
                         }
                     }
                     }
@@ -5196,6 +5196,16 @@ private fun NotificationAutoAnswer(
     }
 }
 
+private val ContactAvatarPalette = listOf(
+    Color(0xFF4DA3FF), Color(0xFF26BFA6), Color(0xFFAB7CFF),
+    Color(0xFFFF9B54), Color(0xFFEF6FAE), Color(0xFF55B9D8),
+    Color(0xFF8BC34A), Color(0xFFE5B84B), Color(0xFF7189F5),
+    Color(0xFFEC7063), Color(0xFF26A69A), Color(0xFFBA68C8)
+)
+
+private fun contactAvatarColor(userId: Long): Color =
+    ContactAvatarPalette[Math.floorMod(userId, ContactAvatarPalette.size.toLong()).toInt()]
+
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun ColumnScope.ContactsScreen(appLanguage: String, onContactClick: (TelegramContactRow) -> Unit) {
@@ -5282,8 +5292,8 @@ private fun ColumnScope.ContactsScreen(appLanguage: String, onContactClick: (Tel
                                 Modifier.fillMaxWidth().clickable { onContactClick(contact) }.padding(horizontal = 18.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Box(Modifier.size(46.dp).clip(CircleShape).background(PanelColor), contentAlignment = Alignment.Center) {
-                                    Text(contact.name.take(1).uppercase(), color = AccentColor, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                Box(Modifier.size(46.dp).clip(CircleShape).background(contactAvatarColor(contact.userId).copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+                                    Text(contact.name.trim().take(1).uppercase().ifBlank { "?" }, color = contactAvatarColor(contact.userId), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                                 }
                                 Column(Modifier.weight(1f).padding(start = 13.dp)) {
                                     Text(contact.name, color = ThemeText, fontWeight = FontWeight.SemiBold, maxLines = 1)
@@ -5401,7 +5411,7 @@ private fun ColumnScope.GroupsScreen(
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = AccentColor)
                 ) {
-                    Icon(Icons.Default.Groups, contentDescription = null)
+                    Icon(Icons.Default.Groups, contentDescription = null, tint = Color(0xFF35C98A))
                     Spacer(Modifier.width(6.dp))
                     Text("New Group")
                 }
@@ -5416,7 +5426,7 @@ private fun ColumnScope.GroupsScreen(
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = AccentColor)
                 ) {
-                    Icon(Icons.Default.Campaign, contentDescription = null)
+                    Icon(Icons.Default.Campaign, contentDescription = null, tint = Color(0xFFB18AFF))
                     Spacer(Modifier.width(6.dp))
                     Text("New Channel")
                 }
@@ -5443,8 +5453,8 @@ private fun ColumnScope.GroupsScreen(
                                 .padding(horizontal = 18.dp, vertical = 11.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(Modifier.size(46.dp).clip(CircleShape).background(PanelColor), contentAlignment = Alignment.Center) {
-                                Text(contact.name.trim().take(1).uppercase().ifBlank { "?" }, color = AccentColor, fontWeight = FontWeight.Bold)
+                            Box(Modifier.size(46.dp).clip(CircleShape).background(contactAvatarColor(contact.userId).copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+                                Text(contact.name.trim().take(1).uppercase().ifBlank { "?" }, color = contactAvatarColor(contact.userId), fontWeight = FontWeight.Bold)
                             }
                             Column(Modifier.weight(1f).padding(start = 13.dp)) {
                                 Text(contact.name, color = ThemeText, fontWeight = FontWeight.SemiBold, maxLines = 1)
@@ -5453,7 +5463,7 @@ private fun ColumnScope.GroupsScreen(
                                     color = MutedText, fontSize = 12.sp, maxLines = 1
                                 )
                             }
-                            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MutedText)
+                            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color(0xFF4DA3FF))
                         }
                         HorizontalDivider(color = PanelColor, thickness = 0.7.dp)
                     }
