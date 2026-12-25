@@ -8927,7 +8927,7 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
         val nativeWidth = (target.width / density).toInt()
         val nativeHeight = (target.height / density).toInt()
         target.evaluateJavascript(
-            "(function(){var v=window.visualViewport;return JSON.stringify({inner:window.innerHeight,visual:v?Math.round(v.height):0,doc:document.documentElement?document.documentElement.scrollHeight:0,dpr:window.devicePixelRatio||1});})()"
+            "(function(){var v=window.visualViewport,w=window.Telegram&&window.Telegram.WebApp;var es=[].slice.call(document.querySelectorAll('button,[role=button],input[type=button],input[type=submit]'));var e=es.length?es[es.length-1]:null;var r=e?e.getBoundingClientRect():null;return JSON.stringify({inner:window.innerHeight,visual:v?Math.round(v.height):0,doc:document.documentElement?document.documentElement.scrollHeight:0,dpr:window.devicePixelRatio||1,webAppVH:w?Math.round(w.viewportHeight):0,stableVH:w?Math.round(w.viewportStableHeight):0,btnBottom:r?Math.round(r.bottom):0,btnCount:es.length,safeBottom:w&&w.safeAreaInset?Math.round(w.safeAreaInset.bottom):0,contentBottom:w&&w.contentSafeAreaInset?Math.round(w.contentSafeAreaInset.bottom):0});})()"
         ) { raw ->
             val decoded = runCatching { org.json.JSONTokener(raw).nextValue() as? String }.getOrNull()
             val metrics = runCatching { JSONObject(decoded ?: raw) }.getOrNull()
@@ -8935,7 +8935,13 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
             val visual = metrics?.optInt("visual", 0) ?: 0
             val document = metrics?.optInt("doc", 0) ?: 0
             val dpr = metrics?.optDouble("dpr", 1.0) ?: 1.0
-            viewportDiagnostics = "WebView " + nativeWidth + "×" + nativeHeight + "dp | inner " + inner + " | visual " + visual + " | doc " + document + " | DPR " + String.format(Locale.US, "%.2f", dpr)
+            val webAppHeight = metrics?.optInt("webAppVH", 0) ?: 0
+            val stableHeight = metrics?.optInt("stableVH", 0) ?: 0
+            val buttonBottom = metrics?.optInt("btnBottom", 0) ?: 0
+            val buttonCount = metrics?.optInt("btnCount", 0) ?: 0
+            val safeBottom = metrics?.optInt("safeBottom", 0) ?: 0
+            val contentBottom = metrics?.optInt("contentBottom", 0) ?: 0
+            viewportDiagnostics = "WV " + nativeWidth + "×" + nativeHeight + " | inner " + inner + " | app " + webAppHeight + "/" + stableHeight + " | btn " + buttonBottom + "/" + buttonCount + " | safe " + safeBottom + "/" + contentBottom + " | doc " + document
         }
     }
     val miniAppChats by TdLibEngine.chatsState
