@@ -8671,7 +8671,13 @@ private class BotMiniAppJsBridge(
     private val onRequestPhone: () -> Unit,
     private val onSetupSettingsButton: (Boolean) -> Unit,
     private val onSetupSecondaryButton: (String) -> Unit,
-    private val onSetBottomBarColor: (String) -> Unit
+    private val onSetBottomBarColor: (String) -> Unit,
+    private val onSetBackgroundColor: (String) -> Unit,
+    private val onSetHeaderColor: (String, String) -> Unit,
+    private val onCheckLocation: () -> Unit,
+    private val onRequestLocation: () -> Unit,
+    private val onOpenLocationSettings: () -> Unit,
+    private val onDeviceStorage: (String, String) -> Unit
 ) {
     @android.webkit.JavascriptInterface
     fun postEvent(eventType: String, eventData: String?) {
@@ -8723,6 +8729,17 @@ private class BotMiniAppJsBridge(
                 val color = runCatching { JSONObject(eventData.orEmpty()).optString("color") }.getOrDefault("")
                 onSetBottomBarColor(color)
             }
+            "web_app_set_background_color" -> onSetBackgroundColor(runCatching { JSONObject(eventData.orEmpty()).optString("color") }.getOrDefault(""))
+            "web_app_set_header_color" -> {
+                val json = runCatching { JSONObject(eventData.orEmpty()) }.getOrNull() ?: JSONObject()
+                onSetHeaderColor(json.optString("color"), json.optString("color_key"))
+            }
+            "web_app_check_location" -> onCheckLocation()
+            "web_app_request_location" -> onRequestLocation()
+            "web_app_open_location_settings" -> onOpenLocationSettings()
+            "web_app_device_storage_save_key",
+            "web_app_device_storage_get_key",
+            "web_app_device_storage_clear" -> onDeviceStorage(eventType, eventData.orEmpty())
         }
     }
 }
@@ -8751,7 +8768,35 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
     var settingsButtonVisible by remember(url) { mutableStateOf(false) }
     var secondaryButton by remember(url) { mutableStateOf(MiniAppSecondaryButton()) }
     var bottomBarColor by remember(url) { mutableStateOf(ThemePanelAlt) }
+    var miniAppBackgroundColor by remember(url) { mutableStateOf(AppBackground) }
+    var miniAppHeaderColor by remember(url) { mutableStateOf(PanelColor) }
     val context = LocalContext.current
+    val sendLocationResult: (Boolean) -> Unit = { granted ->
+        val payload = JSONObject().put("available", false)
+        if (granted) {
+            try {
+                val manager = context.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
+                val providers = listOf(android.location.LocationManager.GPS_PROVIDER, android.location.LocationManager.NETWORK_PROVIDER)
+                val location = providers.firstNotNullOfOrNull { provider -> runCatching { manager.getLastKnownLocation(provider) }.getOrNull() }
+                if (location != null) {
+                    payload.put("available", true).put("latitude", location.latitude).put("longitude", location.longitude)
+                        .put("altitude", location.altitude).put("course", location.bearing.toDouble())
+                        .put("speed", location.speed.toDouble()).put("horizontal_accuracy", location.accuracy.toDouble())
+                        .put("timestamp", location.time)
+                }
+            } catch (_: SecurityException) { }
+        }
+        webView?.evaluateJavascript("window.Telegram && window.Telegram.WebView && window.Telegram.WebView.receiveEvent('location_requested', $payload)", null)
+    }
+    val locationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        sendLocationResult(grants[Manifest.permission.ACCESS_FINE_LOCATION] == true || grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true)
+    }
+    val requestMiniAppLocation = {
+        val fine = androidx.core.content.ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val coarse = androidx.core.content.ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (fine || coarse) sendLocationResult(true)
+        else locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+    }
 
     BackHandler(enabled = true) {
         if (nativePrompt != null) {
@@ -8878,7 +8923,7 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = AppBackground
+            color = miniAppBackgroundColor
         ) {
             Column(Modifier.fillMaxSize()) {
                 Row(
@@ -8886,7 +8931,7 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                         .fillMaxWidth()
                         .statusBarsPadding()
                         .height(54.dp)
-                        .background(PanelColor)
+                        .background(miniAppHeaderColor)
                         .padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -9172,9 +9217,71 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                                     ,
                                     onSetBottomBarColor = { rawColor ->
                                         webView?.post {
-                                            bottomBarColor = runCatching {
-                                                Color(android.graphics.Color.parseColor(rawColor))
-                                            }.getOrDefault(ThemePanelAlt)
+                                            bottomBarColor = runCatching { Color(android.graphics.Color.parseColor(rawColor)) }.getOrDefault(ThemePanelAlt)
+                                        }
+                                    },
+                                    onSetBackgroundColor = { rawColor ->
+                                        webView?.post { miniAppBackgroundColor = runCatching { Color(android.graphics.Color.parseColor(rawColor)) }.getOrDefault(AppBackground) }
+                                    },
+                                    onSetHeaderColor = { rawColor, colorKey ->
+                                        webView?.post {
+                                            miniAppHeaderColor = when (colorKey) {
+                                                "bg_color" -> AppBackground
+                                                "secondary_bg_color" -> PanelColor
+                                                else -> runCatching { Color(android.graphics.Color.parseColor(rawColor)) }.getOrDefault(PanelColor)
+                                            }
+                                        }
+                                    },
+                                    onCheckLocation = {
+                                        webView?.post {
+                                            val fine = androidx.core.content.ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                                            val coarse = androidx.core.content.ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                                            val payload = JSONObject().put("available", fine || coarse).put("access_requested", false).put("denied", !fine && !coarse)
+                                            evaluateJavascript("window.Telegram && window.Telegram.WebView && window.Telegram.WebView.receiveEvent('location_checked', $payload)", null)
+                                        }
+                                    },
+                                    onRequestLocation = { webView?.post { requestMiniAppLocation() } },
+                                    onOpenLocationSettings = {
+                                        webView?.post {
+                                            runCatching {
+                                                context.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                                    data = Uri.parse("package:${context.packageName}")
+                                                })
+                                            }
+                                        }
+                                    },
+                                    onDeviceStorage = { eventType, raw ->
+                                        webView?.post {
+                                            runCatching {
+                                                val json = JSONObject(raw)
+                                                val reqId = json.optString("req_id")
+                                                val key = json.optString("key")
+                                                val prefs = context.getSharedPreferences("mini_app_device_storage_${launch.botUserId}", android.content.Context.MODE_PRIVATE)
+                                                val response = JSONObject().put("req_id", reqId)
+                                                val eventName = when (eventType) {
+                                                    "web_app_device_storage_save_key" -> {
+                                                        val value = json.opt("value")
+                                                        if (value == null || value == JSONObject.NULL) prefs.edit().remove(key).apply()
+                                                        else {
+                                                            val stringValue = value.toString()
+                                                            val used = prefs.all.entries.filter { it.key != key }.sumOf { it.key.toByteArray().size + (it.value?.toString()?.toByteArray()?.size ?: 0) }
+                                                            if (used + key.toByteArray().size + stringValue.toByteArray().size > 5 * 1024 * 1024) response.put("error", "QUOTA_EXCEEDED")
+                                                            else prefs.edit().putString(key, stringValue).apply()
+                                                        }
+                                                        if (response.has("error")) "device_storage_failed" else "device_storage_key_saved"
+                                                    }
+                                                    "web_app_device_storage_get_key" -> {
+                                                        response.put("key", key)
+                                                        prefs.getString(key, null)?.let { response.put("value", it) }
+                                                        "device_storage_key_received"
+                                                    }
+                                                    else -> {
+                                                        prefs.edit().clear().apply()
+                                                        "device_storage_cleared"
+                                                    }
+                                                }
+                                                evaluateJavascript("window.Telegram && window.Telegram.WebView && window.Telegram.WebView.receiveEvent('$eventName', $response)", null)
+                                            }
                                         }
                                     }
                                 ),
