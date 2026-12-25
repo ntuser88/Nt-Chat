@@ -3413,6 +3413,48 @@ private fun ColumnScope.ChatScreen(
                                     }
                                 )
                             }
+                            if (message.botButtonRows.isNotEmpty()) {
+                                Column(
+                                    Modifier.fillMaxWidth().padding(top = 6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    message.botButtonRows.forEach { buttonRow ->
+                                        Row(
+                                            Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            buttonRow.forEach { botButton ->
+                                                Surface(
+                                                    onClick = {
+                                                        when (botButton.type) {
+                                                            "text" -> TdLibEngine.sendBotKeyboardText(botButton.text)
+                                                            "callback" -> TdLibEngine.pressBotInlineButton(message.id, botButton.payload)
+                                                            "url" -> try {
+                                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(botButton.payload)))
+                                                            } catch (_: Exception) {
+                                                                android.widget.Toast.makeText(context, "Pautan bot tidak dapat dibuka.", android.widget.Toast.LENGTH_SHORT).show()
+                                                            }
+                                                        }
+                                                    },
+                                                    modifier = Modifier.weight(1f),
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    color = ThemePanelAlt,
+                                                    border = BorderStroke(1.dp, ThemeOutline)
+                                                ) {
+                                                    Text(
+                                                        botButton.text,
+                                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 9.dp),
+                                                        color = AccentColor,
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        textAlign = TextAlign.Center
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                             if (message.reactions.isNotEmpty()) {
                                 Row(
                                     modifier = Modifier.padding(top = 5.dp),
