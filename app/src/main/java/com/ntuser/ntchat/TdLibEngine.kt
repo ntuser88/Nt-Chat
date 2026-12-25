@@ -1515,6 +1515,30 @@ object TdLibEngine {
             }
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
     }
+    fun sendTextToChat(chatId: Long, text: String, callback: (Boolean, String?) -> Unit = { _, _ -> }) {
+        val value = text.trim()
+        if (value.isEmpty()) {
+            callback(false, "EMPTY_MESSAGE")
+            return
+        }
+        val content = TdApi.InputMessageText(
+            TdApi.FormattedText(value, emptyArray()),
+            TdApi.LinkPreviewOptions(false, "", false, false, false),
+            true
+        )
+        client?.send(TdApi.SendMessage(chatId, null, null, null, null, content)) { result ->
+            if (result is TdApi.Message) {
+                messages[result.id] = result
+                publishMessages()
+                callback(true, null)
+            } else if (result is TdApi.Error) {
+                callback(false, "${result.code}: ${result.message}")
+            } else {
+                callback(false, "SEND_FAILED")
+            }
+        } ?: callback(false, "TDLIB_NOT_READY")
+    }
+
     fun sendText(text: String, replyToMessageId: Long? = null, includeLinkPreview: Boolean = true, scheduledDate: Int? = null) {
         val chatId = activeChatIdState.value ?: return
         val value = text.trim()
