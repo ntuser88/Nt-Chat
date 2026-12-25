@@ -175,7 +175,6 @@ object TdLibEngine {
     val activeBotUserIdState = mutableStateOf<Long?>(null)
     val botInlineQueryState = mutableStateOf<String?>(null)
     val botInlineResultsState = mutableStateOf<List<TelegramBotInlineResult>>(emptyList())
-    val botInlineResultsState = mutableStateOf<List<TelegramBotInlineResult>>(emptyList())
     val botInlinePickerState = mutableStateOf(false)
     val botInlineLoadingState = mutableStateOf(false)
     private var activeBotInlineQueryId = 0L
