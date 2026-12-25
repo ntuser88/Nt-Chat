@@ -9990,6 +9990,29 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                                     pageTitle = title?.takeIf { it.isNotBlank() } ?: "Mini App"
                                 }
                             }
+                            setDownloadListener { downloadUrl, userAgent, contentDisposition, mimeType, _ ->
+                                runCatching {
+                                    val downloadUri = Uri.parse(downloadUrl)
+                                    require(downloadUri.scheme == "https") { "Muat turun hanya dibenarkan melalui HTTPS." }
+                                    val fileName = android.webkit.URLUtil.guessFileName(downloadUrl, contentDisposition, mimeType)
+                                    val request = android.app.DownloadManager.Request(downloadUri)
+                                        .setTitle(fileName)
+                                        .setDescription("Muat turun daripada Mini App")
+                                        .setMimeType(mimeType)
+                                        .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                                        .setAllowedOverMetered(true)
+                                        .setAllowedOverRoaming(false)
+                                    if (userAgent.isNotBlank()) request.addRequestHeader("User-Agent", userAgent)
+                                    android.webkit.CookieManager.getInstance().getCookie(downloadUrl)?.takeIf { it.isNotBlank() }?.let {
+                                        request.addRequestHeader("Cookie", it)
+                                    }
+                                    request.setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, fileName)
+                                    context.getSystemService(android.app.DownloadManager::class.java).enqueue(request)
+                                    android.widget.Toast.makeText(context, "Muat turun bermula: $fileName", android.widget.Toast.LENGTH_SHORT).show()
+                                }.onFailure { error ->
+                                    android.widget.Toast.makeText(context, error.message ?: "Muat turun gagal", android.widget.Toast.LENGTH_LONG).show()
+                                }
+                            }
                             loadUrl(url)
                         }
                     },
