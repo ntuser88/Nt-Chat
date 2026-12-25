@@ -1591,6 +1591,8 @@ private fun ColumnScope.ChatScreen(
     val isGroupChat = currentChat?.isGroup == true || currentChat?.isChannel == true
     val isBotChat = currentChat?.isBot == true
     val groupInfo by TdLibEngine.groupInfoState
+    val botPrivacyPolicy by TdLibEngine.botPrivacyPolicyState
+    val botDescription by TdLibEngine.botDescriptionState
     val availableContacts by TdLibEngine.contactsState
     val contactsLoading by TdLibEngine.contactsLoadingState
     var showAddMembers by remember { mutableStateOf(false) }
@@ -1652,6 +1654,8 @@ private fun ColumnScope.ChatScreen(
     var showChatMediaGallery by remember { mutableStateOf(false) }
     var mediaGalleryTab by remember { mutableIntStateOf(0) }
     var showGroupProfileMenu by remember { mutableStateOf(false) }
+    var showBotProfileMenu by remember { mutableStateOf(false) }
+    var showBotAddGroupDialog by remember { mutableStateOf(false) }
     var showGroupMemberSearch by remember { mutableStateOf(false) }
     var groupMemberSearchQuery by remember { mutableStateOf("") }
     var showLeaveGroupConfirm by remember { mutableStateOf(false) }
@@ -1734,9 +1738,9 @@ private fun ColumnScope.ChatScreen(
             )
         }
 
-    LaunchedEffect(showChatMediaGallery, mediaGalleryTab, activeChatId, isGroupChat) {
+    LaunchedEffect(showChatMediaGallery, mediaGalleryTab, activeChatId, isGroupChat, isBotChat) {
         if (showChatMediaGallery) {
-            if ((!isGroupChat && mediaGalleryTab == 4) || (isGroupChat && mediaGalleryTab == 0)) return@LaunchedEffect
+            if ((isGroupChat && mediaGalleryTab == 0) || (isBotChat && mediaGalleryTab == 2) || (!isGroupChat && !isBotChat && mediaGalleryTab == 4)) return@LaunchedEffect
             val filter = if (isGroupChat) when (mediaGalleryTab) {
                 1 -> TdApi.SearchMessagesFilterPhoto()
                 2 -> TdApi.SearchMessagesFilterVideo()
@@ -1744,6 +1748,9 @@ private fun ColumnScope.ChatScreen(
                 4 -> TdApi.SearchMessagesFilterUrl()
                 5 -> TdApi.SearchMessagesFilterAudio()
                 else -> TdApi.SearchMessagesFilterVoiceNote()
+            } else if (isBotChat) when (mediaGalleryTab) {
+                0 -> TdApi.SearchMessagesFilterPhotoAndVideo()
+                else -> TdApi.SearchMessagesFilterUrl()
             } else when (mediaGalleryTab) {
                 0 -> TdApi.SearchMessagesFilterPhoto()
                 1 -> TdApi.SearchMessagesFilterVideo()
@@ -2242,7 +2249,9 @@ private fun ColumnScope.ChatScreen(
             }
         }
         if (showChatMediaGallery) {
-            val galleryTabs = if (isGroupChat) {
+            val galleryTabs = if (isBotChat) {
+                if (appLanguage == "en") listOf("Media", "Links", "Group") else listOf("Media", "Pautan", "Kumpulan")
+            } else if (isGroupChat) {
                 if (appLanguage == "en") listOf("Members", "Photos", "Videos", "Files", "Links", "Music", "Voice") else listOf("Ahli", "Foto", "Video", "Fail", "Pautan", "Muzik", "Suara")
             } else if (appLanguage == "en") listOf("Photos", "Videos", "Files", "Links", "Groups", "Music", "Voice") else listOf("Foto", "Video", "Fail", "Pautan", "Kumpulan", "Muzik", "Suara")
             val galleryItems = searchResults
@@ -2291,6 +2300,36 @@ private fun ColumnScope.ChatScreen(
                             }
                         }
                     }
+                        if (isBotChat && currentChat != null) {
+                            Box {
+                                AnimatedPressIconButton(onClick = { showBotProfileMenu = true }) { Icon(Icons.Default.MoreVert, contentDescription = "Menu bot", tint = AccentColor) }
+                                DropdownMenu(expanded = showBotProfileMenu, onDismissRequest = { showBotProfileMenu = false }) {
+                                    DropdownMenuItem(text = { Text("Auto delete", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.DeleteSweep, null, tint = AccentColor) }, onClick = { showBotProfileMenu = false; TdLibEngine.loadChatAutoDeleteTime(currentChat.id); showAutoDeleteDialog = true })
+                                    DropdownMenuItem(text = { Text("Add to home screen", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.Home, null, tint = AccentColor) }, onClick = {
+                                        showBotProfileMenu = false
+                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                            val manager = context.getSystemService(ShortcutManager::class.java)
+                                            if (manager != null && manager.isRequestPinShortcutSupported) {
+                                                val shortcutIntent = Intent(context, MainActivity::class.java).apply { action = "com.ntuser.ntchat.OPEN_CHAT_SHORTCUT"; putExtra("chat_id", currentChat.id); flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP }
+                                                val shortcut = ShortcutInfo.Builder(context, "ntchat_bot_${currentChat.id}").setShortLabel(currentChat.title.take(25)).setLongLabel(currentChat.title.take(40)).setIcon(AndroidIcon.createWithResource(context, android.R.drawable.sym_def_app_icon)).setIntent(shortcutIntent).build()
+                                                manager.requestPinShortcut(shortcut, null)
+                                            }
+                                        }
+                                    })
+                                    DropdownMenuItem(text = { Text("Share", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.Share, null, tint = AccentColor) }, onClick = {
+                                        showBotProfileMenu = false
+                                        val link = privateProfile?.username?.takeIf { it.isNotBlank() }?.let { "https://t.me/$it" } ?: "https://t.me/"
+                                        context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link), "Share bot"))
+                                    })
+                                    DropdownMenuItem(text = { Text("Privacy policy", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.Lock, null, tint = AccentColor) }, onClick = {
+                                        showBotProfileMenu = false
+                                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(botPrivacyPolicy.ifBlank { "https://telegram.org/privacy-tpa" }))) }
+                                    })
+                                    DropdownMenuItem(text = { Text("Report", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.Flag, null, tint = Color(0xFFFFA45B)) }, onClick = { showBotProfileMenu = false; TdLibEngine.reportBotChat(currentChat.id) })
+                                    DropdownMenuItem(text = { Text("Delete and block", color = Color(0xFFFF7777)) }, leadingIcon = { Icon(Icons.Default.Block, null, tint = Color(0xFFFF7777)) }, onClick = { showBotProfileMenu = false; showBotDeleteBlockConfirm = true })
+                                }
+                            }
+                        }
                     if (currentChat?.isPrivate == true) {
                         val avatarBitmap = remember(currentChat.photoPath) {
                             currentChat.photoPath?.takeIf { it.isNotBlank() }?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() }
