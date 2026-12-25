@@ -9993,8 +9993,19 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                             setDownloadListener { downloadUrl, userAgent, contentDisposition, mimeType, _ ->
                                 runCatching {
                                     val downloadUri = Uri.parse(downloadUrl)
-                                    require(downloadUri.scheme == "https") { "Muat turun hanya dibenarkan melalui HTTPS." }
-                                    val fileName = android.webkit.URLUtil.guessFileName(downloadUrl, contentDisposition, mimeType)
+                                    val miniAppHost = Uri.parse(url).host
+                                    require(downloadUri.scheme == "https" && !downloadUri.host.isNullOrBlank()) {
+                                        "Muat turun hanya dibenarkan melalui HTTPS."
+                                    }
+                                    require(downloadUri.host.equals(miniAppHost, ignoreCase = true)) {
+                                        "Muat turun daripada domain luar Mini App tidak dibenarkan."
+                                    }
+                                    val guessedName = android.webkit.URLUtil.guessFileName(downloadUrl, contentDisposition, mimeType)
+                                    val fileName = guessedName
+                                        .replace(Regex("[\\\\/\\\\\\\\\\\\p{Cc}]"), "_")
+                                        .trim()
+                                        .take(180)
+                                        .ifBlank { "mini_app_download" }
                                     val request = android.app.DownloadManager.Request(downloadUri)
                                         .setTitle(fileName)
                                         .setDescription("Muat turun daripada Mini App")
