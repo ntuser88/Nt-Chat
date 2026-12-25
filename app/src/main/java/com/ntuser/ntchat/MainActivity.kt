@@ -3511,17 +3511,21 @@ private fun ColumnScope.ChatScreen(
                                 message.mediaType != "call" &&
                                 message.mediaType != "service") {
                                 val annotatedMessage = buildAnnotatedString {
-                                    val linkPattern = Regex("(https?://\\S+|www\\.\\S+)", RegexOption.IGNORE_CASE)
+                                    val linkPattern = Regex("(https?://\\S+|www\\.\\S+|(?<![A-Za-z0-9_])@[A-Za-z][A-Za-z0-9_]{4,31})", RegexOption.IGNORE_CASE)
                                     var lastIndex = 0
                                     linkPattern.findAll(message.text).forEach { match ->
                                         val rawLink = match.value.trimEnd('.', ',', ')', ']', '!', '?')
                                         val endIndex = match.range.first + rawLink.length
                                         append(message.text.substring(lastIndex, match.range.first))
                                         pushStyle(SpanStyle(color = AccentColor, textDecoration = TextDecoration.Underline))
-                                        pushStringAnnotation(
-                                            tag = "URL",
-                                            annotation = if (rawLink.startsWith("www.", true)) "https://$rawLink" else rawLink
-                                        )
+                                        if (rawLink.startsWith("@")) {
+                                            pushStringAnnotation(tag = "USERNAME", annotation = rawLink.removePrefix("@"))
+                                        } else {
+                                            pushStringAnnotation(
+                                                tag = "URL",
+                                                annotation = if (rawLink.startsWith("www.", true)) "https://$rawLink" else rawLink
+                                            )
+                                        }
                                         append(rawLink)
                                         pop()
                                         pop()
@@ -3533,9 +3537,13 @@ private fun ColumnScope.ChatScreen(
                                     text = annotatedMessage,
                                     style = androidx.compose.ui.text.TextStyle(color = ThemeText, fontSize = chatTextSize),
                                     onClick = { offset ->
+                                        val username = annotatedMessage.getStringAnnotations("USERNAME", offset, offset)
+                                            .firstOrNull()
                                         val link = annotatedMessage.getStringAnnotations("URL", offset, offset)
                                             .firstOrNull()
-                                        if (link != null) {
+                                        if (username != null) {
+                                            TdLibEngine.openPublicChat(username.item)
+                                        } else if (link != null) {
                                             try {
                                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link.item)))
                                             } catch (_: Exception) {
