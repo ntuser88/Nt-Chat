@@ -8927,7 +8927,7 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
         val nativeWidth = (target.width / density).toInt()
         val nativeHeight = (target.height / density).toInt()
         target.evaluateJavascript(
-            "(function(){var v=window.visualViewport,w=window.Telegram&&window.Telegram.WebApp;var es=[].slice.call(document.querySelectorAll('button,[role=button],input[type=button],input[type=submit]'));var e=es.length?es[es.length-1]:null;var r=e?e.getBoundingClientRect():null;return JSON.stringify({inner:window.innerHeight,visual:v?Math.round(v.height):0,doc:document.documentElement?document.documentElement.scrollHeight:0,dpr:window.devicePixelRatio||1,webAppVH:w?Math.round(w.viewportHeight):0,stableVH:w?Math.round(w.viewportStableHeight):0,btnBottom:r?Math.round(r.bottom):0,btnCount:es.length,safeBottom:w&&w.safeAreaInset?Math.round(w.safeAreaInset.bottom):0,contentBottom:w&&w.contentSafeAreaInset?Math.round(w.contentSafeAreaInset.bottom):0});})()"
+            "(function(){var v=window.visualViewport,w=window.Telegram&&window.Telegram.WebApp,els=[].slice.call(document.querySelectorAll('button,[role=button],input[type=button],input[type=submit]')),visible=[];els.forEach(function(e){var r=e.getBoundingClientRect(),s=getComputedStyle(e);if(r.width>0&&r.height>0&&s.display!=='none'&&s.visibility!=='hidden'&&Number(s.opacity)>0&&r.bottom>0&&r.top<window.innerHeight){visible.push({bottom:r.bottom,top:r.top,pos:s.position,tag:e.tagName});}});visible.sort(function(a,b){return b.bottom-a.bottom;});var b=visible[0]||null;return JSON.stringify({inner:window.innerHeight,visual:v?Math.round(v.height):0,doc:document.documentElement?document.documentElement.scrollHeight:0,dpr:window.devicePixelRatio||1,webAppVH:w?Math.round(w.viewportHeight):0,stableVH:w?Math.round(w.viewportStableHeight):0,btnBottom:b?Math.round(b.bottom):0,btnTop:b?Math.round(b.top):0,btnPos:b?b.pos:'none',btnCount:els.length,visibleCount:visible.length,scrollY:Math.round(window.scrollY||0),safeBottom:w&&w.safeAreaInset?Math.round(w.safeAreaInset.bottom):0,contentBottom:w&&w.contentSafeAreaInset?Math.round(w.contentSafeAreaInset.bottom):0});})()"
         ) { raw ->
             val decoded = runCatching { org.json.JSONTokener(raw).nextValue() as? String }.getOrNull()
             val metrics = runCatching { JSONObject(decoded ?: raw) }.getOrNull()
@@ -8938,10 +8938,14 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
             val webAppHeight = metrics?.optInt("webAppVH", 0) ?: 0
             val stableHeight = metrics?.optInt("stableVH", 0) ?: 0
             val buttonBottom = metrics?.optInt("btnBottom", 0) ?: 0
+            val buttonTop = metrics?.optInt("btnTop", 0) ?: 0
+            val buttonPosition = metrics?.optString("btnPos", "none") ?: "none"
             val buttonCount = metrics?.optInt("btnCount", 0) ?: 0
+            val visibleCount = metrics?.optInt("visibleCount", 0) ?: 0
+            val scrollY = metrics?.optInt("scrollY", 0) ?: 0
             val safeBottom = metrics?.optInt("safeBottom", 0) ?: 0
             val contentBottom = metrics?.optInt("contentBottom", 0) ?: 0
-            viewportDiagnostics = "WV " + nativeWidth + "×" + nativeHeight + " | inner " + inner + " | app " + webAppHeight + "/" + stableHeight + " | btn " + buttonBottom + "/" + buttonCount + " | safe " + safeBottom + "/" + contentBottom + " | doc " + document
+            viewportDiagnostics = "WV " + nativeWidth + "×" + nativeHeight + " | inner " + inner + " | app " + webAppHeight + "/" + stableHeight + " | btn " + buttonTop + "-" + buttonBottom + " " + buttonPosition + " " + visibleCount + "/" + buttonCount + " | scroll " + scrollY + " | safe " + safeBottom + "/" + contentBottom
         }
     }
     val miniAppChats by TdLibEngine.chatsState
