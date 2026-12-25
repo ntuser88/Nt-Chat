@@ -946,6 +946,34 @@ object TdLibEngine {
         sendText(if (command.startsWith("/")) command else "/$command")
     }
 
+    fun openBotWebApp(url: String) {
+        val chatId = activeChatIdState.value
+        val botUserId = activeBotUserIdState.value
+        if (chatId == null || botUserId == null || url.isBlank()) {
+            messageErrorState.value = "Web App bot tidak dapat dibuka dalam chat ini."
+            return
+        }
+        val uri = android.net.Uri.parse(url)
+        if (uri.scheme != "https" && uri.scheme != "http") {
+            messageErrorState.value = "Pautan Web App tidak sah."
+            return
+        }
+        val parameters = TdApi.WebAppOpenParameters(null, "NT-CHAT", null)
+        client?.send(TdApi.OpenWebApp(chatId, botUserId, url, null, null, parameters)) { result ->
+            when (result) {
+                is TdApi.WebAppInfo -> {
+                    val webUrl = result.url?.url.orEmpty()
+                    if (webUrl.startsWith("https://") || webUrl.startsWith("http://")) {
+                        messageErrorState.value = "BOT_URL:$webUrl"
+                    } else {
+                        messageErrorState.value = "Web App bot memulangkan pautan yang tidak sah."
+                    }
+                }
+                is TdApi.Error -> messageErrorState.value = "Gagal membuka Web App (${result.code}): ${result.message}"
+            }
+        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+    }
+
     fun prepareBotInlineQuery(query: String) {
         val botUserId = activeBotUserIdState.value
         val chatId = activeChatIdState.value
@@ -2442,6 +2470,7 @@ object TdLibEngine {
                                     is TdApi.InlineKeyboardButtonTypeCopyText -> TelegramBotButton(button.text, "copy", type.text)
                                     is TdApi.InlineKeyboardButtonTypeLoginUrl -> TelegramBotButton(button.text, "login_url", type.id.toString())
                                     is TdApi.InlineKeyboardButtonTypeSwitchInline -> TelegramBotButton(button.text, "switch_inline", type.query)
+                                    is TdApi.InlineKeyboardButtonTypeWebApp -> TelegramBotButton(button.text, "web_app", type.url)
                                     else -> null
                                 }
                             }
