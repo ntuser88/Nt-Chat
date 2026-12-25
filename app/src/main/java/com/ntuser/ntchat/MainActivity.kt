@@ -8655,7 +8655,8 @@ private class BotMiniAppJsBridge(
     private val onScanQr: () -> Unit,
     private val onCloseQr: () -> Unit,
     private val onOpenLink: (String) -> Unit,
-    private val onOpenTelegramLink: (String) -> Unit
+    private val onOpenTelegramLink: (String) -> Unit,
+    private val onSwitchInlineQuery: (String) -> Unit
 ) {
     @android.webkit.JavascriptInterface
     fun postEvent(eventType: String, eventData: String?) {
@@ -8691,6 +8692,10 @@ private class BotMiniAppJsBridge(
             "web_app_open_tg_link" -> {
                 val path = runCatching { JSONObject(eventData.orEmpty()).optString("path_full") }.getOrDefault("")
                 if (path.isNotBlank()) onOpenTelegramLink(path)
+            }
+            "web_app_switch_inline_query" -> {
+                val query = runCatching { JSONObject(eventData.orEmpty()).optString("query") }.getOrDefault("")
+                onSwitchInlineQuery(query)
             }
         }
     }
@@ -9029,6 +9034,9 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                                                 }
                                             } catch (_: Exception) { }
                                         }
+                                    },
+                                    onSwitchInlineQuery = { query ->
+                                        post { TdLibEngine.prepareBotInlineQuery(query) }
                                     }
                                 ),
                                 "TelegramWebviewProxy"
