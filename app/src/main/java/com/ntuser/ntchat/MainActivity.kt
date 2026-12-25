@@ -8761,7 +8761,8 @@ private class BotMiniAppJsBridge(
     private val onRequestChat: (String) -> Unit,
     private val onSendPreparedMessage: (String) -> Unit,
     private val onFullscreen: (Boolean, Boolean) -> Unit,
-    private val onRequestSafeArea: (Boolean) -> Unit
+    private val onRequestSafeArea: (Boolean) -> Unit,
+    private val onHideKeyboard: () -> Unit
 ) {
     @android.webkit.JavascriptInterface
     fun postEvent(eventType: String, eventData: String?) {
@@ -8777,6 +8778,7 @@ private class BotMiniAppJsBridge(
             "web_app_exit_fullscreen" -> onFullscreen(false, false)
             "web_app_request_safe_area" -> onRequestSafeArea(false)
             "web_app_request_content_safe_area" -> onRequestSafeArea(true)
+            "web_app_hide_keyboard" -> onHideKeyboard()
             "web_app_data_send" -> {
                 try {
                     val data = JSONObject(eventData.orEmpty()).optString("data")
@@ -9848,6 +9850,13 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                                             }
                                         }
                                     },
+                                    onHideKeyboard = {
+                                        val inputMethodManager = context.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
+                                        webView?.let { view ->
+                                            inputMethodManager?.hideSoftInputFromWindow(view.windowToken, 0)
+                                            view.clearFocus()
+                                        }
+                                    },
                                     onRequestSafeArea = { contentArea ->
                                         val view = miniAppSystemUiView
                                         val density = context.resources.displayMetrics.density.coerceAtLeast(1f)
@@ -9878,7 +9887,7 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                                             miniAppFullscreen = enabled
                                             val payload = JSONObject()
                                                 .put("is_fullscreen", enabled)
-                                                .put("blur_enabled", enabled && blur)
+                                                .put("blur_enabled", false)
                                             webView?.post { webView?.evaluateJavascript("window.Telegram.WebView.receiveEvent('fullscreen_changed', $payload)", null) }
                                         }
                                     },
