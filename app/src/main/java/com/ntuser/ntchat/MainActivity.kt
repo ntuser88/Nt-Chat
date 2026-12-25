@@ -9302,7 +9302,7 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .statusBarsPadding()
-                         .height(54.dp)
+                         .height(72.dp)
                         .background(miniAppHeaderColor)
                         .pointerInput(allowMiniAppSwipe, miniAppExpanded) {
                             if (allowMiniAppSwipe) {
