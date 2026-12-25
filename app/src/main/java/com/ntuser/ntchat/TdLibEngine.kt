@@ -2622,6 +2622,21 @@ object TdLibEngine {
         }
     }
 
+    fun logOutAccount() {
+        accountActionState.value = "Sedang log keluar..."
+        client?.send(TdApi.LogOut()) { result ->
+            if (result is TdApi.Ok) {
+                accountInfoState.value = null
+                chatsState.value = emptyList()
+                contactsState.value = emptyList()
+                authStepState.value = "phone"
+                statusState.value = "Log keluar berjaya"
+            } else {
+                accountActionState.value = (result as? TdApi.Error)?.let { "Gagal log keluar: ${it.message}" } ?: "Gagal log keluar."
+            }
+        } ?: run { accountActionState.value = "TDLib belum bersedia." }
+    }
+
     fun updateAccountName(fullName: String) {
         val parts = fullName.trim().split(Regex("\\s+"), limit = 2)
         val first = parts.firstOrNull().orEmpty()
