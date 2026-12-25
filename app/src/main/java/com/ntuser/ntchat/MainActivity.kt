@@ -1247,7 +1247,6 @@ private fun ColumnScope.ChatScreen(
     var pendingPinnedScroll by remember { mutableStateOf<Long?>(null) }
     val searchResults by TdLibEngine.searchResultsState
     val searchLoading by TdLibEngine.searchLoadingState
-    LaunchedEffect(showChatMediaGallery, mediaGalleryTab, currentChatId) {
         if (showAutoDeleteDialog) {
             val options = listOf(
                 0 to "Matikan",
@@ -1285,6 +1284,8 @@ private fun ColumnScope.ChatScreen(
                 containerColor = PanelColor
             )
         }
+
+    LaunchedEffect(showChatMediaGallery, mediaGalleryTab, currentChatId) {
         if (showChatMediaGallery) {
             val filter = when (mediaGalleryTab) {
                 0 -> TdApi.SearchMessagesFilterPhoto()
