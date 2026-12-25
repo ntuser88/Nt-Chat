@@ -8621,11 +8621,21 @@ private data class BotMiniAppLaunch(
     val buttonText: String
 )
 
+private data class MiniAppMainButton(
+    val text: String = "",
+    val color: String = "#25A8E0",
+    val textColor: String = "#FFFFFF",
+    val isVisible: Boolean = false,
+    val isActive: Boolean = true,
+    val isProgress: Boolean = false
+)
+
 private class BotMiniAppJsBridge(
     private val onClose: () -> Unit,
     private val onReady: () -> Unit,
     private val onRequestTheme: () -> Unit,
     private val onRequestViewport: () -> Unit,
+    private val onSetupMainButton: (String) -> Unit,
     private val onSendData: (String) -> Unit
 ) {
     @android.webkit.JavascriptInterface
@@ -8641,6 +8651,7 @@ private class BotMiniAppJsBridge(
                     if (data.isNotEmpty()) onSendData(data)
                 } catch (_: Exception) { }
             }
+            "web_app_setup_main_button" -> onSetupMainButton(eventData.orEmpty())
             "web_app_setup_closing_behavior" -> Unit
         }
     }
@@ -8660,6 +8671,7 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
     var pageTitle by remember(url) { mutableStateOf("Mini App") }
     var loading by remember(url) { mutableStateOf(true) }
     var loadError by remember(url) { mutableStateOf<String?>(null) }
+    var mainButton by remember(url) { mutableStateOf(MiniAppMainButton()) }
 
     BackHandler(enabled = true) {
         val current = webView
@@ -8737,7 +8749,8 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                             Text("Cuba lagi")
                         }
                     }
-                } else AndroidView(
+                } else Box(Modifier.fillMaxSize()) {
+                    AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { context ->
                         android.webkit.WebView(context).apply {
@@ -8779,6 +8792,21 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                                                 "window.Telegram && window.Telegram.WebView && window.Telegram.WebView.receiveEvent('viewport_changed', $viewport)",
                                                 null
                                             )
+                                        }
+                                    },
+                                    onSetupMainButton = { raw ->
+                                        post {
+                                            try {
+                                                val json = JSONObject(raw)
+                                                mainButton = MiniAppMainButton(
+                                                    text = json.optString("text", ""),
+                                                    color = json.optString("color", "#25A8E0"),
+                                                    textColor = json.optString("text_color", "#FFFFFF"),
+                                                    isVisible = json.optBoolean("is_visible", false),
+                                                    isActive = json.optBoolean("is_active", true),
+                                                    isProgress = json.optBoolean("is_progress_visible", false)
+                                                )
+                                            } catch (_: Exception) { }
                                         }
                                     },
                                     onSendData = { data ->
@@ -8837,7 +8865,41 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                         webView = view
                         if (view.url != url && view.originalUrl == null) view.loadUrl(url)
                     }
-                )
+                    )
+                    if (mainButton.isVisible && mainButton.text.isNotBlank()) {
+                        val buttonColor = runCatching { Color(android.graphics.Color.parseColor(mainButton.color)) }
+                            .getOrDefault(AccentColor)
+                        val buttonTextColor = runCatching { Color(android.graphics.Color.parseColor(mainButton.textColor)) }
+                            .getOrDefault(Color.White)
+                        Button(
+                            onClick = {
+                                webView?.evaluateJavascript(
+                                    "window.Telegram && window.Telegram.WebView && window.Telegram.WebView.receiveEvent('main_button_pressed', {})",
+                                    null
+                                )
+                            },
+                            enabled = mainButton.isActive && !mainButton.isProgress,
+                            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = buttonColor,
+                                contentColor = buttonTextColor,
+                                disabledContainerColor = buttonColor.copy(alpha = 0.55f),
+                                disabledContentColor = buttonTextColor.copy(alpha = 0.7f)
+                            ),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            if (mainButton.isProgress) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    color = buttonTextColor,
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(Modifier.width(8.dp))
+                            }
+                            Text(mainButton.text, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
             }
         }
     }
