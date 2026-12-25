@@ -88,6 +88,7 @@ data class TelegramInviteLinkRow(val inviteLink: String, val name: String, val m
 
 data class TelegramBotButton(val text: String, val type: String, val payload: String = "")
 data class TelegramBotCommand(val command: String, val description: String)
+data class TelegramBotInlineResult(val id: String, val title: String, val description: String = "")
 data class TelegramBotInlineResult(val id: String, val title: String, val description: String = "", val type: String = "")
 
 data class TelegramMessageRow(
@@ -174,6 +175,10 @@ object TdLibEngine {
     val botCommandsState = mutableStateOf<List<TelegramBotCommand>>(emptyList())
     val activeBotUserIdState = mutableStateOf<Long?>(null)
     val botInlineQueryState = mutableStateOf<String?>(null)
+    val botInlineResultsState = mutableStateOf<List<TelegramBotInlineResult>>(emptyList())
+    val botInlineResultsLoadingState = mutableStateOf(false)
+    val botInlineResultsErrorState = mutableStateOf("")
+    private var botInlineQueryId: Long = 0L
     val botInlineResultsState = mutableStateOf<List<TelegramBotInlineResult>>(emptyList())
     val botInlinePickerState = mutableStateOf(false)
     val botInlineLoadingState = mutableStateOf(false)
@@ -999,6 +1004,59 @@ object TdLibEngine {
             }
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
     }
+    fun loadBotInlineResults(query: String) {
+        val botUserId = activeBotUserIdState.value
+        val chatId = activeChatIdState.value
+        if (botUserId == null || chatId == null) {
+            botInlineResultsErrorState.value = "Buka chat peribadi bot dahulu untuk menggunakan carian inline."
+            botInlineResultsState.value = emptyList()
+            return
+        }
+        botInlineResultsLoadingState.value = true
+        botInlineResultsErrorState.value = ""
+        client?.send(TdApi.GetInlineQueryResults(botUserId, chatId, null, query.trim(), "")) { result ->
+            botInlineResultsLoadingState.value = false
+            val response = result as? TdApi.InlineQueryResults
+            if (response == null) {
+                val error = result as? TdApi.Error
+                botInlineResultsErrorState.value = if (error != null) "Carian inline gagal (${error.code}): ${error.message}" else "Tiada hasil carian."
+                botInlineResultsState.value = emptyList()
+            } else {
+                botInlineQueryId = response.inlineQueryId
+                botInlineResultsState.value = response.results.mapNotNull { item ->
+                    when (item) {
+                        is TdApi.InlineQueryResultArticle -> TelegramBotInlineResult(item.id, item.title, item.description)
+                        is TdApi.InlineQueryResultPhoto -> TelegramBotInlineResult(item.id, item.title.ifBlank { "Foto" }, item.description)
+                        is TdApi.InlineQueryResultVideo -> TelegramBotInlineResult(item.id, item.title, item.description)
+                        is TdApi.InlineQueryResultAnimation -> TelegramBotInlineResult(item.id, item.title, "GIF / animasi")
+                        is TdApi.InlineQueryResultAudio -> TelegramBotInlineResult(item.id, item.audio.audio.title.ifBlank { "Audio" }, item.audio.audio.fileName)
+                        is TdApi.InlineQueryResultDocument -> TelegramBotInlineResult(item.id, item.document.document.fileName.ifBlank { "Dokumen" }, item.document.document.mimeType)
+                        is TdApi.InlineQueryResultSticker -> TelegramBotInlineResult(item.id, item.sticker.emoji.ifBlank { "Sticker" }, "Sticker")
+                        is TdApi.InlineQueryResultVoiceNote -> TelegramBotInlineResult(item.id, item.title.ifBlank { "Voice note" })
+                        is TdApi.InlineQueryResultContact -> TelegramBotInlineResult(item.id, item.contact.firstName + " " + item.contact.lastName, item.contact.phoneNumber)
+                        is TdApi.InlineQueryResultLocation -> TelegramBotInlineResult(item.id, item.title, "Lokasi")
+                        is TdApi.InlineQueryResultVenue -> TelegramBotInlineResult(item.id, item.title, item.address)
+                        is TdApi.InlineQueryResultGame -> TelegramBotInlineResult(item.id, item.game.title, item.game.shortName)
+                        else -> null
+                    }
+                }
+                if (botInlineResultsState.value.isEmpty()) botInlineResultsErrorState.value = "Bot tidak memulangkan sebarang hasil."
+            }
+        } ?: run {
+            botInlineResultsLoadingState.value = false
+            botInlineResultsErrorState.value = "TDLib belum bersedia."
+        }
+    }
+
+    fun sendBotInlineResult(resultId: String) {
+        val chatId = activeChatIdState.value ?: return
+        if (botInlineQueryId == 0L) return
+        client?.send(TdApi.SendInlineQueryResultMessage(chatId, null, null, null, botInlineQueryId, resultId, false)) { result ->
+            if (result is TdApi.Error) messageErrorState.value = "Gagal menghantar hasil inline (${result.code}): ${result.message}"
+            else botInlineResultsState.value = emptyList()
+        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+    }
+
     fun openChat(chatId: Long) {
         val previousChatId = activeChatIdState.value
         if (previousChatId != null && previousChatId != chatId) client?.send(TdApi.CloseChat(previousChatId)) { }
