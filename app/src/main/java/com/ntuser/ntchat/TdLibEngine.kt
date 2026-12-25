@@ -69,7 +69,8 @@ data class TelegramChatRow(
     val isArchived: Boolean = false,
     val isMarkedAsUnread: Boolean = false,
     val isPinned: Boolean = false,
-    val mediaAlbumId: Long = 0L
+    val mediaAlbumId: Long = 0L,
+    val photoPath: String? = null
 )
 
 data class TelegramContactRow(
@@ -197,6 +198,7 @@ object TdLibEngine {
     private val chats = linkedMapOf<Long, TdApi.Chat>()
     private val messages = linkedMapOf<Long, TdApi.Message>()
     private val mediaPaths = linkedMapOf<Int, String>()
+    private val pendingChatPhotoDownloads = ConcurrentHashMap.newKeySet<Int>()
     private val pendingBackgroundUploads = ConcurrentHashMap.newKeySet<Long>()
     private val completedBackgroundUploads = ConcurrentHashMap.newKeySet<Long>()
     private val localOutgoingMedia = ConcurrentHashMap<Long, ConcurrentHashMap<Long, TdApi.Message>>()
@@ -325,6 +327,7 @@ object TdLibEngine {
                                 searchResultsState.value = searchResultsState.value.map { result ->
                                     if (result.mediaFileId == file.id) result.copy(mediaPath = file.local.path) else result
                                 }
+                                if (pendingChatPhotoDownloads.remove(file.id)) publishChats()
                             }
                         }
                         is TdApi.UpdateMessageInteractionInfo -> {
@@ -2429,6 +2432,15 @@ object TdLibEngine {
                     }.thenByDescending { it.id }
                 )
                 .map { chat ->
+                    val photoFile = chat.photo?.small
+                    val photoPath = photoFile?.local?.takeIf { it.isDownloadingCompleted && it.path.isNotBlank() }?.path
+                    if (photoFile != null && photoPath == null &&
+                        photoFile.id > 0 && pendingChatPhotoDownloads.add(photoFile.id)
+                    ) {
+                        client?.send(TdApi.DownloadFile(photoFile.id, 5, 0L, 0L, false)) { result ->
+                            if (result is TdApi.Error) pendingChatPhotoDownloads.remove(photoFile.id)
+                        } ?: pendingChatPhotoDownloads.remove(photoFile.id)
+                    }
                     TelegramChatRow(
                         id = chat.id,
                         title = chat.title.ifBlank { "Telegram" },
@@ -2441,7 +2453,8 @@ object TdLibEngine {
                         isMuted = chat.notificationSettings?.muteFor?.let { it > 0 } == true,
                         isArchived = archived,
                         isMarkedAsUnread = chat.isMarkedAsUnread,
-                        isPinned = chat.positions?.any { it.list.javaClass == list.javaClass && it.isPinned } == true
+                        isPinned = chat.positions?.any { it.list.javaClass == list.javaClass && it.isPinned } == true,
+                        photoPath = photoPath
                     )
                 }
         }
