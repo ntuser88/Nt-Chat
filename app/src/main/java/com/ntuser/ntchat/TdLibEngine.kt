@@ -2299,6 +2299,7 @@ object TdLibEngine {
                                     is TdApi.KeyboardButtonTypeText -> TelegramBotButton(button.text, "text")
                                     is TdApi.KeyboardButtonTypeRequestPhoneNumber -> TelegramBotButton(button.text, "request_phone")
                                     is TdApi.KeyboardButtonTypeRequestLocation -> TelegramBotButton(button.text, "request_location")
+                                    is TdApi.KeyboardButtonTypeRequestPoll -> TelegramBotButton(button.text, "request_poll", "${button.type.forceRegular},${button.type.forceQuiz}")
                                     else -> null
                                 }
                             }
