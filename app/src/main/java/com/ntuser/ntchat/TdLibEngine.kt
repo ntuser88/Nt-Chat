@@ -172,6 +172,7 @@ object TdLibEngine {
     val activeChatTitleState = mutableStateOf("")
     val botCommandsState = mutableStateOf<List<TelegramBotCommand>>(emptyList())
     val activeBotUserIdState = mutableStateOf<Long?>(null)
+    val botInlineQueryState = mutableStateOf<String?>(null)
     val chatActionState = mutableStateOf("")
     val messagesState = mutableStateOf<List<TelegramMessageRow>>(emptyList())
     val pinnedMessageIdState = mutableStateOf<Long?>(null)
@@ -933,6 +934,23 @@ object TdLibEngine {
     fun sendBotCommand(command: String) {
         if (command.isBlank()) return
         sendText(if (command.startsWith("/")) command else "/$command")
+    }
+
+    fun prepareBotInlineQuery(query: String) {
+        val botUserId = activeBotUserIdState.value
+        if (botUserId == null) {
+            messageErrorState.value = "Mod carian inline hanya tersedia dalam chat peribadi bot buat masa ini."
+            return
+        }
+        client?.send(TdApi.GetUser(botUserId)) { result ->
+            val user = result as? TdApi.User
+            val username = user?.usernames?.activeUsernames?.firstOrNull().orEmpty()
+            if (username.isBlank()) {
+                messageErrorState.value = "Bot ini tidak mempunyai username untuk carian inline."
+            } else {
+                botInlineQueryState.value = "@$username ${query.trim()}".trim()
+            }
+        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
     }
     fun openChat(chatId: Long) {
         val previousChatId = activeChatIdState.value
@@ -2292,6 +2310,7 @@ object TdLibEngine {
                                     is TdApi.InlineKeyboardButtonTypeUrl -> TelegramBotButton(button.text, "url", type.url)
                                     is TdApi.InlineKeyboardButtonTypeCopyText -> TelegramBotButton(button.text, "copy", type.text)
                                     is TdApi.InlineKeyboardButtonTypeLoginUrl -> TelegramBotButton(button.text, "login_url", type.id.toString())
+                                    is TdApi.InlineKeyboardButtonTypeSwitchInline -> TelegramBotButton(button.text, "switch_inline", (if (type.inCurrentChat) "1|" else "0|") + type.query)
                                     else -> null
                                 }
                             }
