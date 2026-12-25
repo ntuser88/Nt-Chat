@@ -661,6 +661,9 @@ private fun LoginScreen(appLanguage: String, step: String, error: String) {
 private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramChatRow) -> Unit, onOpenCreateMenu: () -> Unit) {
     val chats by TdLibEngine.chatsState
     var searchQuery by remember { mutableStateOf("") }
+    val globalSearchMessages by TdLibEngine.globalSearchMessagesState
+    val globalSearchChats by TdLibEngine.globalSearchChatsState
+    val globalSearchLoading by TdLibEngine.globalSearchLoadingState
     var selectedChatForMute by remember { mutableStateOf<TelegramChatRow?>(null) }
     var showingArchived by remember { mutableStateOf(false) }
     var selectedCategory by remember { mutableStateOf("Semua") }
@@ -765,14 +768,14 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
         }
         OutlinedTextField(
             value = searchQuery,
-            onValueChange = { searchQuery = it },
+            onValueChange = { searchQuery = it; TdLibEngine.searchGlobal(it) },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
             singleLine = true,
             placeholder = { Text(localizedText(appLanguage, "Cari nama chat atau mesej...", "Search names or messages..."), color = MutedText) },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Cari", tint = MutedText) },
             trailingIcon = {
                 if (searchQuery.isNotEmpty()) {
-                    AnimatedPressIconButton(onClick = { searchQuery = "" }) {
+                    AnimatedPressIconButton(onClick = { searchQuery = ""; TdLibEngine.searchGlobal("") }) {
                         Icon(Icons.Default.Close, contentDescription = "Kosongkan carian", tint = MutedText)
                     }
                 }
@@ -788,14 +791,14 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
         if (chatListAction.isNotBlank()) {
             Text(chatListAction, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), color = if (chatListAction.startsWith("Gagal")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
         }
-        if (visibleChats.isEmpty()) {
+        if (visibleChats.isEmpty() && searchQuery.isBlank()) {
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     CircularProgressIndicator(color = AccentColor, modifier = Modifier.size(28.dp), strokeWidth = 2.dp)
                     Text(if (showingArchived) localizedText(appLanguage, "Tiada chat dalam arkib.", "No archived chats.") else localizedText(appLanguage, "Memuatkan perbualan Telegram...", "Loading Telegram chats..."), Modifier.padding(top = 14.dp), color = MutedText, fontSize = 13.sp)
                 }
             }
-        } else if (filteredChats.isEmpty()) {
+        } else if (filteredChats.isEmpty() && globalSearchChats.isEmpty() && globalSearchMessages.isEmpty() && !globalSearchLoading) {
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 Text(localizedText(appLanguage, "Tiada chat atau mesej yang sepadan.", "No matching chats or messages."), color = MutedText, fontSize = 13.sp)
             }
@@ -823,6 +826,46 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                     } else Modifier
                 )
             ) {
+                if (searchQuery.isNotBlank()) {
+                    if (globalSearchLoading) {
+                        item { Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(color = AccentColor, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Text("Mencari di seluruh Telegram...", Modifier.padding(start = 10.dp), color = MutedText, fontSize = 12.sp)
+                        } }
+                    }
+                    if (globalSearchChats.isNotEmpty()) {
+                        item { Text("Chat awam & channel", Modifier.fillMaxWidth().padding(start = 20.dp, top = 12.dp, bottom = 4.dp), color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+                        items(globalSearchChats, key = { "global-chat-${it.id}" }) { chat ->
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clip(RoundedCornerShape(14.dp))
+                                .combinedClickable(onClick = { onChatClick(chat) }, onLongClick = { selectedChatForMute = chat }).padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Public, contentDescription = null, tint = AccentColor, modifier = Modifier.size(22.dp))
+                                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                                    Text(chat.title, color = ThemeText, fontWeight = FontWeight.Medium, maxLines = 1)
+                                    Text(chat.preview.ifBlank { "Chat awam Telegram" }, color = MutedText, fontSize = 12.sp, maxLines = 1)
+                                }
+                            }
+                        }
+                    }
+                    if (globalSearchMessages.isNotEmpty()) {
+                        item { Text("Mesej dari semua chat", Modifier.fillMaxWidth().padding(start = 20.dp, top = 12.dp, bottom = 4.dp), color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+                        items(globalSearchMessages, key = { "global-message-${it.chatId}-${it.date}-${it.text.hashCode()}" }) { result ->
+                            val target = TelegramChatRow(result.chatId, result.chatTitle, result.text, 0)
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp).clip(RoundedCornerShape(12.dp))
+                                .combinedClickable(onClick = { onChatClick(target) }, onLongClick = {}).padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Forum, contentDescription = null, tint = MutedText, modifier = Modifier.size(20.dp))
+                                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                                    Text(result.chatTitle, color = ThemeText, fontWeight = FontWeight.Medium, maxLines = 1)
+                                    Text(result.text.ifBlank { "Mesej" }, color = MutedText, fontSize = 12.sp, maxLines = 2)
+                                }
+                            }
+                        }
+                    }
+                    if (globalSearchChats.isEmpty() && globalSearchMessages.isEmpty() && !globalSearchLoading) {
+                        item { Text("Tiada hasil carian global.", Modifier.fillMaxWidth().padding(20.dp), color = MutedText, fontSize = 13.sp) }
+                    }
+                }
                 items(filteredChats, key = { it.id }) { chat ->
                     val chatItemAnimationDuration = when (AnimationMode) {
                         "off" -> 0
