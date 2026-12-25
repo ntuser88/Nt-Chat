@@ -9870,10 +9870,17 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                                         val event = if (contentArea) "content_safe_area_changed" else "safe_area_changed"
                                         webView?.post { webView?.evaluateJavascript("window.Telegram.WebView.receiveEvent('$event', $payload)", null) }
                                     },
-                                    onFullscreen = { enabled, _ ->
-                                        miniAppFullscreen = enabled
-                                        val payload = JSONObject().put("is_fullscreen", enabled).put("blur_enabled", false)
-                                        webView?.post { webView?.evaluateJavascript("window.Telegram.WebView.receiveEvent('fullscreen_changed', $payload)", null) }
+                                    onFullscreen = { enabled, blur ->
+                                        if (enabled && miniAppFullscreen) {
+                                            val payload = JSONObject().put("error", "ALREADY_FULLSCREEN")
+                                            webView?.post { webView?.evaluateJavascript("window.Telegram.WebView.receiveEvent('fullscreen_failed', $payload)", null) }
+                                        } else {
+                                            miniAppFullscreen = enabled
+                                            val payload = JSONObject()
+                                                .put("is_fullscreen", enabled)
+                                                .put("blur_enabled", enabled && blur)
+                                            webView?.post { webView?.evaluateJavascript("window.Telegram.WebView.receiveEvent('fullscreen_changed', $payload)", null) }
+                                        }
                                     },
                                     onSendPreparedMessage = { raw ->
                                         post {
