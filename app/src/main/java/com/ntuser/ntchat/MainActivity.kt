@@ -1204,6 +1204,47 @@ private fun ColumnScope.ChatScreen(
             }
         }
     }
+    val botInlineResults by TdLibEngine.botInlineResultsState
+    val botInlineLoading by TdLibEngine.botInlineLoadingState
+    val showBotInlinePicker by TdLibEngine.botInlinePickerState
+    if (showBotInlinePicker) {
+        AlertDialog(
+            onDismissRequest = { TdLibEngine.botInlinePickerState.value = false },
+            title = { Text("Keputusan inline bot", color = ThemeText) },
+            text = {
+                Column(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
+                    if (botInlineLoading) {
+                        Row(Modifier.fillMaxWidth().padding(20.dp), horizontalArrangement = Arrangement.Center) {
+                            CircularProgressIndicator(color = AccentColor)
+                        }
+                    } else if (botInlineResults.isEmpty()) {
+                        Text("Tiada keputusan untuk dipaparkan.", color = MutedText, modifier = Modifier.padding(vertical = 16.dp))
+                    } else {
+                        LazyColumn(Modifier.heightIn(max = 380.dp)) {
+                            items(botInlineResults, key = { it.id }) { item ->
+                                Column(
+                                    Modifier.fillMaxWidth().clickable { TdLibEngine.sendBotInlineResult(item.id) }.padding(vertical = 9.dp)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(item.title.ifBlank { item.type }, color = ThemeText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                        Text(item.type, color = AccentColor, fontSize = 10.sp)
+                                    }
+                                    if (item.description.isNotBlank()) Text(item.description, color = MutedText, fontSize = 12.sp, maxLines = 2)
+                                }
+                                HorizontalDivider(color = ThemeOutline.copy(alpha = 0.45f))
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { TdLibEngine.botInlinePickerState.value = false }) { Text("Tutup", color = AccentColor) }
+            },
+            containerColor = PanelColor,
+            titleContentColor = ThemeText,
+            textContentColor = ThemeText
+        )
+    }
     if (botAlertText.isNotBlank()) {
         AlertDialog(
             onDismissRequest = { botAlertText = "" },
