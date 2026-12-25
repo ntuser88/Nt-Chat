@@ -12,6 +12,9 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.os.SystemClock
 import android.content.pm.PackageManager
+import android.content.pm.ShortcutInfo
+import android.content.pm.ShortcutManager
+import android.graphics.drawable.Icon as AndroidIcon
 import android.net.Uri
 import android.graphics.BitmapFactory
 import android.media.AudioManager
@@ -85,6 +88,8 @@ import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Schedule
@@ -341,6 +346,13 @@ private fun applyNtChatTheme(preset: NtChatThemePreset, lightMode: Boolean = IsL
 class MainActivity : ComponentActivity() {
     private var pendingNotificationAnswer by mutableStateOf<Int?>(null)
     private var pendingTelegramLink by mutableStateOf<String?>(null)
+    private var pendingChatShortcutId by mutableStateOf<Long?>(null)
+
+    private fun handleChatShortcutIntent(source: Intent?) {
+        if (source?.action != "com.ntuser.ntchat.OPEN_CHAT_SHORTCUT") return
+        pendingChatShortcutId = source.getLongExtra("chat_id", 0L).takeIf { it != 0L }
+        source.action = null
+    }
 
     private fun handleTelegramLinkIntent(source: Intent?) {
         if (source?.action != Intent.ACTION_VIEW) return
@@ -392,6 +404,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         readCallAction(intent)
         handleMiniAppShortcutIntent(intent)
+        handleChatShortcutIntent(intent)
         handleTelegramLinkIntent(intent)
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -431,7 +444,9 @@ class MainActivity : ComponentActivity() {
                     autoAnswerCallId = pendingNotificationAnswer,
                     onAutoAnswerHandled = { pendingNotificationAnswer = null },
                     pendingTelegramLink = pendingTelegramLink,
-                    onTelegramLinkHandled = { pendingTelegramLink = null }
+                    onTelegramLinkHandled = { pendingTelegramLink = null },
+                    pendingChatShortcutId = pendingChatShortcutId,
+                    onChatShortcutHandled = { pendingChatShortcutId = null }
                 )
             }
         }
@@ -442,6 +457,7 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         readCallAction(intent)
         handleMiniAppShortcutIntent(intent)
+        handleChatShortcutIntent(intent)
         handleTelegramLinkIntent(intent)
     }
 }
@@ -451,7 +467,9 @@ private fun NtChatApp(
     autoAnswerCallId: Int?,
     onAutoAnswerHandled: () -> Unit,
     pendingTelegramLink: String?,
-    onTelegramLinkHandled: () -> Unit
+    onTelegramLinkHandled: () -> Unit,
+    pendingChatShortcutId: Long?,
+    onChatShortcutHandled: () -> Unit
 ) {
     val tdlibStatus by TdLibEngine.statusState
     val authStep by TdLibEngine.authStepState
@@ -462,6 +480,15 @@ private fun NtChatApp(
     var appLanguage by remember { mutableStateOf(languagePrefs.getString("language", "ms") ?: "ms") }
     var openChatId by remember { mutableStateOf<Long?>(null) }
     val incomingCall by TdLibEngine.voiceCallState
+    LaunchedEffect(pendingChatShortcutId, authStep) {
+        val chatId = pendingChatShortcutId
+        if (chatId != null && authStep == "ready") {
+            selectedTab = 0
+            openChatId = chatId
+            TdLibEngine.openChat(chatId)
+            onChatShortcutHandled()
+        }
+    }
     LaunchedEffect(pendingTelegramLink, authStep) {
         val raw = pendingTelegramLink
         if (!raw.isNullOrBlank() && authStep == "ready") {
@@ -1624,6 +1651,10 @@ private fun ColumnScope.ChatScreen(
     var mediaFullscreen by remember { mutableStateOf(false) }
     var showChatMediaGallery by remember { mutableStateOf(false) }
     var mediaGalleryTab by remember { mutableIntStateOf(0) }
+    var showGroupProfileMenu by remember { mutableStateOf(false) }
+    var showGroupMemberSearch by remember { mutableStateOf(false) }
+    var groupMemberSearchQuery by remember { mutableStateOf("") }
+    var showLeaveGroupConfirm by remember { mutableStateOf(false) }
     var mediaMenuExpanded by remember { mutableStateOf(false) }
     var showMediaInfo by remember { mutableStateOf(false) }
     var showMessageSearch by remember { mutableStateOf(false) }
@@ -1703,19 +1734,25 @@ private fun ColumnScope.ChatScreen(
             )
         }
 
-    LaunchedEffect(showChatMediaGallery, mediaGalleryTab, activeChatId) {
+    LaunchedEffect(showChatMediaGallery, mediaGalleryTab, activeChatId, isGroupChat) {
         if (showChatMediaGallery) {
-            if (mediaGalleryTab != 4) {
-                val filter = when (mediaGalleryTab) {
-                    0 -> TdApi.SearchMessagesFilterPhoto()
-                    1 -> TdApi.SearchMessagesFilterVideo()
-                    2 -> TdApi.SearchMessagesFilterDocument()
-                    3 -> TdApi.SearchMessagesFilterUrl()
-                    5 -> TdApi.SearchMessagesFilterAudio()
-                    else -> TdApi.SearchMessagesFilterVoiceNote()
-                }
-                TdLibEngine.searchMessages("", filter)
+            if ((!isGroupChat && mediaGalleryTab == 4) || (isGroupChat && mediaGalleryTab == 0)) return@LaunchedEffect
+            val filter = if (isGroupChat) when (mediaGalleryTab) {
+                1 -> TdApi.SearchMessagesFilterPhoto()
+                2 -> TdApi.SearchMessagesFilterVideo()
+                3 -> TdApi.SearchMessagesFilterDocument()
+                4 -> TdApi.SearchMessagesFilterUrl()
+                5 -> TdApi.SearchMessagesFilterAudio()
+                else -> TdApi.SearchMessagesFilterVoiceNote()
+            } else when (mediaGalleryTab) {
+                0 -> TdApi.SearchMessagesFilterPhoto()
+                1 -> TdApi.SearchMessagesFilterVideo()
+                2 -> TdApi.SearchMessagesFilterDocument()
+                3 -> TdApi.SearchMessagesFilterUrl()
+                5 -> TdApi.SearchMessagesFilterAudio()
+                else -> TdApi.SearchMessagesFilterVoiceNote()
             }
+            TdLibEngine.searchMessages("", filter)
         }
     }
     val listState = rememberLazyListState()
@@ -2054,6 +2091,7 @@ private fun ColumnScope.ChatScreen(
                     showChatMediaGallery = true
                     mediaGalleryTab = 0
                     if (currentChat?.isPrivate == true) activeChatId?.let { TdLibEngine.loadPrivateChatProfile(it) }
+                    else if (isGroupChat) activeChatId?.let { TdLibEngine.loadGroupInfo(it) }
                 },
                 onLongClick = {
                     if (isGroupChat && activeChatId != null) {
@@ -2204,7 +2242,9 @@ private fun ColumnScope.ChatScreen(
             }
         }
         if (showChatMediaGallery) {
-            val galleryTabs = if (appLanguage == "en") listOf("Photos", "Videos", "Files", "Links", "Groups", "Music", "Voice") else listOf("Foto", "Video", "Fail", "Pautan", "Kumpulan", "Muzik", "Suara")
+            val galleryTabs = if (isGroupChat) {
+                if (appLanguage == "en") listOf("Members", "Photos", "Videos", "Files", "Links", "Music", "Voice") else listOf("Ahli", "Foto", "Video", "Fail", "Pautan", "Muzik", "Suara")
+            } else if (appLanguage == "en") listOf("Photos", "Videos", "Files", "Links", "Groups", "Music", "Voice") else listOf("Foto", "Video", "Fail", "Pautan", "Kumpulan", "Muzik", "Suara")
             val galleryItems = searchResults
             val privateProfile = TdLibEngine.chatProfileState.value
             val commonGroups = TdLibEngine.commonGroupsState.value
@@ -2230,6 +2270,26 @@ private fun ColumnScope.ChatScreen(
                             Text(localizedText(appLanguage, "Media dikongsi", "Shared media"), color = MutedText, fontSize = 11.sp)
                         }
                         if (searchLoading) CircularProgressIndicator(Modifier.size(20.dp), color = AccentColor, strokeWidth = 2.dp)
+                        if (isGroupChat) {
+                            Box {
+                                AnimatedPressIconButton(onClick = { showGroupProfileMenu = true }) { Icon(Icons.Default.MoreVert, contentDescription = "Menu group", tint = AccentColor) }
+                                DropdownMenu(expanded = showGroupProfileMenu, onDismissRequest = { showGroupProfileMenu = false }) {
+                                    DropdownMenuItem(text = { Text("Search member", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.Search, null, tint = AccentColor) }, onClick = { showGroupProfileMenu = false; groupMemberSearchQuery = ""; showGroupMemberSearch = true })
+                                    DropdownMenuItem(text = { Text("Add to home screen", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.Home, null, tint = AccentColor) }, onClick = {
+                                        showGroupProfileMenu = false
+                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                            val manager = context.getSystemService(ShortcutManager::class.java)
+                                            if (manager != null && manager.isRequestPinShortcutSupported) {
+                                                val shortcutIntent = Intent(context, MainActivity::class.java).apply { action = "com.ntuser.ntchat.OPEN_CHAT_SHORTCUT"; putExtra("chat_id", currentChat.id); flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP }
+                                                val shortcut = ShortcutInfo.Builder(context, "ntchat_group_${currentChat.id}").setShortLabel(currentChat.title.take(25)).setLongLabel(currentChat.title).setIcon(AndroidIcon.createWithResource(context, android.R.drawable.sym_def_app_icon)).setIntent(shortcutIntent).build()
+                                                manager.requestPinShortcut(shortcut, null)
+                                            } else android.widget.Toast.makeText(context, "Pelancar tidak menyokong pintasan skrin utama.", android.widget.Toast.LENGTH_SHORT).show()
+                                        } else android.widget.Toast.makeText(context, "Pintasan memerlukan Android 8.0 atau lebih baharu.", android.widget.Toast.LENGTH_SHORT).show()
+                                    })
+                                    DropdownMenuItem(text = { Text("Leave group", color = Color(0xFFFF7777)) }, leadingIcon = { Icon(Icons.Default.ExitToApp, null, tint = Color(0xFFFF7777)) }, onClick = { showGroupProfileMenu = false; showLeaveGroupConfirm = true })
+                                }
+                            }
+                        }
                     }
                     if (currentChat?.isPrivate == true) {
                         val avatarBitmap = remember(currentChat.photoPath) {
@@ -2293,6 +2353,36 @@ private fun ColumnScope.ChatScreen(
                         }
                         HorizontalDivider(color = ThemeOutline.copy(alpha = 0.35f))
                     }
+                    if (isGroupChat && currentChat != null) {
+                        val groupAvatar = remember(currentChat.photoPath) { currentChat.photoPath?.takeIf { it.isNotBlank() }?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } }
+                        val info = groupInfo?.takeIf { it.chatId == currentChat.id }
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Box(Modifier.size(78.dp).clip(CircleShape).background(ThemePanelAlt), contentAlignment = Alignment.Center) {
+                                if (groupAvatar != null) Image(bitmap = groupAvatar, contentDescription = "Gambar group", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                else Icon(Icons.Default.Groups, contentDescription = null, tint = AccentColor, modifier = Modifier.size(38.dp))
+                            }
+                            Text(info?.title ?: currentChat.title, color = ThemeText, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 2, textAlign = TextAlign.Center)
+                            Text(if ((info?.memberCount ?: 0) > 0) "${info!!.memberCount} ahli" else if (info?.loading == true) "Memuatkan jumlah ahli..." else "Jumlah ahli tidak tersedia", color = MutedText, fontSize = 12.sp)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                                @Composable fun GroupAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, tint: Color = AccentColor, onClick: () -> Unit) {
+                                    Column(Modifier.width(72.dp).clickable(onClick = onClick).padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Icon(icon, contentDescription = label, tint = tint)
+                                        Text(label, color = ThemeText, fontSize = 10.sp, maxLines = 1)
+                                    }
+                                }
+                                GroupAction(Icons.Default.Chat, "Message") { showChatMediaGallery = false; TdLibEngine.searchMessages("") }
+                                GroupAction(if (currentChat.isMuted) Icons.Default.NotificationsOff else Icons.Default.Notifications, if (currentChat.isMuted) "Unmute" else "Mute") { TdLibEngine.setChatMute(currentChat.id, if (currentChat.isMuted) 0 else 31536000) }
+                                GroupAction(Icons.Default.Videocam, "Video chat") { TdLibEngine.createGroupVideoChat(currentChat.id) { _, message -> android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show() } }
+                                GroupAction(Icons.Default.ExitToApp, "Leave", Color(0xFFFF7777)) { showLeaveGroupConfirm = true }
+                            }
+                            if (!info?.username.isNullOrBlank()) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Person, contentDescription = null, tint = MutedText, modifier = Modifier.size(17.dp))
+                                Text("@${info!!.username}", color = ThemeText, fontSize = 12.sp, modifier = Modifier.padding(start = 10.dp))
+                            }
+                            if (info?.description?.isNotBlank() == true) Text(info.description, color = MutedText, fontSize = 12.sp, modifier = Modifier.fillMaxWidth())
+                        }
+                        HorizontalDivider(color = ThemeOutline.copy(alpha = 0.35f))
+                    }
                     ScrollableTabRow(
                         selectedTabIndex = mediaGalleryTab,
                         containerColor = PanelColor,
@@ -2307,7 +2397,27 @@ private fun ColumnScope.ChatScreen(
                             )
                         }
                     }
-                    if (mediaGalleryTab == 4) {
+                    if (isGroupChat && currentChat != null && mediaGalleryTab == 0) {
+                        val profileMembers = groupInfo?.takeIf { it.chatId == currentChat.id }?.members.orEmpty()
+                        LazyColumn(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 14.dp)) {
+                            items(profileMembers, key = { it.userId }) { member ->
+                                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.size(38.dp).clip(CircleShape).background(ThemePanelAlt), contentAlignment = Alignment.Center) { Text(member.name.take(1).uppercase(), color = AccentColor, fontWeight = FontWeight.Bold) }
+                                    Column(Modifier.weight(1f).padding(start = 10.dp)) { Text(member.name, color = ThemeText, fontSize = 13.sp); Text(if (member.isOwner) "Pemilik" else if (member.isAdmin) "Admin" else "Ahli", color = MutedText, fontSize = 10.sp) }
+                                }
+                                HorizontalDivider(color = ThemeOutline.copy(alpha = 0.25f))
+                            }
+                            if (profileMembers.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { Text(if (groupInfo?.loading == true) "Memuatkan ahli..." else groupInfo?.error ?: "Senarai ahli tidak tersedia.", color = MutedText) } }
+                            if (groupInfo?.chatId == currentChat.id && profileMembers.size < (groupInfo?.memberCount ?: 0) && TdLibEngine.canLoadMoreGroupMembers(currentChat.id)) item { TextButton(onClick = { TdLibEngine.loadMoreGroupMembers(currentChat.id) }, modifier = Modifier.fillMaxWidth()) { Text("Muat lagi ahli", color = AccentColor) } }
+                        }
+                    } else if (isGroupChat) {
+                        if (searchLoading && galleryItems.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AccentColor) }
+                        else if (galleryItems.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Tiada media.", color = MutedText) }
+                        else LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp)) { items(galleryItems, key = { it.id }) { item ->
+                            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) { Icon(if (item.mediaType == "url") Icons.Default.Share else Icons.Default.AttachFile, contentDescription = null, tint = AccentColor); Text(item.text.ifBlank { item.mediaFileName ?: "Media" }, color = ThemeText, maxLines = 2, modifier = Modifier.padding(start = 10.dp)) }
+                            HorizontalDivider(color = ThemeOutline.copy(alpha = 0.25f))
+                        } }
+                    } else if (mediaGalleryTab == 4) {
                         when {
                             commonGroupsLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AccentColor) }
                             commonGroups.isEmpty() -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
@@ -2559,6 +2669,22 @@ private fun ColumnScope.ChatScreen(
                 dismissButton = { TextButton(onClick = { showGroupInfo = false }) { Text("Tutup", color = MutedText) } },
                 containerColor = PanelColor
             )
+        }
+        if (showGroupMemberSearch && currentChat != null) {
+            val matchingMembers = groupInfo?.takeIf { it.chatId == currentChat.id }?.members.orEmpty().filter { it.name.contains(groupMemberSearchQuery, true) || it.username.contains(groupMemberSearchQuery, true) }
+            AlertDialog(onDismissRequest = { showGroupMemberSearch = false }, title = { Text("Search member", color = ThemeText) }, text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = groupMemberSearchQuery, onValueChange = { groupMemberSearchQuery = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Nama ahli...", color = MutedText) }, leadingIcon = { Icon(Icons.Default.Search, null, tint = MutedText) })
+                    LazyColumn(Modifier.heightIn(max = 320.dp)) { items(matchingMembers, key = { it.userId }) { member ->
+                        Row(Modifier.fillMaxWidth().clickable { showGroupMemberSearch = false; TdLibEngine.openPrivateChat(member.userId) { chatId -> TdLibEngine.openChat(chatId) } }.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.Person, null, tint = AccentColor); Text(member.name, color = ThemeText, modifier = Modifier.padding(start = 10.dp)) }
+                    }; if (matchingMembers.isEmpty()) item { Text("Tiada ahli ditemui. Pastikan senarai ahli sudah dimuatkan.", color = MutedText, fontSize = 12.sp, modifier = Modifier.padding(12.dp)) } }
+                }
+            }, confirmButton = { TextButton(onClick = { showGroupMemberSearch = false }) { Text("Tutup", color = AccentColor) } }, containerColor = PanelColor)
+        }
+        if (showLeaveGroupConfirm && currentChat != null) {
+            AlertDialog(onDismissRequest = { showLeaveGroupConfirm = false }, title = { Text("Leave group?", color = ThemeText) }, text = { Text("Anda pasti mahu keluar daripada ${currentChat.title}?", color = MutedText) },
+                confirmButton = { TextButton(onClick = { showLeaveGroupConfirm = false; showChatMediaGallery = false; TdLibEngine.leaveGroup(currentChat.id) { success, message -> android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show(); if (success) onBack() } }) { Text("Leave group", color = Color(0xFFFF7777)) } },
+                dismissButton = { TextButton(onClick = { showLeaveGroupConfirm = false }) { Text("Cancel", color = AccentColor) } }, containerColor = PanelColor)
         }
         if (inviteLinkToRevoke != null && currentChat != null) {
             val targetLink = inviteLinkToRevoke!!
