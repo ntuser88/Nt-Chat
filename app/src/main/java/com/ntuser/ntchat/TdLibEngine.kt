@@ -87,6 +87,7 @@ data class TelegramGroupInfo(val chatId: Long, val title: String, val descriptio
 data class TelegramInviteLinkRow(val inviteLink: String, val name: String, val memberCount: Int, val memberLimit: Int, val isPrimary: Boolean)
 
 data class TelegramBotButton(val text: String, val type: String, val payload: String = "")
+data class TelegramBotCommand(val command: String, val description: String)
 
 data class TelegramMessageRow(
     val id: Long,
@@ -169,6 +170,8 @@ object TdLibEngine {
     val groupInviteLinksErrorState = mutableStateOf("")
     val activeChatIdState = mutableStateOf<Long?>(null)
     val activeChatTitleState = mutableStateOf("")
+    val botCommandsState = mutableStateOf<List<TelegramBotCommand>>(emptyList())
+    val activeBotUserIdState = mutableStateOf<Long?>(null)
     val chatActionState = mutableStateOf("")
     val messagesState = mutableStateOf<List<TelegramMessageRow>>(emptyList())
     val pinnedMessageIdState = mutableStateOf<Long?>(null)
@@ -905,6 +908,32 @@ object TdLibEngine {
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
     }
 
+    fun loadBotCommands(chatId: Long) {
+        botCommandsState.value = emptyList()
+        activeBotUserIdState.value = null
+        val chat = chats[chatId] ?: return
+        val privateType = chat.type as? TdApi.ChatTypePrivate ?: return
+        client?.send(TdApi.GetUserFullInfo(privateType.userId)) { result ->
+            if (activeChatIdState.value != chatId) return@send
+            val info = result as? TdApi.UserFullInfo ?: return@send
+            val botInfo = info.botInfo ?: return@send
+            activeBotUserIdState.value = privateType.userId
+            botCommandsState.value = botInfo.commands?.map { TelegramBotCommand(it.command, it.description) } ?: emptyList()
+        }
+    }
+
+    fun sendBotStart() {
+        val chatId = activeChatIdState.value ?: return
+        val botUserId = activeBotUserIdState.value ?: return
+        client?.send(TdApi.SendBotStartMessage(botUserId, chatId, "")) { result ->
+            if (result is TdApi.Error) messageErrorState.value = "Gagal memulakan bot (${result.code}): ${result.message}"
+        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+    }
+
+    fun sendBotCommand(command: String) {
+        if (command.isBlank()) return
+        sendText(if (command.startsWith("/")) command else "/$command")
+    }
     fun openChat(chatId: Long) {
         val previousChatId = activeChatIdState.value
         if (previousChatId != null && previousChatId != chatId) client?.send(TdApi.CloseChat(previousChatId)) { }
@@ -916,6 +945,7 @@ object TdLibEngine {
         chatAutoDeleteTimeState.value = 0
         loadChatAutoDeleteTime(chatId)
         activeChatTitleState.value = chat?.title ?: "Perbualan"
+        loadBotCommands(chatId)
         chatActionState.value = ""
         messages.clear()
         mediaPaths.clear()
@@ -1035,6 +1065,8 @@ object TdLibEngine {
         if (closingChatId != null) client?.send(TdApi.CloseChat(closingChatId)) { }
         activeChatIdState.value = null
         activeChatTitleState.value = ""
+        botCommandsState.value = emptyList()
+        activeBotUserIdState.value = null
         chatActionState.value = ""
         messages.clear()
         messagesState.value = emptyList()
