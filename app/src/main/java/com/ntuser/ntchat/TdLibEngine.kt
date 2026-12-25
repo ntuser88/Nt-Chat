@@ -1907,7 +1907,7 @@ object TdLibEngine {
             messageErrorState.value = "Chat ini bukan bot yang dikenal pasti."
             return
         }
-        client?.send(TdApi.ToggleMessageSenderIsBlocked(TdApi.MessageSenderUser(userId), true)) { blockResult ->
+        client?.send(TdApi.BlockMessageSender(TdApi.MessageSenderUser(userId))) { blockResult ->
             if (blockResult is TdApi.Error) {
                 messageErrorState.value = "Gagal menyekat bot (" + blockResult.code + "): " + blockResult.message
             } else {
