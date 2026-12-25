@@ -8759,7 +8759,8 @@ private class BotMiniAppJsBridge(
     private val onUnlockOrientation: () -> Unit,
     private val onBiometry: (String, String) -> Unit,
     private val onRequestChat: (String) -> Unit,
-    private val onSendPreparedMessage: (String) -> Unit
+    private val onSendPreparedMessage: (String) -> Unit,
+    private val onFullscreen: (Boolean, Boolean) -> Unit
 ) {
     @android.webkit.JavascriptInterface
     fun postEvent(eventType: String, eventData: String?) {
@@ -8768,6 +8769,11 @@ private class BotMiniAppJsBridge(
             "web_app_ready" -> onReady()
             "web_app_request_theme" -> onRequestTheme()
             "web_app_request_viewport", "web_app_expand" -> onRequestViewport()
+            "web_app_request_fullscreen" -> {
+                val blur = runCatching { JSONObject(eventData.orEmpty()).optBoolean("blur", true) }.getOrDefault(true)
+                onFullscreen(true, blur)
+            }
+            "web_app_exit_fullscreen" -> onFullscreen(false, false)
             "web_app_data_send" -> {
                 try {
                     val data = JSONObject(eventData.orEmpty()).optString("data")
@@ -8869,6 +8875,7 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
     var biometryAccessPrompt by remember(url) { mutableStateOf(false) }
     var miniAppChatRequest by remember(url) { mutableStateOf<Triple<String, Int, Boolean>?>(null) }
     var miniAppPreparedMessage by remember(url) { mutableStateOf<MiniAppPreparedMessage?>(null) }
+    var miniAppFullscreen by remember(url) { mutableStateOf(false) }
     val miniAppChats by TdLibEngine.chatsState
     var settingsButtonVisible by remember(url) { mutableStateOf(false) }
     var secondaryButton by remember(url) { mutableStateOf(MiniAppSecondaryButton()) }
@@ -8876,6 +8883,8 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
     var miniAppBackgroundColor by remember(url) { mutableStateOf(AppBackground) }
     var miniAppHeaderColor by remember(url) { mutableStateOf(PanelColor) }
     val context = LocalContext.current
+    val miniAppSystemUiView = LocalView.current.rootView
+    val originalMiniAppSystemUi = remember(url) { miniAppSystemUiView.systemUiVisibility }
     val biometryPrefs = remember(url) { context.getSharedPreferences("mini_app_biometry_${launch.botUserId}", android.content.Context.MODE_PRIVATE) }
     val hostActivity = context as? Activity
     val originalOrientation = remember(url) { hostActivity?.requestedOrientation ?: android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
@@ -8884,10 +8893,38 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
             webView?.post { webView?.evaluateJavascript("window.Telegram && window.Telegram.WebView && window.Telegram.WebView.receiveEvent('$eventName', $payload)", null) }
         }
     }
+    LaunchedEffect(miniAppFullscreen, miniAppSystemUiView) {
+        val immersiveFlags = android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or
+            android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+            android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+            android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+            android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+            android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+        if (miniAppFullscreen) {
+            miniAppSystemUiView.systemUiVisibility = immersiveFlags
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                miniAppSystemUiView.windowInsetsController?.let { controller ->
+                    controller.systemBarsBehavior = android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    controller.hide(android.view.WindowInsets.Type.statusBars() or android.view.WindowInsets.Type.navigationBars())
+                }
+            }
+        } else {
+            miniAppSystemUiView.systemUiVisibility = originalMiniAppSystemUi
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                miniAppSystemUiView.windowInsetsController?.show(android.view.WindowInsets.Type.statusBars() or android.view.WindowInsets.Type.navigationBars())
+            }
+        }
+    }
     DisposableEffect(url) {
         onDispose {
             sensorController.stopAll()
             runCatching { hostActivity?.requestedOrientation = originalOrientation }
+            runCatching {
+                miniAppSystemUiView.systemUiVisibility = originalMiniAppSystemUi
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    miniAppSystemUiView.windowInsetsController?.show(android.view.WindowInsets.Type.statusBars() or android.view.WindowInsets.Type.navigationBars())
+                }
+            }
         }
     }
     val sendLocationResult: (Boolean) -> Unit = { granted ->
@@ -9778,6 +9815,11 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                                                 }
                                             }
                                         }
+                                    },
+                                    onFullscreen = { enabled, _ ->
+                                        miniAppFullscreen = enabled
+                                        val payload = JSONObject().put("is_fullscreen", enabled).put("blur_enabled", false)
+                                        webView?.post { webView?.evaluateJavascript("window.Telegram.WebView.receiveEvent('fullscreen_changed', $payload)", null) }
                                     },
                                     onSendPreparedMessage = { raw ->
                                         post {
