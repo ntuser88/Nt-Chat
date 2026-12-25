@@ -448,6 +448,9 @@ private fun NtChatApp(
         TdLibEngine.closeChat()
         openChatId = null
     }
+    BackHandler(enabled = openChatId == null && selectedTab == 4) {
+        selectedTab = 0
+    }
     Surface(Modifier.fillMaxSize(), color = AppBackground, contentColor = ThemeText) {
         if (authStep != "ready") {
             LoginScreen(authStep, authError)
@@ -553,6 +556,7 @@ private fun NtChatApp(
                         2 -> CallHistoryScreen(appLanguage)
                         3 -> SettingsScreen(appLanguage, onLanguageChange = { appLanguage = it })
                         4 -> GroupsScreen(
+                            onBack = { selectedTab = 0 },
                             onChatClick = { chat ->
                                 openChatId = chat.id
                                 TdLibEngine.openChat(chat.id)
@@ -5334,6 +5338,7 @@ private fun ColumnScope.ContactsScreen(appLanguage: String, onContactClick: (Tel
 
 @Composable
 private fun ColumnScope.GroupsScreen(
+    onBack: () -> Unit,
     onChatClick: (TelegramChatRow) -> Unit,
     onOpenContacts: () -> Unit
 ) {
@@ -5359,7 +5364,8 @@ private fun ColumnScope.GroupsScreen(
     Box(Modifier.fillMaxWidth().weight(1f)) {
     var showCreateMenu by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = ThemeText) }
             Text("Groups & Channels", color = ThemeText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.weight(1f))
             Text("${groups.size}", color = MutedText, fontSize = 12.sp)
