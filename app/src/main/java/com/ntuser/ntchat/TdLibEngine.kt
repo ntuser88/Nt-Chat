@@ -2280,6 +2280,7 @@ object TdLibEngine {
                                 when (val type = button.type) {
                                     is TdApi.InlineKeyboardButtonTypeCallback -> TelegramBotButton(button.text, "callback", android.util.Base64.encodeToString(type.data ?: byteArrayOf(), android.util.Base64.NO_WRAP))
                                     is TdApi.InlineKeyboardButtonTypeUrl -> TelegramBotButton(button.text, "url", type.url)
+                                    is TdApi.InlineKeyboardButtonTypeCopyText -> TelegramBotButton(button.text, "copy", type.text)
                                     else -> null
                                 }
                             }
