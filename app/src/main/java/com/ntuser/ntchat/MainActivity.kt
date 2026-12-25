@@ -9279,7 +9279,7 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
             modifier = Modifier.fillMaxSize(),
             color = miniAppBackgroundColor
         ) {
-            Column(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().navigationBarsPadding()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
