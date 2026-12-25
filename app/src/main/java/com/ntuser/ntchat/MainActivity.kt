@@ -1180,7 +1180,11 @@ private fun ColumnScope.ChatScreen(
     val loading by TdLibEngine.messagesLoadingState
     val error by TdLibEngine.messageErrorState
     LaunchedEffect(error) {
-        if (error.startsWith("BOT_URL:")) {
+        if (error.startsWith("BOT_NOTICE:")) {
+            val notice = error.removePrefix("BOT_NOTICE:").trim()
+            TdLibEngine.messageErrorState.value = ""
+            if (notice.isNotBlank()) android.widget.Toast.makeText(appContext, notice, android.widget.Toast.LENGTH_LONG).show()
+        } else if (error.startsWith("BOT_URL:")) {
             val botUrl = error.removePrefix("BOT_URL:").trim()
             TdLibEngine.messageErrorState.value = ""
             try {
