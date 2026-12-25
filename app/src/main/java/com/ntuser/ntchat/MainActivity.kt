@@ -1730,7 +1730,7 @@ private fun ColumnScope.ChatScreen(
                 DropdownMenu(expanded = showChatOptionsMenu, onDismissRequest = { showChatOptionsMenu = false }) {
                     DropdownMenuItem(
                         text = { Text("Auto-delete messages") },
-                        leadingIcon = { Icon(Icons.Default.Timer, contentDescription = null, tint = AccentColor) },
+                        leadingIcon = { Icon(Icons.Default.Schedule, contentDescription = null, tint = AccentColor) },
                         onClick = {
                             showChatOptionsMenu = false
                             activeChatId?.let { TdLibEngine.loadChatAutoDeleteTime(it) }
