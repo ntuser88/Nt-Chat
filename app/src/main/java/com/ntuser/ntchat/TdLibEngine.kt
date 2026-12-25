@@ -961,7 +961,7 @@ object TdLibEngine {
             messageErrorState.value = "Pautan Web App tidak sah."
             return
         }
-        val parameters = TdApi.WebAppOpenParameters(null, "NT_CHAT", null)
+        val parameters = TdApi.WebAppOpenParameters(null, "android", null)
         client?.send(TdApi.OpenWebApp(chatId, botUserId, url, null, null, parameters)) { result ->
             when (result) {
                 is TdApi.WebAppInfo -> {
