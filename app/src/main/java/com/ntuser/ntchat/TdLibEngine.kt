@@ -2310,7 +2310,7 @@ object TdLibEngine {
                                     is TdApi.InlineKeyboardButtonTypeUrl -> TelegramBotButton(button.text, "url", type.url)
                                     is TdApi.InlineKeyboardButtonTypeCopyText -> TelegramBotButton(button.text, "copy", type.text)
                                     is TdApi.InlineKeyboardButtonTypeLoginUrl -> TelegramBotButton(button.text, "login_url", type.id.toString())
-                                    is TdApi.InlineKeyboardButtonTypeSwitchInline -> TelegramBotButton(button.text, "switch_inline", (if (type.inCurrentChat) "1|" else "0|") + type.query)
+                                    is TdApi.InlineKeyboardButtonTypeSwitchInline -> TelegramBotButton(button.text, "switch_inline", type.query)
                                     else -> null
                                 }
                             }
