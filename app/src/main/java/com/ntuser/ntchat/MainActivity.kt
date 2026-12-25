@@ -1215,6 +1215,8 @@ private fun ColumnScope.ChatScreen(
         )
     }
     var draft by remember { mutableStateOf("") }
+    var draftLoadedForChatId by remember { mutableStateOf<Long?>(null) }
+    var draftUserEdited by remember { mutableStateOf(false) }
     val botInlineQuery by TdLibEngine.botInlineQueryState
     LaunchedEffect(botInlineQuery) {
         val inlineText = botInlineQuery
@@ -1224,8 +1226,6 @@ private fun ColumnScope.ChatScreen(
             TdLibEngine.botInlineQueryState.value = null
         }
     }
-    var draftLoadedForChatId by remember { mutableStateOf<Long?>(null) }
-    var draftUserEdited by remember { mutableStateOf(false) }
     val draftPrefs = remember(appContext) {
         appContext.getSharedPreferences("ntchat_message_drafts", android.content.Context.MODE_PRIVATE)
     }
