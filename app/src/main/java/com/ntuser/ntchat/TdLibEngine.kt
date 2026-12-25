@@ -1209,7 +1209,7 @@ object TdLibEngine {
         globalSearchMessagesState.value = emptyList()
         globalSearchChatsState.value = emptyList()
         val tdClient = client ?: run { globalSearchLoadingState.value = false; return }
-        tdClient.send(TdApi.SearchMessages(null, false, value, "", 50, null, 0, 0)) { result ->
+        tdClient.send(TdApi.SearchMessages(null, value, 0, 0, 50, null)) { result ->
             if (version != globalSearchRequestVersion) return@send
             if (result is TdApi.FoundMessages) {
                 val found = result.messages.filterNotNull()
@@ -1230,7 +1230,7 @@ object TdLibEngine {
             if (version == globalSearchRequestVersion) globalSearchLoadingState.value = false
         }
         if (value.length >= 5) {
-            tdClient.send(TdApi.SearchPublicChats(value)) { result ->
+            tdClient.send(TdApi.SearchPublicChats(value, null)) { result ->
                 if (version != globalSearchRequestVersion) return@send
                 if (result is TdApi.Chats) {
                     result.chatIds.filter { it != 0L }.distinct().forEach { chatId ->
