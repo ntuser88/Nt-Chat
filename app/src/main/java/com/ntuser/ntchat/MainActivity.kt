@@ -8625,6 +8625,8 @@ private data class BotMiniAppLaunch(
     val buttonText: String
 )
 
+private data class MiniAppPreparedMessage(val queryId: Long, val resultId: String, val preview: String, val chatTypes: TdApi.TargetChatTypes)
+
 private data class MiniAppBackButton(val isVisible: Boolean = false)
 
 private data class MiniAppMainButton(
@@ -8756,7 +8758,8 @@ private class BotMiniAppJsBridge(
     private val onLockOrientation: () -> Unit,
     private val onUnlockOrientation: () -> Unit,
     private val onBiometry: (String, String) -> Unit,
-    private val onRequestChat: (String) -> Unit
+    private val onRequestChat: (String) -> Unit,
+    private val onSendPreparedMessage: (String) -> Unit
 ) {
     @android.webkit.JavascriptInterface
     fun postEvent(eventType: String, eventData: String?) {
@@ -8799,6 +8802,7 @@ private class BotMiniAppJsBridge(
             }
             "web_app_request_write_access" -> onRequestWriteAccess()
             "web_app_request_chat" -> onRequestChat(eventData.orEmpty())
+            "web_app_send_prepared_message" -> onSendPreparedMessage(eventData.orEmpty())
             "web_app_request_phone" -> onRequestPhone()
             "web_app_setup_settings_button" -> {
                 val visible = runCatching { JSONObject(eventData.orEmpty()).optBoolean("is_visible", false) }.getOrDefault(false)
@@ -8864,6 +8868,7 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
     var phoneRequestPrompt by remember(url) { mutableStateOf(false) }
     var biometryAccessPrompt by remember(url) { mutableStateOf(false) }
     var miniAppChatRequest by remember(url) { mutableStateOf<Triple<String, Int, Boolean>?>(null) }
+    var miniAppPreparedMessage by remember(url) { mutableStateOf<MiniAppPreparedMessage?>(null) }
     val miniAppChats by TdLibEngine.chatsState
     var settingsButtonVisible by remember(url) { mutableStateOf(false) }
     var secondaryButton by remember(url) { mutableStateOf(MiniAppSecondaryButton()) }
@@ -8968,6 +8973,61 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                 val payload = JSONObject().put("req_id", request.first).put("error", "USER_CANCELLED")
                 webView?.evaluateJavascript("window.Telegram.WebView.receiveEvent('requested_chat_failed', $payload)", null)
             }) { Text("Batal", color = AccentColor) } },
+            containerColor = PanelColor,
+            titleContentColor = ThemeText,
+            textContentColor = ThemeText
+        )
+    }
+    miniAppPreparedMessage?.let { prepared ->
+        val chatTypes = prepared.chatTypes
+        val eligibleChats = miniAppChats.filter { chat ->
+            (chat.isPrivate && (chatTypes.allowUserChats || chatTypes.allowBotChats)) ||
+                (chat.isGroup && chatTypes.allowGroupChats) ||
+                (chat.isChannel && chatTypes.allowChannelChats)
+        }
+        AlertDialog(
+            onDismissRequest = {
+                miniAppPreparedMessage = null
+                val payload = JSONObject().put("error", "USER_DECLINED")
+                webView?.evaluateJavascript("window.Telegram.WebView.receiveEvent('prepared_message_failed', $payload)", null)
+            },
+            title = { Text("Kongsi mesej", color = ThemeText) },
+            text = {
+                Column {
+                    Text(prepared.preview.ifBlank { "Mesej yang disediakan oleh bot ini akan dihantar ke chat pilihan anda." }, color = MutedText, fontSize = 13.sp)
+                    Spacer(Modifier.height(10.dp))
+                    if (eligibleChats.isEmpty()) {
+                        Text("Tiada chat yang sesuai untuk perkongsian ini.", color = MutedText)
+                    } else {
+                        LazyColumn(Modifier.heightIn(max = 340.dp)) {
+                            items(eligibleChats, key = { it.id }) { chat ->
+                                Row(
+                                    Modifier.fillMaxWidth().clickable {
+                                        miniAppPreparedMessage = null
+                                        TdLibEngine.sendMiniAppPreparedMessage(chat.id, prepared.queryId, prepared.resultId) { success, error ->
+                                            webView?.post {
+                                                val payload = JSONObject()
+                                                val event = if (success) "prepared_message_sent" else "prepared_message_failed"
+                                                if (!success) payload.put("error", error ?: "MESSAGE_SEND_FAILED")
+                                                webView?.evaluateJavascript("window.Telegram.WebView.receiveEvent('$event', $payload)", null)
+                                            }
+                                        }
+                                    }.padding(vertical = 11.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) { Text(chat.title, color = ThemeText, fontSize = 14.sp) }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = {
+                    miniAppPreparedMessage = null
+                    val payload = JSONObject().put("error", "USER_DECLINED")
+                    webView?.evaluateJavascript("window.Telegram.WebView.receiveEvent('prepared_message_failed', $payload)", null)
+                }) { Text("Batal", color = AccentColor) }
+            },
             containerColor = PanelColor,
             titleContentColor = ThemeText,
             textContentColor = ThemeText
@@ -9713,6 +9773,26 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                                                         } else {
                                                             val payload = JSONObject().put("req_id", preparedId).put("error", error ?: "REQUEST_FAILED")
                                                             evaluateJavascript("window.Telegram.WebView.receiveEvent('requested_chat_failed', $payload)", null)
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    },
+                                    onSendPreparedMessage = { raw ->
+                                        post {
+                                            val preparedId = runCatching { JSONObject(raw).optString("id") }.getOrDefault("")
+                                            if (preparedId.isBlank()) {
+                                                val payload = JSONObject().put("error", "INVALID_MESSAGE_ID")
+                                                evaluateJavascript("window.Telegram.WebView.receiveEvent('prepared_message_failed', $payload)", null)
+                                            } else {
+                                                TdLibEngine.getPreparedMiniAppMessage(launch.botUserId, preparedId) { queryId, resultId, preview, chatTypes, error ->
+                                                    post {
+                                                        if (queryId != null && resultId != null && chatTypes != null) {
+                                                            miniAppPreparedMessage = MiniAppPreparedMessage(queryId, resultId, preview.orEmpty(), chatTypes)
+                                                        } else {
+                                                            val payload = JSONObject().put("error", error ?: "MESSAGE_RETRIEVAL_FAILED")
+                                                            evaluateJavascript("window.Telegram.WebView.receiveEvent('prepared_message_failed', $payload)", null)
                                                         }
                                                     }
                                                 }
