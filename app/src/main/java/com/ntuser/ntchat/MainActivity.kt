@@ -342,7 +342,7 @@ class MainActivity : ComponentActivity() {
         if (source?.action != Intent.ACTION_VIEW) return
         val uri = source.data ?: return
         val host = uri.host?.lowercase(Locale.ROOT).orEmpty()
-        if (host == "t.me" || host == "www.t.me" || host == "telegram.me" || host == "www.telegram.me" || uri.scheme == "tg") {
+        if (host == "t.me" || host == "www.t.me" || host == "m.t.me" || host == "telegram.me" || host == "www.telegram.me" || uri.scheme == "tg") {
             pendingTelegramLink = uri.toString()
             source.data = null
             source.action = null
