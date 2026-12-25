@@ -9414,7 +9414,7 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                             Text("Cuba lagi")
                         }
                     }
-                } else Box(Modifier.fillMaxWidth().fillMaxHeight(if (miniAppExpanded) 1f else 0.55f)) {
+                } else Box(Modifier.fillMaxWidth().weight(if (miniAppExpanded) 1f else 0.55f)) {
                     AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { context ->
