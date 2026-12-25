@@ -469,7 +469,6 @@ private fun NtChatApp(
                 uri.pathSegments.firstOrNull { it.isNotBlank() && it != "s" && it != "share" }
             }
             if (!username.isNullOrBlank() && username.matches(Regex("[A-Za-z][A-Za-z0-9_]{4,31}"))) {
-                selectedTab = 0
                 TdLibEngine.openPublicChat(username)
             } else {
                 android.widget.Toast.makeText(appContext, "Pautan Telegram ini belum disokong atau tidak sah.", android.widget.Toast.LENGTH_LONG).show()
@@ -1289,7 +1288,7 @@ private fun ColumnScope.ChatScreen(
             return
         }
         val host = uri.host?.lowercase(Locale.ROOT).orEmpty()
-        val isTelegramLink = uri.scheme.equals("tg", true) || host == "t.me" || host == "www.t.me" || host == "telegram.me" || host == "www.telegram.me"
+        val isTelegramLink = uri.scheme.equals("tg", true) || host == "t.me" || host == "www.t.me" || host == "m.t.me" || host == "telegram.me" || host == "www.telegram.me"
         if (isTelegramLink) {
             val username = if (uri.scheme.equals("tg", true) && host == "resolve") uri.getQueryParameter("domain")
                 else uri.pathSegments.firstOrNull { it.isNotBlank() && it != "s" && it != "share" }
