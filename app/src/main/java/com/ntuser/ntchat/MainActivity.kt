@@ -442,7 +442,7 @@ private fun NtChatApp(
         }
     }
     LaunchedEffect(selectedTab) {
-        if ((selectedTab == 1 || selectedTab == 2) && authStep == "ready") TdLibEngine.loadContacts()
+        if ((selectedTab == 1 || selectedTab == 4) && authStep == "ready") TdLibEngine.loadContacts()
     }
     BackHandler(enabled = openChatId != null) {
         TdLibEngine.closeChat()
@@ -540,7 +540,7 @@ private fun NtChatApp(
                         0 -> ChatsScreen(appLanguage = appLanguage, onChatClick = { chat ->
                             openChatId = chat.id
                             TdLibEngine.openChat(chat.id)
-                        }, onOpenCreateMenu = { selectedTab = 2 }, onOpenContacts = { selectedTab = 1 })
+                        }, onOpenCreateMenu = { selectedTab = 4 }, onOpenContacts = { selectedTab = 1 })
                         1 -> ContactsScreen(
                             appLanguage = appLanguage,
                             onContactClick = { contact ->
@@ -550,24 +550,29 @@ private fun NtChatApp(
                                 }
                             }
                         )
-                        2 -> GroupsScreen(
+                        2 -> CallHistoryScreen(appLanguage)
+                        3 -> SettingsScreen(appLanguage, onLanguageChange = { appLanguage = it })
+                        4 -> GroupsScreen(
                             onChatClick = { chat ->
                                 openChatId = chat.id
                                 TdLibEngine.openChat(chat.id)
                             },
                             onOpenContacts = { selectedTab = 1 }
                         )
-                        3 -> CallHistoryScreen(appLanguage)
-                        else -> SettingsScreen(appLanguage, onLanguageChange = { appLanguage = it })
+                        else -> ChatsScreen(appLanguage = appLanguage, onChatClick = { chat ->
+                            openChatId = chat.id
+                            TdLibEngine.openChat(chat.id)
+                        }, onOpenCreateMenu = { selectedTab = 4 }, onOpenContacts = { selectedTab = 1 })
                     }
                         }
                     }
-                    NavigationBar(containerColor = PanelColor) {
-                        NavigationBarItem(selectedTab == 0, { selectedTab = 0 }, icon = { Icon(Icons.Default.Chat, null) }, label = { Text(localizedText(appLanguage, "Chats", "Chats")) })
-                        NavigationBarItem(selectedTab == 1, { selectedTab = 1 }, icon = { Icon(Icons.Default.Person, null) }, label = { Text(localizedText(appLanguage, "Contacts", "Contacts")) })
-                        NavigationBarItem(selectedTab == 2, { selectedTab = 2 }, icon = { Icon(Icons.Default.Groups, null) }, label = { Text(localizedText(appLanguage, "Groups", "Groups")) })
-                        NavigationBarItem(selectedTab == 3, { selectedTab = 3 }, icon = { Icon(Icons.Default.Call, null) }, label = { Text(localizedText(appLanguage, "Panggilan", "Calls")) })
-                        NavigationBarItem(selectedTab == 4, { selectedTab = 4 }, icon = { Icon(Icons.Default.Settings, null) }, label = { Text(localizedText(appLanguage, "Tetapan", "Settings")) })
+                    if (selectedTab != 4) {
+                        NavigationBar(containerColor = PanelColor) {
+                            NavigationBarItem(selectedTab == 0, { selectedTab = 0 }, icon = { Icon(Icons.Default.Chat, null) }, label = { Text(localizedText(appLanguage, "Chats", "Chats")) })
+                            NavigationBarItem(selectedTab == 1, { selectedTab = 1 }, icon = { Icon(Icons.Default.Person, null) }, label = { Text(localizedText(appLanguage, "Contacts", "Contacts")) })
+                            NavigationBarItem(selectedTab == 2, { selectedTab = 2 }, icon = { Icon(Icons.Default.Call, null) }, label = { Text(localizedText(appLanguage, "Panggilan", "Calls")) })
+                            NavigationBarItem(selectedTab == 3, { selectedTab = 3 }, icon = { Icon(Icons.Default.Settings, null) }, label = { Text(localizedText(appLanguage, "Tetapan", "Settings")) })
+                        }
                     }
                     }
                     }
