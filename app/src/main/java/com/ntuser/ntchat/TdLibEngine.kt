@@ -1003,6 +1003,30 @@ object TdLibEngine {
         current.send(TdApi.AllowBotToSendMessages(botUserId)) { result -> callback(result is TdApi.Ok) }
     }
 
+    fun sendBotMiniAppPhone(botUserId: Long, callback: (Boolean) -> Unit) {
+        val current = client
+        if (current == null) { callback(false); return }
+        current.send(TdApi.GetMe()) { meResult ->
+            val me = meResult as? TdApi.User
+            val phone = me?.phoneNumber.orEmpty()
+            if (me == null || phone.isBlank()) {
+                callback(false)
+                return@send
+            }
+            current.send(TdApi.CreatePrivateChat(botUserId, true)) { chatResult ->
+                val botChat = chatResult as? TdApi.Chat
+                if (botChat == null) {
+                    callback(false)
+                    return@send
+                }
+                val contact = TdApi.Contact(phone, me.firstName.ifBlank { "Telegram" }, me.lastName, "", 0L)
+                current.send(TdApi.SendMessage(botChat.id, null, null, null, null, TdApi.InputMessageContact(contact))) { sendResult ->
+                    callback(sendResult is TdApi.Message)
+                }
+            }
+        }
+    }
+
     fun closeBotMiniApp(launchId: Long) {
         if (launchId == 0L) return
         client?.send(TdApi.CloseWebApp(launchId)) { result ->
