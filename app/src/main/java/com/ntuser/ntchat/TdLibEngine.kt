@@ -941,7 +941,7 @@ object TdLibEngine {
         sendText(if (command.startsWith("/")) command else "/$command")
     }
 
-    fun openBotWebApp(url: String) {
+    fun openBotWebApp(url: String, buttonText: String) {
         val chatId = activeChatIdState.value
         val botUserId = activeBotUserIdState.value
         if (chatId == null || botUserId == null || url.isBlank()) {
@@ -959,7 +959,12 @@ object TdLibEngine {
                 is TdApi.WebAppInfo -> {
                     val webUrl = result.url?.url.orEmpty()
                     if (webUrl.startsWith("https://") || webUrl.startsWith("http://")) {
-                        messageErrorState.value = "BOT_URL:$webUrl"
+                        val payload = org.json.JSONObject()
+                            .put("url", webUrl)
+                            .put("launchId", result.launchId)
+                            .put("botUserId", botUserId)
+                            .put("buttonText", buttonText)
+                        messageErrorState.value = "BOT_URL:" + payload.toString()
                     } else {
                         messageErrorState.value = "Web App bot memulangkan pautan yang tidak sah."
                     }
@@ -967,6 +972,32 @@ object TdLibEngine {
                 is TdApi.Error -> messageErrorState.value = "Gagal membuka Web App (${result.code}): ${result.message}"
             }
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+    }
+
+    fun sendBotMiniAppData(botUserId: Long, buttonText: String, data: String) {
+        if (buttonText.isBlank()) {
+            messageErrorState.value = "Butang Mini App tiada nama; data tidak dihantar."
+            return
+        }
+        if (data.length > 4096) {
+            messageErrorState.value = "Data Mini App melebihi had 4096 aksara."
+            return
+        }
+        client?.send(TdApi.SendWebAppData(botUserId, buttonText, data)) { result ->
+            when (result) {
+                is TdApi.Ok -> messageErrorState.value = "BOT_NOTICE:Data Mini App berjaya dihantar kepada bot."
+                is TdApi.Error -> messageErrorState.value = "Gagal menghantar data Mini App (" + result.code + "): " + result.message
+            }
+        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+    }
+
+    fun closeBotMiniApp(launchId: Long) {
+        if (launchId == 0L) return
+        client?.send(TdApi.CloseWebApp(launchId)) { result ->
+            if (result is TdApi.Error) {
+                messageErrorState.value = "Gagal menutup sesi Mini App (" + result.code + "): " + result.message
+            }
+        }
     }
 
     fun prepareBotInlineQuery(query: String) {
