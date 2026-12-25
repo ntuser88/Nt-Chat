@@ -9439,6 +9439,9 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                             webView = this
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
+                            settings.useWideViewPort = true
+                            settings.loadWithOverviewMode = false
+                            settings.textZoom = 100
                             settings.loadsImagesAutomatically = true
                             settings.allowFileAccess = false
                             settings.allowContentAccess = false
@@ -10054,6 +10057,7 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                                 override fun onPageFinished(view: android.webkit.WebView, pageUrl: String?) {
                                     loading = false
                                     pageTitle = view.title?.takeIf { it.isNotBlank() } ?: "Mini App"
+                                    view.evaluateJavascript("(function(){if(!document.querySelector('meta[name=\\\"viewport\\\"]')){var m=document.createElement('meta');m.name='viewport';m.content='width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover';document.head.appendChild(m);}window.dispatchEvent(new Event('resize'));})();", null)
                                     val viewportHeight = (view.height / view.resources.displayMetrics.density).toInt().coerceAtLeast(1)
                                     val viewport = JSONObject()
                                         .put("height", viewportHeight)
