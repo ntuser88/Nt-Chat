@@ -544,7 +544,7 @@ private fun NtChatApp(
                         0 -> ChatsScreen(appLanguage = appLanguage, onChatClick = { chat ->
                             openChatId = chat.id
                             TdLibEngine.openChat(chat.id)
-                        }, onOpenCreateMenu = { selectedTab = 4 }, onOpenContacts = { selectedTab = 1 })
+                        }, onOpenCreateMenu = { selectedTab = 4 })
                         1 -> ContactsScreen(
                             appLanguage = appLanguage,
                             onContactClick = { contact ->
@@ -641,7 +641,6 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
     var selectedChatForMute by remember { mutableStateOf<TelegramChatRow?>(null) }
     var showingArchived by remember { mutableStateOf(false) }
     var selectedCategory by remember { mutableStateOf("Semua") }
-    var showChatsCreateMenu by remember { mutableStateOf(false) }
     val folderPrefs = LocalContext.current.getSharedPreferences("ntchat_folders", android.content.Context.MODE_PRIVATE)
     val categoryDefaults = listOf("Semua", "Peribadi", "Kumpulan", "Saluran")
     val displayOrder = remember {
@@ -865,13 +864,13 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
         }
     }
     Box(Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 18.dp)) {
-        FloatingActionButton(onClick = { showChatsCreateMenu = true }, containerColor = AccentColor, contentColor = Color.White, shape = CircleShape) {
-            Icon(Icons.Default.Add, contentDescription = localizedText(appLanguage, "Cipta baharu", "Create new"))
-        }
-        DropdownMenu(expanded = showChatsCreateMenu, onDismissRequest = { showChatsCreateMenu = false }, modifier = Modifier.background(PanelColor)) {
-            DropdownMenuItem(text = { Text("New Group", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.Groups, null, tint = AccentColor) }, onClick = { showChatsCreateMenu = false; onOpenCreateMenu() })
-            DropdownMenuItem(text = { Text("New Channel", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.Campaign, null, tint = AccentColor) }, onClick = { showChatsCreateMenu = false; onOpenCreateMenu() })
-            DropdownMenuItem(text = { Text("New Private Chat", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.Person, null, tint = AccentColor) }, onClick = { showChatsCreateMenu = false; onOpenContacts() })
+        FloatingActionButton(
+            onClick = onOpenCreateMenu,
+            containerColor = AccentColor,
+            contentColor = Color.White,
+            shape = CircleShape
+        ) {
+            Icon(Icons.Default.Add, contentDescription = localizedText(appLanguage, "Mesej baharu", "New message"))
         }
     }
     }
