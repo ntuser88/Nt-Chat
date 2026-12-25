@@ -1139,6 +1139,22 @@ object TdLibEngine {
         }
     }
 
+    fun joinChatByInviteLink(inviteLink: String) {
+        val tdClient = client
+        if (tdClient == null) {
+            messageErrorState.value = "TDLib belum bersedia."
+            return
+        }
+        tdClient.send(TdApi.JoinChatByInviteLink(inviteLink)) { result ->
+            when (result) {
+                is TdApi.Chat -> openChat(result.id)
+                is TdApi.Error -> messageErrorState.value =
+                    if (result.code == 406) "Pautan jemputan kumpulan telah tamat atau tidak sah."
+                    else "Gagal menyertai kumpulan (${result.code}): ${result.message}"
+            }
+        }
+    }
+
     fun openChat(chatId: Long) {
         val previousChatId = activeChatIdState.value
         if (previousChatId != null && previousChatId != chatId) client?.send(TdApi.CloseChat(previousChatId)) { }
