@@ -1107,7 +1107,7 @@ object TdLibEngine {
     }
 
 
-    fun openPublicChat(username: String) {
+    fun openPublicChat(username: String, startParameter: String? = null) {
         val cleanUsername = username.trim().removePrefix("@")
         if (!cleanUsername.matches(Regex("[A-Za-z][A-Za-z0-9_]{4,31}"))) {
             messageErrorState.value = "Username Telegram tidak sah."
@@ -1120,7 +1120,18 @@ object TdLibEngine {
         }
         tdClient.send(TdApi.SearchPublicChat(cleanUsername)) { result ->
             when (result) {
-                is TdApi.Chat -> openChat(result.id)
+                is TdApi.Chat -> {
+                    openChat(result.id)
+                    val parameter = startParameter?.trim().orEmpty()
+                    val privateChat = result.type as? TdApi.ChatTypePrivate
+                    if (parameter.isNotBlank() && privateChat != null) {
+                        tdClient.send(TdApi.SendBotStartMessage(privateChat.userId, result.id, parameter)) { startResult ->
+                            if (startResult is TdApi.Error) {
+                                messageErrorState.value = "Gagal menghantar arahan /start kepada @$cleanUsername (${startResult.code}): ${startResult.message}"
+                            }
+                        }
+                    }
+                }
                 is TdApi.Error -> messageErrorState.value =
                     if (result.code == 404) "Username @$cleanUsername tidak ditemui."
                     else "Gagal membuka @$cleanUsername (${result.code}): ${result.message}"
