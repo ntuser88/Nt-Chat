@@ -1257,7 +1257,6 @@ private fun ColumnScope.ChatScreen(
     var replyingTo by remember { mutableStateOf<TelegramMessageRow?>(null) }
     var forwardingTo by remember { mutableStateOf<TelegramMessageRow?>(null) }
     val chatList by TdLibEngine.chatsState
-    val activeChatId by TdLibEngine.activeChatIdState
     val currentChat = chatList.firstOrNull { it.id == activeChatId }
     val isGroupChat = currentChat?.isGroup == true || currentChat?.isChannel == true
     val groupInfo by TdLibEngine.groupInfoState
