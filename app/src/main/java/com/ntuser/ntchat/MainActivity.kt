@@ -1180,6 +1180,7 @@ private fun ColumnScope.ChatScreen(
     val loading by TdLibEngine.messagesLoadingState
     val error by TdLibEngine.messageErrorState
     var botAlertText by remember { mutableStateOf("") }
+    var botMiniAppUrl by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(error) {
         if (error.startsWith("BOT_ALERT:")) {
             botAlertText = error.removePrefix("BOT_ALERT:").trim()
@@ -1191,18 +1192,16 @@ private fun ColumnScope.ChatScreen(
         } else if (error.startsWith("BOT_URL:")) {
             val botUrl = error.removePrefix("BOT_URL:").trim()
             TdLibEngine.messageErrorState.value = ""
-            try {
-                val uri = Uri.parse(botUrl)
-                val scheme = uri.scheme?.lowercase()
-                if (scheme == "http" || scheme == "https" || scheme == "tg") {
-                    appContext.startActivity(Intent(Intent.ACTION_VIEW, uri))
-                } else {
-                    android.widget.Toast.makeText(appContext, "Pautan bot tidak sah.", android.widget.Toast.LENGTH_SHORT).show()
-                }
-            } catch (_: Exception) {
-                android.widget.Toast.makeText(appContext, "Tidak dapat membuka pautan bot.", android.widget.Toast.LENGTH_SHORT).show()
+            val uri = Uri.parse(botUrl)
+            if ((uri.scheme == "https" || uri.scheme == "http") && !uri.host.isNullOrBlank()) {
+                botMiniAppUrl = botUrl
+            } else {
+                android.widget.Toast.makeText(appContext, "Pautan Mini App tidak sah.", android.widget.Toast.LENGTH_SHORT).show()
             }
         }
+    }
+    botMiniAppUrl?.let { url ->
+        BotMiniAppDialog(url = url, onDismiss = { botMiniAppUrl = null })
     }
     val botInlineResults by TdLibEngine.botInlineResultsState
     val botInlineLoading by TdLibEngine.botInlineLoadingState
@@ -3573,7 +3572,6 @@ private fun ColumnScope.ChatScreen(
                                                                 val query = botButton.payload.substringAfter("|", botButton.payload)
                                                                 TdLibEngine.prepareBotInlineQuery(query)
                                                             }
-                                                            "web_app" -> TdLibEngine.openBotWebApp(botButton.payload)
                                                             "url" -> try {
                                                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(botButton.payload)))
                                                             } catch (_: Exception) {
@@ -8594,6 +8592,133 @@ private fun VideoMediaPlayer(pagePath: String, onFullscreenChange: (Boolean) -> 
                     Spacer(Modifier.width(7.dp))
                 }
             }
+        }
+    }
+}
+
+
+@Composable
+private fun BotMiniAppDialog(url: String, onDismiss: () -> Unit) {
+    var webView by remember { mutableStateOf<android.webkit.WebView?>(null) }
+    var pageTitle by remember(url) { mutableStateOf("Mini App") }
+    var loading by remember(url) { mutableStateOf(true) }
+
+    BackHandler(enabled = true) {
+        val current = webView
+        if (current?.canGoBack() == true) current.goBack() else onDismiss()
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = AppBackground
+        ) {
+            Column(Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .height(54.dp)
+                        .background(PanelColor)
+                        .padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Default.Close, contentDescription = "Tutup Mini App", tint = ThemeText)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            pageTitle,
+                            color = ThemeText,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                        Text(
+                            Uri.parse(url).host.orEmpty(),
+                            color = MutedText,
+                            fontSize = 10.sp,
+                            maxLines = 1
+                        )
+                    }
+                    if (loading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp).padding(end = 3.dp),
+                            color = AccentColor,
+                            strokeWidth = 2.dp
+                        )
+                    }
+                    IconButton(onClick = { webView?.reload() }) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Muat semula", tint = ThemeText)
+                    }
+                }
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { context ->
+                        android.webkit.WebView(context).apply {
+                            webView = this
+                            settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
+                            settings.loadsImagesAutomatically = true
+                            settings.allowFileAccess = false
+                            settings.allowContentAccess = false
+                            settings.javaScriptCanOpenWindowsAutomatically = false
+                            settings.setSupportMultipleWindows(false)
+                            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                            webViewClient = object : android.webkit.WebViewClient() {
+                                override fun shouldOverrideUrlLoading(
+                                    view: android.webkit.WebView,
+                                    request: android.webkit.WebResourceRequest
+                                ): Boolean {
+                                    val target = request.url
+                                    return target.scheme != "https" && target.scheme != "http"
+                                }
+
+                                override fun onPageStarted(
+                                    view: android.webkit.WebView,
+                                    pageUrl: String?,
+                                    favicon: android.graphics.Bitmap?
+                                ) {
+                                    loading = true
+                                }
+
+                                override fun onPageFinished(view: android.webkit.WebView, pageUrl: String?) {
+                                    loading = false
+                                    pageTitle = view.title?.takeIf { it.isNotBlank() } ?: "Mini App"
+                                }
+                            }
+                            webChromeClient = object : android.webkit.WebChromeClient() {
+                                override fun onReceivedTitle(view: android.webkit.WebView, title: String?) {
+                                    pageTitle = title?.takeIf { it.isNotBlank() } ?: "Mini App"
+                                }
+                            }
+                            loadUrl(url)
+                        }
+                    },
+                    update = { view ->
+                        webView = view
+                        if (view.url != url && view.originalUrl == null) view.loadUrl(url)
+                    }
+                )
+            }
+        }
+    }
+
+    DisposableEffect(url) {
+        onDispose {
+            webView?.apply {
+                stopLoading()
+                loadUrl("about:blank")
+                removeAllViews()
+                destroy()
+            }
+            webView = null
         }
     }
 }
