@@ -7048,7 +7048,6 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                             }
                         }
                     }
-                    }
                 } else if (selectedTopic == "Notifications" && selectedSubtopic == "Sounds") {
                     val notificationPrefs = remember { context.getSharedPreferences("ntchat_notifications", android.content.Context.MODE_PRIVATE) }
                     var soundPageCategory by remember { mutableStateOf<String?>(null) }
