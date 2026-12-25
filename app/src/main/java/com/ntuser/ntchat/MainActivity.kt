@@ -8817,7 +8817,11 @@ private class BotMiniAppJsBridge(
             "web_app_open_location_settings" -> onOpenLocationSettings()
             "web_app_device_storage_save_key",
             "web_app_device_storage_get_key",
-            "web_app_device_storage_clear" -> onDeviceStorage(eventType, eventData.orEmpty())
+            "web_app_device_storage_clear",
+            "web_app_secure_storage_save_key",
+            "web_app_secure_storage_get_key",
+            "web_app_secure_storage_clear",
+            "web_app_secure_storage_restore_key" -> onDeviceStorage(eventType, eventData.orEmpty())
             "web_app_start_accelerometer" -> onStartSensor("accelerometer", eventData.orEmpty())
             "web_app_stop_accelerometer" -> onStopSensor("accelerometer")
             "web_app_start_gyroscope" -> onStartSensor("gyroscope", eventData.orEmpty())
@@ -9536,28 +9540,32 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                                         }
                                     },
                                     onDeviceStorage = { eventType, raw ->
-                                        webView?.post {
-                                            runCatching {
-                                                val json = JSONObject(raw)
-                                                val reqId = json.optString("req_id")
-                                                val key = json.optString("key")
-                                                val prefs = context.getSharedPreferences("mini_app_device_storage_${launch.botUserId}", android.content.Context.MODE_PRIVATE)
-                                                val response = JSONObject().put("req_id", reqId)
+                                    webView?.post {
+                                        runCatching {
+                                            val json = JSONObject(raw)
+                                            val reqId = json.optString("req_id")
+                                            val key = json.optString("key")
+                                            val response = JSONObject().put("req_id", reqId)
+                                            val secure = eventType.startsWith("web_app_secure_storage_")
+                                            val prefs = context.getSharedPreferences(
+                                                if (secure) "mini_app_secure_storage_${launch.botUserId}" else "mini_app_device_storage_${launch.botUserId}",
+                                                android.content.Context.MODE_PRIVATE
+                                            )
+                                            if (!secure) {
                                                 val eventName = when (eventType) {
                                                     "web_app_device_storage_save_key" -> {
                                                         val value = json.opt("value")
                                                         if (value == null || value == JSONObject.NULL) prefs.edit().remove(key).apply()
                                                         else {
-                                                            val stringValue = value.toString()
+                                                            val valueString = value.toString()
                                                             val used = prefs.all.entries.filter { it.key != key }.sumOf { it.key.toByteArray().size + (it.value?.toString()?.toByteArray()?.size ?: 0) }
-                                                            if (used + key.toByteArray().size + stringValue.toByteArray().size > 5 * 1024 * 1024) response.put("error", "QUOTA_EXCEEDED")
-                                                            else prefs.edit().putString(key, stringValue).apply()
+                                                            if (used + key.toByteArray().size + valueString.toByteArray().size > 5 * 1024 * 1024) response.put("error", "QUOTA_EXCEEDED")
+                                                            else prefs.edit().putString(key, valueString).apply()
                                                         }
                                                         if (response.has("error")) "device_storage_failed" else "device_storage_key_saved"
                                                     }
                                                     "web_app_device_storage_get_key" -> {
-                                                        response.put("key", key)
-                                                        prefs.getString(key, null)?.let { response.put("value", it) }
+                                                        response.put("value", prefs.getString(key, null) ?: JSONObject.NULL)
                                                         "device_storage_key_received"
                                                     }
                                                     else -> {
@@ -9566,9 +9574,81 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                                                     }
                                                 }
                                                 evaluateJavascript("window.Telegram && window.Telegram.WebView && window.Telegram.WebView.receiveEvent('$eventName', $response)", null)
+                                            } else {
+                                                val hash = java.security.MessageDigest.getInstance("SHA-256").digest(key.toByteArray())
+                                                    .joinToString("") { "%02x".format(it) }
+                                                val ivName = "iv:$hash"
+                                                val dataName = "data:$hash"
+                                                val store = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+                                                val alias = "ntchat_secure_storage_${launch.botUserId}"
+                                                fun secureCipher(mode: Int, iv: ByteArray? = null): javax.crypto.Cipher {
+                                                    if (!store.containsAlias(alias)) {
+                                                        val generator = javax.crypto.KeyGenerator.getInstance("AES", "AndroidKeyStore")
+                                                        generator.init(android.security.keystore.KeyGenParameterSpec.Builder(
+                                                            alias,
+                                                            android.security.keystore.KeyProperties.PURPOSE_ENCRYPT or android.security.keystore.KeyProperties.PURPOSE_DECRYPT
+                                                        ).setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
+                                                            .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
+                                                            .setRandomizedEncryptionRequired(true).build())
+                                                        generator.generateKey()
+                                                    }
+                                                    val secret = store.getKey(alias, null) as java.security.Key
+                                                    return javax.crypto.Cipher.getInstance("AES/GCM/NoPadding").apply {
+                                                        if (mode == javax.crypto.Cipher.ENCRYPT_MODE) init(mode, secret)
+                                                        else init(mode, secret, javax.crypto.spec.GCMParameterSpec(128, requireNotNull(iv)))
+                                                    }
+                                                }
+                                                val eventName = when (eventType) {
+                                                    "web_app_secure_storage_save_key" -> {
+                                                        if (key.isBlank() || key.length > 128) response.put("error", "INVALID_KEY")
+                                                        else {
+                                                            val value = json.opt("value")
+                                                            if (value == null || value == JSONObject.NULL) prefs.edit().remove(ivName).remove(dataName).apply()
+                                                            else {
+                                                                val valueString = value.toString()
+                                                                val count = prefs.all.keys.count { it.startsWith("data:") && it != dataName }
+                                                                if (valueString.length > 4096) response.put("error", "VALUE_TOO_LARGE")
+                                                                else if (!prefs.contains(dataName) && count >= 10) response.put("error", "QUOTA_EXCEEDED")
+                                                                else {
+                                                                    val cipher = secureCipher(javax.crypto.Cipher.ENCRYPT_MODE)
+                                                                    val encrypted = cipher.doFinal(valueString.toByteArray(Charsets.UTF_8))
+                                                                    prefs.edit()
+                                                                        .putString(ivName, android.util.Base64.encodeToString(cipher.iv, android.util.Base64.NO_WRAP))
+                                                                        .putString(dataName, android.util.Base64.encodeToString(encrypted, android.util.Base64.NO_WRAP))
+                                                                        .apply()
+                                                                }
+                                                            }
+                                                        }
+                                                        if (response.has("error")) "secure_storage_failed" else "secure_storage_key_saved"
+                                                    }
+                                                    "web_app_secure_storage_get_key" -> {
+                                                        val iv = prefs.getString(ivName, null)
+                                                        val data = prefs.getString(dataName, null)
+                                                        if (iv != null && data != null) {
+                                                            val cipher = secureCipher(javax.crypto.Cipher.DECRYPT_MODE, android.util.Base64.decode(iv, android.util.Base64.NO_WRAP))
+                                                            response.put("value", cipher.doFinal(android.util.Base64.decode(data, android.util.Base64.NO_WRAP)).toString(Charsets.UTF_8))
+                                                        } else response.put("value", JSONObject.NULL).put("can_restore", false)
+                                                        "secure_storage_key_received"
+                                                    }
+                                                    "web_app_secure_storage_clear" -> {
+                                                        prefs.edit().clear().apply()
+                                                        runCatching { store.deleteEntry(alias) }
+                                                        "secure_storage_cleared"
+                                                    }
+                                                    else -> {
+                                                        response.put("error", "KEY_NOT_RESTORABLE")
+                                                        "secure_storage_failed"
+                                                    }
+                                                }
+                                                evaluateJavascript("window.Telegram && window.Telegram.WebView && window.Telegram.WebView.receiveEvent('$eventName', $response)", null)
                                             }
+                                        }.onFailure {
+                                            val failed = JSONObject().put("req_id", reqIdSafe(raw)).put("error", "STORAGE_OPERATION_FAILED")
+                                            val eventName = if (eventType.startsWith("web_app_secure_storage_")) "secure_storage_failed" else "device_storage_failed"
+                                            evaluateJavascript("window.Telegram && window.Telegram.WebView && window.Telegram.WebView.receiveEvent('$eventName', $failed)", null)
                                         }
                                     }
+                                },
                                 ),
                                 "TelegramWebviewProxy"
                             )
