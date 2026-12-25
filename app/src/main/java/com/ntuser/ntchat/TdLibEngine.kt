@@ -1964,6 +1964,14 @@ object TdLibEngine {
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
     }
 
+    fun stopBot(chatId: Long, onResult: (Boolean, String) -> Unit = { _, _ -> }) {
+        val userId = (chats[chatId]?.type as? TdApi.ChatTypePrivate)?.userId
+        if (userId == null || !botUserIds.contains(userId)) { onResult(false, "Chat ini bukan bot."); return }
+        client?.send(TdApi.SetMessageSenderBlockList(TdApi.MessageSenderUser(userId), TdApi.BlockListMain())) { result ->
+            if (result is TdApi.Error) onResult(false, "Gagal menghentikan bot (${result.code}): ${result.message}")
+            else onResult(true, "Bot telah dihentikan dan disekat.")
+        } ?: onResult(false, "TDLib belum bersedia.")
+    }
     fun deleteAndBlockBot(chatId: Long) {
         val userId = (chats[chatId]?.type as? TdApi.ChatTypePrivate)?.userId
         if (userId == null || !botUserIds.contains(userId)) {
