@@ -8658,7 +8658,8 @@ private class BotMiniAppJsBridge(
     private val onOpenTelegramLink: (String) -> Unit,
     private val onSwitchInlineQuery: (String) -> Unit,
     private val onRequestWriteAccess: () -> Unit,
-    private val onRequestPhone: () -> Unit
+    private val onRequestPhone: () -> Unit,
+    private val onSetupSettingsButton: (Boolean) -> Unit
 ) {
     @android.webkit.JavascriptInterface
     fun postEvent(eventType: String, eventData: String?) {
@@ -8701,6 +8702,10 @@ private class BotMiniAppJsBridge(
             }
             "web_app_request_write_access" -> onRequestWriteAccess()
             "web_app_request_phone" -> onRequestPhone()
+            "web_app_setup_settings_button" -> {
+                val visible = runCatching { JSONObject(eventData.orEmpty()).optBoolean("is_visible", false) }.getOrDefault(false)
+                onSetupSettingsButton(visible)
+            }
         }
     }
 }
@@ -8726,6 +8731,7 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
     var nativePrompt by remember(url) { mutableStateOf<MiniAppPrompt?>(null) }
     var writeAccessPrompt by remember(url) { mutableStateOf(false) }
     var phoneRequestPrompt by remember(url) { mutableStateOf(false) }
+    var settingsButtonVisible by remember(url) { mutableStateOf(false) }
     val context = LocalContext.current
 
     BackHandler(enabled = true) {
@@ -8899,6 +8905,16 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                             color = AccentColor,
                             strokeWidth = 2.dp
                         )
+                    }
+                    if (settingsButtonVisible) {
+                        IconButton(onClick = {
+                            webView?.evaluateJavascript(
+                                "window.Telegram && window.Telegram.WebView && window.Telegram.WebView.receiveEvent('settings_button_pressed', {})",
+                                null
+                            )
+                        }) {
+                            Icon(Icons.Default.Settings, contentDescription = "Tetapan Mini App", tint = ThemeText)
+                        }
                     }
                     IconButton(onClick = { webView?.reload() }) {
                         Icon(Icons.Default.Refresh, contentDescription = "Muat semula", tint = ThemeText)
@@ -9114,6 +9130,9 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                                     }
 ,                                    onRequestPhone = {
                                         webView?.post { phoneRequestPrompt = true }
+                                    },
+                                    onSetupSettingsButton = { visible ->
+                                        webView?.post { settingsButtonVisible = visible }
                                     }
                                 ),
                                 "TelegramWebviewProxy"
