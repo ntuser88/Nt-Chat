@@ -1067,6 +1067,29 @@ object TdLibEngine {
         linkPreviewState.value = null
     }
 
+    fun syncChatDraft(chatId: Long, text: String) {
+        val value = text.trim()
+        val draftMessage = if (value.isEmpty()) {
+            null
+        } else {
+            TdApi.DraftMessage(
+                null,
+                (System.currentTimeMillis() / 1000L).toInt(),
+                TdApi.DraftMessageContentText(
+                    TdApi.FormattedText(value, emptyArray()),
+                    null
+                ),
+                0L,
+                null
+            )
+        }
+        client?.send(TdApi.SetChatDraftMessage(chatId, null, draftMessage)) { result ->
+            if (result is TdApi.Error) {
+                messageErrorState.value = "Gagal menyegerakkan draf (${result.code}): ${result.message}"
+            }
+        }
+    }
+
     fun sendText(text: String, replyToMessageId: Long? = null, includeLinkPreview: Boolean = true, scheduledDate: Int? = null) {
         val chatId = activeChatIdState.value ?: return
         val value = text.trim()
