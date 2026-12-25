@@ -8793,7 +8793,7 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                             Icon(Icons.Default.ArrowBack, contentDescription = "Kembali dalam Mini App", tint = ThemeText)
                         }
                     }
-                    IconButton(onClick = onDismiss) {
+                    IconButton(onClick = { if (requireCloseConfirmation) confirmClose = true else onDismiss() }) {
                         Icon(Icons.Default.Close, contentDescription = "Tutup Mini App", tint = ThemeText)
                     }
                     Column(Modifier.weight(1f)) {
@@ -8859,7 +8859,7 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                             settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
                             addJavascriptInterface(
                                 BotMiniAppJsBridge(
-                                    onClose = { post { onDismiss() } },
+                                    onClose = { post { if (requireCloseConfirmation) confirmClose = true else onDismiss() } },
                                     onReady = { post { loading = false } },
                                     onRequestTheme = {
                                         post {
