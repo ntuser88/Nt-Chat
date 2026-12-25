@@ -8653,7 +8653,9 @@ private class BotMiniAppJsBridge(
     private val onClipboardWrite: (String) -> Unit,
     private val onClipboardRead: () -> Unit,
     private val onScanQr: () -> Unit,
-    private val onCloseQr: () -> Unit
+    private val onCloseQr: () -> Unit,
+    private val onOpenLink: (String) -> Unit,
+    private val onOpenTelegramLink: (String) -> Unit
 ) {
     @android.webkit.JavascriptInterface
     fun postEvent(eventType: String, eventData: String?) {
@@ -8682,6 +8684,14 @@ private class BotMiniAppJsBridge(
             "web_app_read_text_from_clipboard" -> onClipboardRead()
             "web_app_open_scan_qr_popup" -> onScanQr()
             "web_app_close_scan_qr_popup" -> onCloseQr()
+            "web_app_open_link" -> {
+                val target = runCatching { JSONObject(eventData.orEmpty()).optString("url") }.getOrDefault("")
+                if (target.isNotBlank()) onOpenLink(target)
+            }
+            "web_app_open_tg_link" -> {
+                val path = runCatching { JSONObject(eventData.orEmpty()).optString("path_full") }.getOrDefault("")
+                if (path.isNotBlank()) onOpenTelegramLink(path)
+            }
         }
     }
 }
@@ -8992,7 +9002,30 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                                             }
                                         }
                                     },
-                                    onCloseQr = { post { } }
+                                    onCloseQr = { post { } },
+                                    onOpenLink = { target ->
+                                        post {
+                                            try {
+                                                val parsed = Uri.parse(target)
+                                                if (parsed.scheme == "https" || parsed.scheme == "http") {
+                                                    context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, parsed))
+                                                }
+                                            } catch (_: Exception) { }
+                                        }
+                                    },
+                                    onOpenTelegramLink = { path ->
+                                        post {
+                                            try {
+                                                val parsed = Uri.parse(path)
+                                                if (parsed.isRelative || parsed.host.equals("t.me", true) || parsed.host.equals("telegram.me", true)) {
+                                                    val target = if (parsed.isRelative) Uri.parse("https://t.me" + path) else parsed
+                                                    if (target.scheme == "https" && (target.host.equals("t.me", true) || target.host.equals("telegram.me", true))) {
+                                                        context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, target))
+                                                    }
+                                                }
+                                            } catch (_: Exception) { }
+                                        }
+                                    }
                                 ),
                                 "TelegramWebviewProxy"
                             )
