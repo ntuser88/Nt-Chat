@@ -8921,6 +8921,23 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
     var miniAppFullscreen by remember(url) { mutableStateOf(false) }
     var allowMiniAppSwipe by remember(url) { mutableStateOf(true) }
     var miniAppExpanded by remember(url) { mutableStateOf(true) }
+    var viewportDiagnostics by remember(url) { mutableStateOf("Mengukur viewport…") }
+    val updateViewportDiagnostics: (android.webkit.WebView) -> Unit = { target ->
+        val density = target.resources.displayMetrics.density.coerceAtLeast(1f)
+        val nativeWidth = (target.width / density).toInt()
+        val nativeHeight = (target.height / density).toInt()
+        target.evaluateJavascript(
+            "(function(){var v=window.visualViewport;return JSON.stringify({inner:window.innerHeight,visual:v?Math.round(v.height):0,doc:document.documentElement?document.documentElement.scrollHeight:0,dpr:window.devicePixelRatio||1});})()"
+        ) { raw ->
+            val decoded = runCatching { org.json.JSONTokener(raw).nextValue() as? String }.getOrNull()
+            val metrics = runCatching { JSONObject(decoded ?: raw) }.getOrNull()
+            val inner = metrics?.optInt("inner", 0) ?: 0
+            val visual = metrics?.optInt("visual", 0) ?: 0
+            val document = metrics?.optInt("doc", 0) ?: 0
+            val dpr = metrics?.optDouble("dpr", 1.0) ?: 1.0
+            viewportDiagnostics = "WebView " + nativeWidth + "×" + nativeHeight + "dp | inner " + inner + " | visual " + visual + " | doc " + document + " | DPR " + String.format(Locale.US, "%.2f", dpr)
+        }
+    }
     val miniAppChats by TdLibEngine.chatsState
     var settingsButtonVisible by remember(url) { mutableStateOf(false) }
     var secondaryButton by remember(url) { mutableStateOf(MiniAppSecondaryButton()) }
@@ -9337,6 +9354,12 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                             fontSize = 10.sp,
                             maxLines = 1
                         )
+                        Text(
+                            viewportDiagnostics,
+                            color = MutedText,
+                            fontSize = 8.sp,
+                            maxLines = 1
+                        )
                     }
                     if (loading) {
                         CircularProgressIndicator(
@@ -9420,6 +9443,7 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                     modifier = Modifier.fillMaxSize().onSizeChanged { size ->
                         val density = context.resources.displayMetrics.density
                         val cssHeight = (size.height / density).toInt().coerceAtLeast(1)
+                        webView?.let { updateViewportDiagnostics(it) }
                         webView?.post {
                             val viewport = JSONObject()
                                 .put("height", cssHeight)
@@ -10057,6 +10081,7 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                                 override fun onPageFinished(view: android.webkit.WebView, pageUrl: String?) {
                                     loading = false
                                     pageTitle = view.title?.takeIf { it.isNotBlank() } ?: "Mini App"
+                                    updateViewportDiagnostics(view)
                                     view.evaluateJavascript("(function(){var m=document.querySelector('meta[name=\\\"viewport\\\"]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}m.content='width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no';var send=function(){var h=window.visualViewport?window.visualViewport.height:window.innerHeight;window.Telegram&&window.Telegram.WebView&&window.Telegram.WebView.receiveEvent('viewport_changed',{height:Math.round(h),is_state_stable:true,is_expanded:${miniAppExpanded}});};window.addEventListener('resize',send);if(window.visualViewport)window.visualViewport.addEventListener('resize',send);window.dispatchEvent(new Event('resize'));requestAnimationFrame(send);setTimeout(send,250);})();", null)
                                     val viewportHeight = (view.height / view.resources.displayMetrics.density).toInt().coerceAtLeast(1)
                                     val viewport = JSONObject()
