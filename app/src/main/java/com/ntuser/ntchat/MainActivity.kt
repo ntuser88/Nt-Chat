@@ -829,8 +829,30 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                             .padding(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(Modifier.size(52.dp).clip(CircleShape).background(PanelColor), contentAlignment = Alignment.Center) {
-                            Text(chat.title.trim().take(1).uppercase().ifBlank { "T" }, color = AccentColor, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        val chatAvatarBitmap = remember(chat.photoPath) {
+                            chat.photoPath?.takeIf { it.isNotBlank() }?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() }
+                        }
+                        val chatAvatarColor = contactAvatarColor(chat.id)
+                        Box(
+                            Modifier.size(52.dp).clip(CircleShape)
+                                .background(chatAvatarColor.copy(alpha = 0.19f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (chatAvatarBitmap != null) {
+                                Image(
+                                    bitmap = chatAvatarBitmap,
+                                    contentDescription = "Gambar profil ${chat.title}",
+                                    modifier = Modifier.fillMaxSize().clip(CircleShape),
+                                    contentScale = ContentScale.Crop
+                                )
+                            } else {
+                                Text(
+                                    chat.title.trim().take(1).uppercase().ifBlank { "T" },
+                                    color = chatAvatarColor,
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                         Column(Modifier.weight(1f).padding(start = 13.dp), verticalArrangement = Arrangement.Center) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
