@@ -88,6 +88,7 @@ data class TelegramInviteLinkRow(val inviteLink: String, val name: String, val m
 
 data class TelegramBotButton(val text: String, val type: String, val payload: String = "")
 data class TelegramBotCommand(val command: String, val description: String)
+data class MiniAppShortcutRequest(val url: String, val buttonText: String, val chatId: Long, val botUserId: Long)
 data class TelegramBotInlineResult(val id: String, val title: String, val description: String = "", val type: String = "")
 
 data class TelegramMessageRow(
@@ -173,6 +174,7 @@ object TdLibEngine {
     val activeChatTitleState = mutableStateOf("")
     val botCommandsState = mutableStateOf<List<TelegramBotCommand>>(emptyList())
     val activeBotUserIdState = mutableStateOf<Long?>(null)
+    val pendingMiniAppShortcutState = mutableStateOf<MiniAppShortcutRequest?>(null)
     val botInlineQueryState = mutableStateOf<String?>(null)
     val botInlineResultsState = mutableStateOf<List<TelegramBotInlineResult>>(emptyList())
     val botInlinePickerState = mutableStateOf(false)
@@ -941,9 +943,9 @@ object TdLibEngine {
         sendText(if (command.startsWith("/")) command else "/$command")
     }
 
-    fun openBotWebApp(url: String, buttonText: String) {
-        val chatId = activeChatIdState.value
-        val botUserId = activeBotUserIdState.value
+    fun openBotWebApp(url: String, buttonText: String, chatIdOverride: Long? = null, botUserIdOverride: Long? = null) {
+        val chatId = chatIdOverride ?: activeChatIdState.value
+        val botUserId = botUserIdOverride ?: activeBotUserIdState.value
         if (chatId == null || botUserId == null || url.isBlank()) {
             messageErrorState.value = "Web App bot tidak dapat dibuka dalam chat ini."
             return
@@ -964,6 +966,7 @@ object TdLibEngine {
                             .put("launchId", result.launchId)
                             .put("botUserId", botUserId)
                             .put("buttonText", buttonText)
+                            .put("chatId", chatId)
                         messageErrorState.value = "BOT_URL:" + payload.toString()
                     } else {
                         messageErrorState.value = "Web App bot memulangkan pautan yang tidak sah."
