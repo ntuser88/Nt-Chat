@@ -6486,6 +6486,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                     }
                 }
             }
+            val topicSettingsContent: @Composable () -> Unit = {
             if (activeTopic == "Folders & Filters") {
                 val defaults = listOf("Semua", "Peribadi", "Kumpulan", "Saluran")
                 fun cKey(s: String) = "C:$s"
@@ -7030,7 +7031,9 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                 }
             } else {
                 val entries = topics.firstOrNull { it.first == selectedTopic }?.second.orEmpty()
-                if (selectedSubtopic == null) {
+                }
+            topicSettingsContent()
+            if (selectedSubtopic == null) {
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         entries.forEach { entry ->
                             Row(
