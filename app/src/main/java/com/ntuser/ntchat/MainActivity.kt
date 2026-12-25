@@ -1178,6 +1178,39 @@ private fun ColumnScope.ChatScreen(
     val loading by TdLibEngine.messagesLoadingState
     val error by TdLibEngine.messageErrorState
     var draft by remember { mutableStateOf("") }
+    var draftLoadedForChatId by remember { mutableStateOf<Long?>(null) }
+    val draftPrefs = remember(appContext) {
+        appContext.getSharedPreferences("ntchat_message_drafts", android.content.Context.MODE_PRIVATE)
+    }
+    val latestDraft by rememberUpdatedState(draft)
+    LaunchedEffect(currentChatId) {
+        val chatId = currentChatId
+        if (chatId != null) {
+            draftLoadedForChatId = null
+            draft = draftPrefs.getString("chat_$chatId", "").orEmpty()
+            draftLoadedForChatId = chatId
+        } else {
+            draft = ""
+            draftLoadedForChatId = null
+        }
+    }
+    LaunchedEffect(draft, currentChatId, draftLoadedForChatId) {
+        val chatId = currentChatId
+        if (chatId != null && draftLoadedForChatId == chatId) {
+            delay(250)
+            if (currentChatId == chatId && draftLoadedForChatId == chatId) {
+                draftPrefs.edit().putString("chat_$chatId", draft).apply()
+            }
+        }
+    }
+    DisposableEffect(currentChatId) {
+        val chatId = currentChatId
+        onDispose {
+            if (chatId != null && draftLoadedForChatId == chatId) {
+                draftPrefs.edit().putString("chat_$chatId", latestDraft).apply()
+            }
+        }
+    }
     val linkPreview by TdLibEngine.linkPreviewState
     var includeLinkPreview by remember { mutableStateOf(true) }
     var showAttachmentMenu by remember { mutableStateOf(false) }
@@ -4652,7 +4685,8 @@ private fun ColumnScope.ChatScreen(
                             onClick = {
                                 TdLibEngine.sendText(draft, replyingTo?.id, includeLinkPreview)
                                 draft = ""
-                                replyingTo = null
+                                                     activeChatId?.let { draftPrefs.edit().remove("chat_$it").apply() }
+                                                     replyingTo = null
                             },
                             onLongClick = {
                                 val now = java.util.Calendar.getInstance()
@@ -4682,7 +4716,8 @@ private fun ColumnScope.ChatScreen(
                                                         }
                                                     }
                                                     draft = ""
-                                                    replyingTo = null
+                                                     activeChatId?.let { draftPrefs.edit().remove("chat_$it").apply() }
+                                                     replyingTo = null
                                                 }
                                             },
                                             now.get(java.util.Calendar.HOUR_OF_DAY),
