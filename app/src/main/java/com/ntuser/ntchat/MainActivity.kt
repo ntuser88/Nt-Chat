@@ -774,7 +774,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
             }
         } else if (filteredChats.isEmpty()) {
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                Text("Tiada chat atau mesej yang sepadan.", color = MutedText, fontSize = 13.sp)
+                Text(localizedText(appLanguage, "Tiada chat atau mesej yang sepadan.", "No matching chats or messages."), color = MutedText, fontSize = 13.sp)
             }
         } else {
             LazyColumn(
@@ -841,7 +841,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                             if (chatAvatarBitmap != null) {
                                 Image(
                                     bitmap = chatAvatarBitmap,
-                                    contentDescription = "Gambar profil ${chat.title}",
+                                    contentDescription = localizedText(appLanguage, "Gambar profil ${chat.title}", "Profile picture of ${chat.title}"),
                                     modifier = Modifier.fillMaxSize().clip(CircleShape),
                                     contentScale = ContentScale.Crop
                                 )
@@ -860,7 +860,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                                 if (chat.isMuted) Text("  🔕", fontSize = 12.sp)
                                 if (chat.isArchived) Text("  📦", fontSize = 12.sp)
                                 if (chat.isPinned) Text("  📌", fontSize = 12.sp)
-                                if (chat.isMarkedAsUnread) Text("  • Belum dibaca", color = AccentColor, fontSize = 11.sp)
+                                if (chat.isMarkedAsUnread) Text("  • ${localizedText(appLanguage, "Belum dibaca", "Unread")}", color = AccentColor, fontSize = 11.sp)
                             }
                             Text(chat.preview, color = MutedText, fontSize = 13.sp, maxLines = 1)
                         }
@@ -899,7 +899,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
     selectedChatForMute?.let { selectedChat ->
         AlertDialog(
             onDismissRequest = { selectedChatForMute = null },
-            title = { Text("Notifikasi chat") },
+            title = { Text(localizedText(appLanguage, "Notifikasi chat", "Chat notifications")) },
             text = {
                 Column(
                     modifier = Modifier
@@ -910,7 +910,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                 ) {
                     Text(selectedChat.title, color = MutedText, fontSize = 13.sp)
                     if (folders.isNotEmpty()) {
-                        Text("Masukkan ke folder:")
+                        Text(localizedText(appLanguage, "Masukkan ke folder:", "Move to folder:"))
                         folders.forEach { folder ->
                             TextButton(onClick = {
                                 val updated = chatFolders.toMutableMap()
@@ -923,49 +923,49 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                         }
                         HorizontalDivider(color = PanelColor)
                     }
-                    Text("Pilih tindakan untuk chat ini.")
+                    Text(localizedText(appLanguage, "Pilih tindakan untuk chat ini.", "Choose an action for this chat."))
                     TextButton(onClick = {
                         TdLibEngine.setChatPinned(selectedChat.id, selectedChat.isArchived, !selectedChat.isPinned)
                         selectedChatForMute = null
-                    }, modifier = Modifier.fillMaxWidth()) { Text(if (selectedChat.isPinned) "Buang pin chat" else "Pin chat di atas") }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(if (selectedChat.isPinned) localizedText(appLanguage, "Buang pin chat", "Unpin chat") else localizedText(appLanguage, "Pin chat di atas", "Pin chat to top")) }
                     HorizontalDivider(color = PanelColor)
                     TextButton(onClick = {
                         TdLibEngine.setChatMarkedAsUnread(selectedChat.id, !selectedChat.isMarkedAsUnread)
                         selectedChatForMute = null
-                    }, modifier = Modifier.fillMaxWidth()) { Text(if (selectedChat.isMarkedAsUnread) "Tandakan sudah dibaca" else "Tandakan belum dibaca") }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(if (selectedChat.isMarkedAsUnread) localizedText(appLanguage, "Tandakan sudah dibaca", "Mark as read") else localizedText(appLanguage, "Tandakan belum dibaca", "Mark as unread")) }
                     HorizontalDivider(color = PanelColor)
                     TextButton(onClick = {
                         TdLibEngine.archiveChat(selectedChat.id, !selectedChat.isArchived)
                         selectedChatForMute = null
                     }, modifier = Modifier.fillMaxWidth()) { Text(if (selectedChat.isArchived) localizedText(appLanguage, "Keluarkan daripada arkib", "Unarchive chat") else localizedText(appLanguage, "Arkibkan chat", "Archive chat")) }
                     HorizontalDivider(color = PanelColor)
-                    Text("Senyapkan notifikasi:")
+                    Text(localizedText(appLanguage, "Senyapkan notifikasi:", "Mute notifications:"))
                     TextButton(onClick = {
                         TdLibEngine.setChatMute(selectedChat.id, 60 * 60)
                         selectedChatForMute = null
-                    }, modifier = Modifier.fillMaxWidth()) { Text("1 jam") }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, "1 jam", "1 hour")) }
                     TextButton(onClick = {
                         TdLibEngine.setChatMute(selectedChat.id, 8 * 60 * 60)
                         selectedChatForMute = null
-                    }, modifier = Modifier.fillMaxWidth()) { Text("8 jam") }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, "8 jam", "8 hours")) }
                     TextButton(onClick = {
                         TdLibEngine.setChatMute(selectedChat.id, 2 * 24 * 60 * 60)
                         selectedChatForMute = null
-                    }, modifier = Modifier.fillMaxWidth()) { Text("2 hari") }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, "2 hari", "2 days")) }
                     TextButton(onClick = {
                         TdLibEngine.setChatMute(selectedChat.id, 366 * 24 * 60 * 60)
                         selectedChatForMute = null
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Selamanya") }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, "Selamanya", "Forever")) }
                     if (selectedChat.isMuted) {
                         TextButton(onClick = {
                             TdLibEngine.setChatMute(selectedChat.id, 0)
                             selectedChatForMute = null
-                        }, modifier = Modifier.fillMaxWidth()) { Text("Bunyikan notifikasi") }
+                        }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, "Bunyikan notifikasi", "Unmute notifications")) }
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { selectedChatForMute = null }) { Text("Tutup") }
+                TextButton(onClick = { selectedChatForMute = null }) { Text(localizedText(appLanguage, "Tutup", "Close")) }
             }
         )
     }
@@ -5245,7 +5245,7 @@ private fun ColumnScope.ContactsScreen(appLanguage: String, onContactClick: (Tel
         if (query.isBlank()) contacts
         else contacts.filter { it.name.contains(query, true) || it.username.contains(query, true) }
     }
-    val displayAddContactMessage = if (appLanguage == "English") when {
+    val displayAddContactMessage = if (appLanguage == "en") when {
         addContactMessage == "Nama dan nombor telefon perlu diisi." -> "Name and phone number are required."
         addContactMessage == "Kenalan berjaya ditambah." -> "Contact added successfully."
         addContactMessage == "TDLib belum bersedia." -> "TDLib is not ready."
@@ -5363,7 +5363,7 @@ private fun ColumnScope.ContactsScreen(appLanguage: String, onContactClick: (Tel
                     }
                 }) { Text(if (addContactBusy) localizedText(appLanguage, "Menyimpan...", "Saving...") else localizedText(appLanguage, "Simpan", "Save"), color = AccentColor) }
             },
-            dismissButton = { TextButton(enabled = !addContactBusy, onClick = { showAddDialog = false }) { Text("Batal", color = MutedText) } },
+            dismissButton = { TextButton(enabled = !addContactBusy, onClick = { showAddDialog = false }) { Text(localizedText(appLanguage, "Batal", "Cancel"), color = MutedText) } },
             containerColor = PanelColor, titleContentColor = Color.White, textContentColor = Color.White
         )
     }
