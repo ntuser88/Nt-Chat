@@ -7031,7 +7031,6 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                     TextButton(onClick = { TdLibEngine.loadAccountInfo() }, enabled = !loading) { Text(if (loading) localizedText(appLanguage, "Memuatkan...", "Loading...") else localizedText(appLanguage, "Muat semula profil", "Refresh profile"), color = AccentColor) }
                 }
             }
-            topicSettingsContent()
             if (selectedSubtopic == null) {
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         entries.forEach { entry ->
@@ -7547,6 +7546,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                     Text(localizedText(appLanguage, "Tetapan ${settingsEntryTitle("ms", selectedSubtopic.orEmpty())} akan dipaparkan di sini.", "Settings for ${settingsEntryTitle("en", selectedSubtopic.orEmpty())} will appear here."), color = MutedText, fontSize = 13.sp)
                 }
             }
+            topicSettingsContent()
         }
     }
 }
