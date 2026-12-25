@@ -62,6 +62,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import kotlin.math.roundToInt
 import androidx.compose.foundation.rememberScrollState
@@ -118,6 +119,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.consume
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
@@ -9257,7 +9259,7 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                         .pointerInput(allowMiniAppSwipe, miniAppExpanded) {
                             if (allowMiniAppSwipe) {
                                 var drag = 0f
-                                androidx.compose.foundation.gestures.detectVerticalDragGestures(
+                                detectVerticalDragGestures(
                                     onVerticalDrag = { change, amount ->
                                         drag += amount
                                         change.consume()
