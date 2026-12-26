@@ -5076,7 +5076,13 @@ private fun ColumnScope.ChatScreen(
             val selected = selectedForActions!!
             val available = messageActions!!
             Dialog(onDismissRequest = { selectedForActions = null }) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomEnd) {
+                Box(
+                    Modifier.fillMaxSize().clickable(
+                        indication = null,
+                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                    ) { selectedForActions = null },
+                    contentAlignment = Alignment.BottomEnd
+                ) {
                     val dialogDuration = when (AnimationMode) {
                         "off" -> 0
                         "subtle" -> 120
@@ -6741,6 +6747,12 @@ private fun ColumnScope.ContactsScreen(appLanguage: String, onContactClick: (Tel
     var newContactPhone by remember { mutableStateOf("") }
     var addContactBusy by remember { mutableStateOf(false) }
     var addContactMessage by remember { mutableStateOf("") }
+    var selectedContactIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var showDeleteContactsConfirm by remember { mutableStateOf(false) }
+    var deletingContacts by remember { mutableStateOf(false) }
+    fun toggleContactSelection(contact: TelegramContactRow) {
+        selectedContactIds = if (contact.userId in selectedContactIds) selectedContactIds - contact.userId else selectedContactIds + contact.userId
+    }
     val filtered = remember(contacts, query) {
         if (query.isBlank()) contacts
         else contacts.filter { it.name.contains(query, true) || it.username.contains(query, true) }
@@ -6754,11 +6766,22 @@ private fun ColumnScope.ContactsScreen(appLanguage: String, onContactClick: (Tel
     } else addContactMessage
     Box(Modifier.fillMaxWidth().weight(1f)) {
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(localizedText(appLanguage, "Kenalan Telegram", "Telegram Contacts"), color = ThemeText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.weight(1f))
-            AnimatedPressIconButton(onClick = { TdLibEngine.loadContacts() }) {
-                Icon(Icons.Default.Refresh, contentDescription = localizedText(appLanguage, "Muat semula kenalan", "Refresh contacts"), tint = AccentColor)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (selectedContactIds.isNotEmpty()) {
+                AnimatedPressIconButton(onClick = { selectedContactIds = emptySet() }) {
+                    Icon(Icons.Default.Close, contentDescription = localizedText(appLanguage, "Batal pilihan", "Cancel selection"), tint = ThemeText)
+                }
+                Text("${selectedContactIds.size} dipilih", color = ThemeText, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
+                Spacer(Modifier.weight(1f))
+                AnimatedPressIconButton(onClick = { showDeleteContactsConfirm = true }) {
+                    Icon(Icons.Default.Delete, contentDescription = localizedText(appLanguage, "Padam kenalan dipilih", "Delete selected contacts"), tint = Color(0xFFFF7777))
+                }
+            } else {
+                Text(localizedText(appLanguage, "Kenalan Telegram", "Telegram Contacts"), color = ThemeText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.weight(1f))
+                AnimatedPressIconButton(onClick = { TdLibEngine.loadContacts() }) {
+                    Icon(Icons.Default.Refresh, contentDescription = localizedText(appLanguage, "Muat semula kenalan", "Refresh contacts"), tint = AccentColor)
+                }
             }
         }
         OutlinedTextField(
@@ -6811,10 +6834,20 @@ private fun ColumnScope.ContactsScreen(appLanguage: String, onContactClick: (Tel
                                 .animateContentSize(animationSpec = tween(contactAnimationDuration))
                         ) {
                             Row(
-                                Modifier.fillMaxWidth().clickable { onContactClick(contact) }.padding(horizontal = 18.dp, vertical = 10.dp),
+                                Modifier.fillMaxWidth()
+                                    .background(if (contact.userId in selectedContactIds) AccentColor.copy(alpha = 0.14f) else Color.Transparent)
+                                    .combinedClickable(
+                                        onClick = { if (selectedContactIds.isNotEmpty()) toggleContactSelection(contact) else onContactClick(contact) },
+                                        onLongClick = { toggleContactSelection(contact) }
+                                    )
+                                    .padding(horizontal = 18.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Box(Modifier.size(46.dp).clip(CircleShape).background(contactAvatarColor(contact.userId)), contentAlignment = Alignment.Center) {
+                                if (contact.userId in selectedContactIds) {
+                                    Box(Modifier.size(46.dp).clip(CircleShape).background(AccentColor), contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Default.Check, contentDescription = null, tint = Color.White)
+                                    }
+                                } else Box(Modifier.size(46.dp).clip(CircleShape).background(contactAvatarColor(contact.userId)), contentAlignment = Alignment.Center) {
                                     Text(contact.name.trim().take(1).uppercase().ifBlank { "?" }, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                                 }
                                 Column(Modifier.weight(1f).padding(start = 13.dp)) {
@@ -6834,6 +6867,26 @@ private fun ColumnScope.ContactsScreen(appLanguage: String, onContactClick: (Tel
             Icon(Icons.Default.Add, contentDescription = localizedText(appLanguage, "Tambah kenalan", "Add contact"))
         }
     }
+    }
+    if (showDeleteContactsConfirm) {
+        AlertDialog(
+            onDismissRequest = { if (!deletingContacts) showDeleteContactsConfirm = false },
+            containerColor = PanelColor,
+            title = { Text(localizedText(appLanguage, "Padam kenalan?", "Delete contacts?"), color = ThemeText) },
+            text = { Text(localizedText(appLanguage, "Anda pasti mahu memadam ${selectedContactIds.size} kenalan yang dipilih?", "Are you sure you want to delete ${selectedContactIds.size} selected contacts?"), color = MutedText) },
+            confirmButton = {
+                TextButton(enabled = !deletingContacts && selectedContactIds.isNotEmpty(), onClick = {
+                    deletingContacts = true
+                    TdLibEngine.removeContacts(selectedContactIds.toLongArray()) { success, message ->
+                        deletingContacts = false
+                        showDeleteContactsConfirm = false
+                        selectedContactIds = emptySet()
+                        android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }) { Text(if (deletingContacts) localizedText(appLanguage, "Memadam...", "Deleting...") else localizedText(appLanguage, "Padam", "Delete"), color = Color(0xFFFF7777)) }
+            },
+            dismissButton = { TextButton(enabled = !deletingContacts, onClick = { showDeleteContactsConfirm = false }) { Text(localizedText(appLanguage, "Batal", "Cancel"), color = MutedText) } }
+        )
     }
     if (showAddDialog) {
         AlertDialog(
