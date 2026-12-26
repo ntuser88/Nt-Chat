@@ -917,6 +917,15 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
     val visibleChats = if (showingArchived) archivedChats else chats
     val selectedChats = visibleChats.filter { it.id in selectedChatIds }
     val chatListAction by TdLibEngine.chatListActionState
+    LaunchedEffect(chatListAction) {
+        if (chatListAction.isNotBlank()) {
+            val message = chatListAction
+            delay(2000)
+            if (TdLibEngine.chatListActionState.value == message) {
+                TdLibEngine.chatListActionState.value = ""
+            }
+        }
+    }
     val categoryChats = remember(visibleChats, selectedCategory, selectedFolder, chatFolders) {
         val byCategory = when (selectedCategory) {
             "Peribadi" -> visibleChats.filter { it.isPrivate }
