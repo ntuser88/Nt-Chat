@@ -76,7 +76,7 @@ data class TelegramChatRow(
 
 data class TelegramGlobalSearchRow(val chatId: Long, val chatTitle: String, val text: String, val date: Int, val photoPath: String? = null)
 data class TelegramStoryChatRow(val chatId: Long, val title: String, val storyCount: Int, val latestDate: Int, val isUnread: Boolean, val photoPath: String? = null, val storyIds: List<Int> = emptyList())
-data class TelegramStoryView(val chatId: Long, val storyId: Int, val title: String, val photoPath: String? = null, val videoPath: String? = null, val isVideo: Boolean = false, val canBeDeleted: Boolean = false, val caption: String = "", val canBeForwarded: Boolean = false, val canGetStatistics: Boolean = false, val linkUrl: String = "", val linkLabel: String = "")
+data class TelegramStoryView(val chatId: Long, val storyId: Int, val title: String, val photoPath: String? = null, val videoPath: String? = null, val isVideo: Boolean = false, val canBeDeleted: Boolean = false, val caption: String = "", val canBeForwarded: Boolean = false, val canGetStatistics: Boolean = false, val linkUrl: String = "", val linkLabel: String = "", val musicPath: String? = null, val musicTitle: String = "")
 data class TelegramStoryInteractionRow(val actorId: Long, val label: String, val date: Int, val reaction: String = "")
 data class TelegramStoryAlbumRow(val id: Int, val name: String)
 
@@ -1099,6 +1099,8 @@ object TdLibEngine {
             val linkArea = result.areas?.firstOrNull { it.type is TdApi.StoryAreaTypeLink }
             val storyLinkUrl = (linkArea?.type as? TdApi.StoryAreaTypeLink)?.url.orEmpty()
             val storyLinkLabel = result.caption?.text?.lineSequence()?.lastOrNull().orEmpty()
+            val storyMusic = result.music
+            val storyMusicFile = storyMusic?.audio
             fun publishStoryFile(path: String) {
                 storyViewState.value = TelegramStoryView(
                     chatId = chatId,
@@ -1112,9 +1114,21 @@ object TdLibEngine {
                     canBeForwarded = result.canBeForwarded,
                     canGetStatistics = result.canGetStatistics,
                     linkUrl = storyLinkUrl,
-                    linkLabel = storyLinkLabel
+                    linkLabel = storyLinkLabel,
+                    musicPath = storyMusicFile?.local?.takeIf { it.isDownloadingCompleted && it.path.isNotBlank() }?.path,
+                    musicTitle = storyMusic?.title.orEmpty()
                 )
                 storyViewLoadingState.value = false
+                if (storyMusicFile != null && storyMusicFile.local?.isDownloadingCompleted != true) {
+                    activeClient.send(TdApi.DownloadFile(storyMusicFile.id, 20, 0L, 0L, false)) { musicDownload ->
+                        if (musicDownload is TdApi.File && musicDownload.local?.isDownloadingCompleted == true && !musicDownload.local.path.isNullOrBlank()) {
+                            val current = storyViewState.value
+                            if (current?.chatId == chatId && current.storyId == storyId) {
+                                storyViewState.value = current.copy(musicPath = musicDownload.local.path)
+                            }
+                        }
+                    }
+                }
             }
 
             val local = file.local
