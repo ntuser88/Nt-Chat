@@ -1131,8 +1131,86 @@ object TdLibEngine {
         storyViewState.value = null
     }
 
-    fun postPhotoStory(path: String) {
-        messageErrorState.value = "Fungsi penerbitan Story belum disokong oleh versi TDLib semasa. Gambar telah dipilih, tetapi belum diterbitkan."
+    fun postPhotoStory(path: String, onResult: (Boolean, String) -> Unit = { _, _ -> }) {
+        val tdClient = client ?: run {
+            onResult(false, "TDLib belum bersedia.")
+            return
+        }
+        val source = File(path)
+        if (!source.exists() || !source.isFile || source.length() <= 0L) {
+            onResult(false, "Fail gambar tidak ditemui atau kosong.")
+            return
+        }
+
+        messageErrorState.value = "Menyediakan gambar Story..."
+        try {
+            val original = android.graphics.BitmapFactory.decodeFile(source.absolutePath)
+                ?: throw IllegalArgumentException("Format gambar tidak dapat dibaca.")
+            val targetWidth = 1080
+            val targetHeight = 1920
+            val scale = maxOf(targetWidth.toFloat() / original.width, targetHeight.toFloat() / original.height)
+            val scaledWidth = (original.width * scale).toInt().coerceAtLeast(targetWidth)
+            val scaledHeight = (original.height * scale).toInt().coerceAtLeast(targetHeight)
+            val scaled = android.graphics.Bitmap.createScaledBitmap(original, scaledWidth, scaledHeight, true)
+            val left = ((scaledWidth - targetWidth) / 2).coerceAtLeast(0)
+            val top = ((scaledHeight - targetHeight) / 2).coerceAtLeast(0)
+            val cropped = android.graphics.Bitmap.createBitmap(scaled, left, top, targetWidth, targetHeight)
+            val prepared = File(source.parentFile ?: File(android.os.Environment.getExternalStorageDirectory().absolutePath), "ntchat_story_ready_${System.currentTimeMillis()}.jpg")
+            prepared.outputStream().use { output ->
+                var quality = 92
+                do {
+                    output.flush()
+                    break
+                } while (false)
+                var success = false
+                while (quality >= 65 && !success) {
+                    java.io.ByteArrayOutputStream().use { buffer ->
+                        cropped.compress(android.graphics.Bitmap.CompressFormat.JPEG, quality, buffer)
+                        val bytes = buffer.toByteArray()
+                        if (bytes.size <= 9 * 1024 * 1024) {
+                            output.write(bytes)
+                            success = true
+                        } else quality -= 7
+                    }
+                }
+                if (!success) throw IllegalArgumentException("Saiz gambar terlalu besar untuk Story.")
+            }
+            if (cropped !== scaled) cropped.recycle()
+            if (scaled !== original) scaled.recycle()
+            original.recycle()
+
+            messageErrorState.value = "Memuat naik Story..."
+            openSavedMessages { savedMessagesChatId ->
+                val request = TdApi.PostStory(
+                    savedMessagesChatId,
+                    TdApi.InputStoryContentPhoto(TdApi.InputFileLocal(prepared.absolutePath), intArrayOf()),
+                    null,
+                    TdApi.FormattedText("", emptyArray()),
+                    null,
+                    TdApi.StoryPrivacySettingsContacts(),
+                    intArrayOf(),
+                    86400,
+                    null,
+                    false,
+                    false
+                )
+                tdClient.send(request) { result ->
+                    if (result is TdApi.Story) {
+                        messageErrorState.value = ""
+                        loadActiveStories()
+                        onResult(true, "Story berjaya diterbitkan dan akan aktif selama 24 jam.")
+                    } else {
+                        val error = result as? TdApi.Error
+                        val detail = error?.message ?: "Respons TDLib tidak dikenali."
+                        messageErrorState.value = "Gagal menerbitkan Story: $detail"
+                        onResult(false, "Gagal menerbitkan Story (${error?.code ?: "?"}): $detail")
+                    }
+                }
+            }
+        } catch (error: Throwable) {
+            messageErrorState.value = "Gagal menyediakan Story: ${error.message ?: "ralat"}"
+            onResult(false, messageErrorState.value)
+        }
     }
 
     private fun loadChats() {
