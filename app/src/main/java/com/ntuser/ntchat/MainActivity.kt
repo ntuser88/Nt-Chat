@@ -5969,29 +5969,29 @@ private fun ColumnScope.ChatScreen(
             }
             AnimatedVisibility(visible = isBotChat && showBotReplyKeyboard && botReplyKeyboardRows.isNotEmpty() && !showAttachmentMenu, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                 Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp)
-                        .clip(RoundedCornerShape(12.dp)).background(ThemePanelAlt).padding(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 3.dp)
+                        .clip(RoundedCornerShape(10.dp)).background(ThemePanelAlt).padding(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Papan kekunci bot", color = MutedText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Papan kekunci bot", color = MutedText, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.weight(1f))
                     }
                     botReplyKeyboardRows.forEach { buttonRow ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             buttonRow.forEach { botButton ->
                                 Surface(
                                     onClick = { TdLibEngine.sendBotKeyboardText(botButton.text) },
                                     modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(9.dp),
+                                    shape = RoundedCornerShape(8.dp),
                                     color = ThemePanelAlt,
                                     border = BorderStroke(1.dp, ThemeOutline)
                                 ) {
                                     Text(
                                         botButton.text,
-                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 11.dp),
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp),
                                         color = AccentColor,
-                                        fontSize = 13.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         textAlign = TextAlign.Center
                                     )
