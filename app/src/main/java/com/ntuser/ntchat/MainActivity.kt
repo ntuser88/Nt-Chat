@@ -557,6 +557,12 @@ private fun NtChatApp(
                 val musicFile = java.io.File.createTempFile("ntchat_story_music_", ".m4a", appContext.cacheDir)
                 appContext.contentResolver.openInputStream(uri)?.use { input -> musicFile.outputStream().use { output -> input.copyTo(output) } }
                     ?: throw IllegalStateException("Fail muzik tidak dapat dibaca.")
+                val retriever = android.media.MediaMetadataRetriever()
+                val durationMs = try {
+                    retriever.setDataSource(musicFile.absolutePath)
+                    retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                } finally { retriever.release() }
+                if (durationMs <= 0L || durationMs > 60000L) throw IllegalArgumentException("Pilih muzik yang berdurasi tidak melebihi 60 saat.")
                 storyMusicPath = musicFile.absolutePath
             }.onFailure { android.widget.Toast.makeText(appContext, "Gagal membaca muzik: " + (it.message ?: "ralat"), android.widget.Toast.LENGTH_LONG).show() }
         }
