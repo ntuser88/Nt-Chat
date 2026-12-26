@@ -1176,6 +1176,31 @@ object TdLibEngine {
             val left = ((scaledWidth - targetWidth) / 2).coerceAtLeast(0)
             val top = ((scaledHeight - targetHeight) / 2).coerceAtLeast(0)
             val cropped = android.graphics.Bitmap.createBitmap(scaled, left, top, targetWidth, targetHeight)
+            if (overlayText.isNotBlank()) {
+                val canvas = android.graphics.Canvas(cropped)
+                val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    color = android.graphics.Color.WHITE
+                    textAlign = android.graphics.Paint.Align.CENTER
+                    textSize = 62f
+                    typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
+                    setShadowLayer(8f, 0f, 3f, android.graphics.Color.BLACK)
+                }
+                val lines = mutableListOf<String>()
+                var line = ""
+                overlayText.trim().split(Regex("\\s+")).forEach { word ->
+                    val candidate = if (line.isEmpty()) word else "$line $word"
+                    if (paint.measureText(candidate) > 920f && line.isNotEmpty()) {
+                        lines.add(line)
+                        line = word
+                    } else line = candidate
+                }
+                if (line.isNotEmpty()) lines.add(line)
+                val lineHeight = 76f
+                val startY = targetHeight * 0.70f - (lines.size - 1) * lineHeight / 2f
+                lines.take(5).forEachIndexed { index, value ->
+                    canvas.drawText(value, targetWidth / 2f, startY + index * lineHeight, paint)
+                }
+            }
             val prepared = File(source.parentFile ?: File(android.os.Environment.getExternalStorageDirectory().absolutePath), "ntchat_story_ready_${System.currentTimeMillis()}.jpg")
             prepared.outputStream().use { output ->
                 var quality = 92
