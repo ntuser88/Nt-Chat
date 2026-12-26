@@ -2083,7 +2083,7 @@ object TdLibEngine {
     }
 
     fun deleteChatFromList(chatId: Long) {
-        client?.send(TdApi.DeleteChatHistory(chatId, true, true)) { result ->
+        client?.send(TdApi.DeleteChatHistory(chatId, true, false)) { result ->
             if (result is TdApi.Error) {
                 chatListActionState.value = "Gagal memadam chat (${result.code}): ${result.message}"
             } else {
