@@ -1186,7 +1186,7 @@ object TdLibEngine {
         } catch (error: Exception) { onResult(false, "Video tidak dapat diproses: ${error.message ?: "ralat"}") }
     }
 
-    @androidx.media3.common.util.UnstableApi
+    @OptIn(androidx.media3.common.util.UnstableApi::class)
     fun mixStoryMusic(videoPath: String, musicPath: String, onResult: (Boolean, String) -> Unit = { _, _ -> }) {
         val context = appContext ?: run { onResult(false, "Aplikasi belum bersedia."); return }
         val videoFile = File(videoPath)
