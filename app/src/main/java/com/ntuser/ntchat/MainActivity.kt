@@ -1076,10 +1076,10 @@ private fun NtChatApp(
                         onDismissRequest = { TdLibEngine.closeStory() },
                         properties = DialogProperties(usePlatformDefaultWidth = false)
                     ) {
-                        DisposableEffect(storyView?.musicPath, storyView?.isVideo) {
+                        DisposableEffect(storyView?.musicPath) {
                             val musicPath = storyView?.musicPath
                             var player: MediaPlayer? = null
-                            if (!musicPath.isNullOrBlank() && storyView?.isVideo != true) {
+                            if (!musicPath.isNullOrBlank()) {
                                 player = runCatching {
                                     MediaPlayer().apply {
                                         setDataSource(musicPath)
