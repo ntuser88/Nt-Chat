@@ -524,7 +524,6 @@ private fun NtChatApp(
     var storyLinkLabel by remember { mutableStateOf("") }
     var storyLinkUrl by remember { mutableStateOf("") }
     var storyMusicPath by remember { mutableStateOf<String?>(null) }
-    var storyMusicBusy by remember { mutableStateOf(false) }
     var storyDrawingEnabled by remember { mutableStateOf(false) }
     val storyDrawingPoints = remember { mutableStateListOf<Offset>() }
     var showStoryStatsDialog by remember { mutableStateOf(false) }
@@ -880,7 +879,7 @@ private fun NtChatApp(
                                 OutlinedTextField(value = storyLinkLabel, onValueChange = { storyLinkLabel = it.take(40) }, modifier = Modifier.fillMaxWidth(), label = { Text("Teks pautan") }, singleLine = true, enabled = !storyPosting)
                                 OutlinedTextField(value = storyLinkUrl, onValueChange = { storyLinkUrl = it.take(300) }, modifier = Modifier.fillMaxWidth(), label = { Text("URL https://") }, singleLine = true, enabled = !storyPosting)
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    TextButton(onClick = { storyMusicPicker.launch("audio/*") }, enabled = !storyPosting && !storyMusicBusy) {
+                                    TextButton(onClick = { storyMusicPicker.launch("audio/*") }, enabled = !storyPosting) {
                                         Text(if (storyMusicPath == null) "♫ Pilih muzik" else "♫ Tukar muzik", color = AccentColor, fontSize = 12.sp)
                                     }
                                     Text(if (storyMusicPath != null) "Muzik dipilih" else "Tiada muzik", color = MutedText, fontSize = 11.sp, modifier = Modifier.weight(1f))
@@ -930,7 +929,7 @@ private fun NtChatApp(
                                         enabled = !storyPosting && !draftPath.isNullOrBlank(),
                                         modifier = Modifier.weight(1f)
                                     ) {
-                                        if (storyPosting || storyMusicBusy) CircularProgressIndicator(Modifier.size(17.dp), color = Color.White, strokeWidth = 2.dp)
+                                        if (storyPosting) CircularProgressIndicator(Modifier.size(17.dp), color = Color.White, strokeWidth = 2.dp)
                                         else Text("Terbitkan Story")
                                     }
                                 }
