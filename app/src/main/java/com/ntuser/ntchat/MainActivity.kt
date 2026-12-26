@@ -791,7 +791,7 @@ private fun NtChatApp(
                         properties = DialogProperties(usePlatformDefaultWidth = false)
                     ) {
                         val draftPath = storyDraftPath
-                        Box(Modifier.fillMaxSize().background(Color.Black)) {
+                        BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
                             if (storyDraftIsVideo && !draftPath.isNullOrBlank()) {
                                 AndroidView(
                                     modifier = Modifier.fillMaxSize(),
@@ -834,8 +834,13 @@ private fun NtChatApp(
                             }
                             Column(
                                 Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                                    .background(Color(0xDD101216)).navigationBarsPadding().padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(9.dp)
+                                    .imePadding()
+                                    .heightIn(max = maxHeight * 0.72f)
+                                    .verticalScroll(rememberScrollState())
+                                    .background(Color(0xDD101216))
+                                    .navigationBarsPadding()
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(7.dp)
                             ) {
                                 Text(if (storyDraftIsVideo) "Editor Video Story" else "Editor Foto Story", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
