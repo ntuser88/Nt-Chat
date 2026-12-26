@@ -5973,10 +5973,6 @@ private fun ColumnScope.ChatScreen(
                         .clip(RoundedCornerShape(10.dp)).background(ThemePanelAlt).padding(6.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Papan kekunci bot", color = MutedText, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.weight(1f))
-                    }
                     botReplyKeyboardRows.forEach { buttonRow ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             buttonRow.forEach { botButton ->
