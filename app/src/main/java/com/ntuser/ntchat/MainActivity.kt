@@ -523,6 +523,8 @@ private fun NtChatApp(
     var storyAlbumName by remember { mutableStateOf("") }
     var storyLinkLabel by remember { mutableStateOf("") }
     var storyLinkUrl by remember { mutableStateOf("") }
+    var storyMusicPath by remember { mutableStateOf<String?>(null) }
+    var storyMusicBusy by remember { mutableStateOf(false) }
     var storyDrawingEnabled by remember { mutableStateOf(false) }
     val storyDrawingPoints = remember { mutableStateListOf<Offset>() }
     var showStoryStatsDialog by remember { mutableStateOf(false) }
@@ -549,6 +551,16 @@ private fun NtChatApp(
             }
         }
     }
+    val storyMusicPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                val musicFile = java.io.File.createTempFile("ntchat_story_music_", ".m4a", appContext.cacheDir)
+                appContext.contentResolver.openInputStream(uri)?.use { input -> musicFile.outputStream().use { output -> input.copyTo(output) } }
+                    ?: throw IllegalStateException("Fail muzik tidak dapat dibaca.")
+                storyMusicPath = musicFile.absolutePath
+            }.onFailure { android.widget.Toast.makeText(appContext, "Gagal membaca muzik: " + (it.message ?: "ralat"), android.widget.Toast.LENGTH_LONG).show() }
+        }
+    }
     val storyVideoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
             runCatching {
@@ -570,6 +582,7 @@ private fun NtChatApp(
             storyDraftIsVideo = prefs.getBoolean("video", false)
             storyDraftCaption = prefs.getString("caption", "").orEmpty()
             storyDraftOverlay = prefs.getString("overlay", "").orEmpty()
+            storyMusicPath = prefs.getString("music", null)?.takeIf { java.io.File(it).exists() }
         }
     }
     LaunchedEffect(storyView?.chatId, storyView?.storyId, storyView?.canBeDeleted) {
@@ -860,12 +873,22 @@ private fun NtChatApp(
                                 }
                                 OutlinedTextField(value = storyLinkLabel, onValueChange = { storyLinkLabel = it.take(40) }, modifier = Modifier.fillMaxWidth(), label = { Text("Teks pautan") }, singleLine = true, enabled = !storyPosting)
                                 OutlinedTextField(value = storyLinkUrl, onValueChange = { storyLinkUrl = it.take(300) }, modifier = Modifier.fillMaxWidth(), label = { Text("URL https://") }, singleLine = true, enabled = !storyPosting)
+                                if (storyDraftIsVideo) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        TextButton(onClick = { storyMusicPicker.launch("audio/*") }, enabled = !storyPosting && !storyMusicBusy) {
+                                            Text(if (storyMusicPath == null) "♫ Pilih muzik" else "♫ Tukar muzik", color = AccentColor, fontSize = 12.sp)
+                                        }
+                                        Text(if (storyMusicPath != null) "Muzik dipilih" else "Tiada muzik", color = MutedText, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                        if (storyMusicPath != null) TextButton(onClick = { storyMusicPath = null }) { Text("Buang", color = Color(0xFFFF8A80), fontSize = 11.sp) }
+                                    }
+                                }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     TextButton(
                                         onClick = {
                                             appContext.getSharedPreferences("ntchat_story_drafts", android.content.Context.MODE_PRIVATE).edit()
                                                 .putString("path", draftPath).putBoolean("video", storyDraftIsVideo)
-                                                .putString("caption", storyDraftCaption).putString("overlay", storyDraftOverlay).apply()
+                                                .putString("caption", storyDraftCaption).putString("overlay", storyDraftOverlay)
+                                                .putString("music", storyMusicPath).apply()
                                             android.widget.Toast.makeText(appContext, "Draf Story disimpan pada peranti.", android.widget.Toast.LENGTH_SHORT).show()
                                         },
                                         enabled = !storyPosting && !draftPath.isNullOrBlank()
@@ -891,7 +914,19 @@ private fun NtChatApp(
                                                     android.widget.Toast.makeText(appContext, message, android.widget.Toast.LENGTH_LONG).show()
                                                 }
                                             }
-                                            if (storyDraftIsVideo) TdLibEngine.postVideoStory(path, storyDraftCaption, storyPrivacyMode, storyLinkLabel, storyLinkUrl, resultCallback)
+                                            if (storyDraftIsVideo && storyMusicPath != null) {
+                                                storyMusicBusy = true
+                                                TdLibEngine.mixStoryMusic(path, storyMusicPath!!) { success, value ->
+                                                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                                        storyMusicBusy = false
+                                                        if (success) TdLibEngine.postVideoStory(value, storyDraftCaption, storyPrivacyMode, storyLinkLabel, storyLinkUrl, resultCallback)
+                                                        else {
+                                                            storyPosting = false
+                                                            android.widget.Toast.makeText(appContext, value, android.widget.Toast.LENGTH_LONG).show()
+                                                        }
+                                                    }
+                                                }
+                                            } else if (storyDraftIsVideo) TdLibEngine.postVideoStory(path, storyDraftCaption, storyPrivacyMode, storyLinkLabel, storyLinkUrl, resultCallback)
                                             else {
                                                 val points = storyDrawingPoints.flatMap { listOf(it.x, if (it.y.isNaN()) it.y else it.y * 0.62f) }
                                                 TdLibEngine.postPhotoStory(path, storyDraftCaption, storyDraftOverlay, storyPrivacyMode, storyLinkLabel, storyLinkUrl, points, resultCallback)
@@ -900,7 +935,7 @@ private fun NtChatApp(
                                         enabled = !storyPosting && !draftPath.isNullOrBlank(),
                                         modifier = Modifier.weight(1f)
                                     ) {
-                                        if (storyPosting) CircularProgressIndicator(Modifier.size(17.dp), color = Color.White, strokeWidth = 2.dp)
+                                        if (storyPosting || storyMusicBusy) CircularProgressIndicator(Modifier.size(17.dp), color = Color.White, strokeWidth = 2.dp)
                                         else Text("Terbitkan Story")
                                     }
                                 }
