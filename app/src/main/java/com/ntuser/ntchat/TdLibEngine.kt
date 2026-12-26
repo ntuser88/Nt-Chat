@@ -962,6 +962,11 @@ object TdLibEngine {
             }
         }
 
+        // Never leave the status strip spinning forever if the initial list request stalls.
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            finishLoading()
+        }, 12000L)
+
         // Load the main chat list once, then request active stories concurrently.
         // Avoid doing GetChat + GetChatActiveStories serially for hundreds of chats.
         client?.send(TdApi.GetChats(TdApi.ChatListMain(), 100)) { listResult ->
@@ -1011,10 +1016,6 @@ object TdLibEngine {
                 } ?: finishOne()
             }
 
-            // Prevent an endless spinner if a TDLib request never returns.
-            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                if (!requestFinished.get()) finishLoading()
-            }, 12000L)
         } ?: run {
             storyChatsState.value = emptyList()
             finishLoading()
