@@ -4580,7 +4580,7 @@ private fun ColumnScope.ChatScreen(
                                                                 pollExplanationDraft = ""
                                                                 showCreatePoll = true
                                                             }
-                                                            "callback" -> TdLibEngine.pressBotInlineButton(message.chatId, message.id, botButton.payload)
+                                                            "callback" -> TdLibEngine.pressBotInlineButton(message.chatId, message.id, botButton.payload, botButton.text)
                                                             "callback_password" -> {
                                                                 botCallbackChatId = message.chatId
                                                                 botCallbackMessageId = message.id
