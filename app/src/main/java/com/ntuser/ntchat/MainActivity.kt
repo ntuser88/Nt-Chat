@@ -2611,9 +2611,30 @@ private fun ColumnScope.ChatScreen(
                             )
                         }
                     }
+                    val gallerySwipeThreshold = with(androidx.compose.ui.platform.LocalDensity.current) { 60.dp.toPx() }
+                    Box(
+                        Modifier.fillMaxWidth().weight(1f).pointerInput(mediaGalleryTab, galleryTabs.size) {
+                            var horizontalDrag = 0f
+                            detectHorizontalDragGestures(
+                                onHorizontalDrag = { change, dragAmount ->
+                                    change.consume()
+                                    horizontalDrag += dragAmount
+                                },
+                                onDragEnd = {
+                                    if (horizontalDrag > gallerySwipeThreshold) {
+                                        mediaGalleryTab = (mediaGalleryTab - 1 + galleryTabs.size) % galleryTabs.size
+                                    } else if (horizontalDrag < -gallerySwipeThreshold) {
+                                        mediaGalleryTab = (mediaGalleryTab + 1) % galleryTabs.size
+                                    }
+                                    horizontalDrag = 0f
+                                },
+                                onDragCancel = { horizontalDrag = 0f }
+                            )
+                        }
+                    ) {
                     if (isGroupChat && currentChat != null && mediaGalleryTab == 0) {
                         val profileMembers = groupInfo?.takeIf { it.chatId == currentChat.id }?.members.orEmpty()
-                        LazyColumn(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 14.dp)) {
+                        LazyColumn(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
                             items(profileMembers, key = { it.userId }) { member ->
                                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Box(Modifier.size(38.dp).clip(CircleShape).background(ThemePanelAlt), contentAlignment = Alignment.Center) { Text(member.name.take(1).uppercase(), color = AccentColor, fontWeight = FontWeight.Bold) }
@@ -2762,6 +2783,7 @@ private fun ColumnScope.ChatScreen(
                                 HorizontalDivider(color = ThemeOutline.copy(alpha = 0.35f))
                             }
                         }
+                    }
                     }
                 }
             }
