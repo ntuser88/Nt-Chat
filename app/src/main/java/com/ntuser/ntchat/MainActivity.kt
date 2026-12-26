@@ -1076,6 +1076,26 @@ private fun NtChatApp(
                         onDismissRequest = { TdLibEngine.closeStory() },
                         properties = DialogProperties(usePlatformDefaultWidth = false)
                     ) {
+                        DisposableEffect(storyView?.musicPath, storyView?.isVideo) {
+                            val musicPath = storyView?.musicPath
+                            var player: MediaPlayer? = null
+                            if (!musicPath.isNullOrBlank() && storyView?.isVideo != true) {
+                                player = runCatching {
+                                    MediaPlayer().apply {
+                                        setDataSource(musicPath)
+                                        isLooping = true
+                                        setOnPreparedListener { it.start() }
+                                        prepareAsync()
+                                    }
+                                }.getOrNull()
+                            }
+                            onDispose {
+                                player?.let {
+                                    runCatching { if (it.isPlaying) it.stop() }
+                                    runCatching { it.release() }
+                                }
+                            }
+                        }
                         Box(
                             Modifier.fillMaxSize().background(Color.Black),
                             contentAlignment = Alignment.Center
@@ -1096,6 +1116,15 @@ private fun NtChatApp(
                                 CircularProgressIndicator(color = Color.White)
                             } else {
                                 Text("Story tidak dapat dipaparkan.", color = Color.White)
+                            }
+                            if (!storyView?.musicTitle.isNullOrBlank()) {
+                                Text(
+                                    "♫ " + storyView?.musicTitle.orEmpty(),
+                                    color = Color.White,
+                                    fontSize = 11.sp,
+                                    modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 56.dp)
+                                        .background(Color(0x99000000), RoundedCornerShape(18.dp)).padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
                             }
                             Row(Modifier.align(Alignment.TopStart).fillMaxWidth().statusBarsPadding().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(storyView?.title ?: "Telegram Story", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
