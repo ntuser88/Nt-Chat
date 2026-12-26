@@ -75,7 +75,8 @@ data class TelegramChatRow(
 )
 
 data class TelegramGlobalSearchRow(val chatId: Long, val chatTitle: String, val text: String, val date: Int)
-data class TelegramStoryChatRow(val chatId: Long, val title: String, val storyCount: Int, val latestDate: Int, val isUnread: Boolean)
+data class TelegramStoryChatRow(val chatId: Long, val title: String, val storyCount: Int, val latestDate: Int, val isUnread: Boolean, val photoPath: String? = null, val storyIds: List<Int> = emptyList())
+data class TelegramStoryView(val chatId: Long, val storyId: Int, val title: String, val photoPath: String? = null, val videoPath: String? = null, val isVideo: Boolean = false)
 
 data class TelegramContactRow(
     val userId: Long,
@@ -173,6 +174,8 @@ object TdLibEngine {
     val chatsState = mutableStateOf<List<TelegramChatRow>>(emptyList())
     val storyChatsState = mutableStateOf<List<TelegramStoryChatRow>>(emptyList())
     val storyChatsLoadingState = mutableStateOf(false)
+    val storyViewState = mutableStateOf<TelegramStoryView?>(null)
+    val storyViewLoadingState = mutableStateOf(false)
     val archivedChatsState = mutableStateOf<List<TelegramChatRow>>(emptyList())
     val chatListActionState = mutableStateOf("")
     val contactsState = mutableStateOf<List<TelegramContactRow>>(emptyList())
@@ -917,7 +920,9 @@ object TdLibEngine {
                         title = chat.title,
                         storyCount = result.stories.size,
                         latestDate = result.stories.maxOfOrNull { it.date } ?: 0,
-                        isUnread = result.stories.any { it.storyId > result.maxReadStoryId }
+                        isUnread = result.stories.any { it.storyId > result.maxReadStoryId },
+                        photoPath = chat.photo?.small?.let { file -> mediaPaths[file.id] ?: file.local?.takeIf { it.isDownloadingCompleted && it.path.isNotBlank() }?.path },
+                        storyIds = result.stories.map { it.storyId }
                     )
                 }
                 if (remaining.decrementAndGet() == 0) {
@@ -931,6 +936,44 @@ object TdLibEngine {
                 if (remaining.decrementAndGet() == 0) storyChatsLoadingState.value = false
             }
         }
+    }
+
+    fun openStory(chatId: Long, storyId: Int) {
+        val title = chats[chatId]?.title ?: "Telegram Story"
+        storyViewLoadingState.value = true
+        storyViewState.value = TelegramStoryView(chatId, storyId, title)
+        client?.send(TdApi.GetStory(chatId, storyId, false)) { result ->
+            if (result is TdApi.Story) {
+                val photoFile = (result.content as? TdApi.StoryContentPhoto)?.photo?.sizes
+                    ?.maxByOrNull { it.width.toLong() * it.height.toLong() }?.photo
+                val video = (result.content as? TdApi.StoryContentVideo)?.video
+                val file = photoFile ?: video?.video
+                if (file != null) {
+                    val local = file.local
+                    if (local != null && local.isDownloadingCompleted && local.path.isNotBlank()) {
+                        storyViewState.value = TelegramStoryView(chatId, storyId, title, photoPath = if (video == null) local.path else null, videoPath = if (video != null) local.path else null, isVideo = video != null)
+                    } else {
+                        client?.send(TdApi.DownloadFile(file.id, 20, 0L, 0L, false)) { download ->
+                            if (download is TdApi.File && download.local?.isDownloadingCompleted == true && download.local.path.isNotBlank()) {
+                                storyViewState.value = TelegramStoryView(chatId, storyId, title, photoPath = if (video == null) download.local.path else null, videoPath = if (video != null) download.local.path else null, isVideo = video != null)
+                            }
+                        }
+                    }
+                } else {
+                    storyViewState.value = null
+                }
+                client?.send(TdApi.OpenStory(chatId, storyId)) { }
+            } else {
+                storyViewState.value = null
+            }
+            storyViewLoadingState.value = false
+        } ?: run { storyViewLoadingState.value = false; storyViewState.value = null }
+    }
+
+    fun closeStory() {
+        val story = storyViewState.value
+        if (story != null) client?.send(TdApi.CloseStory(story.chatId, story.storyId)) { }
+        storyViewState.value = null
     }
 
     private fun loadChats() {
