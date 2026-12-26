@@ -5654,7 +5654,7 @@ private fun ColumnScope.ChatScreen(
             AnimatedVisibility(visible = botReplyKeyboardRows.isNotEmpty() && !showAttachmentMenu, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                 Column(
                     Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp)
-                        .clip(RoundedCornerShape(12.dp)).background(ThemePanel).padding(8.dp),
+                        .clip(RoundedCornerShape(12.dp)).background(ThemePanelAlt).padding(8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
