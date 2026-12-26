@@ -2582,7 +2582,7 @@ private fun ColumnScope.ChatScreen(
                 }
                 DropdownMenu(expanded = showChatOptionsMenu, onDismissRequest = { showChatOptionsMenu = false }) {
                     if (isBotChat) {
-                        DropdownMenuItem(text = { Text(if (currentChat?.isMuted == true) "Notification settings" else "Mute", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.NotificationsOff, null, tint = AccentColor) }, onClick = {
+                        DropdownMenuItem(text = { Text(if (currentChat?.isMuted == true) "Unmute" else "Mute", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.NotificationsOff, null, tint = AccentColor) }, onClick = {
                             showChatOptionsMenu = false
                             if (currentChat?.isMuted == true) currentChat?.let { TdLibEngine.setChatMute(it.id, 0) }
                             else showMuteOptionsDialog = true
