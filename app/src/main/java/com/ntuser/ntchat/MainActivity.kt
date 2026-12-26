@@ -1111,7 +1111,9 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clip(RoundedCornerShape(14.dp))
                                 .combinedClickable(onClick = { onChatClick(chat) }, onLongClick = { selectedChatForMute = chat }).padding(10.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Search, contentDescription = null, tint = AccentColor, modifier = Modifier.size(22.dp))
+                                val avatarBitmap = remember(chat.photoPath) { chat.photoPath?.takeIf { it.isNotBlank() }?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } }
+                                if (avatarBitmap != null) Image(bitmap = avatarBitmap, contentDescription = "Gambar profil ${chat.title}", modifier = Modifier.size(44.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+                                else Box(Modifier.size(44.dp).clip(CircleShape).background(AccentColor.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) { Text(chat.title.firstOrNull()?.uppercase() ?: "?", color = AccentColor, fontWeight = FontWeight.SemiBold) }
                                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                                     Text(chat.title, color = ThemeText, fontWeight = FontWeight.Medium, maxLines = 1)
                                     Text(chat.preview.ifBlank { "Chat awam Telegram" }, color = MutedText, fontSize = 12.sp, maxLines = 1)
@@ -1122,11 +1124,13 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                     if (globalSearchMessages.isNotEmpty()) {
                         item { Text("Mesej dari semua chat", Modifier.fillMaxWidth().padding(start = 20.dp, top = 12.dp, bottom = 4.dp), color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
                         items(globalSearchMessages, key = { "global-message-${it.chatId}-${it.date}-${it.text.hashCode()}" }) { result ->
-                            val target = TelegramChatRow(result.chatId, result.chatTitle, result.text, 0)
+                            val target = TelegramChatRow(result.chatId, result.chatTitle, result.text, 0, photoPath = result.photoPath)
                             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp).clip(RoundedCornerShape(12.dp))
                                 .combinedClickable(onClick = { onChatClick(target) }, onLongClick = {}).padding(horizontal = 12.dp, vertical = 9.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Search, contentDescription = null, tint = MutedText, modifier = Modifier.size(20.dp))
+                                val avatarBitmap = remember(result.photoPath) { result.photoPath?.takeIf { it.isNotBlank() }?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } }
+                                if (avatarBitmap != null) Image(bitmap = avatarBitmap, contentDescription = "Gambar profil ${result.chatTitle}", modifier = Modifier.size(44.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+                                else Box(Modifier.size(44.dp).clip(CircleShape).background(AccentColor.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) { Text(result.chatTitle.firstOrNull()?.uppercase() ?: "?", color = AccentColor, fontWeight = FontWeight.SemiBold) }
                                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                                     Text(result.chatTitle, color = ThemeText, fontWeight = FontWeight.Medium, maxLines = 1)
                                     Text(result.text.ifBlank { "Mesej" }, color = MutedText, fontSize = 12.sp, maxLines = 2)
