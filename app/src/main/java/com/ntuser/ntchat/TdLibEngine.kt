@@ -554,7 +554,7 @@ object TdLibEngine {
                 }
             } else if (result is TdApi.Error) {
                 contactsLoadingState.value = false
-                contactsErrorState.value = "Gagal memuatkan kenalan (\${result.code}): \${result.message}"
+                contactsErrorState.value = "Gagal memuatkan kenalan (${result.code}): ${result.message}"
             }
         } ?: run {
             contactsLoadingState.value = false
@@ -709,7 +709,7 @@ object TdLibEngine {
             if (result is TdApi.ChatBoostSlots) onResult(result.slots.toList(), null)
             else {
                 val error = result as? TdApi.Error
-                onResult(emptyList(), error?.let { "Gagal mendapatkan slot Boost (\${it.code}): \${it.message}" } ?: "Slot Boost tidak dapat dimuatkan.")
+                onResult(emptyList(), error?.let { "Gagal mendapatkan slot Boost (${it.code}): ${it.message}" } ?: "Slot Boost tidak dapat dimuatkan.")
             }
         } ?: onResult(emptyList(), "TDLib belum bersedia.")
     }
@@ -720,7 +720,7 @@ object TdLibEngine {
             if (result is TdApi.ChatBoostSlots) onResult(true, "Boost berjaya dihantar ke chat ini.")
             else {
                 val error = result as? TdApi.Error
-                onResult(false, error?.let { "Boost gagal (\${it.code}): \${it.message}" } ?: "Boost tidak berjaya.")
+                onResult(false, error?.let { "Boost gagal (${it.code}): ${it.message}" } ?: "Boost tidak berjaya.")
             }
         } ?: onResult(false, "TDLib belum bersedia.")
     }
@@ -944,7 +944,7 @@ object TdLibEngine {
                 publishChats()
                 onReady(result.id)
             } else if (result is TdApi.Error) {
-                contactsErrorState.value = "Gagal membuka kenalan: \${result.message}"
+                contactsErrorState.value = "Gagal membuka kenalan: ${result.message}"
             }
         } ?: run { contactsErrorState.value = "TDLib belum bersedia." }
     }
@@ -2997,7 +2997,7 @@ object TdLibEngine {
         startBackgroundUpload()
         client?.send(TdApi.SendMessage(chatId, null, null, null, null, content)) { result ->
             if (result is TdApi.Error) {
-                messageErrorState.value = "Voice message gagal dihantar (\${result.code}): \${result.message}"
+                messageErrorState.value = "Voice message gagal dihantar (${result.code}): ${result.message}"
                 stopBackgroundUploadIfIdle()
             } else if (result is TdApi.Message) {
                 trackBackgroundUpload(result)
@@ -3034,7 +3034,7 @@ object TdLibEngine {
         startBackgroundUpload()
         client?.send(TdApi.SendMessage(chatId, null, null, null, null, content)) { result ->
             if (result is TdApi.Error) {
-                messageErrorState.value = "Media gagal dihantar (\${result.code}): \${result.message}"
+                messageErrorState.value = "Media gagal dihantar (${result.code}): ${result.message}"
                 stopBackgroundUploadIfIdle()
             } else if (result is TdApi.Message) {
                 trackBackgroundUpload(result)
