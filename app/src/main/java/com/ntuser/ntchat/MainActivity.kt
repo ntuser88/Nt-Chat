@@ -50,6 +50,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -519,6 +520,13 @@ private fun NtChatApp(
     var showStoryToolsDialog by remember { mutableStateOf(false) }
     var showStoryViewersDialog by remember { mutableStateOf(false) }
     var storyAlbumName by remember { mutableStateOf("") }
+    var storyLinkLabel by remember { mutableStateOf("") }
+    var storyLinkUrl by remember { mutableStateOf("") }
+    var storyDrawingEnabled by remember { mutableStateOf(false) }
+    val storyDrawingPoints = remember { mutableStateListOf<Offset>() }
+    var showStoryStatsDialog by remember { mutableStateOf(false) }
+    var showStoryForwardDialog by remember { mutableStateOf(false) }
+    val storyStatistics by TdLibEngine.storyStatisticsState
     val storyInteractions by TdLibEngine.storyInteractionsState
     val storyInteractionsCount by TdLibEngine.storyInteractionsCountState
     val storyArchive by TdLibEngine.storyArchiveState
@@ -779,6 +787,33 @@ private fun NtChatApp(
                                     Image(it.asImageBitmap(), contentDescription = "Pratonton Story", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                                 }
                             }
+                            if (!storyDraftIsVideo) {
+                                Canvas(
+                                    modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().fillMaxHeight(0.62f)
+                                        .pointerInput(storyDrawingEnabled) {
+                                            if (storyDrawingEnabled) detectDragGestures(
+                                                onDragStart = { point ->
+                                                    storyDrawingPoints.add(Offset(Float.NaN, Float.NaN))
+                                                    storyDrawingPoints.add(Offset(point.x / size.width.coerceAtLeast(1), point.y / size.height.coerceAtLeast(1)))
+                                                },
+                                                onDrag = { change, _ ->
+                                                    storyDrawingPoints.add(Offset(change.position.x / size.width.coerceAtLeast(1), change.position.y / size.height.coerceAtLeast(1)))
+                                                    change.consume()
+                                                }
+                                            )
+                                        }
+                                ) {
+                                    var previous: Offset? = null
+                                    storyDrawingPoints.forEach { point ->
+                                        if (point.x.isNaN() || point.y.isNaN()) previous = null
+                                        else {
+                                            val current = Offset(point.x * this.size.width, point.y * this.size.height)
+                                            previous?.let { drawLine(Color.Yellow, it, current, strokeWidth = 5.dp.toPx()) }
+                                            previous = current
+                                        }
+                                    }
+                                }
+                            }
                             Column(
                                 Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                                     .background(Color(0xDD101216)).navigationBarsPadding().padding(16.dp),
@@ -793,9 +828,13 @@ private fun NtChatApp(
                                         }
                                     }
                                 }
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                                    listOf("❤️", "😂", "🔥", "😍", "🎉", "✨").forEach { emoji ->
-                                        TextButton(onClick = { storyDraftOverlay = (storyDraftOverlay + " " + emoji).trim() }, enabled = !storyPosting) { Text(emoji, fontSize = 18.sp) }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    TextButton(onClick = { storyDrawingEnabled = !storyDrawingEnabled }, enabled = !storyPosting && !storyDraftIsVideo) {
+                                        Text(if (storyDrawingEnabled) "Selesai melukis" else "✏️ Lukis", color = if (storyDrawingEnabled) AccentColor else Color.White, fontSize = 12.sp)
+                                    }
+                                    TextButton(onClick = { storyDrawingPoints.clear() }, enabled = !storyPosting && storyDrawingPoints.isNotEmpty()) { Text("Padam lukisan", color = Color.White, fontSize = 11.sp) }
+                                    listOf("❤️", "😂", "🔥", "😍").forEach { emoji ->
+                                        TextButton(onClick = { storyDraftOverlay = (storyDraftOverlay + " " + emoji).trim() }, enabled = !storyPosting) { Text(emoji, fontSize = 17.sp) }
                                     }
                                 }
                                 OutlinedTextField(
@@ -815,6 +854,12 @@ private fun NtChatApp(
                                     maxLines = 2,
                                     enabled = !storyPosting
                                 )
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.Link, contentDescription = null, tint = AccentColor)
+                                    Text("Sticker pautan", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                                OutlinedTextField(value = storyLinkLabel, onValueChange = { storyLinkLabel = it.take(40) }, modifier = Modifier.fillMaxWidth(), label = { Text("Teks pautan") }, singleLine = true, enabled = !storyPosting)
+                                OutlinedTextField(value = storyLinkUrl, onValueChange = { storyLinkUrl = it.take(300) }, modifier = Modifier.fillMaxWidth(), label = { Text("URL https://") }, singleLine = true, enabled = !storyPosting)
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     TextButton(
                                         onClick = {
@@ -831,6 +876,10 @@ private fun NtChatApp(
                                     Button(
                                         onClick = {
                                             val path = storyDraftPath ?: return@Button
+                                            if (storyLinkUrl.isNotBlank() && (!storyLinkUrl.startsWith("https://") || storyLinkLabel.isBlank())) {
+                                                android.widget.Toast.makeText(appContext, "Pautan perlu bermula dengan https:// dan mempunyai teks.", android.widget.Toast.LENGTH_LONG).show()
+                                                return@Button
+                                            }
                                             storyPosting = true
                                             val resultCallback: (Boolean, String) -> Unit = { success, message ->
                                                 android.os.Handler(android.os.Looper.getMainLooper()).post {
@@ -842,8 +891,11 @@ private fun NtChatApp(
                                                     android.widget.Toast.makeText(appContext, message, android.widget.Toast.LENGTH_LONG).show()
                                                 }
                                             }
-                                            if (storyDraftIsVideo) TdLibEngine.postVideoStory(path, storyDraftCaption, storyPrivacyMode, resultCallback)
-                                            else TdLibEngine.postPhotoStory(path, storyDraftCaption, storyDraftOverlay, resultCallback)
+                                            if (storyDraftIsVideo) TdLibEngine.postVideoStory(path, storyDraftCaption, storyPrivacyMode, storyLinkLabel, storyLinkUrl, resultCallback)
+                                            else {
+                                                val points = storyDrawingPoints.flatMap { listOf(it.x, it.y) }
+                                                TdLibEngine.postPhotoStory(path, storyDraftCaption, storyDraftOverlay, storyPrivacyMode, storyLinkLabel, storyLinkUrl, points, resultCallback)
+                                            }
                                         },
                                         enabled = !storyPosting && !draftPath.isNullOrBlank(),
                                         modifier = Modifier.weight(1f)
