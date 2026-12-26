@@ -1096,6 +1096,38 @@ object TdLibEngine {
         storyViewState.value = null
     }
 
+    fun postPhotoStory(path: String) {
+        if (path.isBlank() || !File(path).exists()) {
+            messageErrorState.value = "Fail gambar Story tidak ditemui."
+            return
+        }
+        val activeClient = client ?: run {
+            messageErrorState.value = "TDLib belum bersedia."
+            return
+        }
+        messageErrorState.value = "Memuat naik Story..."
+        val request = TdApi.SendStory(
+            0L,
+            TdApi.InputStoryContentPhoto(TdApi.InputFileLocal(path), intArrayOf()),
+            null,
+            null,
+            TdApi.StoryPrivacySettingsEveryone(),
+            86400,
+            null,
+            false,
+            false
+        )
+        activeClient.send(request) { result ->
+            if (result is TdApi.Story) {
+                messageErrorState.value = "Story berjaya diterbitkan."
+                loadActiveStories()
+            } else {
+                val error = result as? TdApi.Error
+                messageErrorState.value = if (error != null) "Gagal menerbitkan Story (${error.code}): ${error.message}" else "Gagal menerbitkan Story."
+            }
+        }
+    }
+
     private fun loadChats() {
         chats.clear()
         chatsState.value = emptyList()
