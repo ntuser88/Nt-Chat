@@ -77,6 +77,8 @@ data class TelegramChatRow(
 data class TelegramGlobalSearchRow(val chatId: Long, val chatTitle: String, val text: String, val date: Int, val photoPath: String? = null)
 data class TelegramStoryChatRow(val chatId: Long, val title: String, val storyCount: Int, val latestDate: Int, val isUnread: Boolean, val photoPath: String? = null, val storyIds: List<Int> = emptyList())
 data class TelegramStoryView(val chatId: Long, val storyId: Int, val title: String, val photoPath: String? = null, val videoPath: String? = null, val isVideo: Boolean = false, val canBeDeleted: Boolean = false, val caption: String = "")
+data class TelegramStoryInteractionRow(val actorId: Long, val label: String, val date: Int, val reaction: String = "")
+data class TelegramStoryAlbumRow(val id: Int, val name: String)
 
 data class TelegramContactRow(
     val userId: Long,
@@ -176,6 +178,10 @@ object TdLibEngine {
     val storyChatsLoadingState = mutableStateOf(false)
     val storyViewState = mutableStateOf<TelegramStoryView?>(null)
     val storyViewLoadingState = mutableStateOf(false)
+    val storyInteractionsState = mutableStateOf<List<TelegramStoryInteractionRow>>(emptyList())
+    val storyInteractionsCountState = mutableIntStateOf(0)
+    val storyArchiveState = mutableStateOf<List<TelegramStoryView>>(emptyList())
+    val storyAlbumsState = mutableStateOf<List<TelegramStoryAlbumRow>>(emptyList())
     val archivedChatsState = mutableStateOf<List<TelegramChatRow>>(emptyList())
     val chatListActionState = mutableStateOf("")
     val contactsState = mutableStateOf<List<TelegramContactRow>>(emptyList())
@@ -1146,6 +1152,89 @@ object TdLibEngine {
         }
     }
 
+    fun postVideoStory(path: String, caption: String = "", privacyMode: String = "contacts", onResult: (Boolean, String) -> Unit = { _, _ -> }) {
+        val tdClient = client ?: run { onResult(false, "TDLib belum bersedia."); return }
+        val source = File(path)
+        if (!source.exists() || !source.isFile || source.length() <= 0L) { onResult(false, "Fail video tidak ditemui atau kosong."); return }
+        try {
+            val retriever = android.media.MediaMetadataRetriever()
+            retriever.setDataSource(source.absolutePath)
+            val durationMs = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+            retriever.release()
+            val duration = durationMs / 1000.0
+            if (duration <= 0.0 || duration > 60.0) { onResult(false, "Video Story mestilah berdurasi 1 hingga 60 saat."); return }
+            messageErrorState.value = "Memuat naik video Story..."
+            openSavedMessages(onReady = { savedMessagesChatId ->
+                val privacy: TdApi.StoryPrivacySettings = when (privacyMode) {
+                    "everyone" -> TdApi.StoryPrivacySettingsEveryone()
+                    "close_friends" -> TdApi.StoryPrivacySettingsCloseFriends()
+                    else -> TdApi.StoryPrivacySettingsContacts()
+                }
+                val content = TdApi.InputStoryContentVideo(TdApi.InputFileLocal(source.absolutePath), intArrayOf(), duration, 0.0, false)
+                tdClient.send(TdApi.PostStory(savedMessagesChatId, content, null, TdApi.FormattedText(caption.trim(), emptyArray()), null, privacy, intArrayOf(), 86400, null, false, false)) { result ->
+                    if (result is TdApi.Story) { loadActiveStories(); onResult(true, "Video Story berjaya diterbitkan.") }
+                    else { val error = result as? TdApi.Error; onResult(false, "Gagal menerbitkan video (${error?.code ?: "?"}): ${error?.message ?: "ralat"}") }
+                }
+            }, onError = { message -> onResult(false, message) })
+        } catch (error: Exception) { onResult(false, "Video tidak dapat diproses: ${error.message ?: "ralat"}") }
+    }
+
+    fun setStoryReaction(chatId: Long, storyId: Int, emoji: String, onResult: (Boolean, String) -> Unit = { _, _ -> }) {
+        val tdClient = client ?: run { onResult(false, "TDLib belum bersedia."); return }
+        tdClient.send(TdApi.SetStoryReaction(chatId, storyId, TdApi.ReactionTypeEmoji(emoji), true)) { result ->
+            if (result is TdApi.Ok) onResult(true, "Reaksi dihantar.") else { val error = result as? TdApi.Error; onResult(false, "Gagal menghantar reaksi: ${error?.message ?: "ralat"}") }
+        }
+    }
+
+    fun loadStoryInteractions(storyId: Int) {
+        val tdClient = client ?: return
+        tdClient.send(TdApi.GetStoryInteractions(storyId, "", false, false, true, "", 100)) { result ->
+            if (result is TdApi.StoryInteractions) {
+                storyInteractionsCountState.value = result.totalCount
+                storyInteractionsState.value = result.interactions.map { interaction ->
+                    val actorId = when (val actor = interaction.actorId) { is TdApi.MessageSenderUser -> actor.userId; is TdApi.MessageSenderChat -> actor.chatId; else -> 0L }
+                    val label = when (val type = interaction.type) { is TdApi.StoryInteractionTypeView -> "Dilihat"; is TdApi.StoryInteractionTypeReaction -> "Reaksi"; is TdApi.StoryInteractionTypeForward -> "Dikongsi"; else -> type.javaClass.simpleName.removePrefix("StoryInteractionType") }
+                    val reaction = (interaction.type as? TdApi.StoryInteractionTypeReaction)?.reactionType?.let { (it as? TdApi.ReactionTypeEmoji)?.emoji }.orEmpty()
+                    TelegramStoryInteractionRow(actorId, label, interaction.interactionDate, reaction)
+                }
+            }
+        }
+    }
+
+    fun loadStoryArchive() {
+        val tdClient = client ?: return
+        openSavedMessages(onReady = { savedMessagesChatId -> tdClient.send(TdApi.GetChatArchivedStories(savedMessagesChatId, 0, 100)) { result ->
+            if (result is TdApi.Stories) storyArchiveState.value = result.stories.map { story -> TelegramStoryView(savedMessagesChatId, story.id, "Story arkib", canBeDeleted = story.canBeDeleted, caption = story.caption?.text.orEmpty()) }
+        } })
+    }
+
+    fun loadStoryAlbums() {
+        val tdClient = client ?: return
+        openSavedMessages(onReady = { savedMessagesChatId -> tdClient.send(TdApi.GetChatStoryAlbums(savedMessagesChatId)) { result ->
+            if (result is TdApi.StoryAlbums) storyAlbumsState.value = result.albums.map { TelegramStoryAlbumRow(it.id, it.name) }
+        } })
+    }
+
+    fun createStoryAlbum(name: String, storyIds: IntArray = intArrayOf(), onResult: (Boolean, String) -> Unit = { _, _ -> }) {
+        val tdClient = client ?: run { onResult(false, "TDLib belum bersedia."); return }
+        openSavedMessages(onReady = { savedMessagesChatId -> tdClient.send(TdApi.CreateStoryAlbum(savedMessagesChatId, name.trim().take(12), storyIds)) { result ->
+            if (result is TdApi.StoryAlbum) { loadStoryAlbums(); onResult(true, "Album Story berjaya dibuat.") }
+            else { val error = result as? TdApi.Error; onResult(false, "Gagal membuat album: ${error?.message ?: "ralat"}") }
+        } })
+    }
+
+    fun setStoryMuted(chatId: Long, muted: Boolean, onResult: (Boolean, String) -> Unit = { _, _ -> }) {
+        val tdClient = client ?: run { onResult(false, "TDLib belum bersedia."); return }
+        tdClient.send(TdApi.GetChat(chatId)) { result ->
+            val chat = result as? TdApi.Chat; val old = chat?.notificationSettings
+            if (chat == null || old == null) { onResult(false, "Tetapan notifikasi Story tidak dapat dibaca."); return@send }
+            val updated = TdApi.ChatNotificationSettings(old.useDefaultMuteFor, old.muteFor, old.useDefaultSound, old.soundId, old.useDefaultShowPreview, old.showPreview, false, muted, old.useDefaultStorySound, old.storySoundId, old.useDefaultShowStoryPoster, old.showStoryPoster, old.useDefaultDisablePinnedMessageNotifications, old.disablePinnedMessageNotifications, old.useDefaultDisableMentionNotifications, old.disableMentionNotifications)
+            tdClient.send(TdApi.SetChatNotificationSettings(chatId, updated)) { saved ->
+                if (saved is TdApi.Ok) onResult(true, if (muted) "Story dibisukan." else "Story diaktifkan semula.")
+                else { val error = saved as? TdApi.Error; onResult(false, "Gagal mengubah mute Story: ${error?.message ?: "ralat"}") }
+            }
+        }
+    }
     fun closeStory() {
         val story = storyViewState.value
         if (story != null) client?.send(TdApi.CloseStory(story.chatId, story.storyId)) { }
