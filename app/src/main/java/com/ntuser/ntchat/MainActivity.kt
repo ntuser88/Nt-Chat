@@ -681,7 +681,17 @@ private fun NtChatApp(
                                                 if (avatarBitmap != null) {
                                                     Image(avatarBitmap!!.asImageBitmap(), contentDescription = storyChat.title, modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
                                                 } else {
-                                                    Icon(Icons.Default.Person, contentDescription = null, tint = MutedText, modifier = Modifier.size(22.dp))
+                                                    val avatarColors = listOf(
+                                                        Color(0xFF6C63FF), Color(0xFF00897B), Color(0xFFE67E22),
+                                                        Color(0xFFAD4D8C), Color(0xFF3977B8), Color(0xFF668B3D)
+                                                    )
+                                                    val avatarColor = avatarColors[Math.floorMod(storyChat.chatId, avatarColors.size.toLong()).toInt()]
+                                                    val initials = storyChat.title.trim().split(Regex("\\s+"))
+                                                        .filter { it.isNotBlank() }.take(2)
+                                                        .mapNotNull { it.firstOrNull()?.uppercaseChar() }.joinToString("")
+                                                    Box(Modifier.fillMaxSize().background(avatarColor, CircleShape), contentAlignment = Alignment.Center) {
+                                                        Text(initials.ifBlank { "?" }, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                                    }
                                                 }
                                             }
                                             Text(storyChat.title, color = ThemeText, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
