@@ -508,6 +508,11 @@ private fun NtChatApp(
     val storyChatsLoading by TdLibEngine.storyChatsLoadingState
     val storyView by TdLibEngine.storyViewState
     val storyViewLoading by TdLibEngine.storyViewLoadingState
+    var storyDraftPath by remember { mutableStateOf<String?>(null) }
+    var storyDraftCaption by remember { mutableStateOf("") }
+    var storyDraftOverlay by remember { mutableStateOf("") }
+    var showStoryDeleteConfirm by remember { mutableStateOf(false) }
+    var storyPosting by remember { mutableStateOf(false) }
     val incomingCall by TdLibEngine.voiceCallState
     val storyPhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
@@ -516,15 +521,9 @@ private fun NtChatApp(
                 appContext.contentResolver.openInputStream(uri)?.use { input ->
                     storyFile.outputStream().use { output -> input.copyTo(output) }
                 } ?: throw IllegalStateException("Fail gambar tidak dapat dibaca.")
-                TdLibEngine.postPhotoStory(storyFile.absolutePath) { success, message ->
-                    android.os.Handler(android.os.Looper.getMainLooper()).post {
-                        android.widget.Toast.makeText(
-                            appContext,
-                            message,
-                            if (success) android.widget.Toast.LENGTH_LONG else android.widget.Toast.LENGTH_LONG
-                        ).show()
-                    }
-                }
+                storyDraftPath = storyFile.absolutePath
+                storyDraftCaption = ""
+                storyDraftOverlay = ""
             }.onFailure {
                 android.widget.Toast.makeText(appContext, "Gagal menyediakan Story: ${it.message ?: "ralat"}", android.widget.Toast.LENGTH_LONG).show()
             }
@@ -711,6 +710,93 @@ private fun NtChatApp(
                     }
     
                 }
+                if (storyDraftPath != null) {
+                    Dialog(
+                        onDismissRequest = { if (!storyPosting) storyDraftPath = null },
+                        properties = DialogProperties(usePlatformDefaultWidth = false)
+                    ) {
+                        val draftPath = storyDraftPath
+                        Box(Modifier.fillMaxSize().background(Color.Black)) {
+                            val draftBitmap by produceState<android.graphics.Bitmap?>(initialValue = null, draftPath) {
+                                value = withContext(Dispatchers.IO) { draftPath?.let { BitmapFactory.decodeFile(it) } }
+                            }
+                            draftBitmap?.let {
+                                Image(it.asImageBitmap(), contentDescription = "Pratonton Story", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                            }
+                            Column(
+                                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                                    .background(Color(0xDD101216)).navigationBarsPadding().padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(9.dp)
+                            ) {
+                                Text("Editor Story", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                                OutlinedTextField(
+                                    value = storyDraftOverlay,
+                                    onValueChange = { storyDraftOverlay = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    label = { Text("Teks atas gambar") },
+                                    placeholder = { Text("Tulis sesuatu pada gambar...") },
+                                    maxLines = 3,
+                                    enabled = !storyPosting
+                                )
+                                OutlinedTextField(
+                                    value = storyDraftCaption,
+                                    onValueChange = { storyDraftCaption = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    label = { Text("Caption") },
+                                    maxLines = 2,
+                                    enabled = !storyPosting
+                                )
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    TextButton(onClick = { storyDraftPath = null }, enabled = !storyPosting, modifier = Modifier.weight(1f)) {
+                                        Text("Batal", color = Color.White)
+                                    }
+                                    Button(
+                                        onClick = {
+                                            val path = storyDraftPath ?: return@Button
+                                            storyPosting = true
+                                            TdLibEngine.postPhotoStory(path, storyDraftCaption, storyDraftOverlay) { success, message ->
+                                                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                                    storyPosting = false
+                                                    if (success) storyDraftPath = null
+                                                    android.widget.Toast.makeText(appContext, message, android.widget.Toast.LENGTH_LONG).show()
+                                                }
+                                            }
+                                        },
+                                        enabled = !storyPosting && !draftPath.isNullOrBlank(),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        if (storyPosting) CircularProgressIndicator(Modifier.size(17.dp), color = Color.White, strokeWidth = 2.dp)
+                                        else Text("Terbitkan Story")
+                                    }
+                                }
+                            }
+                            IconButton(
+                                onClick = { storyDraftPath = null },
+                                modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp),
+                                enabled = !storyPosting
+                            ) { Icon(Icons.Default.Close, contentDescription = "Tutup editor", tint = Color.White) }
+                        }
+                    }
+                }
+                if (showStoryDeleteConfirm) {
+                    AlertDialog(
+                        onDismissRequest = { showStoryDeleteConfirm = false },
+                        title = { Text("Padam Story?") },
+                        text = { Text("Story ini akan dipadam dan tidak lagi dapat dilihat.") },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                val current = storyView
+                                showStoryDeleteConfirm = false
+                                if (current != null) TdLibEngine.deleteStory(current.chatId, current.storyId) { _, message ->
+                                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                        android.widget.Toast.makeText(appContext, message, android.widget.Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            }) { Text("Padam", color = Color.Red) }
+                        },
+                        dismissButton = { TextButton(onClick = { showStoryDeleteConfirm = false }) { Text("Batal") } }
+                    )
+                }
                 if (storyView != null || storyViewLoading) {
                     Dialog(
                         onDismissRequest = { TdLibEngine.closeStory() },
@@ -739,9 +825,22 @@ private fun NtChatApp(
                             }
                             Row(Modifier.align(Alignment.TopStart).fillMaxWidth().statusBarsPadding().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(storyView?.title ?: "Telegram Story", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                if (storyView?.canBeDeleted == true) {
+                                    IconButton(onClick = { showStoryDeleteConfirm = true }) {
+                                        Icon(Icons.Default.Delete, contentDescription = "Padam Story", tint = Color.White)
+                                    }
+                                }
                                 IconButton(onClick = { TdLibEngine.closeStory() }) {
                                     Icon(Icons.Default.Close, contentDescription = "Tutup Story", tint = Color.White)
                                 }
+                            }
+                            if (!storyView?.caption.isNullOrBlank()) {
+                                Text(
+                                    storyView?.caption.orEmpty(),
+                                    color = Color.White,
+                                    modifier = Modifier.align(Alignment.BottomCenter).padding(24.dp)
+                                        .background(Color(0x88000000), RoundedCornerShape(12.dp)).padding(12.dp)
+                                )
                             }
                         }
                     }
