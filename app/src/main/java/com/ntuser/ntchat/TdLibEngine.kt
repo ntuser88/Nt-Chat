@@ -1836,7 +1836,7 @@ object TdLibEngine {
                     if (result.text.isNotBlank()) messageErrorState.value = (if (result.showAlert) "BOT_ALERT:" else "BOT_NOTICE:") + result.text
                     if (result.url.isNotBlank()) messageErrorState.value = "BOT_EXTERNAL_URL:" + result.url
                 }
-                is TdApi.Error -> messageErrorState.value = "Butang bot gagal (" + result.code + "): " + result.message
+                is TdApi.Error -> messageErrorState.value = "Butang bot gagal (" + result.code + "): " + result.message + " [chat=" + chatId + ", mesej=" + messageId + ", data=" + data.size + " bait]"
             }
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
     }
