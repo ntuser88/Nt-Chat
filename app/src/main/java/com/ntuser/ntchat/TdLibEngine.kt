@@ -1155,7 +1155,7 @@ object TdLibEngine {
         }
     }
 
-    fun postVideoStory(path: String, caption: String = "", privacyMode: String = "contacts", onResult: (Boolean, String) -> Unit = { _, _ -> }) {
+    fun postVideoStory(path: String, caption: String = "", privacyMode: String = "contacts", linkLabel: String = "", linkUrl: String = "", onResult: (Boolean, String) -> Unit = { _, _ -> }) {
         val tdClient = client ?: run { onResult(false, "TDLib belum bersedia."); return }
         val source = File(path)
         if (!source.exists() || !source.isFile || source.length() <= 0L) { onResult(false, "Fail video tidak ditemui atau kosong."); return }
@@ -1174,7 +1174,11 @@ object TdLibEngine {
                     else -> TdApi.StoryPrivacySettingsContacts()
                 }
                 val content = TdApi.InputStoryContentVideo(TdApi.InputFileLocal(source.absolutePath), intArrayOf(), duration, 0.0, false)
-                tdClient.send(TdApi.PostStory(savedMessagesChatId, content, null, TdApi.FormattedText(caption.trim(), emptyArray()), null, privacy, intArrayOf(), 86400, null, false, false)) { result ->
+                val captionText = if (linkLabel.isNotBlank() && linkUrl.startsWith("https://")) (caption.trim() + "\n" + linkLabel.trim()) else caption.trim()
+                val captionEntities = if (linkLabel.isNotBlank() && linkUrl.startsWith("https://")) arrayOf(
+                    TdApi.TextEntity(caption.trim().length + 1, linkLabel.trim().length, TdApi.TextEntityTypeTextUrl(linkUrl.trim()))
+                ) else emptyArray()
+                tdClient.send(TdApi.PostStory(savedMessagesChatId, content, null, TdApi.FormattedText(captionText, captionEntities), null, privacy, intArrayOf(), 86400, null, false, false)) { result ->
                     if (result is TdApi.Story) { loadActiveStories(); onResult(true, "Video Story berjaya diterbitkan.") }
                     else { val error = result as? TdApi.Error; onResult(false, "Gagal menerbitkan video (${error?.code ?: "?"}): ${error?.message ?: "ralat"}") }
                 }
@@ -1296,7 +1300,7 @@ object TdLibEngine {
         storyViewState.value = null
     }
 
-    fun postPhotoStory(path: String, caption: String = "", overlayText: String = "", onResult: (Boolean, String) -> Unit = { _, _ -> }) {
+    fun postPhotoStory(path: String, caption: String = "", overlayText: String = "", privacyMode: String = "contacts", linkLabel: String = "", linkUrl: String = "", drawingPoints: List<Float> = emptyList(), onResult: (Boolean, String) -> Unit = { _, _ -> }) {
         val tdClient = client ?: run {
             onResult(false, "TDLib belum bersedia.")
             return
@@ -1320,6 +1324,25 @@ object TdLibEngine {
             val left = ((scaledWidth - targetWidth) / 2).coerceAtLeast(0)
             val top = ((scaledHeight - targetHeight) / 2).coerceAtLeast(0)
             val cropped = android.graphics.Bitmap.createBitmap(scaled, left, top, targetWidth, targetHeight)
+            if (drawingPoints.size >= 4) {
+                val drawCanvas = android.graphics.Canvas(cropped)
+                val drawPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    color = android.graphics.Color.YELLOW
+                    style = android.graphics.Paint.Style.STROKE
+                    strokeWidth = 13f
+                    strokeCap = android.graphics.Paint.Cap.ROUND
+                    strokeJoin = android.graphics.Paint.Join.ROUND
+                    setShadowLayer(5f, 0f, 2f, android.graphics.Color.BLACK)
+                }
+                val drawPath = android.graphics.Path()
+                drawPath.moveTo(drawingPoints[0].coerceIn(0f, 1f) * targetWidth, drawingPoints[1].coerceIn(0f, 1f) * targetHeight)
+                var index = 2
+                while (index + 1 < drawingPoints.size) {
+                    drawPath.lineTo(drawingPoints[index].coerceIn(0f, 1f) * targetWidth, drawingPoints[index + 1].coerceIn(0f, 1f) * targetHeight)
+                    index += 2
+                }
+                drawCanvas.drawPath(drawPath, drawPaint)
+            }
             if (overlayText.isNotBlank()) {
                 val canvas = android.graphics.Canvas(cropped)
                 val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
@@ -1371,13 +1394,22 @@ object TdLibEngine {
 
             messageErrorState.value = "Memuat naik Story..."
             openSavedMessages(onReady = { savedMessagesChatId ->
+                val captionText = if (linkLabel.isNotBlank() && linkUrl.startsWith("https://")) (caption.trim() + "\n" + linkLabel.trim()) else caption.trim()
+                val captionEntities = if (linkLabel.isNotBlank() && linkUrl.startsWith("https://")) arrayOf(
+                    TdApi.TextEntity((caption.trim().length + 1), linkLabel.trim().length, TdApi.TextEntityTypeTextUrl(linkUrl.trim()))
+                ) else emptyArray()
+                val privacy: TdApi.StoryPrivacySettings = when (privacyMode) {
+                    "everyone" -> TdApi.StoryPrivacySettingsEveryone()
+                    "close_friends" -> TdApi.StoryPrivacySettingsCloseFriends()
+                    else -> TdApi.StoryPrivacySettingsContacts()
+                }
                 val request = TdApi.PostStory(
                     savedMessagesChatId,
                     TdApi.InputStoryContentPhoto(TdApi.InputFileLocal(prepared.absolutePath), intArrayOf()),
                     null,
-                    TdApi.FormattedText(caption.trim(), emptyArray()),
+                    TdApi.FormattedText(captionText, captionEntities),
                     null,
-                    TdApi.StoryPrivacySettingsContacts(),
+                    privacy,
                     intArrayOf(),
                     86400,
                     null,
