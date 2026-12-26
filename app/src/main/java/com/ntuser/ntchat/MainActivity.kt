@@ -509,6 +509,10 @@ private fun NtChatApp(
     val storyView by TdLibEngine.storyViewState
     val storyViewLoading by TdLibEngine.storyViewLoadingState
     var storyDraftPath by remember { mutableStateOf<String?>(null) }
+    var storyDraftIsVideo by remember { mutableStateOf(false) }
+    var storyPrivacyMode by remember { mutableStateOf("contacts") }
+    var storyPrivacyExpanded by remember { mutableStateOf(false) }
+    var showStoryCreateMenu by remember { mutableStateOf(false) }
     var storyDraftCaption by remember { mutableStateOf("") }
     var storyDraftOverlay by remember { mutableStateOf("") }
     var showStoryDeleteConfirm by remember { mutableStateOf(false) }
@@ -527,6 +531,19 @@ private fun NtChatApp(
             }.onFailure {
                 android.widget.Toast.makeText(appContext, "Gagal menyediakan Story: ${it.message ?: "ralat"}", android.widget.Toast.LENGTH_LONG).show()
             }
+        }
+    }
+    val storyVideoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                val storyFile = java.io.File.createTempFile("ntchat_story_video_", ".mp4", appContext.cacheDir)
+                appContext.contentResolver.openInputStream(uri)?.use { input -> storyFile.outputStream().use { output -> input.copyTo(output) } }
+                    ?: throw IllegalStateException("Tidak dapat membaca video.")
+                storyDraftPath = storyFile.absolutePath
+                storyDraftIsVideo = true
+                storyDraftCaption = ""
+                storyDraftOverlay = ""
+            }.onFailure { android.widget.Toast.makeText(appContext, "Gagal menyediakan video Story: " + (it.message ?: "ralat"), android.widget.Toast.LENGTH_LONG).show() }
         }
     }
     LaunchedEffect(pendingChatShortcutId, authStep) {
@@ -633,7 +650,7 @@ private fun NtChatApp(
                             Box(
                                 Modifier.size(19.dp).align(Alignment.BottomEnd).clip(CircleShape)
                                     .background(AccentColor).border(1.5.dp, AppBackground, CircleShape)
-                                    .clickable { storyPhotoPicker.launch("image/*") },
+                                    .clickable { showStoryCreateMenu = true },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(Icons.Default.Add, contentDescription = "Buat Story", tint = Color.White, modifier = Modifier.size(14.dp))
@@ -777,6 +794,12 @@ private fun NtChatApp(
                             ) { Icon(Icons.Default.Close, contentDescription = "Tutup editor", tint = Color.White) }
                         }
                     }
+                }
+                if (showStoryCreateMenu) {
+                    AlertDialog(onDismissRequest = { showStoryCreateMenu = false }, title = { Text("Cipta Story") },
+                        text = { Text("Pilih jenis Story yang ingin diterbitkan.") },
+                        confirmButton = { TextButton(onClick = { showStoryCreateMenu = false; storyDraftIsVideo = false; storyPhotoPicker.launch("image/*") }) { Text("Foto") } },
+                        dismissButton = { TextButton(onClick = { showStoryCreateMenu = false; storyVideoPicker.launch("video/*") }) { Text("Video") } })
                 }
                 if (showStoryDeleteConfirm) {
                     AlertDialog(
