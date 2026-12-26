@@ -782,8 +782,6 @@ private fun NtChatApp(
                                     }
                                 }
                             }
-                        }
-                    }
                     }
     
                 }
