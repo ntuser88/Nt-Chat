@@ -498,11 +498,30 @@ private fun NtChatApp(
     var appLanguage by remember { mutableStateOf(languagePrefs.getString("language", "ms") ?: "ms") }
     var openChatId by remember { mutableStateOf<Long?>(null) }
     var showStoryList by remember { mutableStateOf(false) }
+    LaunchedEffect(showStoryList) {
+        if (showStoryList) {
+            delay(18000L)
+            showStoryList = false
+        }
+    }
     val storyChats by TdLibEngine.storyChatsState
     val storyChatsLoading by TdLibEngine.storyChatsLoadingState
     val storyView by TdLibEngine.storyViewState
     val storyViewLoading by TdLibEngine.storyViewLoadingState
     val incomingCall by TdLibEngine.voiceCallState
+    val storyPhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                val storyFile = java.io.File.createTempFile("ntchat_story_", ".jpg", appContext.cacheDir)
+                appContext.contentResolver.openInputStream(uri)?.use { input ->
+                    storyFile.outputStream().use { output -> input.copyTo(output) }
+                } ?: throw IllegalStateException("Fail gambar tidak dapat dibaca.")
+                TdLibEngine.postPhotoStory(storyFile.absolutePath)
+            }.onFailure {
+                android.widget.Toast.makeText(appContext, "Gagal menyediakan Story: ${it.message ?: "ralat"}", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     LaunchedEffect(pendingChatShortcutId, authStep) {
         val chatId = pendingChatShortcutId
         if (chatId != null && authStep == "ready") {
@@ -581,23 +600,36 @@ private fun NtChatApp(
                         Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(
-                            Modifier.size(42.dp).clip(CircleShape).background(PanelColor)
-                                .clickable {
-                                    showStoryList = !showStoryList
-                                    if (showStoryList) TdLibEngine.loadActiveStories()
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (headerPhoto != null) {
-                                Image(
-                                    bitmap = headerPhoto,
-                                    contentDescription = "Gambar profil akaun",
-                                    modifier = Modifier.fillMaxSize().clip(CircleShape),
-                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
-                                )
-                            } else {
-                                Icon(Icons.Default.Person, contentDescription = null, tint = MutedText, modifier = Modifier.size(24.dp))
+                        Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
+                            Box(
+                                Modifier.fillMaxSize().clip(CircleShape)
+                                    .background(AccentColor.copy(alpha = 0.82f))
+                                    .clickable {
+                                        showStoryList = !showStoryList
+                                        if (showStoryList) TdLibEngine.loadActiveStories()
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (headerPhoto != null) {
+                                    Image(
+                                        bitmap = headerPhoto,
+                                        contentDescription = "Gambar profil akaun",
+                                        modifier = Modifier.fillMaxSize().clip(CircleShape),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                } else {
+                                    val initials = headerAccount?.name.orEmpty().trim().split(Regex("\\s+"))
+                                        .filter { it.isNotBlank() }.take(2).mapNotNull { it.firstOrNull()?.uppercaseChar() }.joinToString("")
+                                    Text(initials.ifBlank { "N" }, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            Box(
+                                Modifier.size(19.dp).align(Alignment.BottomEnd).clip(CircleShape)
+                                    .background(AccentColor).border(1.5.dp, AppBackground, CircleShape)
+                                    .clickable { storyPhotoPicker.launch("image/*") },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Default.Add, contentDescription = "Buat Story", tint = Color.White, modifier = Modifier.size(14.dp))
                             }
                         }
                         Column(Modifier.padding(start = 10.dp), verticalArrangement = Arrangement.Center) {
