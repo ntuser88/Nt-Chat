@@ -1382,6 +1382,7 @@ private fun ColumnScope.ChatScreen(
     val activeChatId by TdLibEngine.activeChatIdState
     val botCommands by TdLibEngine.botCommandsState
     var showBotCommands by remember { mutableStateOf(false) }
+    var showBotReplyKeyboard by remember(activeChatId) { mutableStateOf(true) }
     val messages by TdLibEngine.messagesState
     val botReplyKeyboardRows = messages.lastOrNull { message -> message.botButtonRows.any { row -> row.any { it.type == "text" } } }?.botButtonRows?.filter { row -> row.isNotEmpty() && row.all { it.type == "text" } }.orEmpty()
     val pollVoters by TdLibEngine.pollVotersState
@@ -5654,40 +5655,6 @@ private fun ColumnScope.ChatScreen(
                     AttachmentAction("🎵", localizedText(appLanguage, "Muzik", "Music")) { showAttachmentMenu = false; mediaPicker.launch("audio/*") }
                 }
             }
-            AnimatedVisibility(visible = botReplyKeyboardRows.isNotEmpty() && !showAttachmentMenu, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-                Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp)
-                        .clip(RoundedCornerShape(12.dp)).background(ThemePanelAlt).padding(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Papan kekunci bot", color = MutedText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.weight(1f))
-                    }
-                    botReplyKeyboardRows.forEach { buttonRow ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            buttonRow.forEach { botButton ->
-                                Surface(
-                                    onClick = { TdLibEngine.sendBotKeyboardText(botButton.text) },
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(9.dp),
-                                    color = ThemePanelAlt,
-                                    border = BorderStroke(1.dp, ThemeOutline)
-                                ) {
-                                    Text(
-                                        botButton.text,
-                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 11.dp),
-                                        color = AccentColor,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        textAlign = TextAlign.Center
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
             AnimatedVisibility(visible = showBotCommands && botCommands.isNotEmpty() && !showAttachmentMenu, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                 Column(
                     Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
@@ -5742,6 +5709,21 @@ private fun ColumnScope.ChatScreen(
                 modifier = Modifier.weight(1f),
                 placeholder = { Text(localizedText(appLanguage, "Mesej...", "Message..."), color = MutedText) },
                 maxLines = 4,
+                trailingIcon = {
+                    if (isBotChat && botReplyKeyboardRows.isNotEmpty()) {
+                        AnimatedPressIconButton(
+                            onClick = { showBotReplyKeyboard = !showBotReplyKeyboard },
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.KeyboardArrowUp,
+                                contentDescription = if (showBotReplyKeyboard) "Sembunyikan papan kekunci bot" else "Buka papan kekunci bot",
+                                tint = if (showBotReplyKeyboard) AccentColor else MutedText,
+                                modifier = Modifier.graphicsLayer { rotationZ = if (showBotReplyKeyboard) 180f else 0f }
+                            )
+                        }
+                    }
+                },
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color.White,
                     unfocusedTextColor = Color.White,
@@ -5984,6 +5966,40 @@ private fun ColumnScope.ChatScreen(
                     }
                 }
             }
+            }
+            AnimatedVisibility(visible = isBotChat && showBotReplyKeyboard && botReplyKeyboardRows.isNotEmpty() && !showAttachmentMenu, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp)
+                        .clip(RoundedCornerShape(12.dp)).background(ThemePanelAlt).padding(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Papan kekunci bot", color = MutedText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.weight(1f))
+                    }
+                    botReplyKeyboardRows.forEach { buttonRow ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            buttonRow.forEach { botButton ->
+                                Surface(
+                                    onClick = { TdLibEngine.sendBotKeyboardText(botButton.text) },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(9.dp),
+                                    color = ThemePanelAlt,
+                                    border = BorderStroke(1.dp, ThemeOutline)
+                                ) {
+                                    Text(
+                                        botButton.text,
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 11.dp),
+                                        color = AccentColor,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
