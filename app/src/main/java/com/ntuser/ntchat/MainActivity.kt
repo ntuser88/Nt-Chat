@@ -516,7 +516,15 @@ private fun NtChatApp(
                 appContext.contentResolver.openInputStream(uri)?.use { input ->
                     storyFile.outputStream().use { output -> input.copyTo(output) }
                 } ?: throw IllegalStateException("Fail gambar tidak dapat dibaca.")
-                TdLibEngine.postPhotoStory(storyFile.absolutePath)
+                TdLibEngine.postPhotoStory(storyFile.absolutePath) { success, message ->
+                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                        android.widget.Toast.makeText(
+                            appContext,
+                            message,
+                            if (success) android.widget.Toast.LENGTH_LONG else android.widget.Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
             }.onFailure {
                 android.widget.Toast.makeText(appContext, "Gagal menyediakan Story: ${it.message ?: "ralat"}", android.widget.Toast.LENGTH_LONG).show()
             }
