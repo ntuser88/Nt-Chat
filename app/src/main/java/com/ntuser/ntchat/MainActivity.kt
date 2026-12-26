@@ -943,7 +943,11 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                 Text("${selectedChatIds.size}", color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.weight(1f))
                 IconButton(onClick = {
-                    selectedChats.firstOrNull()?.let { selectedChatForMute = it }
+                    if (selectedChats.isNotEmpty() && selectedChats.all { it.isMuted }) {
+                        selectedChats.forEach { TdLibEngine.setChatMute(it.id, 0) }
+                    } else {
+                        selectedChats.firstOrNull()?.let { selectedChatForMute = it }
+                    }
                 }) {
                     Icon(if (selectedChats.isNotEmpty() && selectedChats.all { it.isMuted }) Icons.Default.VolumeUp else Icons.Default.VolumeOff, contentDescription = "Mute / Unmute", tint = ThemeText)
                 }
@@ -2580,7 +2584,8 @@ private fun ColumnScope.ChatScreen(
                     if (isBotChat) {
                         DropdownMenuItem(text = { Text(if (currentChat?.isMuted == true) "Notification settings" else "Mute", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.NotificationsOff, null, tint = AccentColor) }, onClick = {
                             showChatOptionsMenu = false
-                            showMuteOptionsDialog = true
+                            if (currentChat?.isMuted == true) currentChat?.let { TdLibEngine.setChatMute(it.id, 0) }
+                            else showMuteOptionsDialog = true
                         })
                         DropdownMenuItem(text = { Text("Search", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.Search, null, tint = AccentColor) }, onClick = {
                             showChatOptionsMenu = false; showMessageSearch = true; messageSearchQuery = ""; messageSearchMediaFilter = "all"; searchDateFrom = null; searchDateTo = null; TdLibEngine.searchMessages("")
@@ -2820,7 +2825,7 @@ private fun ColumnScope.ChatScreen(
                                     }
                                 }
                                 ProfileAction(Icons.Default.Chat, "Message") { showChatMediaGallery = false }
-                                ProfileAction(if (currentChat.isMuted) Icons.Default.NotificationsOff else Icons.Default.Notifications, if (currentChat.isMuted) "Notification settings" else "Mute") { showMuteOptionsDialog = true }
+                                ProfileAction(if (currentChat.isMuted) Icons.Default.NotificationsOff else Icons.Default.Notifications, if (currentChat.isMuted) "Unmute" else "Mute") { if (currentChat.isMuted) TdLibEngine.setChatMute(currentChat.id, 0) else showMuteOptionsDialog = true }
                                 if (!currentChat.isBot) {
                                     ProfileAction(Icons.Default.Call, "Call") {
                                         showChatMediaGallery = false
@@ -2870,7 +2875,7 @@ private fun ColumnScope.ChatScreen(
                                     }
                                 }
                                 BotAction(Icons.Default.Chat, "Message") { showChatMediaGallery = false; TdLibEngine.searchMessages("") }
-                                BotAction(if (currentChat.isMuted) Icons.Default.NotificationsOff else Icons.Default.Notifications, if (currentChat.isMuted) "Notification settings" else "Mute") { showMuteOptionsDialog = true }
+                                BotAction(if (currentChat.isMuted) Icons.Default.NotificationsOff else Icons.Default.Notifications, if (currentChat.isMuted) "Unmute" else "Mute") { if (currentChat.isMuted) TdLibEngine.setChatMute(currentChat.id, 0) else showMuteOptionsDialog = true }
                                 BotAction(Icons.Default.Share, "Share") {
                                     val link = privateProfile?.username?.takeIf { it.isNotBlank() }?.let { "https://t.me/$it" } ?: "https://t.me/"
                                     context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link), "Share bot"))
@@ -2911,7 +2916,7 @@ private fun ColumnScope.ChatScreen(
                                     }
                                 }
                                 GroupAction(Icons.Default.Chat, "Message") { showChatMediaGallery = false; TdLibEngine.searchMessages("") }
-                                GroupAction(if (currentChat.isMuted) Icons.Default.NotificationsOff else Icons.Default.Notifications, if (currentChat.isMuted) "Notification settings" else "Mute") { showMuteOptionsDialog = true }
+                                GroupAction(if (currentChat.isMuted) Icons.Default.NotificationsOff else Icons.Default.Notifications, if (currentChat.isMuted) "Unmute" else "Mute") { if (currentChat.isMuted) TdLibEngine.setChatMute(currentChat.id, 0) else showMuteOptionsDialog = true }
                                 GroupAction(Icons.Default.Videocam, "Video chat") { TdLibEngine.createGroupVideoChat(currentChat.id) { _, message -> android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show() } }
                                 GroupAction(Icons.Default.ExitToApp, "Leave", Color(0xFFFF7777)) { showLeaveGroupConfirm = true }
                             }
