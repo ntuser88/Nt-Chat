@@ -904,7 +904,8 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                 Text("${selectedChatIds.size}", color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.weight(1f))
                 IconButton(onClick = {
-                    selectedChats.forEach { TdLibEngine.setChatMute(it.id, if (it.isMuted) 0 else 366 * 24 * 60 * 60) }
+                    val muteAll = !selectedChats.all { it.isMuted }
+                    selectedChats.forEach { TdLibEngine.setChatMute(it.id, if (muteAll) 366 * 24 * 60 * 60 else 0) }
                     clearChatSelection()
                 }) {
                     Icon(if (selectedChats.isNotEmpty() && selectedChats.all { it.isMuted }) Icons.Default.VolumeUp else Icons.Default.VolumeOff, contentDescription = "Mute / Unmute", tint = ThemeText)
@@ -918,12 +919,14 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                     IconButton(onClick = { showSelectionActions = true }) { Icon(Icons.Default.MoreVert, contentDescription = "Lagi tindakan", tint = ThemeText) }
                     DropdownMenu(expanded = showSelectionActions, onDismissRequest = { showSelectionActions = false }) {
                         DropdownMenuItem(text = { Text(if (selectedChats.all { it.isPinned }) "Buang pin" else "Pin") }, leadingIcon = { Icon(Icons.Default.PushPin, contentDescription = null) }, onClick = {
-                            selectedChats.forEach { TdLibEngine.setChatPinned(it.id, it.isArchived, !it.isPinned) }
+                            val pinAll = !selectedChats.all { it.isPinned }
+                            selectedChats.forEach { TdLibEngine.setChatPinned(it.id, it.isArchived, pinAll) }
                             clearChatSelection()
                         })
                         DropdownMenuItem(text = { Text("Tambah ke folder") }, leadingIcon = { Icon(Icons.Default.Folder, contentDescription = null) }, onClick = { showSelectionActions = false; showFolderPicker = true })
                         DropdownMenuItem(text = { Text(if (selectedChats.all { it.isMarkedAsUnread }) "Tandakan sudah dibaca" else "Tandakan belum dibaca") }, leadingIcon = { Icon(Icons.Default.DoneAll, contentDescription = null) }, onClick = {
-                            selectedChats.forEach { TdLibEngine.setChatMarkedAsUnread(it.id, !it.isMarkedAsUnread) }
+                            val markUnread = !selectedChats.all { it.isMarkedAsUnread }
+                            selectedChats.forEach { TdLibEngine.setChatMarkedAsUnread(it.id, markUnread) }
                             clearChatSelection()
                         })
                         DropdownMenuItem(text = { Text("Kosongkan sejarah") }, leadingIcon = { Icon(Icons.Default.DeleteSweep, contentDescription = null) }, onClick = { showSelectionActions = false; showClearSelectionConfirm = true })
