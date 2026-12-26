@@ -1554,6 +1554,8 @@ private fun ColumnScope.ChatScreen(
     var showAutoDeleteDialog by remember { mutableStateOf(false) }
     var showChatOptionsMenu by remember { mutableStateOf(false) }
     var showBotClearHistoryConfirm by remember { mutableStateOf(false) }
+    var showClearChatConfirm by remember { mutableStateOf(false) }
+    var showDeleteChatConfirm by remember { mutableStateOf(false) }
     var showBotDeleteBlockConfirm by remember { mutableStateOf(false) }
     val chatAutoDeleteTime by TdLibEngine.chatAutoDeleteTimeState
     val loading by TdLibEngine.messagesLoadingState
@@ -1942,6 +1944,26 @@ private fun ColumnScope.ChatScreen(
                 containerColor = PanelColor
             )
         }
+        if (showClearChatConfirm && currentChat != null) {
+            AlertDialog(
+                onDismissRequest = { showClearChatConfirm = false },
+                title = { Text("Clear history?", color = ThemeText) },
+                text = { Text("Semua mesej dalam perbualan ini akan dikosongkan.", color = MutedText) },
+                confirmButton = { TextButton(onClick = { showClearChatConfirm = false; activeChatId?.let { TdLibEngine.clearBotChatHistory(it) } }) { Text("Clear", color = Color(0xFFFF7777)) } },
+                dismissButton = { TextButton(onClick = { showClearChatConfirm = false }) { Text("Cancel", color = AccentColor) } },
+                containerColor = PanelColor
+            )
+        }
+        if (showDeleteChatConfirm && currentChat != null) {
+            AlertDialog(
+                onDismissRequest = { showDeleteChatConfirm = false },
+                title = { Text("Delete chat?", color = ThemeText) },
+                text = { Text("Chat \${currentChat.title} dan sejarah perbualannya akan dipadam daripada senarai chat.", color = MutedText) },
+                confirmButton = { TextButton(onClick = { showDeleteChatConfirm = false; TdLibEngine.deleteChatFromList(currentChat.id); onBack() }) { Text("Delete", color = Color(0xFFFF7777)) } },
+                dismissButton = { TextButton(onClick = { showDeleteChatConfirm = false }) { Text("Cancel", color = AccentColor) } },
+                containerColor = PanelColor
+            )
+        }
         if (showBotDeleteBlockConfirm) {
             AlertDialog(
                 onDismissRequest = { showBotDeleteBlockConfirm = false },
@@ -2098,7 +2120,18 @@ private fun ColumnScope.ChatScreen(
     }
     val context = LocalContext.current
     val wallpaperPrefs = remember { context.getSharedPreferences("ntchat_chat_settings", android.content.Context.MODE_PRIVATE) }
-    val wallpaperPath = wallpaperPrefs.getString("wallpaper_path", null)
+    val wallpaperPath = wallpaperPrefs.getString("wallpaper_path_$activeChatId", wallpaperPrefs.getString("wallpaper_path", null))
+    val chatWallpaperPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null && activeChatId != null) {
+            runCatching {
+                val target = java.io.File(context.filesDir, "ntchat_chat_wallpaper_\${activeChatId}.jpg")
+                context.contentResolver.openInputStream(uri)?.use { input -> target.outputStream().use { output -> input.copyTo(output) } }
+                    ?: throw IllegalStateException("Fail gambar tidak dapat dibaca.")
+                wallpaperPrefs.edit().putString("wallpaper_path_\${activeChatId}", target.absolutePath).apply()
+                android.widget.Toast.makeText(context, "Wallpaper chat berjaya ditukar.", android.widget.Toast.LENGTH_SHORT).show()
+            }.onFailure { android.widget.Toast.makeText(context, "Gagal menukar wallpaper: \${it.message ?: "ralat"}", android.widget.Toast.LENGTH_LONG).show() }
+        }
+    }
     val chatTextSize = when (wallpaperPrefs.getString("chat_text_size", "medium")) { "small" -> 13.sp; "large" -> 17.sp; else -> 15.sp }
     val chatBubbleRadius = when (wallpaperPrefs.getString("chat_bubble_style", "classic")) { "soft" -> 22.dp; "square" -> 8.dp; else -> 16.dp }
     val chatSpacing = if (wallpaperPrefs.getString("chat_spacing", "comfortable") == "compact") 4.dp else 8.dp
@@ -2520,82 +2553,70 @@ private fun ColumnScope.ChatScreen(
                     }
                 }
             }
-            if (!isBotChat) {
+            if (currentChat?.isPrivate == true && !isBotChat) {
                 AnimatedPressIconButton(onClick = {
                     callPermissionAction = "start"
                     if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) TdLibEngine.startVoiceCall()
                     else callMicrophonePermission.launch(Manifest.permission.RECORD_AUDIO)
                 }) { Icon(Icons.Default.Call, contentDescription = "Panggilan suara", tint = AccentColor) }
-                AnimatedPressIconButton(onClick = {
-                    callPermissionAction = "start_video"
-                    val audioGranted = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-                    val cameraGranted = context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-                    if (audioGranted && cameraGranted) TdLibEngine.startVoiceCall(isVideo = true)
-                    else callVideoPermission.launch(arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA))
-                }) { Icon(Icons.Default.Videocam, contentDescription = "Panggilan video", tint = AccentColor) }
-                AnimatedPressIconButton(onClick = {
-                    showMessageSearch = !showMessageSearch
-                    messageSearchQuery = ""
-                    messageSearchMediaFilter = "all"
-                    searchDateFrom = null
-                    searchDateTo = null
-                    TdLibEngine.searchMessages("")
-                }) {
-                    Icon(Icons.Default.Search, contentDescription = "Cari mesej", tint = AccentColor)
-                }
             }
             Box {
                 AnimatedPressIconButton(onClick = { showChatOptionsMenu = true }) {
-                    Icon(Icons.Default.MoreVert, contentDescription = "Pilihan chat", tint = AccentColor)
+                    Icon(Icons.Default.MoreVert, contentDescription = "Menu chat", tint = AccentColor)
                 }
                 DropdownMenu(expanded = showChatOptionsMenu, onDismissRequest = { showChatOptionsMenu = false }) {
                     if (isBotChat) {
-                        DropdownMenuItem(
-                            text = { Text("Mute", color = ThemeText) },
-                            leadingIcon = { Icon(Icons.Default.NotificationsOff, contentDescription = null, tint = AccentColor) },
-                            onClick = {
-                                showChatOptionsMenu = false
-                                activeChatId?.let { TdLibEngine.setChatMute(it, if (currentChat?.isMuted == true) 0 else 31536000) }
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Search", color = ThemeText) },
-                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = AccentColor) },
-                            onClick = {
-                                showChatOptionsMenu = false
-                                showMessageSearch = true
-                                messageSearchQuery = ""
-                                messageSearchMediaFilter = "all"
-                                searchDateFrom = null
-                                searchDateTo = null
-                                TdLibEngine.searchMessages("")
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Clear history", color = ThemeText) },
-                            leadingIcon = { Icon(Icons.Default.DeleteSweep, contentDescription = null, tint = AccentColor) },
-                            onClick = { showChatOptionsMenu = false; showBotClearHistoryConfirm = true }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Report", color = ThemeText) },
-                            leadingIcon = { Icon(Icons.Default.Flag, contentDescription = null, tint = Color(0xFFFFA45B)) },
-                            onClick = { showChatOptionsMenu = false; activeChatId?.let { TdLibEngine.reportBotChat(it) } }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Delete and block", color = Color(0xFFFF7777)) },
-                            leadingIcon = { Icon(Icons.Default.Block, contentDescription = null, tint = Color(0xFFFF7777)) },
-                            onClick = { showChatOptionsMenu = false; showBotDeleteBlockConfirm = true }
-                        )
+                        DropdownMenuItem(text = { Text("Mute", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.NotificationsOff, null, tint = AccentColor) }, onClick = {
+                            showChatOptionsMenu = false
+                            activeChatId?.let { TdLibEngine.setChatMute(it, if (currentChat?.isMuted == true) 0 else 31536000) }
+                        })
+                        DropdownMenuItem(text = { Text("Search", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.Search, null, tint = AccentColor) }, onClick = {
+                            showChatOptionsMenu = false; showMessageSearch = true; messageSearchQuery = ""; messageSearchMediaFilter = "all"; searchDateFrom = null; searchDateTo = null; TdLibEngine.searchMessages("")
+                        })
+                        DropdownMenuItem(text = { Text("Clear history", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.DeleteSweep, null, tint = AccentColor) }, onClick = { showChatOptionsMenu = false; showBotClearHistoryConfirm = true })
+                        DropdownMenuItem(text = { Text("Report", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.Flag, null, tint = Color(0xFFFFA45B)) }, onClick = { showChatOptionsMenu = false; activeChatId?.let { TdLibEngine.reportBotChat(it) } })
+                        DropdownMenuItem(text = { Text("Delete and block", color = Color(0xFFFF7777)) }, leadingIcon = { Icon(Icons.Default.Block, null, tint = Color(0xFFFF7777)) }, onClick = { showChatOptionsMenu = false; showBotDeleteBlockConfirm = true })
                     } else {
-                        DropdownMenuItem(
-                            text = { Text("Auto-delete messages") },
-                            leadingIcon = { Icon(Icons.Default.Schedule, contentDescription = null, tint = AccentColor) },
-                            onClick = {
+                        DropdownMenuItem(text = { Text("Mute", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.NotificationsOff, null, tint = AccentColor) }, onClick = {
+                            showChatOptionsMenu = false
+                            activeChatId?.let { TdLibEngine.setChatMute(it, if (currentChat?.isMuted == true) 0 else 31536000) }
+                        })
+                        if (currentChat?.isPrivate == true) {
+                            DropdownMenuItem(text = { Text("Video Call", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.Videocam, null, tint = AccentColor) }, onClick = {
                                 showChatOptionsMenu = false
-                                activeChatId?.let { TdLibEngine.loadChatAutoDeleteTime(it) }
-                                showAutoDeleteDialog = true
-                            }
-                        )
+                                callPermissionAction = "start_video"
+                                val audioGranted = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                                val cameraGranted = context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+                                if (audioGranted && cameraGranted) TdLibEngine.startVoiceCall(isVideo = true)
+                                else callVideoPermission.launch(arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA))
+                            })
+                        }
+                        DropdownMenuItem(text = { Text("Search", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.Search, null, tint = AccentColor) }, onClick = {
+                            showChatOptionsMenu = false; showMessageSearch = true; messageSearchQuery = ""; messageSearchMediaFilter = "all"; searchDateFrom = null; searchDateTo = null; TdLibEngine.searchMessages("")
+                        })
+                        if (currentChat?.isPrivate == true) {
+                            DropdownMenuItem(text = { Text("Change wallpaper", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.Image, null, tint = AccentColor) }, onClick = { showChatOptionsMenu = false; chatWallpaperPicker.launch("image/*") })
+                        }
+                        if (currentChat?.isGroup == true) {
+                            DropdownMenuItem(text = { Text("Boost Group", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.FlashOn, null, tint = AccentColor) }, onClick = {
+                                showChatOptionsMenu = false
+                                android.widget.Toast.makeText(context, "Fungsi Boost Group belum disokong oleh versi TDLib semasa.", android.widget.Toast.LENGTH_LONG).show()
+                            })
+                            DropdownMenuItem(text = { Text("Report", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.Flag, null, tint = Color(0xFFFFA45B)) }, onClick = { showChatOptionsMenu = false; activeChatId?.let { TdLibEngine.reportBotChat(it) } })
+                        }
+                        if (currentChat?.isChannel == true) {
+                            DropdownMenuItem(text = { Text("Boost Channel", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.FlashOn, null, tint = AccentColor) }, onClick = {
+                                showChatOptionsMenu = false
+                                android.widget.Toast.makeText(context, "Fungsi Boost Channel belum disokong oleh versi TDLib semasa.", android.widget.Toast.LENGTH_LONG).show()
+                            })
+                        }
+                        DropdownMenuItem(text = { Text("Clear history", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.DeleteSweep, null, tint = AccentColor) }, onClick = { showChatOptionsMenu = false; showClearChatConfirm = true })
+                        if (currentChat?.isGroup == true) {
+                            DropdownMenuItem(text = { Text("Leave Group", color = Color(0xFFFF7777)) }, leadingIcon = { Icon(Icons.Default.ExitToApp, null, tint = Color(0xFFFF7777)) }, onClick = { showChatOptionsMenu = false; showLeaveGroupConfirm = true })
+                        }
+                        if (currentChat?.isPrivate == true) {
+                            DropdownMenuItem(text = { Text("Delete Chat", color = Color(0xFFFF7777)) }, leadingIcon = { Icon(Icons.Default.Delete, null, tint = Color(0xFFFF7777)) }, onClick = { showChatOptionsMenu = false; showDeleteChatConfirm = true })
+                        }
                     }
                 }
             }
