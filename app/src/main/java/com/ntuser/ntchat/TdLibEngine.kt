@@ -2249,6 +2249,15 @@ object TdLibEngine {
         } ?: onResult(false, "TDLib belum bersedia.")
     }
 
+    fun removeContacts(userIds: LongArray, onResult: (Boolean, String) -> Unit = { _, _ -> }) {
+        val ids = userIds.distinct().toLongArray()
+        if (ids.isEmpty()) { onResult(false, "Tiada kenalan dipilih."); return }
+        client?.send(TdApi.RemoveContacts(ids)) { result ->
+            if (result is TdApi.Error) onResult(false, "Gagal memadam kenalan: ${result.message}")
+            else { loadContacts(); onResult(true, if (ids.size == 1) "Kenalan dipadam." else "${ids.size} kenalan dipadam.") }
+        } ?: onResult(false, "TDLib belum bersedia.")
+    }
+
     fun startSecretChatWithUser(chatId: Long, onResult: (Boolean, Long, String) -> Unit = { _, _, _ -> }) {
         val userId = (chats[chatId]?.type as? TdApi.ChatTypePrivate)?.userId
         if (userId == null) { onResult(false, 0L, "Pengguna tidak ditemui."); return }
