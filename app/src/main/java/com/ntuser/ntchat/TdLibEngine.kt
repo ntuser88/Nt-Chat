@@ -1551,8 +1551,11 @@ object TdLibEngine {
                     tdClient.send(TdApi.GetChat(chatId)) { chatResult ->
                         if (version == globalSearchRequestVersion && chatResult is TdApi.Chat) {
                             chats[chatId] = chatResult
+                            val photoFile = chatResult.photo?.small
+                            val photoPath = photoFile?.let { mediaPaths[it.id] ?: it.local?.takeIf { local -> local.isDownloadingCompleted && local.path.isNotBlank() }?.path }
+                            if (photoFile != null && photoPath == null && pendingChatPhotoDownloads.add(photoFile.id)) tdClient.send(TdApi.DownloadFile(photoFile.id, 5, 0L, 0L, false)) { download -> if (download is TdApi.Error) pendingChatPhotoDownloads.remove(photoFile.id) }
                             globalSearchMessagesState.value = globalSearchMessagesState.value.map {
-                                if (it.chatId == chatId) it.copy(chatTitle = chatResult.title.ifBlank { "Telegram" }, photoPath = chatResult.photo?.small?.let { photo -> mediaPaths[photo.id] ?: photo.local?.takeIf { local -> local.isDownloadingCompleted && local.path.isNotBlank() }?.path }) else it
+                                if (it.chatId == chatId) it.copy(chatTitle = chatResult.title.ifBlank { "Telegram" }, photoPath = photoPath) else it
                             }
                         }
                     }
