@@ -875,17 +875,6 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
         if (selectedChatIds.isEmpty()) showSelectionActions = false
     }
     var showingArchived by remember { mutableStateOf(false) }
-    BackHandler(enabled = showingArchived) {
-        if (selectedChatIds.isNotEmpty()) {
-            clearChatSelection()
-        } else {
-            showingArchived = false
-            searchQuery = ""
-            globalSearchMode = false
-            selectedCategory = "Semua"
-            selectedFolder = ""
-        }
-    }
     var selectedCategory by remember { mutableStateOf("Semua") }
     val folderPrefs = LocalContext.current.getSharedPreferences("ntchat_folders", android.content.Context.MODE_PRIVATE)
     val categoryDefaults = listOf("Semua", "Peribadi", "Kumpulan", "Saluran", "Bot")
@@ -906,6 +895,18 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
         }.toMap())
     }
     var selectedFolder by remember { mutableStateOf("") }
+
+    BackHandler(enabled = showingArchived) {
+        if (selectedChatIds.isNotEmpty()) {
+            clearChatSelection()
+        } else {
+            showingArchived = false
+            searchQuery = ""
+            globalSearchMode = false
+            selectedCategory = "Semua"
+            selectedFolder = ""
+        }
+    }
     fun saveFolderAssignments(updated: Map<Long, String>) {
         chatFolders = updated
         folderPrefs.edit().putString("assignments", updated.entries.joinToString("\n") { "${it.key}|${it.value}" }).apply()
