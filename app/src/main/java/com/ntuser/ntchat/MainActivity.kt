@@ -2300,7 +2300,6 @@ private fun ColumnScope.ChatScreen(
                                 }
                             }
                         }
-                    }
                         if (isBotChat && currentChat != null) {
                             Box {
                                 AnimatedPressIconButton(onClick = { showBotProfileMenu = true }) { Icon(Icons.Default.MoreVert, contentDescription = "Menu bot", tint = AccentColor) }
@@ -2331,6 +2330,8 @@ private fun ColumnScope.ChatScreen(
                                 }
                             }
                         }
+                    }
+
                     if (currentChat?.isPrivate == true && !isBotChat) {
                         val avatarBitmap = remember(currentChat.photoPath) {
                             currentChat.photoPath?.takeIf { it.isNotBlank() }?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() }
