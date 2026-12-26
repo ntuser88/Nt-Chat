@@ -1067,6 +1067,34 @@ object TdLibEngine {
             }
         }, 27000L)
 
+        // Muat Story akaun sendiri secara berasingan; senarai utama TDLib
+        // tidak semestinya menghantar akaun semasa dalam LoadActiveStories.
+        activeClient.send(TdApi.GetMe()) { meResult ->
+            val me = meResult as? TdApi.User ?: return@send
+            activeClient.send(TdApi.CreatePrivateChat(me.id, true)) { selfChatResult ->
+                val selfChat = selfChatResult as? TdApi.Chat ?: return@send
+                activeClient.send(TdApi.GetChatActiveStories(selfChat.id)) { ownStoriesResult ->
+                    if (ownStoriesResult is TdApi.ChatActiveStories) {
+                        val own = ownStoriesResult
+                        val existing = storyChatsState.value.filterNot { it.chatId == own.chatId }
+                        val ownRow = if (own.stories.isNullOrEmpty()) null else TelegramStoryChatRow(
+                            chatId = own.chatId,
+                            title = selfChat.title.ifBlank { "Story saya" },
+                            storyCount = own.stories.size,
+                            latestDate = own.stories.maxOfOrNull { it.date } ?: 0,
+                            isUnread = own.stories.any { it.storyId > own.maxReadStoryId },
+                            photoPath = selfChat.photo?.small?.let { file ->
+                                mediaPaths[file.id] ?: file.local?.takeIf { it.isDownloadingCompleted && it.path.isNotBlank() }?.path
+                            },
+                            storyIds = own.stories.sortedBy { it.date }.map { it.storyId }
+                        )
+                        storyChatsState.value = (listOfNotNull(ownRow) + existing)
+                            .distinctBy { it.chatId }
+                    }
+                }
+            }
+        }
+
         loadNextPage()
     }
 
