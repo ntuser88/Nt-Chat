@@ -484,6 +484,9 @@ private fun NtChatApp(
     val languagePrefs = remember { appContext.getSharedPreferences("ntchat_language", android.content.Context.MODE_PRIVATE) }
     var appLanguage by remember { mutableStateOf(languagePrefs.getString("language", "ms") ?: "ms") }
     var openChatId by remember { mutableStateOf<Long?>(null) }
+    var showStoryList by remember { mutableStateOf(false) }
+    val storyChats by TdLibEngine.storyChatsState
+    val storyChatsLoading by TdLibEngine.storyChatsLoadingState
     val incomingCall by TdLibEngine.voiceCallState
     LaunchedEffect(pendingChatShortcutId, authStep) {
         val chatId = pendingChatShortcutId
@@ -563,7 +566,11 @@ private fun NtChatApp(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
-                        Modifier.size(50.dp).clip(CircleShape).background(PanelColor),
+                        Modifier.size(44.dp).clip(CircleShape).background(PanelColor)
+                            .clickable {
+                                showStoryList = true
+                                TdLibEngine.loadActiveStories()
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         if (headerPhoto != null) {
@@ -574,7 +581,7 @@ private fun NtChatApp(
                                 contentScale = androidx.compose.ui.layout.ContentScale.Crop
                             )
                         } else {
-                            Icon(Icons.Default.Person, contentDescription = null, tint = MutedText, modifier = Modifier.size(28.dp))
+                            Icon(Icons.Default.Person, contentDescription = null, tint = MutedText, modifier = Modifier.size(25.dp))
                         }
                     }
                     Column(Modifier.padding(start = 12.dp), verticalArrangement = Arrangement.Center) {
@@ -593,6 +600,58 @@ private fun NtChatApp(
                             maxLines = 1
                         )
                     }
+                }
+                if (showStoryList) {
+                    AlertDialog(
+                        onDismissRequest = { showStoryList = false },
+                        title = { Text("Telegram Stories", color = ThemeText, fontWeight = FontWeight.Bold) },
+                        text = {
+                            Column(
+                                Modifier.fillMaxWidth().heightIn(max = 420.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (storyChatsLoading && storyChats.isEmpty()) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                                        CircularProgressIndicator(color = AccentColor)
+                                    }
+                                } else if (storyChats.isEmpty()) {
+                                    Text("Tiada Telegram Story yang tersedia.", color = MutedText, fontSize = 13.sp)
+                                } else {
+                                    storyChats.forEach { storyChat ->
+                                        Row(
+                                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                                .background(PanelColor).padding(12.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Box(
+                                                Modifier.size(42.dp).border(
+                                                    width = 2.dp,
+                                                    color = if (storyChat.isUnread) AccentColor else MutedText.copy(alpha = 0.45f),
+                                                    shape = CircleShape
+                                                ).padding(3.dp).clip(CircleShape).background(ThemePanelAlt),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(Icons.Default.Person, contentDescription = null, tint = MutedText)
+                                            }
+                                            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                                                Text(storyChat.title, color = ThemeText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                                Text(storyChat.storyCount.toString() + " Story", color = MutedText, fontSize = 11.sp)
+                                            }
+                                            if (storyChat.isUnread) {
+                                                Box(Modifier.size(8.dp).clip(CircleShape).background(AccentColor))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = { showStoryList = false }) {
+                                Text("Tutup", color = AccentColor)
+                            }
+                        },
+                        containerColor = AppBackground
+                    )
                 }
                 AnimatedContent(
                     targetState = openChatId,
