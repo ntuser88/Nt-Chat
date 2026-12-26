@@ -878,6 +878,7 @@ private fun NtChatApp(
                                 }
                                 OutlinedTextField(value = storyLinkLabel, onValueChange = { storyLinkLabel = it.take(40) }, modifier = Modifier.fillMaxWidth(), label = { Text("Teks pautan") }, singleLine = true, enabled = !storyPosting)
                                 OutlinedTextField(value = storyLinkUrl, onValueChange = { storyLinkUrl = it.take(300) }, modifier = Modifier.fillMaxWidth(), label = { Text("URL https://") }, singleLine = true, enabled = !storyPosting)
+                                Text("Sticker pautan interaktif memerlukan Telegram Premium.", color = MutedText, fontSize = 10.sp)
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     TextButton(onClick = { storyMusicPicker.launch("audio/*") }, enabled = !storyPosting) {
                                         Text(if (storyMusicPath == null) "♫ Pilih muzik" else "♫ Tukar muzik", color = AccentColor, fontSize = 12.sp)
