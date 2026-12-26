@@ -873,15 +873,14 @@ private fun NtChatApp(
                                 }
                                 OutlinedTextField(value = storyLinkLabel, onValueChange = { storyLinkLabel = it.take(40) }, modifier = Modifier.fillMaxWidth(), label = { Text("Teks pautan") }, singleLine = true, enabled = !storyPosting)
                                 OutlinedTextField(value = storyLinkUrl, onValueChange = { storyLinkUrl = it.take(300) }, modifier = Modifier.fillMaxWidth(), label = { Text("URL https://") }, singleLine = true, enabled = !storyPosting)
-                                if (storyDraftIsVideo) {
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        TextButton(onClick = { storyMusicPicker.launch("audio/*") }, enabled = !storyPosting && !storyMusicBusy) {
-                                            Text(if (storyMusicPath == null) "♫ Pilih muzik" else "♫ Tukar muzik", color = AccentColor, fontSize = 12.sp)
-                                        }
-                                        Text(if (storyMusicPath != null) "Muzik dipilih" else "Tiada muzik", color = MutedText, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                                        if (storyMusicPath != null) TextButton(onClick = { storyMusicPath = null }) { Text("Buang", color = Color(0xFFFF8A80), fontSize = 11.sp) }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    TextButton(onClick = { storyMusicPicker.launch("audio/*") }, enabled = !storyPosting && !storyMusicBusy) {
+                                        Text(if (storyMusicPath == null) "♫ Pilih muzik" else "♫ Tukar muzik", color = AccentColor, fontSize = 12.sp)
                                     }
+                                    Text(if (storyMusicPath != null) "Muzik dipilih" else "Tiada muzik", color = MutedText, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                    if (storyMusicPath != null) TextButton(onClick = { storyMusicPath = null }) { Text("Buang", color = Color(0xFFFF8A80), fontSize = 11.sp) }
                                 }
+                                Text("Muzik sehingga 60 saat; untuk video, muzik digabungkan sebelum dimuat naik.", color = MutedText, fontSize = 10.sp)
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     TextButton(
                                         onClick = {
@@ -909,6 +908,8 @@ private fun NtChatApp(
                                                     storyPosting = false
                                                     if (success) {
                                                         storyDraftPath = null
+                                                        storyMusicPath = null
+                                                        storyDrawingPoints.clear()
                                                         appContext.getSharedPreferences("ntchat_story_drafts", android.content.Context.MODE_PRIVATE).edit().clear().apply()
                                                     }
                                                     android.widget.Toast.makeText(appContext, message, android.widget.Toast.LENGTH_LONG).show()
@@ -929,7 +930,7 @@ private fun NtChatApp(
                                             } else if (storyDraftIsVideo) TdLibEngine.postVideoStory(path, storyDraftCaption, storyPrivacyMode, storyLinkLabel, storyLinkUrl, resultCallback)
                                             else {
                                                 val points = storyDrawingPoints.flatMap { listOf(it.x, if (it.y.isNaN()) it.y else it.y * 0.62f) }
-                                                TdLibEngine.postPhotoStory(path, storyDraftCaption, storyDraftOverlay, storyPrivacyMode, storyLinkLabel, storyLinkUrl, points, resultCallback)
+                                                TdLibEngine.postPhotoStory(path, storyDraftCaption, storyDraftOverlay, storyPrivacyMode, storyLinkLabel, storyLinkUrl, points, resultCallback, musicPath = storyMusicPath.orEmpty())
                                             }
                                         },
                                         enabled = !storyPosting && !draftPath.isNullOrBlank(),
@@ -1149,11 +1150,13 @@ private fun NtChatApp(
                                 }
                                 if (currentStory?.canBeForwarded == true) {
                                     TextButton(onClick = { showStoryForwardDialog = true }) { Text("↗ Forward", color = Color.White, fontSize = 11.sp) }
+                                }
+                                if (currentStory != null) {
                                     TextButton(onClick = {
                                         val mediaPath = currentStory.photoPath ?: currentStory.videoPath
                                         if (!mediaPath.isNullOrBlank()) TdLibEngine.saveStoryToGallery(mediaPath, currentStory.isVideo) { _, message ->
                                             android.os.Handler(android.os.Looper.getMainLooper()).post { android.widget.Toast.makeText(appContext, message, android.widget.Toast.LENGTH_LONG).show() }
-                                        }
+                                        } else android.widget.Toast.makeText(appContext, "Fail media Story belum tersedia untuk disimpan.", android.widget.Toast.LENGTH_SHORT).show()
                                     }) { Text("⬇ Simpan", color = Color.White, fontSize = 11.sp) }
                                 }
                             }
