@@ -1155,6 +1155,33 @@ object TdLibEngine {
         }
     }
 
+    private fun buildStoryLinkArea(linkUrl: String): TdApi.InputStoryAreas? {
+        val url = linkUrl.trim()
+        if (!url.startsWith("https://", ignoreCase = true)) return null
+        return TdApi.InputStoryAreas(arrayOf(
+            TdApi.InputStoryArea(
+                TdApi.AreaPosition(50.0, 78.0, 46.0, 12.0, 0.0, 8.0),
+                TdApi.InputStoryAreaTypeLink(url)
+            )
+        ))
+    }
+
+    private fun buildStoryMusic(path: String): TdApi.InputAudio? {
+        if (path.isBlank()) return null
+        val file = File(path)
+        if (!file.exists() || file.length() <= 0L) throw IllegalArgumentException("Fail muzik tidak ditemui.")
+        val retriever = android.media.MediaMetadataRetriever()
+        val metadata = try {
+            retriever.setDataSource(file.absolutePath)
+            val duration = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+            val title = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_TITLE).orEmpty()
+            val performer = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_ARTIST).orEmpty()
+            if (duration <= 0L || duration > 60000L) throw IllegalArgumentException("Muzik Story mestilah berdurasi tidak melebihi 60 saat.")
+            Triple(((duration + 999L) / 1000L).toInt().coerceAtLeast(1), title, performer)
+        } finally { retriever.release() }
+        return TdApi.InputAudio(TdApi.InputFileLocal(file.absolutePath), null, metadata.first, metadata.second.take(64), metadata.third.take(64))
+    }
+
     fun postVideoStory(path: String, caption: String = "", privacyMode: String = "contacts", linkLabel: String = "", linkUrl: String = "", onResult: (Boolean, String) -> Unit = { _, _ -> }) {
         val tdClient = client ?: run { onResult(false, "TDLib belum bersedia."); return }
         val source = File(path)
@@ -1178,7 +1205,7 @@ object TdLibEngine {
                 val captionEntities = if (linkLabel.isNotBlank() && linkUrl.startsWith("https://")) arrayOf(
                     TdApi.TextEntity(caption.trim().length + 1, linkLabel.trim().length, TdApi.TextEntityTypeTextUrl(linkUrl.trim()))
                 ) else emptyArray()
-                tdClient.send(TdApi.PostStory(savedMessagesChatId, content, null, TdApi.FormattedText(captionText, captionEntities), null, privacy, intArrayOf(), 86400, null, false, false)) { result ->
+                tdClient.send(TdApi.PostStory(savedMessagesChatId, content, buildStoryLinkArea(if (linkLabel.isNotBlank()) linkUrl else ""), TdApi.FormattedText(captionText, captionEntities), null, privacy, intArrayOf(), 86400, null, false, false)) { result ->
                     if (result is TdApi.Story) { loadActiveStories(); onResult(true, "Video Story berjaya diterbitkan.") }
                     else { val error = result as? TdApi.Error; onResult(false, "Gagal menerbitkan video (${error?.code ?: "?"}): ${error?.message ?: "ralat"}") }
                 }
@@ -1335,7 +1362,7 @@ object TdLibEngine {
         storyViewState.value = null
     }
 
-    fun postPhotoStory(path: String, caption: String = "", overlayText: String = "", privacyMode: String = "contacts", linkLabel: String = "", linkUrl: String = "", drawingPoints: List<Float> = emptyList(), onResult: (Boolean, String) -> Unit = { _, _ -> }) {
+    fun postPhotoStory(path: String, caption: String = "", overlayText: String = "", privacyMode: String = "contacts", linkLabel: String = "", linkUrl: String = "", drawingPoints: List<Float> = emptyList(), onResult: (Boolean, String) -> Unit = { _, _ -> }, musicPath: String = "") {
         val tdClient = client ?: run {
             onResult(false, "TDLib belum bersedia.")
             return
@@ -1448,9 +1475,9 @@ object TdLibEngine {
                 val request = TdApi.PostStory(
                     savedMessagesChatId,
                     TdApi.InputStoryContentPhoto(TdApi.InputFileLocal(prepared.absolutePath), intArrayOf()),
-                    null,
+                    buildStoryLinkArea(if (linkLabel.isNotBlank()) linkUrl else ""),
                     TdApi.FormattedText(captionText, captionEntities),
-                    null,
+                    buildStoryMusic(musicPath),
                     privacy,
                     intArrayOf(),
                     86400,
