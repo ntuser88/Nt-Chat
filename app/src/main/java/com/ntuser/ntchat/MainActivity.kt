@@ -516,6 +516,13 @@ private fun NtChatApp(
     var storyDraftCaption by remember { mutableStateOf("") }
     var storyDraftOverlay by remember { mutableStateOf("") }
     var showStoryDeleteConfirm by remember { mutableStateOf(false) }
+    var showStoryToolsDialog by remember { mutableStateOf(false) }
+    var showStoryViewersDialog by remember { mutableStateOf(false) }
+    var storyAlbumName by remember { mutableStateOf("") }
+    val storyInteractions by TdLibEngine.storyInteractionsState
+    val storyInteractionsCount by TdLibEngine.storyInteractionsCountState
+    val storyArchive by TdLibEngine.storyArchiveState
+    val storyAlbums by TdLibEngine.storyAlbumsState
     var storyPosting by remember { mutableStateOf(false) }
     val incomingCall by TdLibEngine.voiceCallState
     val storyPhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
@@ -545,6 +552,20 @@ private fun NtChatApp(
                 storyDraftOverlay = ""
             }.onFailure { android.widget.Toast.makeText(appContext, "Gagal menyediakan video Story: " + (it.message ?: "ralat"), android.widget.Toast.LENGTH_LONG).show() }
         }
+    }
+    LaunchedEffect(Unit) {
+        val prefs = appContext.getSharedPreferences("ntchat_story_drafts", android.content.Context.MODE_PRIVATE)
+        val savedPath = prefs.getString("path", null)
+        if (!savedPath.isNullOrBlank() && java.io.File(savedPath).exists()) {
+            storyDraftPath = savedPath
+            storyDraftIsVideo = prefs.getBoolean("video", false)
+            storyDraftCaption = prefs.getString("caption", "").orEmpty()
+            storyDraftOverlay = prefs.getString("overlay", "").orEmpty()
+        }
+    }
+    LaunchedEffect(storyView?.chatId, storyView?.storyId, storyView?.canBeDeleted) {
+        val current = storyView
+        if (current != null && current.canBeDeleted) TdLibEngine.loadStoryInteractions(current.storyId)
     }
     LaunchedEffect(pendingChatShortcutId, authStep) {
         val chatId = pendingChatShortcutId
@@ -734,18 +755,39 @@ private fun NtChatApp(
                     ) {
                         val draftPath = storyDraftPath
                         Box(Modifier.fillMaxSize().background(Color.Black)) {
-                            val draftBitmap by produceState<android.graphics.Bitmap?>(initialValue = null, draftPath) {
-                                value = withContext(Dispatchers.IO) { draftPath?.let { BitmapFactory.decodeFile(it) } }
-                            }
-                            draftBitmap?.let {
-                                Image(it.asImageBitmap(), contentDescription = "Pratonton Story", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                            if (storyDraftIsVideo && !draftPath.isNullOrBlank()) {
+                                AndroidView(
+                                    modifier = Modifier.fillMaxSize(),
+                                    factory = { ctx -> VideoView(ctx).apply { setVideoPath(draftPath); setOnPreparedListener { it.isLooping = true; start() } } },
+                                    update = { view -> if (view.tag != draftPath) { view.tag = draftPath; view.setVideoPath(draftPath); view.start() } }
+                                )
+                            } else {
+                                val draftBitmap by produceState<android.graphics.Bitmap?>(initialValue = null, draftPath) {
+                                    value = withContext(Dispatchers.IO) { draftPath?.let { BitmapFactory.decodeFile(it) } }
+                                }
+                                draftBitmap?.let {
+                                    Image(it.asImageBitmap(), contentDescription = "Pratonton Story", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                                }
                             }
                             Column(
                                 Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                                     .background(Color(0xDD101216)).navigationBarsPadding().padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(9.dp)
                             ) {
-                                Text("Editor Story", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                                Text(if (storyDraftIsVideo) "Editor Video Story" else "Editor Foto Story", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Privasi:", color = Color.White, fontSize = 12.sp)
+                                    listOf("everyone" to "Semua", "contacts" to "Kenalan", "close_friends" to "Rakan rapat").forEach { (mode, label) ->
+                                        TextButton(onClick = { storyPrivacyMode = mode }, enabled = !storyPosting) {
+                                            Text(label, color = if (storyPrivacyMode == mode) AccentColor else Color.LightGray, fontSize = 10.sp)
+                                        }
+                                    }
+                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                                    listOf("❤️", "😂", "🔥", "😍", "🎉", "✨").forEach { emoji ->
+                                        TextButton(onClick = { storyDraftOverlay = (storyDraftOverlay + " " + emoji).trim() }, enabled = !storyPosting) { Text(emoji, fontSize = 18.sp) }
+                                    }
+                                }
                                 OutlinedTextField(
                                     value = storyDraftOverlay,
                                     onValueChange = { storyDraftOverlay = it },
@@ -763,7 +805,16 @@ private fun NtChatApp(
                                     maxLines = 2,
                                     enabled = !storyPosting
                                 )
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    TextButton(
+                                        onClick = {
+                                            appContext.getSharedPreferences("ntchat_story_drafts", android.content.Context.MODE_PRIVATE).edit()
+                                                .putString("path", draftPath).putBoolean("video", storyDraftIsVideo)
+                                                .putString("caption", storyDraftCaption).putString("overlay", storyDraftOverlay).apply()
+                                            android.widget.Toast.makeText(appContext, "Draf Story disimpan pada peranti.", android.widget.Toast.LENGTH_SHORT).show()
+                                        },
+                                        enabled = !storyPosting && !draftPath.isNullOrBlank()
+                                    ) { Text("Simpan draf", color = Color.White, fontSize = 11.sp) }
                                     TextButton(onClick = { storyDraftPath = null }, enabled = !storyPosting, modifier = Modifier.weight(1f)) {
                                         Text("Batal", color = Color.White)
                                     }
@@ -774,7 +825,10 @@ private fun NtChatApp(
                                             val resultCallback: (Boolean, String) -> Unit = { success, message ->
                                                 android.os.Handler(android.os.Looper.getMainLooper()).post {
                                                     storyPosting = false
-                                                    if (success) storyDraftPath = null
+                                                    if (success) {
+                                                        storyDraftPath = null
+                                                        appContext.getSharedPreferences("ntchat_story_drafts", android.content.Context.MODE_PRIVATE).edit().clear().apply()
+                                                    }
                                                     android.widget.Toast.makeText(appContext, message, android.widget.Toast.LENGTH_LONG).show()
                                                 }
                                             }
@@ -802,6 +856,57 @@ private fun NtChatApp(
                         text = { Text("Pilih jenis Story yang ingin diterbitkan.") },
                         confirmButton = { TextButton(onClick = { showStoryCreateMenu = false; storyDraftIsVideo = false; storyPhotoPicker.launch("image/*") }) { Text("Foto") } },
                         dismissButton = { TextButton(onClick = { showStoryCreateMenu = false; storyVideoPicker.launch("video/*") }) { Text("Video") } })
+                }
+                if (showStoryToolsDialog) {
+                    AlertDialog(
+                        onDismissRequest = { showStoryToolsDialog = false },
+                        title = { Text("Pengurusan Story") },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("Arkib: " + storyArchive.size + " Story", color = ThemeText)
+                                storyArchive.take(4).forEach { archived ->
+                                    TextButton(onClick = { showStoryToolsDialog = false; TdLibEngine.openStory(archived.chatId, archived.storyId) }) {
+                                        Text("Buka arkib #" + archived.storyId, color = ThemeText)
+                                    }
+                                }
+                                Text("Album: " + storyAlbums.size, color = ThemeText)
+                                storyAlbums.forEach { album -> Text("• " + album.name, color = MutedText, fontSize = 12.sp) }
+                                OutlinedTextField(value = storyAlbumName, onValueChange = { storyAlbumName = it.take(12) }, label = { Text("Nama album baharu") }, singleLine = true)
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                val name = storyAlbumName.trim()
+                                if (name.isNotEmpty()) TdLibEngine.createStoryAlbum(name) { _, message ->
+                                    android.os.Handler(android.os.Looper.getMainLooper()).post { android.widget.Toast.makeText(appContext, message, android.widget.Toast.LENGTH_LONG).show() }
+                                }
+                                storyAlbumName = ""
+                                showStoryToolsDialog = false
+                            }) { Text("Cipta album") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = {
+                                TdLibEngine.loadStoryArchive()
+                                TdLibEngine.loadStoryAlbums()
+                                showStoryToolsDialog = false
+                            }) { Text("Muat semula arkib") }
+                        }
+                    )
+                }
+                if (showStoryViewersDialog) {
+                    AlertDialog(
+                        onDismissRequest = { showStoryViewersDialog = false },
+                        title = { Text("Penonton & Interaksi (" + storyInteractionsCount + ")") },
+                        text = {
+                            if (storyInteractions.isEmpty()) Text("Belum ada data penonton atau interaksi.", color = ThemeText)
+                            else Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                storyInteractions.take(30).forEach { item ->
+                                    Text(item.label + " • " + item.actorId + if (item.reaction.isNotBlank()) " • " + item.reaction else "", color = ThemeText, fontSize = 12.sp)
+                                }
+                            }
+                        },
+                        confirmButton = { TextButton(onClick = { showStoryViewersDialog = false }) { Text("Tutup") } }
+                    )
                 }
                 if (showStoryDeleteConfirm) {
                     AlertDialog(
@@ -863,9 +968,40 @@ private fun NtChatApp(
                                 Text(
                                     storyView?.caption.orEmpty(),
                                     color = Color.White,
-                                    modifier = Modifier.align(Alignment.BottomCenter).padding(24.dp)
+                                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 76.dp, start = 24.dp, end = 24.dp)
                                         .background(Color(0x88000000), RoundedCornerShape(12.dp)).padding(12.dp)
                                 )
+                            }
+                            Row(
+                                Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()
+                                    .background(Color(0x99000000)).padding(horizontal = 8.dp, vertical = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (storyView?.canBeDeleted == true) {
+                                    TextButton(onClick = { TdLibEngine.loadStoryInteractions(storyView!!.storyId); showStoryViewersDialog = true }) {
+                                        Text("👁 " + storyInteractionsCount, color = Color.White, fontSize = 12.sp)
+                                    }
+                                } else {
+                                    listOf("❤️", "🔥", "😂", "😍").forEach { emoji ->
+                                        TextButton(onClick = {
+                                            val current = storyView ?: return@TextButton
+                                            TdLibEngine.setStoryReaction(current.chatId, current.storyId, emoji) { _, message ->
+                                                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                                    android.widget.Toast.makeText(appContext, message, android.widget.Toast.LENGTH_SHORT).show()
+                                                }
+                                            }
+                                        }) { Text(emoji, fontSize = 20.sp) }
+                                    }
+                                    TextButton(onClick = {
+                                        val current = storyView ?: return@TextButton
+                                        TdLibEngine.setStoryMuted(current.chatId, true) { _, message ->
+                                            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                                android.widget.Toast.makeText(appContext, message, android.widget.Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
+                                    }) { Text("Bisukan", color = Color.White, fontSize = 11.sp) }
+                                }
                             }
                         }
                     }
