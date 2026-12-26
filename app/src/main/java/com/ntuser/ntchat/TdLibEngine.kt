@@ -1226,13 +1226,9 @@ object TdLibEngine {
             val musicItem = androidx.media3.transformer.EditedMediaItem.Builder(
                 androidx.media3.common.MediaItem.fromUri(android.net.Uri.fromFile(musicFile))
             ).build()
-            val videoSequence = androidx.media3.transformer.EditedMediaItemSequence.Builder(
-                setOf(androidx.media3.common.C.TRACK_TYPE_AUDIO, androidx.media3.common.C.TRACK_TYPE_VIDEO)
-            ).addItem(videoItem).build()
-            val musicSequence = androidx.media3.transformer.EditedMediaItemSequence.Builder(
-                setOf(androidx.media3.common.C.TRACK_TYPE_AUDIO)
-            ).addItem(musicItem).setIsLooping(true).build()
-            val composition = androidx.media3.transformer.Composition.Builder(videoSequence, musicSequence).build()
+            val videoSequence = androidx.media3.transformer.EditedMediaItemSequence(listOf(videoItem))
+            val musicSequence = androidx.media3.transformer.EditedMediaItemSequence(listOf(musicItem), true)
+            val composition = androidx.media3.transformer.Composition.Builder(listOf(videoSequence, musicSequence)).build()
             val output = File(context.cacheDir, "ntchat_story_music_" + System.currentTimeMillis() + ".mp4")
             val transformer = androidx.media3.transformer.Transformer.Builder(context)
                 .setVideoMimeType(androidx.media3.common.MimeTypes.VIDEO_H265)
