@@ -1297,8 +1297,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
     selectedChatForMute?.let { selectedChat ->
         val muteTargetIds = selectedChatIds.takeIf { it.size > 1 && selectedChat.id in it } ?: setOf(selectedChat.id)
         AlertDialog(
-            onDismissRequest = { selectedChatForMute = null
-                        clearChatSelection() },
+            onDismissRequest = { selectedChatForMute = null },
             title = { Text(localizedText(appLanguage, "Notifikasi chat", "Chat notifications")) },
             text = {
                 Column(
