@@ -1186,6 +1186,41 @@ object TdLibEngine {
         } catch (error: Exception) { onResult(false, "Video tidak dapat diproses: ${error.message ?: "ralat"}") }
     }
 
+    @androidx.media3.common.util.UnstableApi
+    fun mixStoryMusic(videoPath: String, musicPath: String, onResult: (Boolean, String) -> Unit = { _, _ -> }) {
+        val context = appContext ?: run { onResult(false, "Aplikasi belum bersedia."); return }
+        val videoFile = File(videoPath)
+        val musicFile = File(musicPath)
+        if (!videoFile.exists() || !musicFile.exists()) { onResult(false, "Fail video atau muzik tidak ditemui."); return }
+        try {
+            val videoItem = androidx.media3.transformer.EditedMediaItem.Builder(
+                androidx.media3.common.MediaItem.fromUri(android.net.Uri.fromFile(videoFile))
+            ).build()
+            val musicItem = androidx.media3.transformer.EditedMediaItem.Builder(
+                androidx.media3.common.MediaItem.fromUri(android.net.Uri.fromFile(musicFile))
+            ).build()
+            val videoSequence = androidx.media3.transformer.EditedMediaItemSequence.withAudioAndVideoFrom(listOf(videoItem))
+            val musicSequence = androidx.media3.transformer.EditedMediaItemSequence.withAudioFrom(listOf(musicItem))
+                .buildUpon().setIsLooping(true).build()
+            val composition = androidx.media3.transformer.Composition.Builder(videoSequence, musicSequence).build()
+            val output = File(context.cacheDir, "ntchat_story_music_" + System.currentTimeMillis() + ".mp4")
+            val transformer = androidx.media3.transformer.Transformer.Builder(context)
+                .setVideoMimeType(androidx.media3.common.MimeTypes.VIDEO_H265)
+                .addListener(object : androidx.media3.transformer.Transformer.Listener {
+                    override fun onCompleted(composition: androidx.media3.transformer.Composition, exportResult: androidx.media3.transformer.ExportResult) {
+                        if (output.exists() && output.length() > 0L) onResult(true, output.absolutePath)
+                        else onResult(false, "Video bermuzik tidak berjaya dijana.")
+                    }
+                    override fun onError(composition: androidx.media3.transformer.Composition, exportResult: androidx.media3.transformer.ExportResult, exportException: androidx.media3.transformer.ExportException) {
+                        onResult(false, "Gagal menggabungkan muzik: " + (exportException.message ?: "ralat eksport"))
+                    }
+                }).build()
+            transformer.start(composition, output.absolutePath)
+        } catch (error: Exception) {
+            onResult(false, "Gagal menyediakan muzik: " + (error.message ?: "ralat"))
+        }
+    }
+
     fun setStoryReaction(chatId: Long, storyId: Int, emoji: String, onResult: (Boolean, String) -> Unit = { _, _ -> }) {
         val tdClient = client ?: run { onResult(false, "TDLib belum bersedia."); return }
         tdClient.send(TdApi.SetStoryReaction(chatId, storyId, TdApi.ReactionTypeEmoji(emoji), true)) { result ->
