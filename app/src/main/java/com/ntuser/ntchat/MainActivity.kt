@@ -2367,15 +2367,19 @@ private fun ColumnScope.ChatScreen(
 
     LaunchedEffect(activeChatId, loading, messages.size) {
         if (messages.isNotEmpty() && !loading) {
+            // Use the actual LazyColumn item count: albums are collapsed into
+            // one displayed row, so messages.lastIndex is not a valid UI index.
+            repeat(4) { androidx.compose.runtime.withFrameNanos { } }
+            val lastDisplayedIndex = (listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)
             if (!didInitialScroll) {
-                listState.scrollToItem(messages.lastIndex)
+                listState.scrollToItem(lastDisplayedIndex)
                 didInitialScroll = true
             } else {
                 val layoutInfo = listState.layoutInfo
                 val lastVisibleIndex = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
                 val nearBottom = lastVisibleIndex >= layoutInfo.totalItemsCount - 3
-                if (nearBottom) {
-                    listState.animateScrollToItem(messages.lastIndex)
+                if (nearBottom && layoutInfo.totalItemsCount > 0) {
+                    listState.animateScrollToItem(lastDisplayedIndex)
                 }
             }
         }
@@ -2383,10 +2387,13 @@ private fun ColumnScope.ChatScreen(
 
     LaunchedEffect(isBotChat, showBotReplyKeyboard, botReplyKeyboardRows.size, activeChatId) {
         if (isBotChat && showBotReplyKeyboard && botReplyKeyboardRows.isNotEmpty() && messages.isNotEmpty()) {
-            // Let the reply keyboard finish expanding before bringing the latest
-            // bot message back into the visible area.
-            kotlinx.coroutines.delay(180)
-            listState.animateScrollToItem(messages.lastIndex)
+            // Wait for the reply keyboard's expand animation and LazyColumn
+            // remeasurement, then scroll to the final displayed row.
+            repeat(8) { androidx.compose.runtime.withFrameNanos { } }
+            val lastDisplayedIndex = (listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)
+            if (listState.layoutInfo.totalItemsCount > 0) {
+                listState.scrollToItem(lastDisplayedIndex)
+            }
         }
     }
 
