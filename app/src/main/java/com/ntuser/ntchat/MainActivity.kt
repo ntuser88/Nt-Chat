@@ -742,6 +742,16 @@ private fun NtChatApp(
                                             Text(storyChat.title, color = ThemeText, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         }
                                     }
+                                    Column(Modifier.width(58.dp).clickable {
+                                        TdLibEngine.loadStoryArchive()
+                                        TdLibEngine.loadStoryAlbums()
+                                        showStoryToolsDialog = true
+                                    }, horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Box(Modifier.size(40.dp).clip(CircleShape).background(ThemePanelAlt), contentAlignment = Alignment.Center) {
+                                            Icon(Icons.Default.Archive, contentDescription = "Arkib Story", tint = AccentColor)
+                                        }
+                                        Text("Arkib", color = ThemeText, fontSize = 9.sp)
+                                    }
                                 }
                             }
                         }
