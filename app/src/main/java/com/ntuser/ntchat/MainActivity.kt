@@ -1129,6 +1129,19 @@ private fun NtChatApp(
                                         .background(Color(0x88000000), RoundedCornerShape(12.dp)).padding(12.dp)
                                 )
                             }
+                            if (!storyView?.linkUrl.isNullOrBlank()) {
+                                TextButton(
+                                    onClick = {
+                                        val url = storyView?.linkUrl.orEmpty()
+                                        runCatching { appContext.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(url))) }
+                                            .onFailure { android.widget.Toast.makeText(appContext, "Pautan tidak dapat dibuka.", android.widget.Toast.LENGTH_SHORT).show() }
+                                    },
+                                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 132.dp)
+                                        .background(Color(0xDD17191F), RoundedCornerShape(24.dp))
+                                ) {
+                                    Text("🔗 " + (storyView?.linkLabel?.ifBlank { "Buka pautan" } ?: "Buka pautan"), color = Color.White, fontSize = 12.sp)
+                                }
+                            }
                             Row(
                                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()
                                     .background(Color(0x99000000)).padding(horizontal = 8.dp, vertical = 4.dp),
