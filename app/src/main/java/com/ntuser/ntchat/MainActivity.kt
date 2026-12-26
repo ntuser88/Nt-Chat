@@ -1746,7 +1746,7 @@ private fun ColumnScope.ChatScreen(
                 } },
                 confirmButton = { TextButton(onClick = {
                     if (editContactName.isNotBlank() && editContactPhone.isNotBlank()) {
-                        TdLibEngine.addContact(editContactPhone, editContactName.trim(), "") { _, message -> android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show() }
+                        TdLibEngine.editPrivateContact(currentChat.id, editContactPhone, editContactName) { _, message -> android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show() }
                         showEditContactDialog = false
                     }
                 }) { Text("Save", color = AccentColor) } },
