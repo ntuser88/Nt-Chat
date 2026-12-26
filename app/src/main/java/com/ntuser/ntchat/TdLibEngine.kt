@@ -109,6 +109,7 @@ data class TelegramMessageRow(
     val mediaType: String? = null,
     val mediaFileId: Int? = null,
     val mediaPath: String? = null,
+    val mediaThumbnailPath: String? = null,
     val mediaFileName: String? = null,
     val waveform: List<Float> = emptyList(),
     val sendingStatus: String? = null,
@@ -228,6 +229,8 @@ object TdLibEngine {
     private val pendingBotChecks = ConcurrentHashMap.newKeySet<Long>()
     private val messages = linkedMapOf<Long, TdApi.Message>()
     private val mediaPaths = linkedMapOf<Int, String>()
+    private val mediaThumbnailPaths = linkedMapOf<Int, String>()
+    private val pendingThumbnailDownloads = ConcurrentHashMap.newKeySet<Int>()
     private val pendingChatPhotoDownloads = ConcurrentHashMap.newKeySet<Int>()
     private val pendingBackgroundUploads = ConcurrentHashMap.newKeySet<Long>()
     private val completedBackgroundUploads = ConcurrentHashMap.newKeySet<Long>()
@@ -359,7 +362,10 @@ object TdLibEngine {
                             if (file.local != null && file.local.isDownloadingCompleted && file.local.path.isNotBlank()) {
                                 android.util.Log.i("NTCHAT_DOWNLOAD", "Download selesai fileId=${file.id} path=${file.local.path}")
                                 mediaPaths[file.id] = file.local.path
-                                if (messages.values.any { mediaFileFor(it)?.id == file.id }) publishMessages()
+                                if (pendingThumbnailDownloads.remove(file.id)) {
+                                    mediaThumbnailPaths[file.id] = file.local.path
+                                }
+                                if (messages.values.any { mediaFileFor(it)?.id == file.id || mediaThumbnailFileFor(it)?.id == file.id }) publishMessages()
                                 searchResultsState.value = searchResultsState.value.map { result ->
                                     if (result.mediaFileId == file.id) result.copy(mediaPath = file.local.path) else result
                                 }
@@ -2606,6 +2612,37 @@ object TdLibEngine {
         }
     }
 
+    private fun mediaThumbnailFileFor(message: TdApi.Message): TdApi.File? {
+        return when (val content = message.content) {
+            is TdApi.MessagePhoto -> content.photo?.sizes
+                ?.filter { it.width > 0 && it.height > 0 }
+                ?.minByOrNull { it.width.toLong() * it.height.toLong() }?.photo
+            is TdApi.MessageVideo -> content.video?.thumbnail?.file
+            else -> null
+        }
+    }
+
+    private fun requestMediaThumbnail(message: TdApi.Message) {
+        val file = mediaThumbnailFileFor(message) ?: return
+        val local = file.local
+        if (local != null && local.isDownloadingCompleted && local.path.isNotBlank()) {
+            mediaThumbnailPaths[file.id] = local.path
+            return
+        }
+        if (!pendingThumbnailDownloads.add(file.id)) return
+        client?.send(TdApi.DownloadFile(file.id, 1, 0L, 0L, false)) { result ->
+            if (result is TdApi.Error) {
+                pendingThumbnailDownloads.remove(file.id)
+                android.util.Log.w("NTCHAT_THUMB", "Thumbnail gagal fileId=${file.id}: ${result.message}")
+            } else if (result is TdApi.File && result.local != null &&
+                result.local.isDownloadingCompleted && result.local.path.isNotBlank()) {
+                mediaThumbnailPaths[result.id] = result.local.path
+                pendingThumbnailDownloads.remove(result.id)
+                if (messages[message.id] != null) publishMessages()
+            }
+        }
+    }
+
     private fun mediaFileFor(message: TdApi.Message): TdApi.File? {
         return when (val content = message.content) {
             is TdApi.MessagePhoto -> content.photo?.sizes?.maxByOrNull { it.width.toLong() * it.height.toLong() }?.photo
@@ -2823,6 +2860,8 @@ object TdLibEngine {
         messagesState.value = messages.values
             .sortedWith(compareBy<TdApi.Message> { it.date }.thenBy { it.id })
             .map { message ->
+                requestMediaThumbnail(message)
+                val thumbnailFile = mediaThumbnailFileFor(message)
                 TelegramMessageRow(
                     id = message.id,
                     chatId = message.chatId,
@@ -2889,6 +2928,7 @@ object TdLibEngine {
                     mediaAlbumId = message.mediaAlbumId,
                     mediaFileId = mediaFileFor(message)?.id,
                     mediaPath = mediaFileFor(message)?.let { mediaPaths[it.id] ?: it.local?.takeIf { local -> local.isDownloadingCompleted }?.path?.takeIf { path -> path.isNotBlank() } },
+                    mediaThumbnailPath = thumbnailFile?.let { mediaThumbnailPaths[it.id] ?: it.local?.takeIf { local -> local.isDownloadingCompleted }?.path?.takeIf { path -> path.isNotBlank() } },
                     mediaFileName = (message.content as? TdApi.MessageDocument)?.document?.fileName
                         ?: (message.content as? TdApi.MessageAnimation)?.animation?.fileName,
                     locationLatitude = when (val content = message.content) {
