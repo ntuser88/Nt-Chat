@@ -1819,7 +1819,7 @@ object TdLibEngine {
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
     }
 
-    fun pressBotInlineButton(chatId: Long, messageId: Long, encodedData: String) {
+    fun pressBotInlineButton(chatId: Long, messageId: Long, encodedData: String, buttonText: String) {
         if (chatId == 0L) {
             messageErrorState.value = "Chat asal butang bot tidak sah."
             return
@@ -1848,16 +1848,14 @@ object TdLibEngine {
             }
 
             val markup = messageResult.replyMarkup as? TdApi.ReplyMarkupInlineKeyboard
-            val freshData = markup?.rows
+            val sourceButton = markup?.rows
                 ?.asSequence()
                 ?.flatMap { it.asSequence() }
-                ?.mapNotNull { button ->
-                    (button.type as? TdApi.InlineKeyboardButtonTypeCallback)?.data
-                }
-                ?.firstOrNull { it.contentEquals(requestedData) }
+                ?.firstOrNull { it.text == buttonText && it.type is TdApi.InlineKeyboardButtonTypeCallback }
+            val freshData = (sourceButton?.type as? TdApi.InlineKeyboardButtonTypeCallback)?.data
 
             if (freshData == null) {
-                messageErrorState.value = "Data callback tidak sepadan dengan butang dalam mesej asal."
+                messageErrorState.value = "Butang callback '" + buttonText + "' tidak ditemui dalam mesej asal."
                 return@send
             }
 
