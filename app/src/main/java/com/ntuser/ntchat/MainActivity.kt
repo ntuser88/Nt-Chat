@@ -1921,6 +1921,12 @@ private fun ColumnScope.ChatScreen(
     var showGroupMemberSearch by remember { mutableStateOf(false) }
     var groupMemberSearchQuery by remember { mutableStateOf("") }
     var showLeaveGroupConfirm by remember { mutableStateOf(false) }
+    var showBoostDialog by remember { mutableStateOf(false) }
+    var boostSlots by remember { mutableStateOf<List<TdApi.ChatBoostSlot>>(emptyList()) }
+    var selectedBoostSlotIds by remember { mutableStateOf<Set<Int>>(emptySet()) }
+    var boostLoading by remember { mutableStateOf(false) }
+    var boostSubmitting by remember { mutableStateOf(false) }
+    var boostError by remember { mutableStateOf("") }
     var mediaMenuExpanded by remember { mutableStateOf(false) }
     var showMediaInfo by remember { mutableStateOf(false) }
     var showMessageSearch by remember { mutableStateOf(false) }
@@ -2602,14 +2608,38 @@ private fun ColumnScope.ChatScreen(
                         if (currentChat?.isGroup == true) {
                             DropdownMenuItem(text = { Text("Boost Group", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.FlashOn, null, tint = AccentColor) }, onClick = {
                                 showChatOptionsMenu = false
-                                android.widget.Toast.makeText(context, "Fungsi Boost Group belum disokong oleh versi TDLib semasa.", android.widget.Toast.LENGTH_LONG).show()
+                                val targetChatId = activeChatId
+                                if (targetChatId != null) {
+                                    boostLoading = true
+                                    boostError = ""
+                                    showBoostDialog = true
+                                    TdLibEngine.loadAvailableBoostSlots { slots, error ->
+                                        boostSlots = slots
+                                        val now = (System.currentTimeMillis() / 1000L).toInt()
+                                        selectedBoostSlotIds = slots.filter { it.cooldownUntilDate <= now && it.currentlyBoostedChatId != targetChatId }.map { it.slotId }.toSet()
+                                        boostError = error.orEmpty()
+                                        boostLoading = false
+                                    }
+                                }
                             })
                             DropdownMenuItem(text = { Text("Report", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.Flag, null, tint = Color(0xFFFFA45B)) }, onClick = { showChatOptionsMenu = false; activeChatId?.let { TdLibEngine.reportBotChat(it) } })
                         }
                         if (currentChat?.isChannel == true) {
                             DropdownMenuItem(text = { Text("Boost Channel", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.FlashOn, null, tint = AccentColor) }, onClick = {
                                 showChatOptionsMenu = false
-                                android.widget.Toast.makeText(context, "Fungsi Boost Channel belum disokong oleh versi TDLib semasa.", android.widget.Toast.LENGTH_LONG).show()
+                                val targetChatId = activeChatId
+                                if (targetChatId != null) {
+                                    boostLoading = true
+                                    boostError = ""
+                                    showBoostDialog = true
+                                    TdLibEngine.loadAvailableBoostSlots { slots, error ->
+                                        boostSlots = slots
+                                        val now = (System.currentTimeMillis() / 1000L).toInt()
+                                        selectedBoostSlotIds = slots.filter { it.cooldownUntilDate <= now && it.currentlyBoostedChatId != targetChatId }.map { it.slotId }.toSet()
+                                        boostError = error.orEmpty()
+                                        boostLoading = false
+                                    }
+                                }
                             })
                         }
                         DropdownMenuItem(text = { Text("Clear history", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.DeleteSweep, null, tint = AccentColor) }, onClick = { showChatOptionsMenu = false; showClearChatConfirm = true })
@@ -3254,6 +3284,72 @@ private fun ColumnScope.ChatScreen(
                     }; if (matchingMembers.isEmpty()) item { Text("Tiada ahli ditemui. Pastikan senarai ahli sudah dimuatkan.", color = MutedText, fontSize = 12.sp, modifier = Modifier.padding(12.dp)) } }
                 }
             }, confirmButton = { TextButton(onClick = { showGroupMemberSearch = false }) { Text("Tutup", color = AccentColor) } }, containerColor = PanelColor)
+        }
+        if (showBoostDialog && currentChat != null) {
+            val now = (System.currentTimeMillis() / 1000L).toInt()
+            val usableBoostSlots = boostSlots.filter { it.cooldownUntilDate <= now && it.currentlyBoostedChatId != currentChat.id }
+            AlertDialog(
+                onDismissRequest = { if (!boostSubmitting) showBoostDialog = false },
+                title = { Text(if (currentChat.isChannel) "Boost Channel" else "Boost Group", color = ThemeText) },
+                text = {
+                    Column(Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                        Text("Pilih slot Telegram Premium yang ingin digunakan untuk boost chat ini.", color = MutedText, fontSize = 13.sp)
+                        Spacer(Modifier.height(10.dp))
+                        if (boostLoading) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { CircularProgressIndicator(color = AccentColor) }
+                        } else if (boostError.isNotBlank()) {
+                            Text(boostError, color = Color(0xFFFF7777), fontSize = 13.sp)
+                        } else if (usableBoostSlots.isEmpty()) {
+                            Text(
+                                if (boostSlots.isEmpty()) "Akaun ini belum mempunyai slot Boost yang tersedia. Boost memerlukan Telegram Premium."
+                                else "Tiada slot Boost yang boleh digunakan sekarang. Slot yang sedang digunakan mungkin masih dalam tempoh cooldown.",
+                                color = MutedText,
+                                fontSize = 13.sp
+                            )
+                        } else {
+                            Text("Slot tersedia: \${usableBoostSlots.size}", color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            usableBoostSlots.forEach { slot ->
+                                Row(
+                                    Modifier.fillMaxWidth().clickable {
+                                        selectedBoostSlotIds = if (slot.slotId in selectedBoostSlotIds) selectedBoostSlotIds - slot.slotId else selectedBoostSlotIds + slot.slotId
+                                    }.padding(vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Checkbox(
+                                        checked = slot.slotId in selectedBoostSlotIds,
+                                        onCheckedChange = { checked -> selectedBoostSlotIds = if (checked) selectedBoostSlotIds + slot.slotId else selectedBoostSlotIds - slot.slotId },
+                                        colors = CheckboxDefaults.colors(checkedColor = AccentColor)
+                                    )
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Slot Boost #\${slot.slotId}", color = ThemeText, fontSize = 14.sp)
+                                        Text(if (slot.currentlyBoostedChatId == 0L) "Belum digunakan" else "Boleh dipindahkan daripada chat lain", color = MutedText, fontSize = 11.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = !boostLoading && !boostSubmitting && usableBoostSlots.isNotEmpty() && selectedBoostSlotIds.isNotEmpty(),
+                        onClick = {
+                            boostSubmitting = true
+                            TdLibEngine.boostChatWithSlots(currentChat.id, selectedBoostSlotIds.toIntArray()) { success, message ->
+                                boostSubmitting = false
+                                boostError = if (success) "" else message
+                                if (success) {
+                                    showBoostDialog = false
+                                    android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+                                } else {
+                                    android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        }
+                    ) { Text(if (boostSubmitting) "Menghantar..." else "Boost", color = AccentColor) }
+                },
+                dismissButton = { TextButton(enabled = !boostSubmitting, onClick = { showBoostDialog = false }) { Text("Batal", color = MutedText) } },
+                containerColor = PanelColor
+            )
         }
         if (showLeaveGroupConfirm && currentChat != null) {
             AlertDialog(onDismissRequest = { showLeaveGroupConfirm = false }, title = { Text("Leave group?", color = ThemeText) }, text = { Text("Anda pasti mahu keluar daripada ${currentChat.title}?", color = MutedText) },
