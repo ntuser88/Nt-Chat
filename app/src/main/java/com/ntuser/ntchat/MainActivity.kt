@@ -1227,47 +1227,31 @@ private fun MediaAlbumGrid(media: List<TelegramMessageRow>, onImageClick: (Teleg
                         contentAlignment = Alignment.Center
                     ) {
                         val path = item.mediaPath
-                        if (path.isNullOrBlank()) {
-                            TextButton(onClick = { TdLibEngine.downloadMedia(item.id) }) {
-                                Text("Muat turun", color = Color.White, fontSize = 11.sp)
-                            }
-                        } else if (item.mediaType == "photo") {
-                            val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, path) {
-                                value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(path) }
+                        val previewPath = path ?: item.mediaThumbnailPath
+                        if (!previewPath.isNullOrBlank()) {
+                            val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, previewPath) {
+                                value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(previewPath) }
                             }
                             if (bitmap != null) {
-                                Image(
-                                    bitmap = bitmap!!.asImageBitmap(),
-                                    contentDescription = "Gambar dalam album",
-                                    modifier = Modifier.fillMaxSize().clickable { onImageClick(item) },
-                                    contentScale = ContentScale.Crop
-                                )
-                            } else CircularProgressIndicator(color = Color.White)
-                        } else if (item.mediaType == "video") {
-                            Box(Modifier.fillMaxSize().clickable { onImageClick(item) }) {
-                                AndroidView(
-                                    modifier = Modifier.fillMaxSize(),
-                                    factory = { viewContext ->
-                                        VideoView(viewContext).apply {
-                                            tag = path
-                                            setMediaController(MediaController(viewContext))
-                                            setVideoPath(path)
-                                        }
-                                    },
-                                    update = { videoView ->
-                                        if (videoView.tag != path) {
-                                            videoView.tag = path
-                                            videoView.setVideoPath(path)
-                                        }
+                                Box(Modifier.fillMaxSize().clickable { onImageClick(item) }) {
+                                    Image(
+                                        bitmap = bitmap!!.asImageBitmap(),
+                                        contentDescription = if (item.mediaType == "video") "Thumbnail video" else "Gambar dalam album",
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                    if (item.mediaType == "video") {
+                                        Box(
+                                            Modifier.align(Alignment.Center).size(38.dp)
+                                                .clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)),
+                                            contentAlignment = Alignment.Center
+                                        ) { Text("▶", color = Color.White, fontSize = 17.sp) }
                                     }
-                                )
-                                Box(
-                                    Modifier.align(Alignment.Center).size(38.dp)
-                                        .clip(CircleShape).background(Color.Black.copy(alpha = 0.48f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text("▶", color = Color.White, fontSize = 17.sp)
                                 }
+                            } else CircularProgressIndicator(color = Color.White)
+                        } else {
+                            Box(Modifier.fillMaxSize().clickable { onImageClick(item) }, contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.Download, contentDescription = "Muat turun", tint = Color.White)
                             }
                         }
                         if (itemIndex == 3 && media.size > 4) {
@@ -3740,24 +3724,10 @@ private fun ColumnScope.ChatScreen(
                                 })
                             } else if (message.mediaType == "photo" || message.mediaType == "video" || message.mediaType == "voice") {
                                 val mediaPath = message.mediaPath
-                                if (mediaPath.isNullOrBlank()) {
-                                    Row(
-                                        modifier = Modifier
-                                            .clip(CircleShape)
-                                            .clickable { TdLibEngine.downloadMedia(message.id) }
-                                            .padding(horizontal = 5.dp, vertical = 2.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Download,
-                                            contentDescription = "Muat turun media",
-                                            tint = AccentColor,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                } else if (message.mediaType == "photo") {
-                                    val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, mediaPath) {
-                                        value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(mediaPath) }
+                                val previewPath = mediaPath ?: message.mediaThumbnailPath
+                                if (message.mediaType == "photo" && !previewPath.isNullOrBlank()) {
+                                    val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, previewPath) {
+                                        value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(previewPath) }
                                     }
                                     val mediaRevealDuration = when (AnimationMode) {
                                         "off" -> 0
@@ -3777,11 +3747,36 @@ private fun ColumnScope.ChatScreen(
                                             modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp)
                                                 .graphicsLayer { alpha = mediaReveal; scaleX = 0.96f + (0.04f * mediaReveal); scaleY = 0.96f + (0.04f * mediaReveal) }
                                                 .clip(RoundedCornerShape(10.dp)).clickable {
-                                                    expandedMedia = messages.filter { (it.mediaType == "photo" || it.mediaType == "video") && !it.mediaPath.isNullOrBlank() }
-                                                    expandedMediaIndex = expandedMedia.indexOfFirst { it.id == message.id }.coerceAtLeast(0)
+                                                    if (mediaPath.isNullOrBlank()) TdLibEngine.downloadMedia(message.id)
+                                                    else {
+                                                        expandedMedia = messages.filter { (it.mediaType == "photo" || it.mediaType == "video") && !it.mediaPath.isNullOrBlank() }
+                                                        expandedMediaIndex = expandedMedia.indexOfFirst { it.id == message.id }.coerceAtLeast(0)
+                                                    }
                                                 },
                                             contentScale = ContentScale.Crop
                                         )
+                                    }
+                                } else if (message.mediaType == "video" && mediaPath.isNullOrBlank()) {
+                                    val thumbPath = message.mediaThumbnailPath
+                                    Box(
+                                        Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(10.dp))
+                                            .background(Color(0xFF101820))
+                                            .clickable { TdLibEngine.downloadMedia(message.id) },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (!thumbPath.isNullOrBlank()) {
+                                            val videoThumb by produceState<android.graphics.Bitmap?>(initialValue = null, thumbPath) {
+                                                value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(thumbPath) }
+                                            }
+                                            videoThumb?.let {
+                                                Image(bitmap = it.asImageBitmap(), contentDescription = "Thumbnail video",
+                                                    modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                            }
+                                        }
+                                        Box(Modifier.size(48.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.58f)),
+                                            contentAlignment = Alignment.Center) {
+                                            Text("▶", color = Color.White, fontSize = 22.sp)
+                                        }
                                     }
                                 } else if (message.mediaType == "video") {
                                     AnimatedVisibility(
@@ -3810,8 +3805,10 @@ private fun ColumnScope.ChatScreen(
                                             }
                                         )
                                     }
-                                } else {
-                                    VoiceNotePlayer(mediaPath, message.waveform)
+                                } else if (message.mediaType == "voice") {
+                                    if (!mediaPath.isNullOrBlank()) VoiceNotePlayer(mediaPath, message.waveform)
+                                    else Icon(Icons.Default.Download, contentDescription = "Muat turun nota suara",
+                                        tint = AccentColor, modifier = Modifier.clickable { TdLibEngine.downloadMedia(message.id) }.size(22.dp))
                                 }
                             }
                             if (message.mediaType == "call") {
