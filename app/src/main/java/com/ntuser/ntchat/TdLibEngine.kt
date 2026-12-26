@@ -179,7 +179,7 @@ object TdLibEngine {
     val storyViewState = mutableStateOf<TelegramStoryView?>(null)
     val storyViewLoadingState = mutableStateOf(false)
     val storyInteractionsState = mutableStateOf<List<TelegramStoryInteractionRow>>(emptyList())
-    val storyInteractionsCountState = mutableIntStateOf(0)
+    val storyInteractionsCountState = mutableStateOf(0)
     val storyArchiveState = mutableStateOf<List<TelegramStoryView>>(emptyList())
     val storyAlbumsState = mutableStateOf<List<TelegramStoryAlbumRow>>(emptyList())
     val archivedChatsState = mutableStateOf<List<TelegramChatRow>>(emptyList())
@@ -1193,8 +1193,8 @@ object TdLibEngine {
                 storyInteractionsCountState.value = result.totalCount
                 storyInteractionsState.value = result.interactions.map { interaction ->
                     val actorId = when (val actor = interaction.actorId) { is TdApi.MessageSenderUser -> actor.userId; is TdApi.MessageSenderChat -> actor.chatId; else -> 0L }
-                    val label = when (val type = interaction.type) { is TdApi.StoryInteractionTypeView -> "Dilihat"; is TdApi.StoryInteractionTypeReaction -> "Reaksi"; is TdApi.StoryInteractionTypeForward -> "Dikongsi"; else -> type.javaClass.simpleName.removePrefix("StoryInteractionType") }
-                    val reaction = (interaction.type as? TdApi.StoryInteractionTypeReaction)?.reactionType?.let { (it as? TdApi.ReactionTypeEmoji)?.emoji }.orEmpty()
+                    val label = when (val type = interaction.type) { is TdApi.StoryInteractionTypeView -> "Dilihat"; is TdApi.StoryInteractionTypeForward -> "Dikongsi"; is TdApi.StoryInteractionTypeRepost -> "Dikongsi semula"; else -> "Interaksi" }
+                    val reaction = (interaction.type as? TdApi.StoryInteractionTypeView)?.chosenReactionType?.let { (it as? TdApi.ReactionTypeEmoji)?.emoji }.orEmpty()
                     TelegramStoryInteractionRow(actorId, label, interaction.interactionDate, reaction)
                 }
             }
