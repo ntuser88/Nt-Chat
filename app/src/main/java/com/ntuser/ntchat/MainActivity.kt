@@ -88,6 +88,7 @@ import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.GroupAdd
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.filled.Person
@@ -96,6 +97,8 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Stop
@@ -119,6 +122,7 @@ import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.Security
 
 import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
 import androidx.compose.material.icons.filled.VolumeUp
@@ -738,7 +742,16 @@ private fun NtChatApp(
                         0 -> ChatsScreen(appLanguage = appLanguage, onChatClick = { chat ->
                             openChatId = chat.id
                             TdLibEngine.openChat(chat.id)
-                        }, onOpenCreateMenu = { selectedTab = 4 })
+                        }, onOpenCreateMenu = { selectedTab = 4 }, onSetAppearance = { light ->
+                            val preset = NtChatThemePresets.firstOrNull { it.id == (themePrefs.getString("theme_preset", "ocean") ?: "ocean") } ?: NtChatThemePresets.first()
+                            themePrefs.edit().putString("appearance_mode", if (light) "light" else "dark").apply()
+                            applyNtChatTheme(preset, light)
+                        }, onOpenSavedMessages = {
+                            TdLibEngine.openSavedMessages { savedChatId ->
+                                openChatId = savedChatId
+                                TdLibEngine.openChat(savedChatId)
+                            }
+                        })
                         1 -> ContactsScreen(
                             appLanguage = appLanguage,
                             onContactClick = { contact ->
@@ -829,7 +842,7 @@ private fun LoginScreen(appLanguage: String, step: String, error: String) {
 
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramChatRow) -> Unit, onOpenCreateMenu: () -> Unit, onToggleAppearance: () -> Unit, onOpenSavedMessages: () -> Unit) {
+private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramChatRow) -> Unit, onOpenCreateMenu: () -> Unit, onSetAppearance: (Boolean) -> Unit, onOpenSavedMessages: () -> Unit) {
     val chats by TdLibEngine.chatsState
     var searchQuery by remember { mutableStateOf("") }
     var globalSearchMode by remember { mutableStateOf(false) }
@@ -944,8 +957,8 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                     Box {
                         IconButton(onClick = { showMainMenu = true }) { Icon(Icons.Default.MoreVert, contentDescription = "Menu utama", tint = ThemeText) }
                         DropdownMenu(expanded = showMainMenu, onDismissRequest = { showMainMenu = false }) {
-                            DropdownMenuItem(text = { Text("Day mode") }, leadingIcon = { Icon(Icons.Default.LightMode, contentDescription = null) }, onClick = { showMainMenu = false; onToggleAppearance() })
-                            DropdownMenuItem(text = { Text("Night mode") }, leadingIcon = { Icon(Icons.Default.DarkMode, contentDescription = null) }, onClick = { showMainMenu = false; onToggleAppearance() })
+                            DropdownMenuItem(text = { Text("Day mode") }, leadingIcon = { Icon(Icons.Default.LightMode, contentDescription = null) }, onClick = { showMainMenu = false; onSetAppearance(true) })
+                            DropdownMenuItem(text = { Text("Night mode") }, leadingIcon = { Icon(Icons.Default.DarkMode, contentDescription = null) }, onClick = { showMainMenu = false; onSetAppearance(false) })
                             DropdownMenuItem(text = { Text("New Group") }, leadingIcon = { Icon(Icons.Default.GroupAdd, contentDescription = null) }, onClick = { showMainMenu = false; onOpenCreateMenu() })
                             DropdownMenuItem(text = { Text("Save messages") }, leadingIcon = { Icon(Icons.Default.Bookmark, contentDescription = null) }, onClick = { showMainMenu = false; onOpenSavedMessages() })
                         }
