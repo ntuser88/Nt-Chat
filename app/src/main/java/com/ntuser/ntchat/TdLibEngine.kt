@@ -389,6 +389,15 @@ object TdLibEngine {
                                 publishMessages()
                             }
                         }
+                        is TdApi.UpdateMessageEdited -> {
+                            if (update.chatId == activeChatIdState.value) {
+                                messages[update.messageId]?.let { message ->
+                                    message.editDate = update.editDate
+                                    message.replyMarkup = update.replyMarkup
+                                }
+                                publishMessages()
+                            }
+                        }
                         is TdApi.UpdateMessageContent -> {
                             if (update.chatId == activeChatIdState.value) {
                                 messages[update.messageId]?.content = update.newContent
@@ -1846,6 +1855,10 @@ object TdLibEngine {
                 }
                 return@send
             }
+
+            // Keep the local message model synchronized with the latest server copy.
+            messages[messageResult.id] = messageResult
+            if (messageResult.chatId == activeChatIdState.value) publishMessages()
 
             val markup = messageResult.replyMarkup as? TdApi.ReplyMarkupInlineKeyboard
             val sourceButton = markup?.rows
