@@ -1965,6 +1965,46 @@ object TdLibEngine {
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
     }
 
+    fun blockPrivateUser(chatId: Long, onResult: (Boolean, String) -> Unit = { _, _ -> }) {
+        val userId = (chats[chatId]?.type as? TdApi.ChatTypePrivate)?.userId
+        if (userId == null) { onResult(false, "Pengguna tidak ditemui."); return }
+        client?.send(TdApi.SetMessageSenderBlockList(TdApi.MessageSenderUser(userId), TdApi.BlockListMain())) { result ->
+            if (result is TdApi.Error) onResult(false, "Gagal menyekat pengguna: ${result.message}") else onResult(true, "Pengguna telah disekat.")
+        } ?: onResult(false, "TDLib belum bersedia.")
+    }
+
+    fun removePrivateContact(chatId: Long, onResult: (Boolean, String) -> Unit = { _, _ -> }) {
+        val userId = (chats[chatId]?.type as? TdApi.ChatTypePrivate)?.userId
+        if (userId == null) { onResult(false, "Pengguna tidak ditemui."); return }
+        client?.send(TdApi.RemoveContacts(longArrayOf(userId))) { result ->
+            if (result is TdApi.Error) onResult(false, "Gagal memadam kenalan: ${result.message}") else { loadContacts(); onResult(true, "Kenalan dipadam.") }
+        } ?: onResult(false, "TDLib belum bersedia.")
+    }
+
+    fun startSecretChatWithUser(chatId: Long, onResult: (Boolean, Long, String) -> Unit = { _, _, _ -> }) {
+        val userId = (chats[chatId]?.type as? TdApi.ChatTypePrivate)?.userId
+        if (userId == null) { onResult(false, 0L, "Pengguna tidak ditemui."); return }
+        client?.send(TdApi.CreateNewSecretChat(userId)) { result ->
+            if (result is TdApi.Chat) onResult(true, result.id, "Secret chat berjaya dimulakan.")
+            else onResult(false, 0L, if (result is TdApi.Error) result.message else "Gagal memulakan secret chat.")
+        } ?: onResult(false, 0L, "TDLib belum bersedia.")
+    }
+
+    fun loadAvailableGifts(onResult: (List<TdApi.AvailableGift>, String) -> Unit) {
+        client?.send(TdApi.GetAvailableGifts()) { result ->
+            if (result is TdApi.AvailableGifts) onResult(result.gifts?.toList().orEmpty(), "")
+            else onResult(emptyList(), if (result is TdApi.Error) result.message else "Gagal memuatkan hadiah.")
+        } ?: onResult(emptyList(), "TDLib belum bersedia.")
+    }
+
+    fun sendGiftToUser(chatId: Long, giftId: Long, onResult: (Boolean, String) -> Unit = { _, _ -> }) {
+        val userId = (chats[chatId]?.type as? TdApi.ChatTypePrivate)?.userId
+        if (userId == null) { onResult(false, "Pengguna tidak ditemui."); return }
+        client?.send(TdApi.SendGift(giftId, TdApi.MessageSenderUser(userId), TdApi.FormattedText("", emptyArray()), true, false)) { result ->
+            if (result is TdApi.Error) onResult(false, "Hadiah gagal dihantar: ${result.message}") else onResult(true, "Hadiah berjaya dihantar.")
+        } ?: onResult(false, "TDLib belum bersedia.")
+    }
+
     fun stopBot(chatId: Long, onResult: (Boolean, String) -> Unit = { _, _ -> }) {
         val userId = (chats[chatId]?.type as? TdApi.ChatTypePrivate)?.userId
         if (userId == null || !botUserIds.contains(userId)) { onResult(false, "Chat ini bukan bot."); return }
