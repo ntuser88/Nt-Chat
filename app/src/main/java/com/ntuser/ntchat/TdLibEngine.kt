@@ -75,6 +75,7 @@ data class TelegramChatRow(
 )
 
 data class TelegramGlobalSearchRow(val chatId: Long, val chatTitle: String, val text: String, val date: Int)
+data class TelegramStoryChatRow(val chatId: Long, val title: String, val storyCount: Int, val latestDate: Int, val isUnread: Boolean)
 
 data class TelegramContactRow(
     val userId: Long,
@@ -170,6 +171,8 @@ object TdLibEngine {
     val authStepState = mutableStateOf("phone")
     val errorState = mutableStateOf("")
     val chatsState = mutableStateOf<List<TelegramChatRow>>(emptyList())
+    val storyChatsState = mutableStateOf<List<TelegramStoryChatRow>>(emptyList())
+    val storyChatsLoadingState = mutableStateOf(false)
     val archivedChatsState = mutableStateOf<List<TelegramChatRow>>(emptyList())
     val chatListActionState = mutableStateOf("")
     val contactsState = mutableStateOf<List<TelegramContactRow>>(emptyList())
@@ -894,6 +897,40 @@ object TdLibEngine {
                 contactsErrorState.value = "Gagal membuka kenalan: \${result.message}"
             }
         } ?: run { contactsErrorState.value = "TDLib belum bersedia." }
+    }
+
+    fun loadActiveStories() {
+        val availableChats = chats.values.toList()
+        storyChatsState.value = emptyList()
+        storyChatsLoadingState.value = true
+        if (availableChats.isEmpty()) {
+            storyChatsLoadingState.value = false
+            return
+        }
+        val storyResults = ConcurrentHashMap<Long, TelegramStoryChatRow>()
+        val remaining = java.util.concurrent.atomic.AtomicInteger(availableChats.size)
+        availableChats.forEach { chat ->
+            client?.send(TdApi.GetChatActiveStories(chat.id)) { result ->
+                if (result is TdApi.ChatActiveStories && result.stories.isNotEmpty()) {
+                    storyResults[chat.id] = TelegramStoryChatRow(
+                        chatId = chat.id,
+                        title = chat.title,
+                        storyCount = result.stories.size,
+                        latestDate = result.stories.maxOfOrNull { it.date } ?: 0,
+                        isUnread = result.stories.any { it.storyId > result.maxReadStoryId }
+                    )
+                }
+                if (remaining.decrementAndGet() == 0) {
+                    storyChatsState.value = storyResults.values.sortedWith(
+                        compareByDescending<TelegramStoryChatRow> { it.isUnread }
+                            .thenByDescending { it.latestDate }
+                    )
+                    storyChatsLoadingState.value = false
+                }
+            } ?: run {
+                if (remaining.decrementAndGet() == 0) storyChatsLoadingState.value = false
+            }
+        }
     }
 
     private fun loadChats() {
