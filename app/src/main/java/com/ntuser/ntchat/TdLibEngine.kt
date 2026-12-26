@@ -903,28 +903,28 @@ object TdLibEngine {
     }
 
     fun loadActiveStories() {
-        val availableChats = chats.values.toList()
         storyChatsState.value = emptyList()
         storyChatsLoadingState.value = true
-        if (availableChats.isEmpty()) {
-            storyChatsLoadingState.value = false
-            return
-        }
-        val storyResults = ConcurrentHashMap<Long, TelegramStoryChatRow>()
-        val remaining = java.util.concurrent.atomic.AtomicInteger(availableChats.size)
-        availableChats.forEach { chat ->
-            client?.send(TdApi.GetChatActiveStories(chat.id)) { result ->
-                if (result is TdApi.ChatActiveStories && result.stories.isNotEmpty()) {
-                    storyResults[chat.id] = TelegramStoryChatRow(
-                        chatId = chat.id,
-                        title = chat.title,
-                        storyCount = result.stories.size,
-                        latestDate = result.stories.maxOfOrNull { it.date } ?: 0,
-                        isUnread = result.stories.any { it.storyId > result.maxReadStoryId },
-                        photoPath = chat.photo?.small?.let { file -> mediaPaths[file.id] ?: file.local?.takeIf { it.isDownloadingCompleted && it.path.isNotBlank() }?.path },
-                        storyIds = result.stories.map { it.storyId }
-                    )
-                }
+
+        // Discover chat IDs directly from TDLib instead of relying only on the
+        // in-memory chat cache, which may still be empty when the header is tapped.
+        val discoveredIds = ConcurrentHashMap.newKeySet<Long>()
+        val listsRemaining = java.util.concurrent.atomic.AtomicInteger(2)
+
+        fun startStoryLookup() {
+            val allIds = LinkedHashSet<Long>()
+            allIds.addAll(chats.keys)
+            allIds.addAll(discoveredIds)
+            if (allIds.isEmpty()) {
+                storyChatsState.value = emptyList()
+                storyChatsLoadingState.value = false
+                return
+            }
+
+            val storyResults = ConcurrentHashMap<Long, TelegramStoryChatRow>()
+            val remaining = java.util.concurrent.atomic.AtomicInteger(allIds.size)
+
+            fun finishOne() {
                 if (remaining.decrementAndGet() == 0) {
                     storyChatsState.value = storyResults.values.sortedWith(
                         compareByDescending<TelegramStoryChatRow> { it.isUnread }
@@ -932,10 +932,47 @@ object TdLibEngine {
                     )
                     storyChatsLoadingState.value = false
                 }
-            } ?: run {
-                if (remaining.decrementAndGet() == 0) storyChatsLoadingState.value = false
+            }
+
+            allIds.forEach { chatId ->
+                client?.send(TdApi.GetChat(chatId)) { chatResult ->
+                    val chat = (chatResult as? TdApi.Chat) ?: chats[chatId]
+                    if (chat is TdApi.Chat) chats[chatId] = chat
+                    client?.send(TdApi.GetChatActiveStories(chatId)) { result ->
+                        if (result is TdApi.ChatActiveStories && result.stories.isNotEmpty()) {
+                            val currentChat = chat ?: chats[chatId]
+                            storyResults[chatId] = TelegramStoryChatRow(
+                                chatId = chatId,
+                                title = currentChat?.title?.takeIf { it.isNotBlank() } ?: "Telegram",
+                                storyCount = result.stories.size,
+                                latestDate = result.stories.maxOfOrNull { it.date } ?: 0,
+                                isUnread = result.stories.any { it.storyId > result.maxReadStoryId },
+                                photoPath = currentChat?.photo?.small?.let { file ->
+                                    mediaPaths[file.id] ?: file.local?.takeIf {
+                                        it.isDownloadingCompleted && it.path.isNotBlank()
+                                    }?.path
+                                },
+                                storyIds = result.stories.map { it.storyId }
+                            )
+                        }
+                        finishOne()
+                    } ?: finishOne()
+                } ?: finishOne()
             }
         }
+
+        fun onChatListLoaded(result: TdApi.Object) {
+            if (result is TdApi.Chats) discoveredIds.addAll(result.chatIds.toList())
+            if (listsRemaining.decrementAndGet() == 0) startStoryLookup()
+        }
+
+        client?.send(TdApi.GetChats(TdApi.ChatListMain(), 200)) { result ->
+            onChatListLoaded(result)
+        } ?: onChatListLoaded(TdApi.Chats())
+
+        client?.send(TdApi.GetChats(TdApi.ChatListArchive(), 100)) { result ->
+            onChatListLoaded(result)
+        } ?: onChatListLoaded(TdApi.Chats())
     }
 
     fun openStory(chatId: Long, storyId: Int) {
