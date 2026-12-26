@@ -1824,21 +1824,55 @@ object TdLibEngine {
             messageErrorState.value = "Chat asal butang bot tidak sah."
             return
         }
-        val data = try {
+        val requestedData = try {
             android.util.Base64.decode(encodedData, android.util.Base64.NO_WRAP)
         } catch (_: Exception) {
             messageErrorState.value = "Data butang bot tidak sah."
             return
         }
-        client?.send(TdApi.GetCallbackQueryAnswer(chatId, messageId, TdApi.CallbackQueryPayloadData(data))) { result ->
-            when (result) {
-                is TdApi.CallbackQueryAnswer -> {
-                    if (result.text.isNotBlank()) messageErrorState.value = (if (result.showAlert) "BOT_ALERT:" else "BOT_NOTICE:") + result.text
-                    if (result.url.isNotBlank()) messageErrorState.value = "BOT_EXTERNAL_URL:" + result.url
+        val activeClient = client ?: run {
+            messageErrorState.value = "TDLib belum bersedia."
+            return
+        }
+
+        // Re-read the source message so the callback uses its current TDLib payload.
+        activeClient.send(TdApi.GetMessage(chatId, messageId)) { messageResult ->
+            if (messageResult !is TdApi.Message) {
+                val fetchError = messageResult as? TdApi.Error
+                messageErrorState.value = if (fetchError != null) {
+                    "Gagal menyemak mesej butang (" + fetchError.code + "): " + fetchError.message
+                } else {
+                    "Mesej asal butang tidak ditemui."
                 }
-                is TdApi.Error -> messageErrorState.value = "Butang bot gagal (" + result.code + "): " + result.message + " [chat=" + chatId + ", mesej=" + messageId + ", data=" + data.size + " bait]"
+                return@send
             }
-        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+
+            val markup = messageResult.replyMarkup as? TdApi.ReplyMarkupInlineKeyboard
+            val freshData = markup?.rows
+                ?.asSequence()
+                ?.flatMap { it.asSequence() }
+                ?.mapNotNull { button ->
+                    (button.type as? TdApi.InlineKeyboardButtonTypeCallback)?.data
+                }
+                ?.firstOrNull { it.contentEquals(requestedData) }
+
+            if (freshData == null) {
+                messageErrorState.value = "Data callback tidak sepadan dengan butang dalam mesej asal."
+                return@send
+            }
+
+            activeClient.send(
+                TdApi.GetCallbackQueryAnswer(chatId, messageId, TdApi.CallbackQueryPayloadData(freshData))
+            ) { result ->
+                when (result) {
+                    is TdApi.CallbackQueryAnswer -> {
+                        if (result.text.isNotBlank()) messageErrorState.value = (if (result.showAlert) "BOT_ALERT:" else "BOT_NOTICE:") + result.text
+                        if (result.url.isNotBlank()) messageErrorState.value = "BOT_EXTERNAL_URL:" + result.url
+                    }
+                    is TdApi.Error -> messageErrorState.value = "Butang bot gagal (" + result.code + "): " + result.message + " [chat=" + chatId + ", mesej=" + messageId + ", data=" + freshData.size + " bait]"
+                }
+            }
+        }
     }
     fun pressBotInlineButtonWithPassword(chatId: Long, messageId: Long, encodedData: String, password: String) {
         if (chatId == 0L || password.isBlank()) {
