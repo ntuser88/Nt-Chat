@@ -1023,28 +1023,31 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                 }
             }
         }
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = { searchQuery = it },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-            singleLine = true,
-            placeholder = { Text(localizedText(appLanguage, "Cari chat sedia ada...", "Search existing chats..."), color = MutedText) },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Cari", tint = MutedText) },
-            trailingIcon = {
-                if (searchQuery.isNotEmpty()) {
-                    AnimatedPressIconButton(onClick = { searchQuery = "" }) {
-                        Icon(Icons.Default.Close, contentDescription = "Kosongkan carian", tint = MutedText)
+        if (!globalSearchMode) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                singleLine = true,
+                placeholder = { Text(localizedText(appLanguage, "Cari chat sedia ada...", "Search existing chats..."), color = MutedText) },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Cari", tint = MutedText) },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        AnimatedPressIconButton(onClick = { searchQuery = "" }) {
+                            Icon(Icons.Default.Close, contentDescription = "Kosongkan carian", tint = MutedText)
+                        }
                     }
-                }
-            },
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = Color.White,
-                unfocusedTextColor = Color.White,
-                focusedBorderColor = AccentColor,
-                unfocusedBorderColor = PanelColor,
-                cursorColor = AccentColor
+                },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color.White,
+                    unfocusedTextColor = Color.White,
+                    focusedBorderColor = AccentColor,
+                    unfocusedBorderColor = PanelColor,
+                    cursorColor = AccentColor
+                )
             )
-        )
+    
+        }
         if (globalSearchMode && !showingArchived) {
             OutlinedTextField(
                 value = globalSearchQuery,
