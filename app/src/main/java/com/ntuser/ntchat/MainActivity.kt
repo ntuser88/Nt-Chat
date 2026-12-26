@@ -5969,12 +5969,12 @@ private fun ColumnScope.ChatScreen(
             }
             AnimatedVisibility(visible = isBotChat && showBotReplyKeyboard && botReplyKeyboardRows.isNotEmpty() && !showAttachmentMenu, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                 Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 3.dp)
-                        .clip(RoundedCornerShape(10.dp)).background(ThemePanelAlt).padding(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 0.dp)
+                        .clip(RoundedCornerShape(10.dp)).background(ThemePanelAlt).padding(0.dp),
+                    verticalArrangement = Arrangement.spacedBy(0.dp)
                 ) {
                     botReplyKeyboardRows.forEach { buttonRow ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(0.dp)) {
                             buttonRow.forEach { botButton ->
                                 Surface(
                                     onClick = { TdLibEngine.sendBotKeyboardText(botButton.text) },
