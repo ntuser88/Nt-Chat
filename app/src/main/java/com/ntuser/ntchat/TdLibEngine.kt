@@ -1024,34 +1024,66 @@ object TdLibEngine {
 
     fun openStory(chatId: Long, storyId: Int) {
         val title = chats[chatId]?.title ?: "Telegram Story"
+        val activeClient = client ?: run {
+            storyViewLoadingState.value = false
+            storyViewState.value = null
+            return
+        }
         storyViewLoadingState.value = true
         storyViewState.value = TelegramStoryView(chatId, storyId, title)
-        client?.send(TdApi.GetStory(chatId, storyId, false)) { result ->
-            if (result is TdApi.Story) {
-                val photoFile = (result.content as? TdApi.StoryContentPhoto)?.photo?.sizes
-                    ?.maxByOrNull { it.width.toLong() * it.height.toLong() }?.photo
-                val video = (result.content as? TdApi.StoryContentVideo)?.video
-                val file = photoFile ?: video?.video
-                if (file != null) {
-                    val local = file.local
-                    if (local != null && local.isDownloadingCompleted && local.path.isNotBlank()) {
-                        storyViewState.value = TelegramStoryView(chatId, storyId, title, photoPath = if (video == null) local.path else null, videoPath = if (video != null) local.path else null, isVideo = video != null)
-                    } else {
-                        client?.send(TdApi.DownloadFile(file.id, 20, 0L, 0L, false)) { download ->
-                            if (download is TdApi.File && download.local?.isDownloadingCompleted == true && download.local.path.isNotBlank()) {
-                                storyViewState.value = TelegramStoryView(chatId, storyId, title, photoPath = if (video == null) download.local.path else null, videoPath = if (video != null) download.local.path else null, isVideo = video != null)
-                            }
-                        }
-                    }
-                } else {
-                    storyViewState.value = null
-                }
-                client?.send(TdApi.OpenStory(chatId, storyId)) { }
-            } else {
+        activeClient.send(TdApi.GetStory(chatId, storyId, false)) { result ->
+            if (result !is TdApi.Story) {
                 storyViewState.value = null
+                storyViewLoadingState.value = false
+                return@send
             }
-            storyViewLoadingState.value = false
-        } ?: run { storyViewLoadingState.value = false; storyViewState.value = null }
+
+            val photoFile = (result.content as? TdApi.StoryContentPhoto)?.photo?.sizes
+                ?.maxByOrNull { it.width.toLong() * it.height.toLong() }?.photo
+            val video = (result.content as? TdApi.StoryContentVideo)?.video
+            val file = photoFile ?: video?.video
+            if (file == null) {
+                storyViewState.value = null
+                storyViewLoadingState.value = false
+                return@send
+            }
+
+            fun publishStoryFile(path: String) {
+                storyViewState.value = TelegramStoryView(
+                    chatId = chatId,
+                    storyId = storyId,
+                    title = title,
+                    photoPath = if (video == null) path else null,
+                    videoPath = if (video != null) path else null,
+                    isVideo = video != null
+                )
+                storyViewLoadingState.value = false
+            }
+
+            val local = file.local
+            if (local != null && local.isDownloadingCompleted && local.path.isNotBlank()) {
+                publishStoryFile(local.path)
+            } else {
+                activeClient.send(TdApi.DownloadFile(file.id, 20, 0L, 0L, false)) { download ->
+                    if (download is TdApi.File && download.local?.isDownloadingCompleted == true &&
+                        !download.local.path.isNullOrBlank()
+                    ) {
+                        publishStoryFile(download.local.path)
+                    } else {
+                        storyViewState.value = null
+                        storyViewLoadingState.value = false
+                        val error = download as? TdApi.Error
+                        if (error != null) messageErrorState.value =
+                            "Gagal memuat turun Story (${error.code}): ${error.message}"
+                    }
+                }
+            }
+            activeClient.send(TdApi.OpenStory(chatId, storyId)) { openResult ->
+                if (openResult is TdApi.Error) {
+                    android.util.Log.w("NTCHAT_STORY", "OpenStory failed chat=$chatId story=$storyId: ${openResult.message}")
+                }
+            }
+        }
     }
 
     fun closeStory() {
