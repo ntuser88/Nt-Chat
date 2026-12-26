@@ -1228,7 +1228,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                         Column(Modifier.weight(1f).padding(start = 13.dp), verticalArrangement = Arrangement.Center) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(chat.title, color = ThemeText, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                if (chat.isMuted) Text("  🔕", fontSize = 12.sp)
+                                if (chat.isMuted) Icon(Icons.Default.NotificationsOff, contentDescription = localizedText(appLanguage, "Notifikasi disenyapkan", "Notifications muted"), tint = MutedText, modifier = Modifier.padding(start = 5.dp).size(15.dp))
                                 if (chat.isArchived) Text("  📦", fontSize = 12.sp)
                                 if (chat.isPinned) Text("  📌", fontSize = 12.sp)
                                 if (chat.isMarkedAsUnread) Text("  • ${localizedText(appLanguage, "Belum dibaca", "Unread")}", color = AccentColor, fontSize = 11.sp)
