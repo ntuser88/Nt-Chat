@@ -943,9 +943,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                 Text("${selectedChatIds.size}", color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.weight(1f))
                 IconButton(onClick = {
-                    val muteAll = !selectedChats.all { it.isMuted }
-                    selectedChats.forEach { TdLibEngine.setChatMute(it.id, if (muteAll) 366 * 24 * 60 * 60 else 0) }
-                    clearChatSelection()
+                    selectedChats.firstOrNull()?.let { selectedChatForMute = it }
                 }) {
                     Icon(if (selectedChats.isNotEmpty() && selectedChats.all { it.isMuted }) Icons.Default.VolumeUp else Icons.Default.VolumeOff, contentDescription = "Mute / Unmute", tint = ThemeText)
                 }
@@ -1292,8 +1290,10 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
             dismissButton = { TextButton(onClick = { showDeleteSelectionConfirm = false }) { Text("Batal") } })
     }
     selectedChatForMute?.let { selectedChat ->
+        val muteTargetIds = selectedChatIds.takeIf { it.size > 1 && selectedChat.id in it } ?: setOf(selectedChat.id)
         AlertDialog(
-            onDismissRequest = { selectedChatForMute = null },
+            onDismissRequest = { selectedChatForMute = null
+                        if (muteTargetIds.size > 1) clearChatSelection() },
             title = { Text(localizedText(appLanguage, "Notifikasi chat", "Chat notifications")) },
             text = {
                 Column(
@@ -1303,7 +1303,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text(selectedChat.title, color = MutedText, fontSize = 13.sp)
+                    Text(if (muteTargetIds.size > 1) "${muteTargetIds.size} chat dipilih" else selectedChat.title, color = MutedText, fontSize = 13.sp)
                     if (folders.isNotEmpty()) {
                         Text(localizedText(appLanguage, "Masukkan ke folder:", "Move to folder:"))
                         folders.forEach { folder ->
@@ -1312,6 +1312,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                                 if (updated[selectedChat.id] == folder) updated.remove(selectedChat.id) else updated[selectedChat.id] = folder
                                 saveFolderAssignments(updated)
                                 selectedChatForMute = null
+                        if (muteTargetIds.size > 1) clearChatSelection()
                             }, modifier = Modifier.fillMaxWidth()) {
                                 Text(if (chatFolders[selectedChat.id] == folder) "✓ $folder (buang)" else folder)
                             }
@@ -1322,45 +1323,54 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                     TextButton(onClick = {
                         TdLibEngine.setChatPinned(selectedChat.id, selectedChat.isArchived, !selectedChat.isPinned)
                         selectedChatForMute = null
+                        if (muteTargetIds.size > 1) clearChatSelection()
                     }, modifier = Modifier.fillMaxWidth()) { Text(if (selectedChat.isPinned) localizedText(appLanguage, "Buang pin chat", "Unpin chat") else localizedText(appLanguage, "Pin chat di atas", "Pin chat to top")) }
                     HorizontalDivider(color = PanelColor)
                     TextButton(onClick = {
                         TdLibEngine.setChatMarkedAsUnread(selectedChat.id, !selectedChat.isMarkedAsUnread)
                         selectedChatForMute = null
+                        if (muteTargetIds.size > 1) clearChatSelection()
                     }, modifier = Modifier.fillMaxWidth()) { Text(if (selectedChat.isMarkedAsUnread) localizedText(appLanguage, "Tandakan sudah dibaca", "Mark as read") else localizedText(appLanguage, "Tandakan belum dibaca", "Mark as unread")) }
                     HorizontalDivider(color = PanelColor)
                     TextButton(onClick = {
                         TdLibEngine.archiveChat(selectedChat.id, !selectedChat.isArchived)
                         selectedChatForMute = null
+                        if (muteTargetIds.size > 1) clearChatSelection()
                     }, modifier = Modifier.fillMaxWidth()) { Text(if (selectedChat.isArchived) localizedText(appLanguage, "Keluarkan daripada arkib", "Unarchive chat") else localizedText(appLanguage, "Arkibkan chat", "Archive chat")) }
                     HorizontalDivider(color = PanelColor)
                     Text(localizedText(appLanguage, "Senyapkan notifikasi:", "Mute notifications:"))
                     TextButton(onClick = {
-                        TdLibEngine.setChatMute(selectedChat.id, 60 * 60)
+                        muteTargetIds.forEach { TdLibEngine.setChatMute(it, 60 * 60) }
                         selectedChatForMute = null
+                        if (muteTargetIds.size > 1) clearChatSelection()
                     }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, "1 jam", "1 hour")) }
                     TextButton(onClick = {
-                        TdLibEngine.setChatMute(selectedChat.id, 8 * 60 * 60)
+                        muteTargetIds.forEach { TdLibEngine.setChatMute(it, 8 * 60 * 60) }
                         selectedChatForMute = null
+                        if (muteTargetIds.size > 1) clearChatSelection()
                     }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, "8 jam", "8 hours")) }
                     TextButton(onClick = {
-                        TdLibEngine.setChatMute(selectedChat.id, 2 * 24 * 60 * 60)
+                        muteTargetIds.forEach { TdLibEngine.setChatMute(it, 2 * 24 * 60 * 60) }
                         selectedChatForMute = null
+                        if (muteTargetIds.size > 1) clearChatSelection()
                     }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, "2 hari", "2 days")) }
                     TextButton(onClick = {
-                        TdLibEngine.setChatMute(selectedChat.id, 366 * 24 * 60 * 60)
+                        muteTargetIds.forEach { TdLibEngine.setChatMute(it, 366 * 24 * 60 * 60) }
                         selectedChatForMute = null
+                        if (muteTargetIds.size > 1) clearChatSelection()
                     }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, "Selamanya", "Forever")) }
                     if (selectedChat.isMuted) {
                         TextButton(onClick = {
-                            TdLibEngine.setChatMute(selectedChat.id, 0)
+                            muteTargetIds.forEach { TdLibEngine.setChatMute(it, 0) }
                             selectedChatForMute = null
+                        if (muteTargetIds.size > 1) clearChatSelection()
                         }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, "Bunyikan notifikasi", "Unmute notifications")) }
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { selectedChatForMute = null }) { Text(localizedText(appLanguage, "Tutup", "Close")) }
+                TextButton(onClick = { selectedChatForMute = null
+                        if (muteTargetIds.size > 1) clearChatSelection() }) { Text(localizedText(appLanguage, "Tutup", "Close")) }
             }
         )
     }
