@@ -1197,8 +1197,6 @@ private fun NtChatApp(
                                 }
                                 if (currentStory?.canBeForwarded == true) {
                                     TextButton(onClick = { showStoryForwardDialog = true }) { Text("↗ Forward", color = Color.White, fontSize = 11.sp) }
-                                }
-                                if (currentStory != null) {
                                     TextButton(onClick = {
                                         val mediaPath = currentStory.photoPath ?: currentStory.videoPath
                                         if (!mediaPath.isNullOrBlank()) TdLibEngine.saveStoryToGallery(mediaPath, currentStory.isVideo) { _, message ->
