@@ -1809,6 +1809,11 @@ private fun ColumnScope.ChatScreen(
     var botUsersMaxQuantity by remember { mutableIntStateOf(1) }
     val botSelectedUserIds = remember { mutableStateListOf<Long>() }
     var showBotChatPicker by remember { mutableStateOf(false) }
+    var showBotCallbackPassword by remember { mutableStateOf(false) }
+    var botCallbackPassword by remember { mutableStateOf("") }
+    var botCallbackChatId by remember { mutableLongStateOf(0L) }
+    var botCallbackMessageId by remember { mutableLongStateOf(0L) }
+    var botCallbackData by remember { mutableStateOf("") }
     var botChatMessageId by remember { mutableLongStateOf(0L) }
     var botChatButtonId by remember { mutableIntStateOf(0) }
     var botChatRequiresChannel by remember { mutableStateOf(false) }
@@ -4576,6 +4581,13 @@ private fun ColumnScope.ChatScreen(
                                                                 showCreatePoll = true
                                                             }
                                                             "callback" -> TdLibEngine.pressBotInlineButton(message.chatId, message.id, botButton.payload)
+                                                            "callback_password" -> {
+                                                                botCallbackChatId = message.chatId
+                                                                botCallbackMessageId = message.id
+                                                                botCallbackData = botButton.payload
+                                                                botCallbackPassword = ""
+                                                                showBotCallbackPassword = true
+                                                            }
                                                             "copy" -> {
                                                                 val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                                                                 clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Telegram bot", botButton.payload))
@@ -5609,6 +5621,36 @@ private fun ColumnScope.ChatScreen(
                 },
                 confirmButton = {},
                 dismissButton = { TextButton(onClick = { showBotChatPicker = false }) { Text(localizedText(appLanguage, "Tutup", "Close")) } },
+                containerColor = PanelColor,
+                titleContentColor = ThemeText,
+                textContentColor = ThemeText
+            )
+        }
+        if (showBotCallbackPassword) {
+            AlertDialog(
+                onDismissRequest = { showBotCallbackPassword = false; botCallbackPassword = "" },
+                title = { Text("Pengesahan Bot", color = ThemeText) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Bot ini memerlukan kata laluan 2-Step Verification Telegram. Masukkan kata laluan dalam ruang ini sahaja.", color = MutedText, fontSize = 13.sp)
+                        OutlinedTextField(
+                            value = botCallbackPassword,
+                            onValueChange = { botCallbackPassword = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            label = { Text("Kata laluan 2-Step Verification") }
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(enabled = botCallbackPassword.isNotBlank(), onClick = {
+                        TdLibEngine.pressBotInlineButtonWithPassword(botCallbackChatId, botCallbackMessageId, botCallbackData, botCallbackPassword)
+                        showBotCallbackPassword = false
+                        botCallbackPassword = ""
+                    }) { Text("Teruskan") }
+                },
+                dismissButton = { TextButton(onClick = { showBotCallbackPassword = false; botCallbackPassword = "" }) { Text("Batal") } },
                 containerColor = PanelColor,
                 titleContentColor = ThemeText,
                 textContentColor = ThemeText
