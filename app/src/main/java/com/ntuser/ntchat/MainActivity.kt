@@ -831,10 +831,10 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
     var showingArchived by remember { mutableStateOf(false) }
     var selectedCategory by remember { mutableStateOf("Semua") }
     val folderPrefs = LocalContext.current.getSharedPreferences("ntchat_folders", android.content.Context.MODE_PRIVATE)
-    val categoryDefaults = listOf("Semua", "Peribadi", "Kumpulan", "Saluran")
+    val categoryDefaults = listOf("Semua", "Peribadi", "Kumpulan", "Saluran", "Bot")
     val displayOrder = remember {
         val saved = folderPrefs.getString("display_order", null)?.split("|")?.filter { it.startsWith("C:") || it.startsWith("F:") }
-        if (!saved.isNullOrEmpty()) saved else {
+        if (!saved.isNullOrEmpty()) saved + categoryDefaults.filterNot { category -> saved.contains("C:$category") }.map { "C:$it" } else {
             val cats = folderPrefs.getString("category_order", null)?.split("|")?.filter { it in categoryDefaults }?.let { it + categoryDefaults.filterNot(it::contains) } ?: categoryDefaults
             val fs = folderPrefs.getString("folder_order", null)?.split("|")?.filter { it.isNotBlank() }?.let { it + folderPrefs.getStringSet("names", emptySet<String>()).orEmpty().filterNot(it::contains) } ?: folderPrefs.getStringSet("names", emptySet<String>())?.toList().orEmpty()
             cats.map { "C:$it" } + fs.map { "F:$it" }
@@ -861,6 +861,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
             "Peribadi" -> visibleChats.filter { it.isPrivate }
             "Kumpulan" -> visibleChats.filter { it.isGroup }
             "Saluran" -> visibleChats.filter { it.isChannel }
+            "Bot" -> visibleChats.filter { it.isBot }
             else -> visibleChats
         }
         if (selectedFolder.isNotBlank()) byCategory.filter { chatFolders[it.id] == selectedFolder } else byCategory
