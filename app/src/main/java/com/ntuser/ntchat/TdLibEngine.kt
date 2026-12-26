@@ -885,6 +885,19 @@ object TdLibEngine {
             } else if (result is TdApi.Error) onResult(false, "Gagal tukar nama: ${result.message}")
         } ?: onResult(false, "TDLib belum bersedia.")
     }
+    fun openSavedMessages(onReady: (Long) -> Unit) {
+        val tdClient = client ?: run { contactsErrorState.value = "TDLib belum bersedia."; return }
+        tdClient.send(TdApi.GetMe()) { meResult ->
+            if (meResult is TdApi.User) {
+                val existing = findPrivateChatIdForUser(meResult.id)
+                if (existing != null) onReady(existing)
+                else tdClient.send(TdApi.CreatePrivateChat(meResult.id, true)) { chatResult ->
+                    if (chatResult is TdApi.Chat) { chats[chatResult.id] = chatResult; publishChats(); onReady(chatResult.id) }
+                    else if (chatResult is TdApi.Error) contactsErrorState.value = "Gagal membuka Saved Messages: ${chatResult.message}"
+                }
+            } else if (meResult is TdApi.Error) contactsErrorState.value = "Gagal mendapatkan akaun: ${meResult.message}"
+        }
+    }
     fun openPrivateChat(userId: Long, onReady: (Long) -> Unit) {
         val existing = findPrivateChatIdForUser(userId)
         if (existing != null) {
