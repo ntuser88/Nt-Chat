@@ -630,7 +630,6 @@ private fun NtChatApp(
                                     storyChats.forEach { storyChat ->
                                         Column(
                                             Modifier.width(54.dp).clickable {
-                                                showStoryList = false
                                                 storyChat.storyIds.lastOrNull()?.let { TdLibEngine.openStory(storyChat.chatId, it) }
                                             },
                                             horizontalAlignment = Alignment.CenterHorizontally,
