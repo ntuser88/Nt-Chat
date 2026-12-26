@@ -841,7 +841,6 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
     var showFolderPicker by remember { mutableStateOf(false) }
     var showClearSelectionConfirm by remember { mutableStateOf(false) }
     var showDeleteSelectionConfirm by remember { mutableStateOf(false) }
-    val selectedChats = visibleChats.filter { it.id in selectedChatIds }
     fun clearChatSelection() {
         selectedChatIds = emptySet()
         showSelectionActions = false
@@ -877,6 +876,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
     }
     val archivedChats by TdLibEngine.archivedChatsState
     val visibleChats = if (showingArchived) archivedChats else chats
+    val selectedChats = visibleChats.filter { it.id in selectedChatIds }
     val chatListAction by TdLibEngine.chatListActionState
     val categoryChats = remember(visibleChats, selectedCategory, selectedFolder, chatFolders) {
         val byCategory = when (selectedCategory) {
