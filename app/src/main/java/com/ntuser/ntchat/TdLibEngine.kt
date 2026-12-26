@@ -2082,6 +2082,18 @@ object TdLibEngine {
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
     }
 
+    fun deleteChatFromList(chatId: Long) {
+        client?.send(TdApi.DeleteChatHistory(chatId, true, true)) { result ->
+            if (result is TdApi.Error) {
+                chatListActionState.value = "Gagal memadam chat (${result.code}): ${result.message}"
+            } else {
+                chats.remove(chatId)
+                publishChats()
+                chatListActionState.value = "Chat berjaya dipadam."
+            }
+        } ?: run { chatListActionState.value = "Gagal: TDLib belum bersedia." }
+    }
+
     fun reportBotChat(chatId: Long) {
         client?.send(TdApi.ReportChat(chatId, byteArrayOf(), longArrayOf(), "")) { result ->
             messageErrorState.value = if (result is TdApi.Error) "Laporan gagal (" + result.code + "): " + result.message else "Laporan bot telah dihantar."
