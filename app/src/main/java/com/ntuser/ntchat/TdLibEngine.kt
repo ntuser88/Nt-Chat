@@ -76,7 +76,7 @@ data class TelegramChatRow(
 
 data class TelegramGlobalSearchRow(val chatId: Long, val chatTitle: String, val text: String, val date: Int, val photoPath: String? = null)
 data class TelegramStoryChatRow(val chatId: Long, val title: String, val storyCount: Int, val latestDate: Int, val isUnread: Boolean, val photoPath: String? = null, val storyIds: List<Int> = emptyList())
-data class TelegramStoryView(val chatId: Long, val storyId: Int, val title: String, val photoPath: String? = null, val videoPath: String? = null, val isVideo: Boolean = false)
+data class TelegramStoryView(val chatId: Long, val storyId: Int, val title: String, val photoPath: String? = null, val videoPath: String? = null, val isVideo: Boolean = false, val canBeDeleted: Boolean = false, val caption: String = "")
 
 data class TelegramContactRow(
     val userId: Long,
@@ -1096,7 +1096,9 @@ object TdLibEngine {
                     title = title,
                     photoPath = if (video == null) path else null,
                     videoPath = if (video != null) path else null,
-                    isVideo = video != null
+                    isVideo = video != null,
+                    canBeDeleted = result.canBeDeleted,
+                    caption = result.caption?.text.orEmpty()
                 )
                 storyViewLoadingState.value = false
             }
@@ -1127,13 +1129,30 @@ object TdLibEngine {
         }
     }
 
+    fun deleteStory(chatId: Long, storyId: Int, onResult: (Boolean, String) -> Unit = { _, _ -> }) {
+        val tdClient = client ?: run {
+            onResult(false, "TDLib belum bersedia.")
+            return
+        }
+        tdClient.send(TdApi.DeleteStory(chatId, storyId)) { result ->
+            if (result is TdApi.Ok) {
+                storyViewState.value = null
+                loadActiveStories()
+                onResult(true, "Story berjaya dipadam.")
+            } else {
+                val error = result as? TdApi.Error
+                onResult(false, "Gagal memadam Story (\${error?.code ?: "?"}): \${error?.message ?: "ralat"}")
+            }
+        }
+    }
+
     fun closeStory() {
         val story = storyViewState.value
         if (story != null) client?.send(TdApi.CloseStory(story.chatId, story.storyId)) { }
         storyViewState.value = null
     }
 
-    fun postPhotoStory(path: String, onResult: (Boolean, String) -> Unit = { _, _ -> }) {
+    fun postPhotoStory(path: String, caption: String = "", overlayText: String = "", onResult: (Boolean, String) -> Unit = { _, _ -> }) {
         val tdClient = client ?: run {
             onResult(false, "TDLib belum bersedia.")
             return
@@ -1187,7 +1206,7 @@ object TdLibEngine {
                     savedMessagesChatId,
                     TdApi.InputStoryContentPhoto(TdApi.InputFileLocal(prepared.absolutePath), intArrayOf()),
                     null,
-                    TdApi.FormattedText("", emptyArray()),
+                    TdApi.FormattedText(caption.trim(), emptyArray()),
                     null,
                     TdApi.StoryPrivacySettingsContacts(),
                     intArrayOf(),
