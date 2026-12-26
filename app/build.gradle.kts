@@ -59,6 +59,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-ui:1.5.1")
+    implementation("androidx.media3:media3-transformer:1.5.1")
     implementation("androidx.annotation:annotation:1.9.1")
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
     implementation("io.github.pytgcalls:ntgcalls:3.0.0")
