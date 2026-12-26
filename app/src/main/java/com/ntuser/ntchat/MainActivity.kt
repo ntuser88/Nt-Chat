@@ -2709,7 +2709,7 @@ private fun ColumnScope.ChatScreen(
                                     DropdownMenuItem(text = { Text("Start secret chat", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.Lock, null, tint = AccentColor) }, onClick = {
                                         showPrivateProfileMenu = false
                                         TdLibEngine.startSecretChatWithUser(currentChat.id) { ok, secretChatId, message ->
-                                            android.widget.Toast.makeText(contactContext, message, android.widget.Toast.LENGTH_LONG).show()
+                                            android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
                                             if (ok) TdLibEngine.openChat(secretChatId)
                                         }
                                     })
@@ -6881,8 +6881,8 @@ private fun ColumnScope.ContactsScreen(appLanguage: String, onContactClick: (Tel
                     TdLibEngine.removeContacts(selectedContactIds.toLongArray()) { success, message ->
                         deletingContacts = false
                         showDeleteContactsConfirm = false
-                        selectedContactIds = emptySet()
-                        android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+                        if (success) selectedContactIds = emptySet()
+                        android.widget.Toast.makeText(contactContext, message, android.widget.Toast.LENGTH_LONG).show()
                     }
                 }) { Text(if (deletingContacts) localizedText(appLanguage, "Memadam...", "Deleting...") else localizedText(appLanguage, "Padam", "Delete"), color = Color(0xFFFF7777)) }
             },
