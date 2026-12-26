@@ -122,6 +122,11 @@ import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
 import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.DoneAll
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.VolumeOff
+import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.VideocamOff
 import androidx.compose.material.icons.filled.FlipCameraAndroid
@@ -831,6 +836,20 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
     val globalSearchChats by TdLibEngine.globalSearchChatsState
     val globalSearchLoading by TdLibEngine.globalSearchLoadingState
     var selectedChatForMute by remember { mutableStateOf<TelegramChatRow?>(null) }
+    var selectedChatIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var showSelectionActions by remember { mutableStateOf(false) }
+    var showFolderPicker by remember { mutableStateOf(false) }
+    var showClearSelectionConfirm by remember { mutableStateOf(false) }
+    var showDeleteSelectionConfirm by remember { mutableStateOf(false) }
+    val selectedChats = visibleChats.filter { it.id in selectedChatIds }
+    fun clearChatSelection() {
+        selectedChatIds = emptySet()
+        showSelectionActions = false
+    }
+    fun toggleChatSelection(chat: TelegramChatRow) {
+        selectedChatIds = if (chat.id in selectedChatIds) selectedChatIds - chat.id else selectedChatIds + chat.id
+        if (selectedChatIds.isEmpty()) showSelectionActions = false
+    }
     var showingArchived by remember { mutableStateOf(false) }
     var selectedCategory by remember { mutableStateOf("Semua") }
     val folderPrefs = LocalContext.current.getSharedPreferences("ntchat_folders", android.content.Context.MODE_PRIVATE)
@@ -879,14 +898,43 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
     }
     Box(Modifier.fillMaxWidth().weight(1f)) {
     Column(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(if (showingArchived) localizedText(appLanguage, "Arkib", "Archived Chats") else localizedText(appLanguage, "Mesej", "Messages"), color = ThemeText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = { showingArchived = !showingArchived; searchQuery = ""; selectedCategory = "Semua" }) { Text(if (showingArchived) localizedText(appLanguage, "Kembali", "Back") else "${localizedText(appLanguage, "Arkib", "Archive")} (${archivedChats.size})", color = AccentColor) }
-            Text("${visibleChats.size}", color = MutedText, fontSize = 12.sp)
+        Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (selectedChatIds.isNotEmpty()) {
+                IconButton(onClick = { clearChatSelection() }) { Icon(Icons.Default.Close, contentDescription = "Batal pilihan", tint = ThemeText) }
+                Text("${selectedChatIds.size}", color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.weight(1f))
+                IconButton(onClick = {
+                    selectedChats.forEach { TdLibEngine.setChatMute(it.id, if (it.isMuted) 0 else 366 * 24 * 60 * 60) }
+                    clearChatSelection()
+                }) {
+                    Icon(if (selectedChats.isNotEmpty() && selectedChats.all { it.isMuted }) Icons.Default.VolumeUp else Icons.Default.VolumeOff, contentDescription = "Mute / Unmute", tint = ThemeText)
+                }
+                IconButton(onClick = {
+                    selectedChats.forEach { TdLibEngine.archiveChat(it.id, !it.isArchived) }
+                    clearChatSelection()
+                }) { Icon(Icons.Default.Archive, contentDescription = "Arkib", tint = ThemeText) }
+                IconButton(onClick = { showDeleteSelectionConfirm = true }) { Icon(Icons.Default.Delete, contentDescription = "Padam", tint = Color(0xFFFF7777)) }
+                Box {
+                    IconButton(onClick = { showSelectionActions = true }) { Icon(Icons.Default.MoreVert, contentDescription = "Lagi tindakan", tint = ThemeText) }
+                    DropdownMenu(expanded = showSelectionActions, onDismissRequest = { showSelectionActions = false }) {
+                        DropdownMenuItem(text = { Text(if (selectedChats.all { it.isPinned }) "Buang pin" else "Pin") }, leadingIcon = { Icon(Icons.Default.PushPin, contentDescription = null) }, onClick = {
+                            selectedChats.forEach { TdLibEngine.setChatPinned(it.id, it.isArchived, !it.isPinned) }
+                            clearChatSelection()
+                        })
+                        DropdownMenuItem(text = { Text("Tambah ke folder") }, leadingIcon = { Icon(Icons.Default.Folder, contentDescription = null) }, onClick = { showSelectionActions = false; showFolderPicker = true })
+                        DropdownMenuItem(text = { Text(if (selectedChats.all { it.isMarkedAsUnread }) "Tandakan sudah dibaca" else "Tandakan belum dibaca") }, leadingIcon = { Icon(Icons.Default.DoneAll, contentDescription = null) }, onClick = {
+                            selectedChats.forEach { TdLibEngine.setChatMarkedAsUnread(it.id, !it.isMarkedAsUnread) }
+                            clearChatSelection()
+                        })
+                        DropdownMenuItem(text = { Text("Kosongkan sejarah") }, leadingIcon = { Icon(Icons.Default.DeleteSweep, contentDescription = null) }, onClick = { showSelectionActions = false; showClearSelectionConfirm = true })
+                    }
+                }
+            } else {
+                Text(if (showingArchived) localizedText(appLanguage, "Arkib", "Archived Chats") else localizedText(appLanguage, "Mesej", "Messages"), color = ThemeText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { showingArchived = !showingArchived; searchQuery = ""; selectedCategory = "Semua"; clearChatSelection() }) { Text(if (showingArchived) localizedText(appLanguage, "Kembali", "Back") else "${localizedText(appLanguage, "Arkib", "Archive")} (${archivedChats.size})", color = AccentColor) }
+                Text("${visibleChats.size}", color = MutedText, fontSize = 12.sp)
+            }
         }
         if (!showingArchived) {
             Row(
@@ -1058,7 +1106,8 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 7.dp)
                             .clip(RoundedCornerShape(14.dp))
-                            .combinedClickable(onClick = { onChatClick(chat) }, onLongClick = { selectedChatForMute = chat })
+                            .combinedClickable(onClick = { if (selectedChatIds.isNotEmpty()) toggleChatSelection(chat) else onChatClick(chat) }, onLongClick = { toggleChatSelection(chat) })
+                            .background(if (chat.id in selectedChatIds) AccentColor.copy(alpha = 0.14f) else Color.Transparent, RoundedCornerShape(14.dp))
                             .padding(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -1128,6 +1177,42 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
             Icon(Icons.Default.Add, contentDescription = localizedText(appLanguage, "Mesej baharu", "New message"))
         }
     }
+    }
+    if (showFolderPicker) {
+        AlertDialog(onDismissRequest = { showFolderPicker = false }, title = { Text("Tambah ke folder") }, text = {
+            Column(Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                folders.forEach { folder ->
+                    TextButton(onClick = {
+                        val updated = chatFolders.toMutableMap()
+                        selectedChats.forEach { chat -> if (updated[chat.id] == folder) updated.remove(chat.id) else updated[chat.id] = folder }
+                        saveFolderAssignments(updated)
+                        showFolderPicker = false
+                        clearChatSelection()
+                    }, modifier = Modifier.fillMaxWidth()) { Text(folder, modifier = Modifier.fillMaxWidth()) }
+                }
+                if (folders.isEmpty()) Text("Belum ada folder. Cipta folder melalui Tetapan.", color = MutedText)
+            }
+        }, confirmButton = { TextButton(onClick = { showFolderPicker = false }) { Text("Tutup") } })
+    }
+    if (showClearSelectionConfirm) {
+        AlertDialog(onDismissRequest = { showClearSelectionConfirm = false }, title = { Text("Kosongkan sejarah chat?") },
+            text = { Text("Sejarah mesej bagi ${selectedChatIds.size} chat yang dipilih akan dikosongkan.") },
+            confirmButton = { TextButton(onClick = {
+                selectedChats.forEach { TdLibEngine.clearBotChatHistory(it.id) }
+                showClearSelectionConfirm = false
+                clearChatSelection()
+            }) { Text("Kosongkan") } },
+            dismissButton = { TextButton(onClick = { showClearSelectionConfirm = false }) { Text("Batal") } })
+    }
+    if (showDeleteSelectionConfirm) {
+        AlertDialog(onDismissRequest = { showDeleteSelectionConfirm = false }, title = { Text("Padam chat?") },
+            text = { Text("Chat yang dipilih akan dipadam daripada senarai dan sejarahnya akan dibuang.") },
+            confirmButton = { TextButton(onClick = {
+                selectedChats.forEach { TdLibEngine.deleteChatFromList(it.id) }
+                showDeleteSelectionConfirm = false
+                clearChatSelection()
+            }) { Text("Padam", color = Color(0xFFFF7777)) } },
+            dismissButton = { TextButton(onClick = { showDeleteSelectionConfirm = false }) { Text("Batal") } })
     }
     selectedChatForMute?.let { selectedChat ->
         AlertDialog(
