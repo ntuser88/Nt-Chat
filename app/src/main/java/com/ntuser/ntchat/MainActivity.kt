@@ -771,13 +771,15 @@ private fun NtChatApp(
                                         onClick = {
                                             val path = storyDraftPath ?: return@Button
                                             storyPosting = true
-                                            TdLibEngine.postPhotoStory(path, storyDraftCaption, storyDraftOverlay) { success, message ->
+                                            val resultCallback: (Boolean, String) -> Unit = { success, message ->
                                                 android.os.Handler(android.os.Looper.getMainLooper()).post {
                                                     storyPosting = false
                                                     if (success) storyDraftPath = null
                                                     android.widget.Toast.makeText(appContext, message, android.widget.Toast.LENGTH_LONG).show()
                                                 }
                                             }
+                                            if (storyDraftIsVideo) TdLibEngine.postVideoStory(path, storyDraftCaption, storyPrivacyMode, resultCallback)
+                                            else TdLibEngine.postPhotoStory(path, storyDraftCaption, storyDraftOverlay, resultCallback)
                                         },
                                         enabled = !storyPosting && !draftPath.isNullOrBlank(),
                                         modifier = Modifier.weight(1f)
