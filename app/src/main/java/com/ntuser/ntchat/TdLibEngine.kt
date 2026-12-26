@@ -955,17 +955,19 @@ object TdLibEngine {
             } else if (result is TdApi.Error) onResult(false, "Gagal tukar nama: ${result.message}")
         } ?: onResult(false, "TDLib belum bersedia.")
     }
-    fun openSavedMessages(onReady: (Long) -> Unit) {
-        val tdClient = client ?: run { contactsErrorState.value = "TDLib belum bersedia."; return }
+    fun openSavedMessages(onReady: (Long) -> Unit, onError: (String) -> Unit = { contactsErrorState.value = it }) {
+        val tdClient = client ?: run { onError("TDLib belum bersedia."); return }
         tdClient.send(TdApi.GetMe()) { meResult ->
             if (meResult is TdApi.User) {
                 val existing = findPrivateChatIdForUser(meResult.id)
                 if (existing != null) onReady(existing)
                 else tdClient.send(TdApi.CreatePrivateChat(meResult.id, true)) { chatResult ->
                     if (chatResult is TdApi.Chat) { chats[chatResult.id] = chatResult; publishChats(); onReady(chatResult.id) }
-                    else if (chatResult is TdApi.Error) contactsErrorState.value = "Gagal membuka Saved Messages: ${chatResult.message}"
+                    else if (chatResult is TdApi.Error) onError("Gagal membuka Saved Messages: ${chatResult.message}")
+                    else onError("Gagal membuka Saved Messages.")
                 }
-            } else if (meResult is TdApi.Error) contactsErrorState.value = "Gagal mendapatkan akaun: ${meResult.message}"
+            } else if (meResult is TdApi.Error) onError("Gagal mendapatkan akaun: ${meResult.message}")
+            else onError("Gagal mendapatkan maklumat akaun.")
         }
     }
     fun openPrivateChat(userId: Long, onReady: (Long) -> Unit) {
@@ -1180,7 +1182,7 @@ object TdLibEngine {
             original.recycle()
 
             messageErrorState.value = "Memuat naik Story..."
-            openSavedMessages { savedMessagesChatId ->
+            openSavedMessages(onReady = { savedMessagesChatId ->
                 val request = TdApi.PostStory(
                     savedMessagesChatId,
                     TdApi.InputStoryContentPhoto(TdApi.InputFileLocal(prepared.absolutePath), intArrayOf()),
@@ -1206,7 +1208,10 @@ object TdLibEngine {
                         onResult(false, "Gagal menerbitkan Story (${error?.code ?: "?"}): $detail")
                     }
                 }
-            }
+            }, onError = { errorMessage ->
+                messageErrorState.value = errorMessage
+                onResult(false, errorMessage)
+            })
         } catch (error: Throwable) {
             messageErrorState.value = "Gagal menyediakan Story: ${error.message ?: "ralat"}"
             onResult(false, messageErrorState.value)
