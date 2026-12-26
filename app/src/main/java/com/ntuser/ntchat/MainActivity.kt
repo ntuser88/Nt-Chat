@@ -919,6 +919,48 @@ private fun NtChatApp(
                         confirmButton = { TextButton(onClick = { showStoryCreateMenu = false; storyDraftIsVideo = false; storyPhotoPicker.launch("image/*") }) { Text("Foto") } },
                         dismissButton = { TextButton(onClick = { showStoryCreateMenu = false; storyVideoPicker.launch("video/*") }) { Text("Video") } })
                 }
+                if (showStoryStatsDialog) {
+                    AlertDialog(
+                        onDismissRequest = { showStoryStatsDialog = false },
+                        title = { Text("Statistik Story") },
+                        text = {
+                            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (storyStatistics == null) {
+                                    CircularProgressIndicator(color = AccentColor)
+                                } else {
+                                    Text("Tontonan & perkongsian", color = ThemeText, fontWeight = FontWeight.Bold)
+                                    Text(storyStatistics?.first.orEmpty(), color = MutedText, fontSize = 11.sp)
+                                    Text("Reaksi", color = ThemeText, fontWeight = FontWeight.Bold)
+                                    Text(storyStatistics?.second.orEmpty(), color = MutedText, fontSize = 11.sp)
+                                }
+                            }
+                        },
+                        confirmButton = { TextButton(onClick = { showStoryStatsDialog = false }) { Text("Tutup") } }
+                    )
+                }
+                if (showStoryForwardDialog) {
+                    AlertDialog(
+                        onDismissRequest = { showStoryForwardDialog = false },
+                        title = { Text("Kongsi Story ke chat") },
+                        text = {
+                            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                                TdLibEngine.chatsState.value.filter { it.id != storyView?.chatId }.take(40).forEach { chat ->
+                                    TextButton(
+                                        onClick = {
+                                            val current = storyView
+                                            if (current != null) TdLibEngine.forwardStory(current.chatId, current.storyId, chat.id) { _, message ->
+                                                android.os.Handler(android.os.Looper.getMainLooper()).post { android.widget.Toast.makeText(appContext, message, android.widget.Toast.LENGTH_LONG).show() }
+                                            }
+                                            showStoryForwardDialog = false
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { Text(chat.title, color = ThemeText) }
+                                }
+                            }
+                        },
+                        confirmButton = { TextButton(onClick = { showStoryForwardDialog = false }) { Text("Batal") } }
+                    )
+                }
                 if (showStoryToolsDialog) {
                     AlertDialog(
                         onDismissRequest = { showStoryToolsDialog = false },
@@ -1040,9 +1082,15 @@ private fun NtChatApp(
                                 horizontalArrangement = Arrangement.SpaceEvenly,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                if (storyView?.canBeDeleted == true) {
-                                    TextButton(onClick = { TdLibEngine.loadStoryInteractions(storyView!!.storyId); showStoryViewersDialog = true }) {
+                                val currentStory = storyView
+                                if (currentStory?.canBeDeleted == true) {
+                                    TextButton(onClick = { TdLibEngine.loadStoryInteractions(currentStory.storyId); showStoryViewersDialog = true }) {
                                         Text("👁 " + storyInteractionsCount, color = Color.White, fontSize = 12.sp)
+                                    }
+                                    if (currentStory.canGetStatistics) {
+                                        TextButton(onClick = { TdLibEngine.loadStoryStatistics(currentStory.chatId, currentStory.storyId, !IsLightAppearance); showStoryStatsDialog = true }) {
+                                            Text("📊 Statistik", color = Color.White, fontSize = 11.sp)
+                                        }
                                     }
                                 } else {
                                     listOf("❤️", "🔥", "😂", "😍").forEach { emoji ->
@@ -1063,6 +1111,15 @@ private fun NtChatApp(
                                             }
                                         }
                                     }) { Text("Bisukan", color = Color.White, fontSize = 11.sp) }
+                                }
+                                if (currentStory?.canBeForwarded == true) {
+                                    TextButton(onClick = { showStoryForwardDialog = true }) { Text("↗ Forward", color = Color.White, fontSize = 11.sp) }
+                                    TextButton(onClick = {
+                                        val mediaPath = currentStory.photoPath ?: currentStory.videoPath
+                                        if (!mediaPath.isNullOrBlank()) TdLibEngine.saveStoryToGallery(mediaPath, currentStory.isVideo) { _, message ->
+                                            android.os.Handler(android.os.Looper.getMainLooper()).post { android.widget.Toast.makeText(appContext, message, android.widget.Toast.LENGTH_LONG).show() }
+                                        }
+                                    }) { Text("⬇ Simpan", color = Color.White, fontSize = 11.sp) }
                                 }
                             }
                         }
