@@ -829,9 +829,12 @@ private fun LoginScreen(appLanguage: String, step: String, error: String) {
 
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramChatRow) -> Unit, onOpenCreateMenu: () -> Unit) {
+private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramChatRow) -> Unit, onOpenCreateMenu: () -> Unit, onToggleAppearance: () -> Unit, onOpenSavedMessages: () -> Unit) {
     val chats by TdLibEngine.chatsState
     var searchQuery by remember { mutableStateOf("") }
+    var globalSearchMode by remember { mutableStateOf(false) }
+    var globalSearchQuery by remember { mutableStateOf("") }
+    var showMainMenu by remember { mutableStateOf(false) }
     val globalSearchMessages by TdLibEngine.globalSearchMessagesState
     val globalSearchChats by TdLibEngine.globalSearchChatsState
     val globalSearchLoading by TdLibEngine.globalSearchLoadingState
@@ -935,7 +938,21 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
             } else {
                 Text(if (showingArchived) localizedText(appLanguage, "Arkib", "Archived Chats") else localizedText(appLanguage, "Mesej", "Messages"), color = ThemeText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = { showingArchived = !showingArchived; searchQuery = ""; selectedCategory = "Semua"; clearChatSelection() }) { Text(if (showingArchived) localizedText(appLanguage, "Kembali", "Back") else "${localizedText(appLanguage, "Arkib", "Archive")} (${archivedChats.size})", color = AccentColor) }
+                if (!showingArchived) {
+                    IconButton(onClick = { showingArchived = true; searchQuery = ""; globalSearchMode = false; selectedCategory = "Semua" }) { Icon(Icons.Default.Archive, contentDescription = "Arkib", tint = ThemeText) }
+                    IconButton(onClick = { globalSearchMode = !globalSearchMode; globalSearchQuery = ""; TdLibEngine.searchGlobal("") }) { Icon(Icons.Default.Search, contentDescription = "Global search", tint = ThemeText) }
+                    Box {
+                        IconButton(onClick = { showMainMenu = true }) { Icon(Icons.Default.MoreVert, contentDescription = "Menu utama", tint = ThemeText) }
+                        DropdownMenu(expanded = showMainMenu, onDismissRequest = { showMainMenu = false }) {
+                            DropdownMenuItem(text = { Text("Day mode") }, leadingIcon = { Icon(Icons.Default.LightMode, contentDescription = null) }, onClick = { showMainMenu = false; onToggleAppearance() })
+                            DropdownMenuItem(text = { Text("Night mode") }, leadingIcon = { Icon(Icons.Default.DarkMode, contentDescription = null) }, onClick = { showMainMenu = false; onToggleAppearance() })
+                            DropdownMenuItem(text = { Text("New Group") }, leadingIcon = { Icon(Icons.Default.GroupAdd, contentDescription = null) }, onClick = { showMainMenu = false; onOpenCreateMenu() })
+                            DropdownMenuItem(text = { Text("Save messages") }, leadingIcon = { Icon(Icons.Default.Bookmark, contentDescription = null) }, onClick = { showMainMenu = false; onOpenSavedMessages() })
+                        }
+                    }
+                } else {
+                    IconButton(onClick = { showingArchived = false }) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = ThemeText) }
+                }
                 Text("${visibleChats.size}", color = MutedText, fontSize = 12.sp)
             }
         }
@@ -986,14 +1003,14 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
         }
         OutlinedTextField(
             value = searchQuery,
-            onValueChange = { searchQuery = it; TdLibEngine.searchGlobal(it) },
+            onValueChange = { searchQuery = it },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
             singleLine = true,
-            placeholder = { Text(localizedText(appLanguage, "Cari nama chat atau mesej...", "Search names or messages..."), color = MutedText) },
+            placeholder = { Text(localizedText(appLanguage, "Cari chat sedia ada...", "Search existing chats..."), color = MutedText) },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Cari", tint = MutedText) },
             trailingIcon = {
                 if (searchQuery.isNotEmpty()) {
-                    AnimatedPressIconButton(onClick = { searchQuery = ""; TdLibEngine.searchGlobal("") }) {
+                    AnimatedPressIconButton(onClick = { searchQuery = "" }) {
                         Icon(Icons.Default.Close, contentDescription = "Kosongkan carian", tint = MutedText)
                     }
                 }
@@ -1006,6 +1023,18 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                 cursorColor = AccentColor
             )
         )
+        if (globalSearchMode && !showingArchived) {
+            OutlinedTextField(
+                value = globalSearchQuery,
+                onValueChange = { globalSearchQuery = it; TdLibEngine.searchGlobal(it) },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                singleLine = true,
+                placeholder = { Text("Cari seluruh Telegram...", color = MutedText) },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = AccentColor) },
+                trailingIcon = { IconButton(onClick = { globalSearchMode = false; globalSearchQuery = ""; TdLibEngine.searchGlobal("") }) { Icon(Icons.Default.Close, contentDescription = "Tutup carian global", tint = MutedText) } },
+                colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = AccentColor, unfocusedBorderColor = PanelColor, cursorColor = AccentColor)
+            )
+        }
         if (chatListAction.isNotBlank()) {
             Text(chatListAction, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), color = if (chatListAction.startsWith("Gagal")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
         }
@@ -1044,7 +1073,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                     } else Modifier
                 )
             ) {
-                if (searchQuery.isNotBlank()) {
+                if (globalSearchMode && globalSearchQuery.isNotBlank()) {
                     if (globalSearchLoading) {
                         item { Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                             CircularProgressIndicator(color = AccentColor, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
@@ -1084,7 +1113,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                         item { Text("Tiada hasil carian global.", Modifier.fillMaxWidth().padding(20.dp), color = MutedText, fontSize = 13.sp) }
                     }
                 }
-                items(filteredChats, key = { it.id }) { chat ->
+                if (!globalSearchMode) items(filteredChats, key = { it.id }) { chat ->
                     val chatItemAnimationDuration = when (AnimationMode) {
                         "off" -> 0
                         "subtle" -> 120
