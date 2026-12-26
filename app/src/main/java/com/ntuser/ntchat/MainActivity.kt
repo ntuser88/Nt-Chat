@@ -565,88 +565,91 @@ private fun NtChatApp(
                 val headerPhoto = remember(headerAccount?.profilePhotoPath) {
                     headerAccount?.profilePhotoPath?.takeIf { it.isNotBlank() }?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() }
                 }
-                Row(
-                    Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        Modifier.size(42.dp).clip(CircleShape).background(PanelColor)
-                            .clickable {
-                                showStoryList = !showStoryList
-                                if (showStoryList) TdLibEngine.loadActiveStories()
-                            },
-                        contentAlignment = Alignment.Center
+                if (openChatId == null) {
+                    Row(
+                        Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (headerPhoto != null) {
-                            Image(
-                                bitmap = headerPhoto,
-                                contentDescription = "Gambar profil akaun",
-                                modifier = Modifier.fillMaxSize().clip(CircleShape),
-                                contentScale = androidx.compose.ui.layout.ContentScale.Crop
-                            )
-                        } else {
-                            Icon(Icons.Default.Person, contentDescription = null, tint = MutedText, modifier = Modifier.size(24.dp))
-                        }
-                    }
-                    Column(Modifier.padding(start = 10.dp), verticalArrangement = Arrangement.Center) {
-                        Text(
-                            headerAccount?.name?.takeIf { it.isNotBlank() } ?: localizedText(appLanguage, "Akaun Telegram", "Telegram account"),
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1
-                        )
-                        Text(
-                            headerAccount?.username?.takeIf { it.isNotBlank() }?.let { "@$it" }
-                                ?: headerAccount?.phoneNumber?.takeIf { it.isNotBlank() }
-                                ?: localizedText(appLanguage, "Akaun disambungkan", "Connected account"),
-                            fontSize = 11.sp,
-                            color = MutedText,
-                            maxLines = 1
-                        )
-                    }
-                    if (showStoryList) {
-                        Row(
-                            Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(start = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        Box(
+                            Modifier.size(42.dp).clip(CircleShape).background(PanelColor)
+                                .clickable {
+                                    showStoryList = !showStoryList
+                                    if (showStoryList) TdLibEngine.loadActiveStories()
+                                },
+                            contentAlignment = Alignment.Center
                         ) {
-                            if (storyChatsLoading && storyChats.isEmpty()) {
-                                CircularProgressIndicator(Modifier.size(20.dp), color = AccentColor, strokeWidth = 2.dp)
-                            } else if (storyChats.isEmpty()) {
-                                Text("Tiada Story", color = MutedText, fontSize = 11.sp, maxLines = 1)
+                            if (headerPhoto != null) {
+                                Image(
+                                    bitmap = headerPhoto,
+                                    contentDescription = "Gambar profil akaun",
+                                    modifier = Modifier.fillMaxSize().clip(CircleShape),
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                                )
                             } else {
-                                storyChats.forEach { storyChat ->
-                                    Column(
-                                        Modifier.width(54.dp).clickable {
-                                            showStoryList = false
-                                            storyChat.storyIds.lastOrNull()?.let { TdLibEngine.openStory(storyChat.chatId, it) }
-                                        },
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Center
-                                    ) {
-                                        Box(
-                                            Modifier.size(40.dp).border(
-                                                width = 2.dp,
-                                                color = if (storyChat.isUnread) AccentColor else MutedText.copy(alpha = 0.5f),
-                                                shape = CircleShape
-                                            ).padding(3.dp).clip(CircleShape).background(ThemePanelAlt),
-                                            contentAlignment = Alignment.Center
+                                Icon(Icons.Default.Person, contentDescription = null, tint = MutedText, modifier = Modifier.size(24.dp))
+                            }
+                        }
+                        Column(Modifier.padding(start = 10.dp), verticalArrangement = Arrangement.Center) {
+                            Text(
+                                headerAccount?.name?.takeIf { it.isNotBlank() } ?: localizedText(appLanguage, "Akaun Telegram", "Telegram account"),
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                            Text(
+                                headerAccount?.username?.takeIf { it.isNotBlank() }?.let { "@$it" }
+                                    ?: headerAccount?.phoneNumber?.takeIf { it.isNotBlank() }
+                                    ?: localizedText(appLanguage, "Akaun disambungkan", "Connected account"),
+                                fontSize = 11.sp,
+                                color = MutedText,
+                                maxLines = 1
+                            )
+                        }
+                        if (showStoryList) {
+                            Row(
+                                Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(start = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (storyChatsLoading && storyChats.isEmpty()) {
+                                    CircularProgressIndicator(Modifier.size(20.dp), color = AccentColor, strokeWidth = 2.dp)
+                                } else if (storyChats.isEmpty()) {
+                                    Text("Tiada Story", color = MutedText, fontSize = 11.sp, maxLines = 1)
+                                } else {
+                                    storyChats.forEach { storyChat ->
+                                        Column(
+                                            Modifier.width(54.dp).clickable {
+                                                showStoryList = false
+                                                storyChat.storyIds.lastOrNull()?.let { TdLibEngine.openStory(storyChat.chatId, it) }
+                                            },
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.Center
                                         ) {
-                                            val avatarBitmap by produceState<android.graphics.Bitmap?>(initialValue = null, storyChat.photoPath) {
-                                                value = withContext(Dispatchers.IO) { storyChat.photoPath?.let { BitmapFactory.decodeFile(it) } }
+                                            Box(
+                                                Modifier.size(40.dp).border(
+                                                    width = 2.dp,
+                                                    color = if (storyChat.isUnread) AccentColor else MutedText.copy(alpha = 0.5f),
+                                                    shape = CircleShape
+                                                ).padding(3.dp).clip(CircleShape).background(ThemePanelAlt),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                val avatarBitmap by produceState<android.graphics.Bitmap?>(initialValue = null, storyChat.photoPath) {
+                                                    value = withContext(Dispatchers.IO) { storyChat.photoPath?.let { BitmapFactory.decodeFile(it) } }
+                                                }
+                                                if (avatarBitmap != null) {
+                                                    Image(avatarBitmap!!.asImageBitmap(), contentDescription = storyChat.title, modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
+                                                } else {
+                                                    Icon(Icons.Default.Person, contentDescription = null, tint = MutedText, modifier = Modifier.size(22.dp))
+                                                }
                                             }
-                                            if (avatarBitmap != null) {
-                                                Image(avatarBitmap!!.asImageBitmap(), contentDescription = storyChat.title, modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
-                                            } else {
-                                                Icon(Icons.Default.Person, contentDescription = null, tint = MutedText, modifier = Modifier.size(22.dp))
-                                            }
+                                            Text(storyChat.title, color = ThemeText, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         }
-                                        Text(storyChat.title, color = ThemeText, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
                             }
                         }
                     }
+    
                 }
                 if (storyView != null || storyViewLoading) {
                     Dialog(
