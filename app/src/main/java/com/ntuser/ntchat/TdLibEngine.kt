@@ -1965,6 +1965,19 @@ object TdLibEngine {
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
     }
 
+    fun disableChatSharing(chatId: Long, onResult: (Boolean, String) -> Unit = { _, _ -> }) {
+        client?.send(TdApi.GetChat(chatId)) { result ->
+            if (result is TdApi.Chat) {
+                chats[chatId] = result
+                if (result.hasProtectedContent) { onResult(true, "Perkongsian sudah dinyahaktifkan."); return@send }
+                client?.send(TdApi.ToggleChatHasProtectedContent(chatId, true)) { toggle ->
+                    if (toggle is TdApi.Error) onResult(false, "Gagal menyahaktifkan perkongsian: ${toggle.message}")
+                    else onResult(true, "Perkongsian, salinan dan pemajuan mesej dinyahaktifkan untuk chat ini.")
+                } ?: onResult(false, "TDLib belum bersedia.")
+            } else onResult(false, if (result is TdApi.Error) result.message else "Gagal membaca tetapan chat.")
+        } ?: onResult(false, "TDLib belum bersedia.")
+    }
+
     fun blockPrivateUser(chatId: Long, onResult: (Boolean, String) -> Unit = { _, _ -> }) {
         val userId = (chats[chatId]?.type as? TdApi.ChatTypePrivate)?.userId
         if (userId == null) { onResult(false, "Pengguna tidak ditemui."); return }
