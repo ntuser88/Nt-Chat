@@ -704,6 +704,27 @@ object TdLibEngine {
         }
     }
 
+    fun loadAvailableBoostSlots(onResult: (List<TdApi.ChatBoostSlot>, String?) -> Unit) {
+        client?.send(TdApi.GetAvailableChatBoostSlots()) { result ->
+            if (result is TdApi.ChatBoostSlots) onResult(result.slots.toList(), null)
+            else {
+                val error = result as? TdApi.Error
+                onResult(emptyList(), error?.let { "Gagal mendapatkan slot Boost (\${it.code}): \${it.message}" } ?: "Slot Boost tidak dapat dimuatkan.")
+            }
+        } ?: onResult(emptyList(), "TDLib belum bersedia.")
+    }
+
+    fun boostChatWithSlots(chatId: Long, slotIds: IntArray, onResult: (Boolean, String) -> Unit) {
+        if (slotIds.isEmpty()) { onResult(false, "Pilih sekurang-kurangnya satu slot Boost."); return }
+        client?.send(TdApi.BoostChat(chatId, slotIds.distinct().toIntArray())) { result ->
+            if (result is TdApi.ChatBoostSlots) onResult(true, "Boost berjaya dihantar ke chat ini.")
+            else {
+                val error = result as? TdApi.Error
+                onResult(false, error?.let { "Boost gagal (\${it.code}): \${it.message}" } ?: "Boost tidak berjaya.")
+            }
+        } ?: onResult(false, "TDLib belum bersedia.")
+    }
+
     fun leaveGroup(chatId: Long, onResult: (Boolean, String) -> Unit) {
         client?.send(TdApi.LeaveChat(chatId)) { result ->
             if (result is TdApi.Ok) {
