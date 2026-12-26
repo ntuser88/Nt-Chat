@@ -113,6 +113,11 @@ import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.CardGiftcard
+import androidx.compose.material.icons.filled.Security
+
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
@@ -1655,6 +1660,16 @@ private fun ColumnScope.ChatScreen(
     var mediaGalleryTab by remember { mutableIntStateOf(0) }
     var showGroupProfileMenu by remember { mutableStateOf(false) }
     var showBotProfileMenu by remember { mutableStateOf(false) }
+    var showPrivateProfileMenu by remember { mutableStateOf(false) }
+    var showPrivateBlockConfirm by remember { mutableStateOf(false) }
+    var showPrivateDeleteContactConfirm by remember { mutableStateOf(false) }
+    var showEditContactDialog by remember { mutableStateOf(false) }
+    var editContactName by remember { mutableStateOf("") }
+    var editContactPhone by remember { mutableStateOf("") }
+    var showGiftDialog by remember { mutableStateOf(false) }
+    var giftLoading by remember { mutableStateOf(false) }
+    var availableGifts by remember { mutableStateOf<List<TdApi.AvailableGift>>(emptyList()) }
+
     var showBotAddGroupDialog by remember { mutableStateOf(false) }
     var showGroupMemberSearch by remember { mutableStateOf(false) }
     var groupMemberSearchQuery by remember { mutableStateOf("") }
@@ -1698,6 +1713,71 @@ private fun ColumnScope.ChatScreen(
                 dismissButton = { TextButton(onClick = { showBotDeleteBlockConfirm = false }) { Text("Cancel", color = AccentColor) } },
                 containerColor = PanelColor
             )
+        }
+
+        if (showPrivateBlockConfirm && currentChat != null) {
+            AlertDialog(onDismissRequest = { showPrivateBlockConfirm = false },
+                title = { Text("Block user?", color = ThemeText) },
+                text = { Text("Pengguna ini tidak lagi boleh menghubungi anda melalui Telegram.", color = MutedText) },
+                confirmButton = { TextButton(onClick = {
+                    showPrivateBlockConfirm = false
+                    TdLibEngine.blockPrivateUser(currentChat.id) { _, message -> android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show() }
+                }) { Text("Block", color = Color(0xFFFF7777)) } },
+                dismissButton = { TextButton(onClick = { showPrivateBlockConfirm = false }) { Text("Cancel", color = AccentColor) } },
+                containerColor = PanelColor)
+        }
+        if (showPrivateDeleteContactConfirm && currentChat != null) {
+            AlertDialog(onDismissRequest = { showPrivateDeleteContactConfirm = false },
+                title = { Text("Delete contact?", color = ThemeText) },
+                text = { Text("Kenalan ini akan dibuang daripada senarai kenalan Telegram. Sejarah chat tidak dipadam.", color = MutedText) },
+                confirmButton = { TextButton(onClick = {
+                    showPrivateDeleteContactConfirm = false
+                    TdLibEngine.removePrivateContact(currentChat.id) { _, message -> android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show() }
+                }) { Text("Delete contact", color = Color(0xFFFF7777)) } },
+                dismissButton = { TextButton(onClick = { showPrivateDeleteContactConfirm = false }) { Text("Cancel", color = AccentColor) } },
+                containerColor = PanelColor)
+        }
+        if (showEditContactDialog && currentChat != null) {
+            AlertDialog(onDismissRequest = { showEditContactDialog = false },
+                title = { Text("Edit Contact", color = ThemeText) },
+                text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(value = editContactName, onValueChange = { editContactName = it }, label = { Text("Name") }, singleLine = true)
+                    OutlinedTextField(value = editContactPhone, onValueChange = { editContactPhone = it }, label = { Text("Phone number") }, singleLine = true)
+                } },
+                confirmButton = { TextButton(onClick = {
+                    if (editContactName.isNotBlank() && editContactPhone.isNotBlank()) {
+                        TdLibEngine.addContact(editContactPhone, editContactName.trim(), "") { _, message -> android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show() }
+                        showEditContactDialog = false
+                    }
+                }) { Text("Save", color = AccentColor) } },
+                dismissButton = { TextButton(onClick = { showEditContactDialog = false }) { Text("Cancel", color = MutedText) } },
+                containerColor = PanelColor)
+        }
+        if (showGiftDialog) {
+            AlertDialog(onDismissRequest = { showGiftDialog = false },
+                title = { Text("Send a gift", color = ThemeText) },
+                text = { Column(Modifier.heightIn(max = 420.dp)) {
+                    if (giftLoading) CircularProgressIndicator(color = AccentColor, modifier = Modifier.align(Alignment.CenterHorizontally))
+                    else if (availableGifts.isEmpty()) Text("Tiada hadiah tersedia buat masa ini.", color = MutedText)
+                    else LazyColumn {
+                        items(availableGifts.filter { it.gift != null && it.gift.starCount > 0 }) { item ->
+                            val gift = item.gift
+                            Row(Modifier.fillMaxWidth().clickable {
+                                currentChat?.id?.let { chatId -> TdLibEngine.sendGiftToUser(chatId, gift.id) { _, message -> android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show() } }
+                                showGiftDialog = false
+                            }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.CardGiftcard, contentDescription = null, tint = AccentColor)
+                                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                                    Text("Telegram Gift", color = ThemeText)
+                                    Text("${gift.starCount} Stars", color = MutedText, fontSize = 12.sp)
+                                }
+                                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MutedText)
+                            }
+                        }
+                    }
+                } },
+                confirmButton = { TextButton(onClick = { showGiftDialog = false }) { Text("Close", color = AccentColor) } },
+                containerColor = PanelColor)
         }
 
         if (showAutoDeleteDialog) {
@@ -2330,6 +2410,56 @@ private fun ColumnScope.ChatScreen(
                                 }
                             }
                         }
+                        if (currentChat?.isPrivate == true && !isBotChat) {
+                            Box {
+                                AnimatedPressIconButton(onClick = { showPrivateProfileMenu = true }) { Icon(Icons.Default.MoreVert, contentDescription = "Menu profil", tint = AccentColor) }
+                                DropdownMenu(expanded = showPrivateProfileMenu, onDismissRequest = { showPrivateProfileMenu = false }) {
+                                    DropdownMenuItem(text = { Text("Auto delete", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.DeleteSweep, null, tint = AccentColor) }, onClick = { showPrivateProfileMenu = false; TdLibEngine.loadChatAutoDeleteTime(currentChat.id); showAutoDeleteDialog = true })
+                                    DropdownMenuItem(text = { Text("Share contact", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.Share, null, tint = AccentColor) }, onClick = {
+                                        showPrivateProfileMenu = false
+                                        val details = buildString {
+                                            append(currentChat.title)
+                                            privateProfile?.phoneNumber?.takeIf { it.isNotBlank() }?.let { append("\n").append(it) }
+                                            privateProfile?.username?.takeIf { it.isNotBlank() }?.let { append("\n@").append(it) }
+                                        }
+                                        context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, details), "Share contact"))
+                                    })
+                                    DropdownMenuItem(text = { Text("Block User", color = Color(0xFFFF7777)) }, leadingIcon = { Icon(Icons.Default.Block, null, tint = Color(0xFFFF7777)) }, onClick = { showPrivateProfileMenu = false; showPrivateBlockConfirm = true })
+                                    DropdownMenuItem(text = { Text("Edit Contact", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.Edit, null, tint = AccentColor) }, onClick = { showPrivateProfileMenu = false; editContactName = currentChat.title; editContactPhone = privateProfile?.phoneNumber.orEmpty(); showEditContactDialog = true })
+                                    DropdownMenuItem(text = { Text("Delete contact", color = Color(0xFFFF7777)) }, leadingIcon = { Icon(Icons.Default.Delete, null, tint = Color(0xFFFF7777)) }, onClick = { showPrivateProfileMenu = false; showPrivateDeleteContactConfirm = true })
+                                    DropdownMenuItem(text = { Text("Send a gift", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.CardGiftcard, null, tint = AccentColor) }, onClick = {
+                                        showPrivateProfileMenu = false; showGiftDialog = true; giftLoading = true
+                                        TdLibEngine.loadAvailableGifts { gifts, error ->
+                                            availableGifts = gifts; giftLoading = false
+                                            if (error.isNotBlank()) android.widget.Toast.makeText(context, error, android.widget.Toast.LENGTH_LONG).show()
+                                        }
+                                    })
+                                    DropdownMenuItem(text = { Text("Start secret chat", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.Lock, null, tint = AccentColor) }, onClick = {
+                                        showPrivateProfileMenu = false
+                                        TdLibEngine.startSecretChatWithUser(currentChat.id) { ok, secretChatId, message ->
+                                            android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+                                            if (ok) TdLibEngine.openChat(secretChatId)
+                                        }
+                                    })
+                                    DropdownMenuItem(text = { Text("Disable sharing", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.Security, null, tint = AccentColor) }, onClick = {
+                                        showPrivateProfileMenu = false
+                                        android.widget.Toast.makeText(context, "TDLib semasa tidak menyokong perlindungan perkongsian khusus untuk satu chat peribadi.", android.widget.Toast.LENGTH_LONG).show()
+                                    })
+                                    DropdownMenuItem(text = { Text("Add to home screen", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.Home, null, tint = AccentColor) }, onClick = {
+                                        showPrivateProfileMenu = false
+                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                            val manager = context.getSystemService(ShortcutManager::class.java)
+                                            if (manager != null && manager.isRequestPinShortcutSupported) {
+                                                val shortcutIntent = Intent(context, MainActivity::class.java).apply { action = "com.ntuser.ntchat.OPEN_CHAT_SHORTCUT"; putExtra("chat_id", currentChat.id); flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP }
+                                                val shortcut = ShortcutInfo.Builder(context, "ntchat_contact_${currentChat.id}").setShortLabel(currentChat.title.take(25)).setLongLabel(currentChat.title.take(40)).setIcon(AndroidIcon.createWithResource(context, android.R.drawable.sym_def_app_icon)).setIntent(shortcutIntent).build()
+                                                manager.requestPinShortcut(shortcut, null)
+                                            } else android.widget.Toast.makeText(context, "Pelancar tidak menyokong pintasan skrin utama.", android.widget.Toast.LENGTH_SHORT).show()
+                                        } else android.widget.Toast.makeText(context, "Pintasan memerlukan Android 8.0 atau lebih baharu.", android.widget.Toast.LENGTH_SHORT).show()
+                                    })
+                                }
+                            }
+                        }
+
                     }
 
                     if (currentChat?.isPrivate == true && !isBotChat) {
