@@ -1263,19 +1263,25 @@ object TdLibEngine {
         storyStatisticsState.value = null
         tdClient.send(TdApi.GetStoryStatistics(chatId, storyId, isDark)) { result ->
             if (result is TdApi.StoryStatistics) {
-                val interactions = when (val graph = result.storyInteractionGraph) {
-                    is TdApi.StatisticalGraphData -> graph.jsonData
-                    is TdApi.StatisticalGraphError -> graph.errorMessage
-                    is TdApi.StatisticalGraphAsync -> "Data graf sedang dimuatkan."
-                    else -> "Tiada data tontonan."
+                fun resolveGraph(graph: TdApi.StatisticalGraph, callback: (String) -> Unit) {
+                    when (graph) {
+                        is TdApi.StatisticalGraphData -> callback(graph.jsonData)
+                        is TdApi.StatisticalGraphError -> callback(graph.errorMessage)
+                        is TdApi.StatisticalGraphAsync -> tdClient.send(TdApi.GetStatisticalGraph(chatId, graph.token, 0L)) { loaded ->
+                            when (loaded) {
+                                is TdApi.StatisticalGraphData -> callback(loaded.jsonData)
+                                is TdApi.StatisticalGraphError -> callback(loaded.errorMessage)
+                                else -> callback("Graf tidak dapat dimuatkan.")
+                            }
+                        }
+                        else -> callback("Tiada data.")
+                    }
                 }
-                val reactions = when (val graph = result.storyReactionGraph) {
-                    is TdApi.StatisticalGraphData -> graph.jsonData
-                    is TdApi.StatisticalGraphError -> graph.errorMessage
-                    is TdApi.StatisticalGraphAsync -> "Data graf sedang dimuatkan."
-                    else -> "Tiada data reaksi."
+                resolveGraph(result.storyInteractionGraph) { interactions ->
+                    resolveGraph(result.storyReactionGraph) { reactions ->
+                        storyStatisticsState.value = interactions to reactions
+                    }
                 }
-                storyStatisticsState.value = interactions to reactions
             } else {
                 val error = result as? TdApi.Error
                 storyStatisticsState.value = ("Statistik tidak tersedia: " + (error?.message ?: "ralat")) to ""
