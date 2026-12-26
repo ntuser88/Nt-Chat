@@ -1851,23 +1851,33 @@ object TdLibEngine {
             val sourceButton = markup?.rows
                 ?.asSequence()
                 ?.flatMap { it.asSequence() }
-                ?.firstOrNull { it.text == buttonText && it.type is TdApi.InlineKeyboardButtonTypeCallback }
-            val freshData = (sourceButton?.type as? TdApi.InlineKeyboardButtonTypeCallback)?.data
+                ?.firstOrNull { it.text.trim().equals(buttonText.trim(), ignoreCase = true) }
+            val freshData = when (val type = sourceButton?.type) {
+                is TdApi.InlineKeyboardButtonTypeCallback -> type.data
+                is TdApi.InlineKeyboardButtonTypeCallbackWithPassword -> type.data
+                else -> null
+            }
 
-            if (freshData == null) {
-                messageErrorState.value = "Butang callback '" + buttonText + "' tidak ditemui dalam mesej asal."
+            // Some TDLib message refreshes omit inline markup. In that case use the
+            // exact callback bytes captured from the displayed button instead.
+            val callbackData = freshData?.takeIf { it.isNotEmpty() } ?: requestedData
+            if (callbackData.isEmpty()) {
+                val available = markup?.rows?.flatMap { it.toList() }
+                    ?.joinToString(", ") { it.text + " [" + it.type.javaClass.simpleName + "]" }
+                    ?: "tiada inline keyboard"
+                messageErrorState.value = "Data callback kosong. Butang pada mesej: " + available
                 return@send
             }
 
             activeClient.send(
-                TdApi.GetCallbackQueryAnswer(chatId, messageId, TdApi.CallbackQueryPayloadData(freshData))
+                TdApi.GetCallbackQueryAnswer(chatId, messageId, TdApi.CallbackQueryPayloadData(callbackData))
             ) { result ->
                 when (result) {
                     is TdApi.CallbackQueryAnswer -> {
                         if (result.text.isNotBlank()) messageErrorState.value = (if (result.showAlert) "BOT_ALERT:" else "BOT_NOTICE:") + result.text
                         if (result.url.isNotBlank()) messageErrorState.value = "BOT_EXTERNAL_URL:" + result.url
                     }
-                    is TdApi.Error -> messageErrorState.value = "Butang bot gagal (" + result.code + "): " + result.message + " [chat=" + chatId + ", mesej=" + messageId + ", data=" + freshData.size + " bait]"
+                    is TdApi.Error -> messageErrorState.value = "Butang bot gagal (" + result.code + "): " + result.message + " [chat=" + chatId + ", mesej=" + messageId + ", data=" + callbackData.size + " bait]"
                 }
             }
         }
