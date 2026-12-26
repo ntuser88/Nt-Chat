@@ -5660,9 +5660,6 @@ private fun ColumnScope.ChatScreen(
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("Papan kekunci bot", color = MutedText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.weight(1f))
-                        TextButton(onClick = { /* papan kekunci boleh dibuka semula melalui mesej bot */ }) {
-                            Text("Bot", color = AccentColor, fontSize = 11.sp)
-                        }
                     }
                     botReplyKeyboardRows.forEach { buttonRow ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
