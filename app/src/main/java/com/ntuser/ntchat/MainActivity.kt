@@ -3742,7 +3742,8 @@ private fun ColumnScope.ChatScreen(
                                     scaleX = messageSelectionScale
                                     scaleY = messageSelectionScale
                                 }
-                                .clip(RoundedCornerShape(0.dp))
+                                .clip(RoundedCornerShape(8.dp))
+                                .border(1.dp, ThemeOutline.copy(alpha = 0.35f), RoundedCornerShape(8.dp))
                                 .combinedClickable(
                                     onClick = {
                                         if (selectedMessageIds.isNotEmpty()) {
@@ -3757,7 +3758,7 @@ private fun ColumnScope.ChatScreen(
                                 )
                                 .background(messageSelectionColor)
                                 .padding(
-                                    horizontal = if (message.mediaType == "voice") 5.dp else 4.dp,
+                                    horizontal = if (message.mediaType == "voice") 6.dp else 7.dp,
                                     vertical = if (message.mediaType == "voice") 2.dp else chatBubbleVerticalPadding
                                 )
                         ) {
