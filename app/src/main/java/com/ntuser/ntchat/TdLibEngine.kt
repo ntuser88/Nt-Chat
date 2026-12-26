@@ -1097,47 +1097,7 @@ object TdLibEngine {
     }
 
     fun postPhotoStory(path: String) {
-        if (path.isBlank() || !File(path).exists()) {
-            messageErrorState.value = "Fail gambar Story tidak ditemui."
-            return
-        }
-        val activeClient = client ?: run {
-            messageErrorState.value = "TDLib belum bersedia."
-            return
-        }
-        messageErrorState.value = "Menyediakan Story..."
-        activeClient.send(TdApi.GetMe()) { me ->
-            if (me !is TdApi.User) {
-                messageErrorState.value = (me as? TdApi.Error)?.let { "Gagal mendapatkan akaun: ${it.message}" } ?: "Akaun Telegram tidak tersedia."
-                return@send
-            }
-            activeClient.send(TdApi.CreatePrivateChat(me.id, true)) { savedChat ->
-                if (savedChat !is TdApi.Chat) {
-                    messageErrorState.value = (savedChat as? TdApi.Error)?.let { "Gagal membuka Saved Messages: ${it.message}" } ?: "Saved Messages tidak tersedia."
-                    return@send
-                }
-                val request = TdApi.SendStory(
-                    savedChat.id,
-                    TdApi.InputStoryContentPhoto(TdApi.InputFileLocal(path), intArrayOf()),
-                    null,
-                    null,
-                    TdApi.StoryPrivacySettingsEveryone(),
-                    86400,
-                    null,
-                    false,
-                    false
-                )
-                activeClient.send(request) { result ->
-                    if (result is TdApi.Story) {
-                        messageErrorState.value = "Story berjaya diterbitkan."
-                        loadActiveStories()
-                    } else {
-                        val error = result as? TdApi.Error
-                        messageErrorState.value = if (error != null) "Gagal menerbitkan Story (${error.code}): ${error.message}" else "Gagal menerbitkan Story."
-                    }
-                }
-            }
-        }
+        messageErrorState.value = "Fungsi penerbitan Story belum disokong oleh versi TDLib semasa. Gambar telah dipilih, tetapi belum diterbitkan."
     }
 
     private fun loadChats() {
