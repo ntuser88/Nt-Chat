@@ -1557,6 +1557,7 @@ private fun ColumnScope.ChatScreen(
     var showPinnedMessages by remember { mutableStateOf(false) }
     var showAutoDeleteDialog by remember { mutableStateOf(false) }
     var showChatOptionsMenu by remember { mutableStateOf(false) }
+    var showMuteOptionsDialog by remember { mutableStateOf(false) }
     var showBotClearHistoryConfirm by remember { mutableStateOf(false) }
     var showClearChatConfirm by remember { mutableStateOf(false) }
     var showDeleteChatConfirm by remember { mutableStateOf(false) }
@@ -1939,7 +1940,32 @@ private fun ColumnScope.ChatScreen(
     var pendingPinnedScroll by remember { mutableStateOf<Long?>(null) }
     val searchResults by TdLibEngine.searchResultsState
     val searchLoading by TdLibEngine.searchLoadingState
-        if (showBotClearHistoryConfirm) {
+        if (showMuteOptionsDialog && currentChat != null) {
+                AlertDialog(
+                    onDismissRequest = { showMuteOptionsDialog = false },
+                    title = { Text(if (currentChat.isMuted) "Tetapan notifikasi" else "Senyapkan notifikasi", color = ThemeText) },
+                    text = {
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(currentChat.title, color = MutedText, fontSize = 13.sp)
+                            listOf("1 jam" to 3600, "8 jam" to 28800, "2 hari" to 172800, "Selamanya" to 31536000).forEach { (label, seconds) ->
+                                TextButton(onClick = {
+                                    TdLibEngine.setChatMute(currentChat.id, seconds)
+                                    showMuteOptionsDialog = false
+                                }, modifier = Modifier.fillMaxWidth()) { Text(label, color = ThemeText) }
+                            }
+                            if (currentChat.isMuted) {
+                                HorizontalDivider(color = PanelColor)
+                                TextButton(onClick = {
+                                    TdLibEngine.setChatMute(currentChat.id, 0)
+                                    showMuteOptionsDialog = false
+                                }, modifier = Modifier.fillMaxWidth()) { Text("Bunyikan notifikasi", color = AccentColor) }
+                            }
+                        }
+                    },
+                    confirmButton = { TextButton(onClick = { showMuteOptionsDialog = false }) { Text("Tutup", color = AccentColor) } }
+                )
+            }
+            if (showBotClearHistoryConfirm) {
             AlertDialog(
                 onDismissRequest = { showBotClearHistoryConfirm = false },
                 title = { Text("Clear history?", color = ThemeText) },
@@ -2576,9 +2602,9 @@ private fun ColumnScope.ChatScreen(
                 }
                 DropdownMenu(expanded = showChatOptionsMenu, onDismissRequest = { showChatOptionsMenu = false }) {
                     if (isBotChat) {
-                        DropdownMenuItem(text = { Text("Mute", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.NotificationsOff, null, tint = AccentColor) }, onClick = {
+                        DropdownMenuItem(text = { Text(if (currentChat?.isMuted == true) "Notification settings" else "Mute", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.NotificationsOff, null, tint = AccentColor) }, onClick = {
                             showChatOptionsMenu = false
-                            activeChatId?.let { TdLibEngine.setChatMute(it, if (currentChat?.isMuted == true) 0 else 31536000) }
+                            showMuteOptionsDialog = true
                         })
                         DropdownMenuItem(text = { Text("Search", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.Search, null, tint = AccentColor) }, onClick = {
                             showChatOptionsMenu = false; showMessageSearch = true; messageSearchQuery = ""; messageSearchMediaFilter = "all"; searchDateFrom = null; searchDateTo = null; TdLibEngine.searchMessages("")
@@ -2587,9 +2613,9 @@ private fun ColumnScope.ChatScreen(
                         DropdownMenuItem(text = { Text("Report", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.Flag, null, tint = Color(0xFFFFA45B)) }, onClick = { showChatOptionsMenu = false; activeChatId?.let { TdLibEngine.reportBotChat(it) } })
                         DropdownMenuItem(text = { Text("Delete and block", color = Color(0xFFFF7777)) }, leadingIcon = { Icon(Icons.Default.Block, null, tint = Color(0xFFFF7777)) }, onClick = { showChatOptionsMenu = false; showBotDeleteBlockConfirm = true })
                     } else {
-                        DropdownMenuItem(text = { Text("Mute", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.NotificationsOff, null, tint = AccentColor) }, onClick = {
+                        DropdownMenuItem(text = { Text(if (currentChat?.isMuted == true) "Notification settings" else "Mute", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.NotificationsOff, null, tint = AccentColor) }, onClick = {
                             showChatOptionsMenu = false
-                            activeChatId?.let { TdLibEngine.setChatMute(it, if (currentChat?.isMuted == true) 0 else 31536000) }
+                            showMuteOptionsDialog = true
                         })
                         if (currentChat?.isPrivate == true) {
                             DropdownMenuItem(text = { Text("Video Call", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.Videocam, null, tint = AccentColor) }, onClick = {
@@ -2818,9 +2844,7 @@ private fun ColumnScope.ChatScreen(
                                     }
                                 }
                                 ProfileAction(Icons.Default.Chat, "Message") { showChatMediaGallery = false }
-                                ProfileAction(if (currentChat.isMuted) Icons.Default.NotificationsOff else Icons.Default.Notifications, if (currentChat.isMuted) "Unmute" else "Mute") {
-                                    TdLibEngine.setChatMute(currentChat.id, if (currentChat.isMuted) 0 else 31536000)
-                                }
+                                ProfileAction(if (currentChat.isMuted) Icons.Default.NotificationsOff else Icons.Default.Notifications, if (currentChat.isMuted) "Notification settings" else "Mute") { showMuteOptionsDialog = true }
                                 if (!currentChat.isBot) {
                                     ProfileAction(Icons.Default.Call, "Call") {
                                         showChatMediaGallery = false
@@ -2870,7 +2894,7 @@ private fun ColumnScope.ChatScreen(
                                     }
                                 }
                                 BotAction(Icons.Default.Chat, "Message") { showChatMediaGallery = false; TdLibEngine.searchMessages("") }
-                                BotAction(if (currentChat.isMuted) Icons.Default.NotificationsOff else Icons.Default.Notifications, if (currentChat.isMuted) "Unmute" else "Mute") { TdLibEngine.setChatMute(currentChat.id, if (currentChat.isMuted) 0 else 31536000) }
+                                BotAction(if (currentChat.isMuted) Icons.Default.NotificationsOff else Icons.Default.Notifications, if (currentChat.isMuted) "Notification settings" else "Mute") { showMuteOptionsDialog = true }
                                 BotAction(Icons.Default.Share, "Share") {
                                     val link = privateProfile?.username?.takeIf { it.isNotBlank() }?.let { "https://t.me/$it" } ?: "https://t.me/"
                                     context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link), "Share bot"))
@@ -2911,7 +2935,7 @@ private fun ColumnScope.ChatScreen(
                                     }
                                 }
                                 GroupAction(Icons.Default.Chat, "Message") { showChatMediaGallery = false; TdLibEngine.searchMessages("") }
-                                GroupAction(if (currentChat.isMuted) Icons.Default.NotificationsOff else Icons.Default.Notifications, if (currentChat.isMuted) "Unmute" else "Mute") { TdLibEngine.setChatMute(currentChat.id, if (currentChat.isMuted) 0 else 31536000) }
+                                GroupAction(if (currentChat.isMuted) Icons.Default.NotificationsOff else Icons.Default.Notifications, if (currentChat.isMuted) "Notification settings" else "Mute") { showMuteOptionsDialog = true }
                                 GroupAction(Icons.Default.Videocam, "Video chat") { TdLibEngine.createGroupVideoChat(currentChat.id) { _, message -> android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show() } }
                                 GroupAction(Icons.Default.ExitToApp, "Leave", Color(0xFFFF7777)) { showLeaveGroupConfirm = true }
                             }
