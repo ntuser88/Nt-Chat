@@ -793,7 +793,7 @@ private fun NtChatApp(
                                         .pointerInput(storyDrawingEnabled) {
                                             if (storyDrawingEnabled) detectDragGestures(
                                                 onDragStart = { point ->
-                                                    storyDrawingPoints.add(Offset(Float.NaN, Float.NaN))
+                                                    if (storyDrawingPoints.isNotEmpty()) storyDrawingPoints.add(Offset(Float.NaN, Float.NaN))
                                                     storyDrawingPoints.add(Offset(point.x / size.width.coerceAtLeast(1), point.y / size.height.coerceAtLeast(1)))
                                                 },
                                                 onDrag = { change, _ ->
@@ -893,7 +893,7 @@ private fun NtChatApp(
                                             }
                                             if (storyDraftIsVideo) TdLibEngine.postVideoStory(path, storyDraftCaption, storyPrivacyMode, storyLinkLabel, storyLinkUrl, resultCallback)
                                             else {
-                                                val points = storyDrawingPoints.flatMap { listOf(it.x, it.y) }
+                                                val points = storyDrawingPoints.flatMap { listOf(it.x, if (it.y.isNaN()) it.y else it.y * 0.62f) }
                                                 TdLibEngine.postPhotoStory(path, storyDraftCaption, storyDraftOverlay, storyPrivacyMode, storyLinkLabel, storyLinkUrl, points, resultCallback)
                                             }
                                         },
