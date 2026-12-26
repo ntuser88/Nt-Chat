@@ -972,7 +972,10 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                     }
                 }
             } else {
-                Text(if (showingArchived) localizedText(appLanguage, "Arkib", "Archived Chats") else localizedText(appLanguage, "Mesej", "Messages"), color = ThemeText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (showingArchived) localizedText(appLanguage, "Arkib", "Archived Chats") else localizedText(appLanguage, "Mesej", "Messages"), color = ThemeText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                    Text("${visibleChats.size}", Modifier.padding(start = 7.dp), color = MutedText, fontSize = 12.sp)
+                }
                 Spacer(Modifier.weight(1f))
                 if (!showingArchived) {
                     IconButton(onClick = { showingArchived = true; searchQuery = ""; globalSearchMode = false; selectedCategory = "Semua" }) { Icon(Icons.Default.Archive, contentDescription = "Arkib", tint = ThemeText) }
@@ -989,7 +992,6 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                 } else {
                     IconButton(onClick = { showingArchived = false }) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = ThemeText) }
                 }
-                Text("${visibleChats.size}", color = MutedText, fontSize = 12.sp)
             }
         }
         if (!showingArchived) {
