@@ -1840,6 +1840,31 @@ object TdLibEngine {
             }
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
     }
+    fun pressBotInlineButtonWithPassword(chatId: Long, messageId: Long, encodedData: String, password: String) {
+        if (chatId == 0L || password.isBlank()) {
+            messageErrorState.value = "Chat atau kata laluan tidak sah."
+            return
+        }
+        val data = try {
+            android.util.Base64.decode(encodedData, android.util.Base64.NO_WRAP)
+        } catch (_: Exception) {
+            messageErrorState.value = "Data butang bot tidak sah."
+            return
+        }
+        client?.send(TdApi.GetCallbackQueryAnswer(chatId, messageId, TdApi.CallbackQueryPayloadDataWithPassword(password, data))) { result ->
+            when (result) {
+                is TdApi.CallbackQueryAnswer -> {
+                    messageErrorState.value = when {
+                        result.url.isNotBlank() -> "BOT_EXTERNAL_URL:" + result.url
+                        result.text.isNotBlank() -> (if (result.showAlert) "BOT_ALERT:" else "BOT_NOTICE:") + result.text
+                        else -> ""
+                    }
+                }
+                is TdApi.Error -> messageErrorState.value = "Butang bot gagal (" + result.code + "): " + result.message
+            }
+        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
+    }
+
     fun sendTextToChat(chatId: Long, text: String, callback: (Boolean, String?) -> Unit = { _, _ -> }) {
         val value = text.trim()
         if (value.isEmpty()) {
@@ -3146,7 +3171,7 @@ object TdLibEngine {
                             row.mapNotNull { button ->
                                 when (val type = button.type) {
                                     is TdApi.InlineKeyboardButtonTypeCallback -> TelegramBotButton(button.text, "callback", android.util.Base64.encodeToString(type.data ?: byteArrayOf(), android.util.Base64.NO_WRAP))
-                                    is TdApi.InlineKeyboardButtonTypeCallbackWithPassword -> TelegramBotButton(button.text, "callback", android.util.Base64.encodeToString(type.data ?: byteArrayOf(), android.util.Base64.NO_WRAP))
+                                    is TdApi.InlineKeyboardButtonTypeCallbackWithPassword -> TelegramBotButton(button.text, "callback_password", android.util.Base64.encodeToString(type.data ?: byteArrayOf(), android.util.Base64.NO_WRAP))
                                     is TdApi.InlineKeyboardButtonTypeUrl -> TelegramBotButton(button.text, "url", type.url)
                                     is TdApi.InlineKeyboardButtonTypeCopyText -> TelegramBotButton(button.text, "copy", type.text)
                                     is TdApi.InlineKeyboardButtonTypeLoginUrl -> TelegramBotButton(button.text, "login_url", type.id.toString())
