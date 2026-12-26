@@ -337,15 +337,16 @@ private fun applyNtChatTheme(preset: NtChatThemePreset, lightMode: Boolean = IsL
         ThemeAvatar = Color(0xFFE7EDF5)
         ThemeSelected = preset.accent.copy(alpha = 0.16f)
     } else {
-        AppBackground = preset.darkBackground
-        PanelColor = preset.darkPanel
-        ThemePanelAlt = preset.darkPanelAlt
-        ThemeText = Color.White
-        MutedText = Color(0xFF9AA9BC)
-        ThemeOutline = Color(0xFF52647D)
-        ThemeDivider = Color(0xFF293A52)
-        ThemeAvatar = preset.darkPanelAlt
-        ThemeSelected = preset.accent.copy(alpha = 0.22f)
+        // Neutral charcoal surfaces keep the dark UI consistent across every accent theme.
+        AppBackground = Color(0xFF101216)
+        PanelColor = Color(0xFF191C22)
+        ThemePanelAlt = Color(0xFF232730)
+        ThemeText = Color(0xFFF4F6FA)
+        MutedText = Color(0xFFA0A6B2)
+        ThemeOutline = Color(0xFF3A404B)
+        ThemeDivider = Color(0xFF2B3039)
+        ThemeAvatar = Color(0xFF292E38)
+        ThemeSelected = preset.accent.copy(alpha = 0.20f)
     }
 }
 
