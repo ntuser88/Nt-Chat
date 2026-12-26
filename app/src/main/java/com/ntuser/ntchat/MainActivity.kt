@@ -945,6 +945,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                 IconButton(onClick = {
                     if (selectedChats.isNotEmpty() && selectedChats.all { it.isMuted }) {
                         selectedChats.forEach { TdLibEngine.setChatMute(it.id, 0) }
+                        clearChatSelection()
                     } else {
                         selectedChats.firstOrNull()?.let { selectedChatForMute = it }
                     }
@@ -1297,7 +1298,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
         val muteTargetIds = selectedChatIds.takeIf { it.size > 1 && selectedChat.id in it } ?: setOf(selectedChat.id)
         AlertDialog(
             onDismissRequest = { selectedChatForMute = null
-                        if (muteTargetIds.size > 1) clearChatSelection() },
+                        clearChatSelection() },
             title = { Text(localizedText(appLanguage, "Notifikasi chat", "Chat notifications")) },
             text = {
                 Column(
