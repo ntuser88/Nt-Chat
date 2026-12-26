@@ -1380,6 +1380,7 @@ private fun ColumnScope.ChatScreen(
     val botCommands by TdLibEngine.botCommandsState
     var showBotCommands by remember { mutableStateOf(false) }
     val messages by TdLibEngine.messagesState
+    val botReplyKeyboardRows = messages.lastOrNull { message -> message.botButtonRows.any { row -> row.any { it.type == "text" } } }?.botButtonRows?.filter { row -> row.isNotEmpty() && row.all { it.type == "text" } }.orEmpty()
     val pollVoters by TdLibEngine.pollVotersState
     val pollVotersLoading by TdLibEngine.pollVotersLoadingState
     val pollVotersError by TdLibEngine.pollVotersErrorState
@@ -4374,7 +4375,7 @@ private fun ColumnScope.ChatScreen(
                                     }
                                 )
                             }
-                            if (message.botButtonRows.isNotEmpty()) {
+                            if (message.botButtonRows.any { row -> row.any { it.type != "text" } }) {
                                 Column(
                                     Modifier.fillMaxWidth().padding(top = 6.dp),
                                     verticalArrangement = Arrangement.spacedBy(5.dp)
@@ -5648,6 +5649,43 @@ private fun ColumnScope.ChatScreen(
                         }
                     }
                     AttachmentAction("🎵", localizedText(appLanguage, "Muzik", "Music")) { showAttachmentMenu = false; mediaPicker.launch("audio/*") }
+                }
+            }
+            AnimatedVisibility(visible = botReplyKeyboardRows.isNotEmpty() && !showAttachmentMenu, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp)
+                        .clip(RoundedCornerShape(12.dp)).background(ThemePanel).padding(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Papan kekunci bot", color = MutedText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClick = { /* papan kekunci boleh dibuka semula melalui mesej bot */ }) {
+                            Text("Bot", color = AccentColor, fontSize = 11.sp)
+                        }
+                    }
+                    botReplyKeyboardRows.forEach { buttonRow ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            buttonRow.forEach { botButton ->
+                                Surface(
+                                    onClick = { TdLibEngine.sendBotKeyboardText(botButton.text) },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(9.dp),
+                                    color = ThemePanelAlt,
+                                    border = BorderStroke(1.dp, ThemeOutline)
+                                ) {
+                                    Text(
+                                        botButton.text,
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 11.dp),
+                                        color = AccentColor,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
             AnimatedVisibility(visible = showBotCommands && botCommands.isNotEmpty() && !showAttachmentMenu, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
