@@ -2381,6 +2381,15 @@ private fun ColumnScope.ChatScreen(
         }
     }
 
+    LaunchedEffect(isBotChat, showBotReplyKeyboard, botReplyKeyboardRows.size, activeChatId) {
+        if (isBotChat && showBotReplyKeyboard && botReplyKeyboardRows.isNotEmpty() && messages.isNotEmpty()) {
+            // Let the reply keyboard finish expanding before bringing the latest
+            // bot message back into the visible area.
+            kotlinx.coroutines.delay(180)
+            listState.animateScrollToItem(messages.lastIndex)
+        }
+    }
+
     Column(Modifier.fillMaxWidth().weight(1f).statusBarsPadding()) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
