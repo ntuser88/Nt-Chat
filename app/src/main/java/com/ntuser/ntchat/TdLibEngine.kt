@@ -1986,6 +1986,18 @@ object TdLibEngine {
         } ?: onResult(false, "TDLib belum bersedia.")
     }
 
+    fun editPrivateContact(chatId: Long, phoneNumber: String, displayName: String, onResult: (Boolean, String) -> Unit = { _, _ -> }) {
+        val userId = (chats[chatId]?.type as? TdApi.ChatTypePrivate)?.userId
+        val name = displayName.trim()
+        if (userId == null || name.isBlank()) { onResult(false, "Nama kenalan tidak sah."); return }
+        val parts = name.split(Regex("\\s+"), limit = 2)
+        val contact = TdApi.ImportedContact(phoneNumber.trim(), parts.first(), parts.getOrElse(1) { "" }, TdApi.FormattedText("", emptyArray()))
+        client?.send(TdApi.AddContact(userId, contact, false)) { result ->
+            if (result is TdApi.Error) onResult(false, "Gagal mengemas kini kenalan: ${result.message}")
+            else { loadContacts(); onResult(true, "Kenalan berjaya dikemas kini.") }
+        } ?: onResult(false, "TDLib belum bersedia.")
+    }
+
     fun removePrivateContact(chatId: Long, onResult: (Boolean, String) -> Unit = { _, _ -> }) {
         val userId = (chats[chatId]?.type as? TdApi.ChatTypePrivate)?.userId
         if (userId == null) { onResult(false, "Pengguna tidak ditemui."); return }
