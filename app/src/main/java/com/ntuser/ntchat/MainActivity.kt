@@ -1321,28 +1321,28 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                     TextButton(onClick = {
                         muteTargetIds.forEach { TdLibEngine.setChatMute(it, 60 * 60) }
                         selectedChatForMute = null
-                        if (muteTargetIds.size > 1) clearChatSelection()
+                        clearChatSelection()
                     }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, "1 jam", "1 hour")) }
                     TextButton(onClick = {
                         muteTargetIds.forEach { TdLibEngine.setChatMute(it, 8 * 60 * 60) }
                         selectedChatForMute = null
-                        if (muteTargetIds.size > 1) clearChatSelection()
+                        clearChatSelection()
                     }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, "8 jam", "8 hours")) }
                     TextButton(onClick = {
                         muteTargetIds.forEach { TdLibEngine.setChatMute(it, 2 * 24 * 60 * 60) }
                         selectedChatForMute = null
-                        if (muteTargetIds.size > 1) clearChatSelection()
+                        clearChatSelection()
                     }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, "2 hari", "2 days")) }
                     TextButton(onClick = {
                         muteTargetIds.forEach { TdLibEngine.setChatMute(it, 366 * 24 * 60 * 60) }
                         selectedChatForMute = null
-                        if (muteTargetIds.size > 1) clearChatSelection()
+                        clearChatSelection()
                     }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, "Selamanya", "Forever")) }
                     if (selectedChat.isMuted) {
                         TextButton(onClick = {
                             muteTargetIds.forEach { TdLibEngine.setChatMute(it, 0) }
                             selectedChatForMute = null
-                            if (muteTargetIds.size > 1) clearChatSelection()
+                            clearChatSelection()
                         }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, "Bunyikan notifikasi", "Unmute notifications")) }
                     }
                 }
