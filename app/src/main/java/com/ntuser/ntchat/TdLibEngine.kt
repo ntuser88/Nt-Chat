@@ -345,6 +345,16 @@ object TdLibEngine {
                                 compareByDescending<TelegramStoryChatRow> { it.isUnread }
                                     .thenByDescending { it.latestDate }
                             )
+                            if (active.stories.isNotEmpty()) {
+                                if (chat == null) {
+                                    client?.send(TdApi.GetChat(chatId)) { chatResult ->
+                                        if (chatResult is TdApi.Chat) {
+                                            chats[chatId] = chatResult
+                                            updateStoryChatAvatar(chatResult)
+                                        }
+                                    }
+                                } else updateStoryChatAvatar(chat)
+                            }
                         }
                         is TdApi.UpdateNewChat -> {
                             chats[update.chat.id] = update.chat
@@ -403,6 +413,9 @@ object TdLibEngine {
                                 if (photoChatIds.isNotEmpty()) {
                                     globalSearchChatsState.value = globalSearchChatsState.value.map { row -> if (row.id in photoChatIds) row.copy(photoPath = file.local.path) else row }
                                     globalSearchMessagesState.value = globalSearchMessagesState.value.map { row -> if (row.chatId in photoChatIds) row.copy(photoPath = file.local.path) else row }
+                                }
+                                storyChatsState.value = storyChatsState.value.map { row ->
+                                    if (chats[row.chatId]?.photo?.small?.id == file.id) row.copy(photoPath = file.local.path) else row
                                 }
                             }
                         }
@@ -972,9 +985,31 @@ object TdLibEngine {
         } ?: run { contactsErrorState.value = "TDLib belum bersedia." }
     }
 
+    private fun updateStoryChatAvatar(chat: TdApi.Chat) {
+        val photo = chat.photo?.small
+        val localPath = photo?.let { file ->
+            mediaPaths[file.id] ?: file.local?.takeIf { it.isDownloadingCompleted && it.path.isNotBlank() }?.path
+        }
+        storyChatsState.value = storyChatsState.value.map { row ->
+            if (row.chatId == chat.id) row.copy(title = chat.title.ifBlank { row.title }, photoPath = localPath) else row
+        }
+        if (photo != null && localPath == null && pendingChatPhotoDownloads.add(photo.id)) {
+            client?.send(TdApi.DownloadFile(photo.id, 5, 0L, 0L, false)) { result ->
+                if (result is TdApi.Error) pendingChatPhotoDownloads.remove(photo.id)
+                else if (result is TdApi.File && result.local?.isDownloadingCompleted == true && result.local.path.isNotBlank()) {
+                    mediaPaths[result.id] = result.local.path
+                    pendingChatPhotoDownloads.remove(result.id)
+                    storyChatsState.value = storyChatsState.value.map { row ->
+                        if (row.chatId == chat.id) row.copy(photoPath = result.local.path) else row
+                    }
+                }
+            } ?: pendingChatPhotoDownloads.remove(photo.id)
+        }
+    }
+
     fun loadActiveStories() {
-        storyChatsState.value = emptyList()
-        storyChatsLoadingState.value = true
+        // Kekalkan cache supaya Story tidak hilang apabila jalur Story ditutup dan dibuka semula.
+        if (storyChatsState.value.isEmpty()) storyChatsLoadingState.value = true
         val activeClient = client ?: run {
             storyChatsLoadingState.value = false
             return
