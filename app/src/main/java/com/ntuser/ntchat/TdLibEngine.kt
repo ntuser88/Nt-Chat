@@ -1338,8 +1338,15 @@ object TdLibEngine {
                 drawPath.moveTo(drawingPoints[0].coerceIn(0f, 1f) * targetWidth, drawingPoints[1].coerceIn(0f, 1f) * targetHeight)
                 var index = 2
                 while (index + 1 < drawingPoints.size) {
-                    drawPath.lineTo(drawingPoints[index].coerceIn(0f, 1f) * targetWidth, drawingPoints[index + 1].coerceIn(0f, 1f) * targetHeight)
-                    index += 2
+                    val x = drawingPoints[index]
+                    val y = drawingPoints[index + 1]
+                    if (x.isNaN() || y.isNaN()) {
+                        index += 2
+                        if (index + 1 < drawingPoints.size) drawPath.moveTo(drawingPoints[index].coerceIn(0f, 1f) * targetWidth, drawingPoints[index + 1].coerceIn(0f, 1f) * targetHeight)
+                    } else {
+                        drawPath.lineTo(x.coerceIn(0f, 1f) * targetWidth, y.coerceIn(0f, 1f) * targetHeight)
+                        index += 2
+                    }
                 }
                 drawCanvas.drawPath(drawPath, drawPaint)
             }
