@@ -798,10 +798,10 @@ private fun NtChatApp(
                             themePrefs.edit().putString("appearance_mode", if (light) "light" else "dark").apply()
                             applyNtChatTheme(preset, light)
                         }, onOpenSavedMessages = {
-                            TdLibEngine.openSavedMessages { savedChatId ->
+                            TdLibEngine.openSavedMessages(onReady = { savedChatId ->
                                 openChatId = savedChatId
                                 TdLibEngine.openChat(savedChatId)
-                            }
+                            })
                         })
                         1 -> ContactsScreen(
                             appLanguage = appLanguage,
@@ -831,10 +831,10 @@ private fun NtChatApp(
                             themePrefs.edit().putString("appearance_mode", if (light) "light" else "dark").apply()
                             applyNtChatTheme(preset, light)
                         }, onOpenSavedMessages = {
-                            TdLibEngine.openSavedMessages { savedChatId ->
+                            TdLibEngine.openSavedMessages(onReady = { savedChatId ->
                                 openChatId = savedChatId
                                 TdLibEngine.openChat(savedChatId)
-                            }
+                            })
                         })
                     }
                         }
