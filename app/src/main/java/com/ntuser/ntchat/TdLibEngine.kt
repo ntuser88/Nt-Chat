@@ -1141,7 +1141,7 @@ object TdLibEngine {
                 onResult(true, "Story berjaya dipadam.")
             } else {
                 val error = result as? TdApi.Error
-                onResult(false, "Gagal memadam Story (\${error?.code ?: "?"}): \${error?.message ?: "ralat"}")
+                onResult(false, "Gagal memadam Story (${error?.code ?: "?"}): ${error?.message ?: "ralat"}")
             }
         }
     }
