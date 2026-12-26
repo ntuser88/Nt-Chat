@@ -76,7 +76,7 @@ data class TelegramChatRow(
 
 data class TelegramGlobalSearchRow(val chatId: Long, val chatTitle: String, val text: String, val date: Int, val photoPath: String? = null)
 data class TelegramStoryChatRow(val chatId: Long, val title: String, val storyCount: Int, val latestDate: Int, val isUnread: Boolean, val photoPath: String? = null, val storyIds: List<Int> = emptyList())
-data class TelegramStoryView(val chatId: Long, val storyId: Int, val title: String, val photoPath: String? = null, val videoPath: String? = null, val isVideo: Boolean = false, val canBeDeleted: Boolean = false, val caption: String = "")
+data class TelegramStoryView(val chatId: Long, val storyId: Int, val title: String, val photoPath: String? = null, val videoPath: String? = null, val isVideo: Boolean = false, val canBeDeleted: Boolean = false, val caption: String = "", val canBeForwarded: Boolean = false, val canGetStatistics: Boolean = false)
 data class TelegramStoryInteractionRow(val actorId: Long, val label: String, val date: Int, val reaction: String = "")
 data class TelegramStoryAlbumRow(val id: Int, val name: String)
 
@@ -182,6 +182,7 @@ object TdLibEngine {
     val storyInteractionsCountState = mutableStateOf(0)
     val storyArchiveState = mutableStateOf<List<TelegramStoryView>>(emptyList())
     val storyAlbumsState = mutableStateOf<List<TelegramStoryAlbumRow>>(emptyList())
+    val storyStatisticsState = mutableStateOf<Pair<String, String>?>(null)
     val archivedChatsState = mutableStateOf<List<TelegramChatRow>>(emptyList())
     val chatListActionState = mutableStateOf("")
     val contactsState = mutableStateOf<List<TelegramContactRow>>(emptyList())
@@ -1104,7 +1105,9 @@ object TdLibEngine {
                     videoPath = if (video != null) path else null,
                     isVideo = video != null,
                     canBeDeleted = result.canBeDeleted,
-                    caption = result.caption?.text.orEmpty()
+                    caption = result.caption?.text.orEmpty(),
+                    canBeForwarded = result.canBeForwarded,
+                    canGetStatistics = result.canGetStatistics
                 )
                 storyViewLoadingState.value = false
             }
@@ -1184,6 +1187,58 @@ object TdLibEngine {
         tdClient.send(TdApi.SetStoryReaction(chatId, storyId, TdApi.ReactionTypeEmoji(emoji), true)) { result ->
             if (result is TdApi.Ok) onResult(true, "Reaksi dihantar.") else { val error = result as? TdApi.Error; onResult(false, "Gagal menghantar reaksi: ${error?.message ?: "ralat"}") }
         }
+    }
+
+    fun loadStoryStatistics(chatId: Long, storyId: Int, isDark: Boolean = false) {
+        val tdClient = client ?: return
+        storyStatisticsState.value = null
+        tdClient.send(TdApi.GetStoryStatistics(chatId, storyId, isDark)) { result ->
+            if (result is TdApi.StoryStatistics) {
+                val interactions = when (val graph = result.storyInteractionGraph) {
+                    is TdApi.StatisticalGraphData -> graph.jsonData
+                    is TdApi.StatisticalGraphError -> graph.errorMessage
+                    is TdApi.StatisticalGraphAsync -> "Data graf sedang dimuatkan."
+                    else -> "Tiada data tontonan."
+                }
+                val reactions = when (val graph = result.storyReactionGraph) {
+                    is TdApi.StatisticalGraphData -> graph.jsonData
+                    is TdApi.StatisticalGraphError -> graph.errorMessage
+                    is TdApi.StatisticalGraphAsync -> "Data graf sedang dimuatkan."
+                    else -> "Tiada data reaksi."
+                }
+                storyStatisticsState.value = interactions to reactions
+            } else {
+                val error = result as? TdApi.Error
+                storyStatisticsState.value = ("Statistik tidak tersedia: " + (error?.message ?: "ralat")) to ""
+            }
+        }
+    }
+
+    fun forwardStory(chatId: Long, storyId: Int, destinationChatId: Long, onResult: (Boolean, String) -> Unit = { _, _ -> }) {
+        val tdClient = client ?: run { onResult(false, "TDLib belum bersedia."); return }
+        tdClient.send(TdApi.SendMessage(destinationChatId, null, null, null, null, TdApi.InputMessageStory(chatId, storyId))) { result ->
+            if (result is TdApi.Message) onResult(true, "Story berjaya dikongsi.")
+            else { val error = result as? TdApi.Error; onResult(false, "Gagal berkongsi Story: " + (error?.message ?: "ralat")) }
+        }
+    }
+
+    fun saveStoryToGallery(path: String, isVideo: Boolean, onResult: (Boolean, String) -> Unit = { _, _ -> }) {
+        try {
+            val source = File(path)
+            if (!source.exists() || source.length() <= 0L) { onResult(false, "Fail Story tidak tersedia."); return }
+            val resolver = appContext?.contentResolver
+            if (resolver == null) { onResult(false, "Akses storan tidak tersedia."); return }
+            val values = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, "NTCHAT_STORY_" + System.currentTimeMillis() + if (isVideo) ".mp4" else ".jpg")
+                put(android.provider.MediaStore.MediaColumns.MIME_TYPE, if (isVideo) "video/mp4" else "image/jpeg")
+                if (android.os.Build.VERSION.SDK_INT >= 29) put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, if (isVideo) "Movies/NT-CHAT" else "Pictures/NT-CHAT")
+            }
+            val collection = if (isVideo) android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI else android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+            val uri = resolver.insert(collection, values) ?: throw IllegalStateException("Tidak dapat mencipta fail galeri.")
+            resolver.openOutputStream(uri)?.use { output -> source.inputStream().use { input -> input.copyTo(output) } }
+                ?: throw IllegalStateException("Tidak dapat menulis ke galeri.")
+            onResult(true, "Story disimpan ke galeri.")
+        } catch (error: Exception) { onResult(false, "Gagal menyimpan Story: " + (error.message ?: "ralat")) }
     }
 
     fun loadStoryInteractions(storyId: Int) {
