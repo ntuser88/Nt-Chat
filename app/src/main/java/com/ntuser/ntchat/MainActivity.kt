@@ -3707,8 +3707,8 @@ private fun ColumnScope.ChatScreen(
                             else -> 200
                         }
                         val messageSelectionColor by androidx.compose.animation.animateColorAsState(
-                            targetValue = if (isMessageSelected) AccentColor.copy(alpha = 0.28f)
-                                else if (message.outgoing) ThemeSelected else PanelColor,
+                            targetValue = if (isMessageSelected) AccentColor.copy(alpha = 0.22f)
+                                else Color.Transparent,
                             animationSpec = tween(itemAnimationDuration),
                             label = "messageSelectionColor"
                         )
@@ -3742,7 +3742,7 @@ private fun ColumnScope.ChatScreen(
                                     scaleX = messageSelectionScale
                                     scaleY = messageSelectionScale
                                 }
-                                .clip(RoundedCornerShape(chatBubbleRadius))
+                                .clip(RoundedCornerShape(0.dp))
                                 .combinedClickable(
                                     onClick = {
                                         if (selectedMessageIds.isNotEmpty()) {
@@ -3755,17 +3755,9 @@ private fun ColumnScope.ChatScreen(
                                         if (selectedMessageIds.contains(message.id)) selectedMessageIds.remove(message.id) else selectedMessageIds.add(message.id)
                                     }
                                 )
-                                .border(
-                                    width = if (isMessageSelected) 2.dp else 0.dp,
-                                    color = if (isMessageSelected) AccentColor else Color.Transparent,
-                                    shape = RoundedCornerShape(chatBubbleRadius)
-                                )
-                                .background(
-                                    messageSelectionColor,
-                                    RoundedCornerShape(chatBubbleRadius)
-                                )
+                                .background(messageSelectionColor)
                                 .padding(
-                                    horizontal = if (message.mediaType == "voice") 5.dp else 13.dp,
+                                    horizontal = if (message.mediaType == "voice") 5.dp else 4.dp,
                                     vertical = if (message.mediaType == "voice") 2.dp else chatBubbleVerticalPadding
                                 )
                         ) {
