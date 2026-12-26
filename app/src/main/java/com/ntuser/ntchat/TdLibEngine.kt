@@ -74,7 +74,7 @@ data class TelegramChatRow(
     val isBot: Boolean = false
 )
 
-data class TelegramGlobalSearchRow(val chatId: Long, val chatTitle: String, val text: String, val date: Int)
+data class TelegramGlobalSearchRow(val chatId: Long, val chatTitle: String, val text: String, val date: Int, val photoPath: String? = null)
 data class TelegramStoryChatRow(val chatId: Long, val title: String, val storyCount: Int, val latestDate: Int, val isUnread: Boolean, val photoPath: String? = null, val storyIds: List<Int> = emptyList())
 data class TelegramStoryView(val chatId: Long, val storyId: Int, val title: String, val photoPath: String? = null, val videoPath: String? = null, val isVideo: Boolean = false)
 
@@ -375,8 +375,12 @@ object TdLibEngine {
                                 searchResultsState.value = searchResultsState.value.map { result ->
                                     if (result.mediaFileId == file.id) result.copy(mediaPath = file.local.path) else result
                                 }
-                                val isChatPhoto = chats.values.any { it.photo?.small?.id == file.id }
-                                if (pendingChatPhotoDownloads.remove(file.id) || isChatPhoto) publishChats()
+                                val photoChatIds = chats.values.filter { it.photo?.small?.id == file.id }.map { it.id }.toSet()
+                                if (pendingChatPhotoDownloads.remove(file.id) || photoChatIds.isNotEmpty()) publishChats()
+                                if (photoChatIds.isNotEmpty()) {
+                                    globalSearchChatsState.value = globalSearchChatsState.value.map { row -> if (row.id in photoChatIds) row.copy(photoPath = file.local.path) else row }
+                                    globalSearchMessagesState.value = globalSearchMessagesState.value.map { row -> if (row.chatId in photoChatIds) row.copy(photoPath = file.local.path) else row }
+                                }
                             }
                         }
                         is TdApi.UpdateMessageInteractionInfo -> {
@@ -1537,14 +1541,18 @@ object TdLibEngine {
             if (result is TdApi.FoundMessages) {
                 val found = result.messages.filterNotNull()
                 globalSearchMessagesState.value = found.map { message ->
-                    TelegramGlobalSearchRow(message.chatId, chats[message.chatId]?.title ?: "Telegram", messageBody(message), message.date)
+                    val chat = chats[message.chatId]
+                    val photoFile = chat?.photo?.small
+                    val photoPath = photoFile?.let { mediaPaths[it.id] ?: it.local?.takeIf { local -> local.isDownloadingCompleted && local.path.isNotBlank() }?.path }
+                    if (photoFile != null && photoPath == null && pendingChatPhotoDownloads.add(photoFile.id)) tdClient.send(TdApi.DownloadFile(photoFile.id, 5, 0L, 0L, false)) { download -> if (download is TdApi.Error) pendingChatPhotoDownloads.remove(photoFile.id) }
+                    TelegramGlobalSearchRow(message.chatId, chat?.title ?: "Telegram", messageBody(message), message.date, photoPath)
                 }
                 found.map { it.chatId }.distinct().filter { chats[it] == null }.forEach { chatId ->
                     tdClient.send(TdApi.GetChat(chatId)) { chatResult ->
                         if (version == globalSearchRequestVersion && chatResult is TdApi.Chat) {
                             chats[chatId] = chatResult
                             globalSearchMessagesState.value = globalSearchMessagesState.value.map {
-                                if (it.chatId == chatId) it.copy(chatTitle = chatResult.title.ifBlank { "Telegram" }) else it
+                                if (it.chatId == chatId) it.copy(chatTitle = chatResult.title.ifBlank { "Telegram" }, photoPath = chatResult.photo?.small?.let { photo -> mediaPaths[photo.id] ?: photo.local?.takeIf { local -> local.isDownloadingCompleted && local.path.isNotBlank() }?.path }) else it
                             }
                         }
                     }
@@ -1561,13 +1569,17 @@ object TdLibEngine {
                             if (version == globalSearchRequestVersion && chatResult is TdApi.Chat) {
                                 chats[chatId] = chatResult
                                 val chat = chatResult
+                                val photoFile = chat.photo?.small
+                                val photoPath = photoFile?.let { mediaPaths[it.id] ?: it.local?.takeIf { local -> local.isDownloadingCompleted && local.path.isNotBlank() }?.path }
+                                if (photoFile != null && photoPath == null && pendingChatPhotoDownloads.add(photoFile.id)) tdClient.send(TdApi.DownloadFile(photoFile.id, 5, 0L, 0L, false)) { download -> if (download is TdApi.Error) pendingChatPhotoDownloads.remove(photoFile.id) }
                                 val row = TelegramChatRow(
                                     id = chat.id, title = chat.title.ifBlank { "Telegram" },
                                     preview = messagePreview(chat.lastMessage), unreadCount = chat.unreadCount,
                                     isPrivate = chat.type is TdApi.ChatTypePrivate,
                                     isGroup = chat.type is TdApi.ChatTypeBasicGroup ||
                                         ((chat.type as? TdApi.ChatTypeSupergroup)?.isChannel == false),
-                                    isChannel = (chat.type as? TdApi.ChatTypeSupergroup)?.isChannel == true
+                                    isChannel = (chat.type as? TdApi.ChatTypeSupergroup)?.isChannel == true,
+                                    photoPath = photoPath
                                 )
                                 globalSearchChatsState.value = globalSearchChatsState.value.filterNot { it.id == row.id } + row
                             }
