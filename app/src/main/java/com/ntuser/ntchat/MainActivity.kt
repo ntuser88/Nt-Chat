@@ -1745,7 +1745,7 @@ private fun ColumnScope.ChatScreen(
                     OutlinedTextField(value = editContactPhone, onValueChange = { editContactPhone = it }, label = { Text("Phone number") }, singleLine = true)
                 } },
                 confirmButton = { TextButton(onClick = {
-                    if (editContactName.isNotBlank() && editContactPhone.isNotBlank()) {
+                    if (editContactName.isNotBlank()) {
                         TdLibEngine.editPrivateContact(currentChat.id, editContactPhone, editContactName) { _, message -> android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show() }
                         showEditContactDialog = false
                     }
