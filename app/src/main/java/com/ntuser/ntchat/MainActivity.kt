@@ -2075,6 +2075,7 @@ private fun ColumnScope.ChatScreen(
         }
     }
     val listState = rememberLazyListState()
+    val imeVisible = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
     val chatCoroutineScope = rememberCoroutineScope()
     val showScrollToBottom by remember(listState) {
         androidx.compose.runtime.derivedStateOf {
@@ -2392,6 +2393,18 @@ private fun ColumnScope.ChatScreen(
             repeat(8) { androidx.compose.runtime.withFrameNanos { } }
             val lastDisplayedIndex = (listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)
             if (listState.layoutInfo.totalItemsCount > 0) {
+                listState.scrollToItem(lastDisplayedIndex)
+            }
+        }
+    }
+
+    LaunchedEffect(imeVisible, activeChatId) {
+        if (messages.isNotEmpty() && !loading) {
+            // Keep the newest message attached to the composer when the
+            // Android IME changes the available height of the chat list.
+            repeat(5) { androidx.compose.runtime.withFrameNanos { } }
+            val lastDisplayedIndex = listState.layoutInfo.totalItemsCount - 1
+            if (lastDisplayedIndex >= 0) {
                 listState.scrollToItem(lastDisplayedIndex)
             }
         }
@@ -3858,7 +3871,7 @@ private fun ColumnScope.ChatScreen(
                     modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp)
                         .clickable(enabled = showAttachmentMenu) { showAttachmentMenu = false },
                     state = listState,
-                    verticalArrangement = Arrangement.spacedBy(chatSpacing),
+                    verticalArrangement = Arrangement.spacedBy(chatSpacing, Alignment.Bottom),
                     contentPadding = PaddingValues(vertical = if (chatSpacing == 4.dp) 8.dp else 12.dp)
                 ) {
                     items(
