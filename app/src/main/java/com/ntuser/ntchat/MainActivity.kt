@@ -2443,7 +2443,9 @@ private fun ColumnScope.ChatScreen(
                                     })
                                     DropdownMenuItem(text = { Text("Disable sharing", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.Security, null, tint = AccentColor) }, onClick = {
                                         showPrivateProfileMenu = false
-                                        android.widget.Toast.makeText(context, "TDLib semasa tidak menyokong perlindungan perkongsian khusus untuk satu chat peribadi.", android.widget.Toast.LENGTH_LONG).show()
+                                        TdLibEngine.disableChatSharing(currentChat.id) { _, message ->
+                                            android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+                                        }
                                     })
                                     DropdownMenuItem(text = { Text("Add to home screen", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.Home, null, tint = AccentColor) }, onClick = {
                                         showPrivateProfileMenu = false
