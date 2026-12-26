@@ -720,9 +720,10 @@ private fun NtChatApp(
                                 maxLines = 1
                             )
                         }
-                        if (showStoryList) {
+                    }
+                    if (showStoryList) {
                             Row(
-                                Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(start = 8.dp),
+                                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -782,6 +783,7 @@ private fun NtChatApp(
                                 }
                             }
                         }
+                    }
                     }
     
                 }
