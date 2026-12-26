@@ -953,8 +953,14 @@ object TdLibEngine {
         storyChatsState.value = emptyList()
         storyChatsLoadingState.value = true
 
-        val requestStarted = java.util.concurrent.atomic.AtomicBoolean(false)
+        val activeClient = client ?: run {
+            storyChatsLoadingState.value = false
+            return
+        }
         val requestFinished = java.util.concurrent.atomic.AtomicBoolean(false)
+        val mainChatsReady = java.util.concurrent.atomic.AtomicBoolean(false)
+        val contactsReady = java.util.concurrent.atomic.AtomicBoolean(false)
+        val candidateIds = ConcurrentHashMap.newKeySet<Long>()
 
         fun finishLoading() {
             if (requestFinished.compareAndSet(false, true)) {
@@ -962,28 +968,20 @@ object TdLibEngine {
             }
         }
 
-        // Never leave the status strip spinning forever if the initial list request stalls.
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
             finishLoading()
-        }, 12000L)
+        }, 20000L)
 
-        // Load the main chat list once, then request active stories concurrently.
-        // Avoid doing GetChat + GetChatActiveStories serially for hundreds of chats.
-        client?.send(TdApi.GetChats(TdApi.ChatListMain(), 100)) { listResult ->
-            if (!requestStarted.compareAndSet(false, true)) return@send
-
-            val ids = LinkedHashSet<Long>()
-            ids.addAll(chats.keys)
-            if (listResult is TdApi.Chats) ids.addAll(listResult.chatIds.toList())
-
-            val candidates = ids.toList().take(100)
-            if (candidates.isEmpty()) {
+        fun loadStoriesForCandidates() {
+            if (!mainChatsReady.get() || !contactsReady.get() || requestFinished.get()) return
+            val ids = candidateIds.toList()
+            if (ids.isEmpty()) {
                 finishLoading()
-                return@send
+                return
             }
 
             val results = ConcurrentHashMap<Long, TelegramStoryChatRow>()
-            val remaining = java.util.concurrent.atomic.AtomicInteger(candidates.size)
+            val remaining = java.util.concurrent.atomic.AtomicInteger(ids.size)
 
             fun finishOne() {
                 val rows = results.values.sortedWith(
@@ -994,8 +992,8 @@ object TdLibEngine {
                 if (remaining.decrementAndGet() == 0) finishLoading()
             }
 
-            candidates.forEach { chatId ->
-                client?.send(TdApi.GetChatActiveStories(chatId)) { result ->
+            ids.forEach { chatId ->
+                activeClient.send(TdApi.GetChatActiveStories(chatId)) { result ->
                     if (result is TdApi.ChatActiveStories && result.stories.isNotEmpty()) {
                         val chat = chats[chatId]
                         results[chatId] = TelegramStoryChatRow(
@@ -1009,16 +1007,45 @@ object TdLibEngine {
                                     it.isDownloadingCompleted && it.path.isNotBlank()
                                 }?.path
                             },
-                            storyIds = result.stories.map { it.storyId }
+                            storyIds = result.stories.sortedBy { it.date }.map { it.storyId }
                         )
                     }
                     finishOne()
-                } ?: finishOne()
+                }
             }
+        }
 
-        } ?: run {
-            storyChatsState.value = emptyList()
-            finishLoading()
+        // Include the main chat list and every Telegram contact. Stories may belong
+        // to contacts whose private chat is not currently among the first 100 chats.
+        activeClient.send(TdApi.GetChats(TdApi.ChatListMain(), 100)) { listResult ->
+            if (listResult is TdApi.Chats) {
+                candidateIds.addAll(listResult.chatIds.toList())
+            }
+            candidateIds.addAll(chats.keys)
+            mainChatsReady.set(true)
+            loadStoriesForCandidates()
+        }
+
+        activeClient.send(TdApi.GetContacts()) { contactsResult ->
+            if (contactsResult is TdApi.Users && contactsResult.userIds.isNotEmpty()) {
+                val userIds = contactsResult.userIds
+                val pending = java.util.concurrent.atomic.AtomicInteger(userIds.size)
+                userIds.forEach { userId ->
+                    activeClient.send(TdApi.CreatePrivateChat(userId, false)) { chatResult ->
+                        if (chatResult is TdApi.Chat) {
+                            chats[chatResult.id] = chatResult
+                            candidateIds.add(chatResult.id)
+                        }
+                        if (pending.decrementAndGet() == 0) {
+                            contactsReady.set(true)
+                            loadStoriesForCandidates()
+                        }
+                    }
+                }
+            } else {
+                contactsReady.set(true)
+                loadStoriesForCandidates()
+            }
         }
     }
 
