@@ -68,6 +68,7 @@ import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import kotlin.math.roundToInt
 import androidx.compose.foundation.rememberScrollState
@@ -798,7 +799,6 @@ private fun NtChatApp(
                                                 },
                                                 onDrag = { change, _ ->
                                                     storyDrawingPoints.add(Offset(change.position.x / size.width.coerceAtLeast(1), change.position.y / size.height.coerceAtLeast(1)))
-                                                    change.consume()
                                                 }
                                             )
                                         }
@@ -855,7 +855,7 @@ private fun NtChatApp(
                                     enabled = !storyPosting
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.Link, contentDescription = null, tint = AccentColor)
+                                    Text("🔗", color = AccentColor, fontSize = 17.sp)
                                     Text("Sticker pautan", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                 }
                                 OutlinedTextField(value = storyLinkLabel, onValueChange = { storyLinkLabel = it.take(40) }, modifier = Modifier.fillMaxWidth(), label = { Text("Teks pautan") }, singleLine = true, enabled = !storyPosting)
