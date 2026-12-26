@@ -323,6 +323,29 @@ object TdLibEngine {
                                 }
                             }
                         }
+                        is TdApi.UpdateChatActiveStories -> {
+                            val active = update.activeStories
+                            val chatId = active.chatId
+                            val chat = chats[chatId]
+                            val current = storyChatsState.value.filterNot { it.chatId == chatId }
+                            val next = if (active.stories.isNotEmpty()) current + TelegramStoryChatRow(
+                                chatId = chatId,
+                                title = chat?.title?.takeIf { it.isNotBlank() } ?: "Telegram",
+                                storyCount = active.stories.size,
+                                latestDate = active.stories.maxOfOrNull { it.date } ?: 0,
+                                isUnread = active.stories.any { it.storyId > active.maxReadStoryId },
+                                photoPath = chat?.photo?.small?.let { file ->
+                                    mediaPaths[file.id] ?: file.local?.takeIf {
+                                        it.isDownloadingCompleted && it.path.isNotBlank()
+                                    }?.path
+                                },
+                                storyIds = active.stories.sortedBy { it.date }.map { it.storyId }
+                            ) else current
+                            storyChatsState.value = next.sortedWith(
+                                compareByDescending<TelegramStoryChatRow> { it.isUnread }
+                                    .thenByDescending { it.latestDate }
+                            )
+                        }
                         is TdApi.UpdateNewChat -> {
                             chats[update.chat.id] = update.chat
                             publishChats()
@@ -952,101 +975,55 @@ object TdLibEngine {
     fun loadActiveStories() {
         storyChatsState.value = emptyList()
         storyChatsLoadingState.value = true
-
         val activeClient = client ?: run {
             storyChatsLoadingState.value = false
             return
         }
-        val requestFinished = java.util.concurrent.atomic.AtomicBoolean(false)
-        val mainChatsReady = java.util.concurrent.atomic.AtomicBoolean(false)
-        val contactsReady = java.util.concurrent.atomic.AtomicBoolean(false)
-        val candidateIds = ConcurrentHashMap.newKeySet<Long>()
+        val finished = java.util.concurrent.atomic.AtomicBoolean(false)
+        val startedAt = System.currentTimeMillis()
 
-        fun finishLoading() {
-            if (requestFinished.compareAndSet(false, true)) {
+        fun finish() {
+            if (finished.compareAndSet(false, true)) {
                 storyChatsLoadingState.value = false
+                android.util.Log.i("NTCHAT_STORY", "Active story loading finished; rows=${storyChatsState.value.size}")
+            }
+        }
+
+        fun loadNextPage() {
+            if (finished.get()) return
+            if (System.currentTimeMillis() - startedAt > 25000L) {
+                android.util.Log.w("NTCHAT_STORY", "Active story loading timed out")
+                finish()
+                return
+            }
+            activeClient.send(TdApi.LoadActiveStories(TdApi.StoryListMain())) { result ->
+                when (result) {
+                    is TdApi.Ok -> {
+                        android.util.Log.i("NTCHAT_STORY", "LoadActiveStories page loaded; rows=${storyChatsState.value.size}")
+                        loadNextPage()
+                    }
+                    is TdApi.Error -> {
+                        if (result.code != 404) {
+                            android.util.Log.e("NTCHAT_STORY", "LoadActiveStories failed: ${result.code} ${result.message}")
+                        }
+                        finish()
+                    }
+                    else -> {
+                        android.util.Log.w("NTCHAT_STORY", "Unexpected LoadActiveStories response: ${result.javaClass.simpleName}")
+                        finish()
+                    }
+                }
             }
         }
 
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-            finishLoading()
-        }, 20000L)
-
-        fun loadStoriesForCandidates() {
-            if (!mainChatsReady.get() || !contactsReady.get() || requestFinished.get()) return
-            val ids = candidateIds.toList()
-            if (ids.isEmpty()) {
-                finishLoading()
-                return
+            if (!finished.get()) {
+                android.util.Log.w("NTCHAT_STORY", "Active story loading watchdog fired")
+                finish()
             }
+        }, 27000L)
 
-            val results = ConcurrentHashMap<Long, TelegramStoryChatRow>()
-            val remaining = java.util.concurrent.atomic.AtomicInteger(ids.size)
-
-            fun finishOne() {
-                val rows = results.values.sortedWith(
-                    compareByDescending<TelegramStoryChatRow> { it.isUnread }
-                        .thenByDescending { it.latestDate }
-                )
-                storyChatsState.value = rows
-                if (remaining.decrementAndGet() == 0) finishLoading()
-            }
-
-            ids.forEach { chatId ->
-                activeClient.send(TdApi.GetChatActiveStories(chatId)) { result ->
-                    if (result is TdApi.ChatActiveStories && result.stories.isNotEmpty()) {
-                        val chat = chats[chatId]
-                        results[chatId] = TelegramStoryChatRow(
-                            chatId = chatId,
-                            title = chat?.title?.takeIf { it.isNotBlank() } ?: "Telegram",
-                            storyCount = result.stories.size,
-                            latestDate = result.stories.maxOfOrNull { it.date } ?: 0,
-                            isUnread = result.stories.any { it.storyId > result.maxReadStoryId },
-                            photoPath = chat?.photo?.small?.let { file ->
-                                mediaPaths[file.id] ?: file.local?.takeIf {
-                                    it.isDownloadingCompleted && it.path.isNotBlank()
-                                }?.path
-                            },
-                            storyIds = result.stories.sortedBy { it.date }.map { it.storyId }
-                        )
-                    }
-                    finishOne()
-                }
-            }
-        }
-
-        // Include the main chat list and every Telegram contact. Stories may belong
-        // to contacts whose private chat is not currently among the first 100 chats.
-        activeClient.send(TdApi.GetChats(TdApi.ChatListMain(), 100)) { listResult ->
-            if (listResult is TdApi.Chats) {
-                candidateIds.addAll(listResult.chatIds.toList())
-            }
-            candidateIds.addAll(chats.keys)
-            mainChatsReady.set(true)
-            loadStoriesForCandidates()
-        }
-
-        activeClient.send(TdApi.GetContacts()) { contactsResult ->
-            if (contactsResult is TdApi.Users && contactsResult.userIds.isNotEmpty()) {
-                val userIds = contactsResult.userIds
-                val pending = java.util.concurrent.atomic.AtomicInteger(userIds.size)
-                userIds.forEach { userId ->
-                    activeClient.send(TdApi.CreatePrivateChat(userId, false)) { chatResult ->
-                        if (chatResult is TdApi.Chat) {
-                            chats[chatResult.id] = chatResult
-                            candidateIds.add(chatResult.id)
-                        }
-                        if (pending.decrementAndGet() == 0) {
-                            contactsReady.set(true)
-                            loadStoriesForCandidates()
-                        }
-                    }
-                }
-            } else {
-                contactsReady.set(true)
-                loadStoriesForCandidates()
-            }
-        }
+        loadNextPage()
     }
 
     fun openStory(chatId: Long, storyId: Int) {
