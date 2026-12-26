@@ -1593,6 +1593,7 @@ private fun ColumnScope.ChatScreen(
     var forwardingTo by remember { mutableStateOf<TelegramMessageRow?>(null) }
     val chatList by TdLibEngine.chatsState
     val currentChat = chatList.firstOrNull { it.id == activeChatId }
+    val profileActionContext = LocalContext.current
     val isGroupChat = currentChat?.isGroup == true || currentChat?.isChannel == true
     val isBotChat = currentChat?.isBot == true
     val groupInfo by TdLibEngine.groupInfoState
@@ -1721,7 +1722,7 @@ private fun ColumnScope.ChatScreen(
                 text = { Text("Pengguna ini tidak lagi boleh menghubungi anda melalui Telegram.", color = MutedText) },
                 confirmButton = { TextButton(onClick = {
                     showPrivateBlockConfirm = false
-                    TdLibEngine.blockPrivateUser(currentChat.id) { _, message -> android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show() }
+                    TdLibEngine.blockPrivateUser(currentChat.id) { _, message -> android.widget.Toast.makeText(profileActionContext, message, android.widget.Toast.LENGTH_LONG).show() }
                 }) { Text("Block", color = Color(0xFFFF7777)) } },
                 dismissButton = { TextButton(onClick = { showPrivateBlockConfirm = false }) { Text("Cancel", color = AccentColor) } },
                 containerColor = PanelColor)
@@ -1732,7 +1733,7 @@ private fun ColumnScope.ChatScreen(
                 text = { Text("Kenalan ini akan dibuang daripada senarai kenalan Telegram. Sejarah chat tidak dipadam.", color = MutedText) },
                 confirmButton = { TextButton(onClick = {
                     showPrivateDeleteContactConfirm = false
-                    TdLibEngine.removePrivateContact(currentChat.id) { _, message -> android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show() }
+                    TdLibEngine.removePrivateContact(currentChat.id) { _, message -> android.widget.Toast.makeText(profileActionContext, message, android.widget.Toast.LENGTH_LONG).show() }
                 }) { Text("Delete contact", color = Color(0xFFFF7777)) } },
                 dismissButton = { TextButton(onClick = { showPrivateDeleteContactConfirm = false }) { Text("Cancel", color = AccentColor) } },
                 containerColor = PanelColor)
@@ -1746,7 +1747,7 @@ private fun ColumnScope.ChatScreen(
                 } },
                 confirmButton = { TextButton(onClick = {
                     if (editContactName.isNotBlank()) {
-                        TdLibEngine.editPrivateContact(currentChat.id, editContactPhone, editContactName) { _, message -> android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show() }
+                        TdLibEngine.editPrivateContact(currentChat.id, editContactPhone, editContactName) { _, message -> android.widget.Toast.makeText(profileActionContext, message, android.widget.Toast.LENGTH_LONG).show() }
                         showEditContactDialog = false
                     }
                 }) { Text("Save", color = AccentColor) } },
@@ -1763,7 +1764,7 @@ private fun ColumnScope.ChatScreen(
                         items(availableGifts.filter { it.gift != null && it.gift.starCount > 0 }) { item ->
                             val gift = item.gift
                             Row(Modifier.fillMaxWidth().clickable {
-                                currentChat?.id?.let { chatId -> TdLibEngine.sendGiftToUser(chatId, gift.id) { _, message -> android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show() } }
+                                currentChat?.id?.let { chatId -> TdLibEngine.sendGiftToUser(chatId, gift.id) { _, message -> android.widget.Toast.makeText(profileActionContext, message, android.widget.Toast.LENGTH_LONG).show() } }
                                 showGiftDialog = false
                             }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Default.CardGiftcard, contentDescription = null, tint = AccentColor)
