@@ -1966,7 +1966,7 @@ private fun ColumnScope.ChatScreen(
             AlertDialog(
                 onDismissRequest = { showDeleteChatConfirm = false },
                 title = { Text("Delete chat?", color = ThemeText) },
-                text = { Text("Chat \${currentChat.title} dan sejarah perbualannya akan dipadam daripada senarai chat.", color = MutedText) },
+                text = { Text("Chat ${currentChat.title} dan sejarah perbualannya akan dipadam daripada senarai chat.", color = MutedText) },
                 confirmButton = { TextButton(onClick = { showDeleteChatConfirm = false; TdLibEngine.deleteChatFromList(currentChat.id); onBack() }) { Text("Delete", color = Color(0xFFFF7777)) } },
                 dismissButton = { TextButton(onClick = { showDeleteChatConfirm = false }) { Text("Cancel", color = AccentColor) } },
                 containerColor = PanelColor
@@ -2132,12 +2132,12 @@ private fun ColumnScope.ChatScreen(
     val chatWallpaperPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null && activeChatId != null) {
             runCatching {
-                val target = java.io.File(context.filesDir, "ntchat_chat_wallpaper_\${activeChatId}.jpg")
+                val target = java.io.File(context.filesDir, "ntchat_chat_wallpaper_${activeChatId}.jpg")
                 context.contentResolver.openInputStream(uri)?.use { input -> target.outputStream().use { output -> input.copyTo(output) } }
                     ?: throw IllegalStateException("Fail gambar tidak dapat dibaca.")
-                wallpaperPrefs.edit().putString("wallpaper_path_\${activeChatId}", target.absolutePath).apply()
+                wallpaperPrefs.edit().putString("wallpaper_path_${activeChatId}", target.absolutePath).apply()
                 android.widget.Toast.makeText(context, "Wallpaper chat berjaya ditukar.", android.widget.Toast.LENGTH_SHORT).show()
-            }.onFailure { android.widget.Toast.makeText(context, "Gagal menukar wallpaper: \${it.message ?: "ralat"}", android.widget.Toast.LENGTH_LONG).show() }
+            }.onFailure { android.widget.Toast.makeText(context, "Gagal menukar wallpaper: ${it.message ?: "ralat"}", android.widget.Toast.LENGTH_LONG).show() }
         }
     }
     val chatTextSize = when (wallpaperPrefs.getString("chat_text_size", "medium")) { "small" -> 13.sp; "large" -> 17.sp; else -> 15.sp }
@@ -3307,7 +3307,7 @@ private fun ColumnScope.ChatScreen(
                                 fontSize = 13.sp
                             )
                         } else {
-                            Text("Slot tersedia: \${usableBoostSlots.size}", color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Slot tersedia: ${usableBoostSlots.size}", color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             usableBoostSlots.forEach { slot ->
                                 Row(
                                     Modifier.fillMaxWidth().clickable {
@@ -3321,7 +3321,7 @@ private fun ColumnScope.ChatScreen(
                                         colors = CheckboxDefaults.colors(checkedColor = AccentColor)
                                     )
                                     Column(Modifier.weight(1f)) {
-                                        Text("Slot Boost #\${slot.slotId}", color = ThemeText, fontSize = 14.sp)
+                                        Text("Slot Boost #${slot.slotId}", color = ThemeText, fontSize = 14.sp)
                                         Text(if (slot.currentlyBoostedChatId == 0L) "Belum digunakan" else "Boleh dipindahkan daripada chat lain", color = MutedText, fontSize = 11.sp)
                                     }
                                 }
