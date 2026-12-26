@@ -775,7 +775,16 @@ private fun NtChatApp(
                         else -> ChatsScreen(appLanguage = appLanguage, onChatClick = { chat ->
                             openChatId = chat.id
                             TdLibEngine.openChat(chat.id)
-                        }, onOpenCreateMenu = { selectedTab = 4 })
+                        }, onOpenCreateMenu = { selectedTab = 4 }, onSetAppearance = { light ->
+                            val preset = NtChatThemePresets.firstOrNull { it.id == (themePrefs.getString("theme_preset", "ocean") ?: "ocean") } ?: NtChatThemePresets.first()
+                            themePrefs.edit().putString("appearance_mode", if (light) "light" else "dark").apply()
+                            applyNtChatTheme(preset, light)
+                        }, onOpenSavedMessages = {
+                            TdLibEngine.openSavedMessages { savedChatId ->
+                                openChatId = savedChatId
+                                TdLibEngine.openChat(savedChatId)
+                            }
+                        })
                     }
                         }
                     }
