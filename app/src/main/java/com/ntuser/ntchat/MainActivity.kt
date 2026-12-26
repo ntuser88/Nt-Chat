@@ -835,11 +835,11 @@ private fun NtChatApp(
                             Column(
                                 Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                                     .imePadding()
-                                    .heightIn(max = maxHeight * 0.72f)
+                                    .heightIn(max = maxHeight * 0.62f)
                                     .verticalScroll(rememberScrollState())
                                     .background(Color(0xDD101216))
                                     .navigationBarsPadding()
-                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                    .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 22.dp),
                                 verticalArrangement = Arrangement.spacedBy(7.dp)
                             ) {
                                 Text(if (storyDraftIsVideo) "Editor Video Story" else "Editor Foto Story", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
