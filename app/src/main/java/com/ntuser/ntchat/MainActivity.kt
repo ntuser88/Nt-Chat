@@ -961,12 +961,23 @@ private fun NtChatApp(
                         title = { Text("Statistik Story") },
                         text = {
                             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Jumlah penonton dan interaksi: " + storyInteractionsCount, color = ThemeText, fontWeight = FontWeight.SemiBold)
+                                val reactionSummary = storyInteractions.filter { it.reaction.isNotBlank() }.groupingBy { it.reaction }.eachCount()
+                                if (reactionSummary.isNotEmpty()) {
+                                    Text("Ringkasan reaksi", color = ThemeText, fontWeight = FontWeight.Bold)
+                                    reactionSummary.entries.sortedByDescending { it.value }.forEach { entry ->
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Text(entry.key, color = ThemeText)
+                                            Text(entry.value.toString(), color = MutedText)
+                                        }
+                                    }
+                                }
                                 if (storyStatistics == null) {
                                     CircularProgressIndicator(color = AccentColor)
                                 } else {
-                                    Text("Tontonan & perkongsian", color = ThemeText, fontWeight = FontWeight.Bold)
+                                    Text("Graf tontonan dan perkongsian", color = ThemeText, fontWeight = FontWeight.Bold)
                                     Text(storyStatistics?.first.orEmpty(), color = MutedText, fontSize = 11.sp)
-                                    Text("Reaksi", color = ThemeText, fontWeight = FontWeight.Bold)
+                                    Text("Graf reaksi", color = ThemeText, fontWeight = FontWeight.Bold)
                                     Text(storyStatistics?.second.orEmpty(), color = MutedText, fontSize = 11.sp)
                                 }
                             }
