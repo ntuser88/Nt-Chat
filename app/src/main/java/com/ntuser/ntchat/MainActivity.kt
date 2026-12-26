@@ -921,19 +921,7 @@ private fun NtChatApp(
                                                     android.widget.Toast.makeText(appContext, message, android.widget.Toast.LENGTH_LONG).show()
                                                 }
                                             }
-                                            if (storyDraftIsVideo && storyMusicPath != null) {
-                                                storyMusicBusy = true
-                                                TdLibEngine.mixStoryMusic(path, storyMusicPath!!) { success, value ->
-                                                    android.os.Handler(android.os.Looper.getMainLooper()).post {
-                                                        storyMusicBusy = false
-                                                        if (success) TdLibEngine.postVideoStory(value, storyDraftCaption, storyPrivacyMode, storyLinkLabel, storyLinkUrl, resultCallback)
-                                                        else {
-                                                            storyPosting = false
-                                                            android.widget.Toast.makeText(appContext, value, android.widget.Toast.LENGTH_LONG).show()
-                                                        }
-                                                    }
-                                                }
-                                            } else if (storyDraftIsVideo) TdLibEngine.postVideoStory(path, storyDraftCaption, storyPrivacyMode, storyLinkLabel, storyLinkUrl, resultCallback)
+                                            if (storyDraftIsVideo) TdLibEngine.postVideoStory(path, storyDraftCaption, storyPrivacyMode, storyLinkLabel, storyLinkUrl, resultCallback, musicPath = storyMusicPath.orEmpty())
                                             else {
                                                 val points = storyDrawingPoints.flatMap { listOf(it.x, if (it.y.isNaN()) it.y else it.y * 0.62f) }
                                                 TdLibEngine.postPhotoStory(path, storyDraftCaption, storyDraftOverlay, storyPrivacyMode, storyLinkLabel, storyLinkUrl, points, resultCallback, musicPath = storyMusicPath.orEmpty())
