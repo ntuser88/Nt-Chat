@@ -1032,7 +1032,7 @@ private fun NtChatApp(
                                         interactionSource = remember { MutableInteractionSource() },
                                         indication = null
                                     ) { },
-                                color = ThemePanel,
+                                color = ThemePanelAlt,
                                 shape = RoundedCornerShape(18.dp),
                                 shadowElevation = 18.dp
                             ) {
