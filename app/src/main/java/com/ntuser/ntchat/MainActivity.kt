@@ -829,7 +829,9 @@ private fun NtChatApp(
                         BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
                             if ((storyEditorStage == "review" || !storyCreateWithMusic) && storyDraftIsVideo && !draftPath.isNullOrBlank()) {
                                 AndroidView(
-                                    modifier = Modifier.fillMaxSize(),
+                                    // Tinggalkan ruang tetap untuk panel tindakan supaya butang preview
+                                    // tidak menindih kawasan navigasi atau terkeluar dari skrin.
+                                    modifier = Modifier.fillMaxSize().padding(bottom = 148.dp),
                                     factory = { ctx -> VideoView(ctx).apply {
                                         tag = draftPath
                                         setVideoPath(draftPath)
@@ -850,7 +852,7 @@ private fun NtChatApp(
                                     value = withContext(Dispatchers.IO) { draftPath?.let { BitmapFactory.decodeFile(it) } }
                                 }
                                 draftBitmap?.let {
-                                    Image(it.asImageBitmap(), contentDescription = "Pratonton Story", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                                    Image(it.asImageBitmap(), contentDescription = "Pratonton Story", modifier = Modifier.fillMaxSize().padding(bottom = 148.dp), contentScale = ContentScale.Fit)
                                 }
                             }
                             if (storyCreateWithMusic && storyEditorStage != "review") {
@@ -895,16 +897,17 @@ private fun NtChatApp(
                                 }
                             } else {
                                 val reviewFile = storyDraftPath?.let { java.io.File(it) }
-                                val tooLarge = (reviewFile?.length() ?: 0L) > 30L * 1024L * 1024L
+                                val tooLarge = (reviewFile?.length() ?: 0L) > 28L * 1024L * 1024L
                                 Column(
                                     Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                                        .background(Color(0xF0181D26)).navigationBarsPadding()
-                                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        .imePadding().navigationBarsPadding()
+                                        .background(Color(0xF0181D26))
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(7.dp)
                                 ) {
                                     if (storyProgressMessage.isNotBlank()) Text(storyProgressMessage, color = Color(0xFFB9C5D5), fontSize = 11.sp)
                                     if (tooLarge) {
-                                        Text("Video terlalu besar (" + android.text.format.Formatter.formatShortFileSize(appContext, reviewFile!!.length()) + "). Compress sebelum terbitkan.", color = Color(0xFFFFB86B), fontSize = 11.sp)
+                                        Text("Video melebihi sasaran selamat 28 MB (" + android.text.format.Formatter.formatShortFileSize(appContext, reviewFile!!.length()) + "). Compress dahulu sebelum terbitkan.", color = Color(0xFFFFB86B), fontSize = 11.sp)
                                         OutlinedButton(onClick = {
                                             val source = storyDraftPath ?: return@OutlinedButton
                                             storyComposerBusy = true
