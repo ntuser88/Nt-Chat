@@ -3197,7 +3197,7 @@ private fun ColumnScope.ChatScreen(
         }
     }
 
-    Column(Modifier.fillMaxWidth().weight(1f).statusBarsPadding()) {
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
