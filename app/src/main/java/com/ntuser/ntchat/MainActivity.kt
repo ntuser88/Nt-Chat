@@ -5668,14 +5668,21 @@ private fun ColumnScope.ChatScreen(
             )
         }
         if (error.isNotBlank() && !error.startsWith("BOT_URL:") && !error.startsWith("BOT_ALERT:") && !error.startsWith("BOT_NOTICE:")) {
-            SelectionContainer {
+            Column(
+                Modifier.fillMaxWidth().clickable { showFullStoryErrorDialog = true }
+                    .padding(horizontal = 14.dp, vertical = 4.dp)
+            ) {
                 Text(
                     error,
-                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
                     color = Color(0xFFFF8A80),
                     fontSize = 12.sp,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    "Tekan di sini untuk lihat dan salin ralat penuh",
+                    color = AccentColor,
+                    fontSize = 11.sp
                 )
             }
         }
