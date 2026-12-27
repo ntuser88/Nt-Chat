@@ -1055,7 +1055,7 @@ private fun NtChatApp(
                                                 storyDraftIsVideo = false
                                                 storyDraftAudioPath = null
                                                 storyPhotoPicker.launch("image/*")
-                                            }.padding(horizontal = 12.dp, vertical = 13.dp),
+                                            }.heightIn(min = 50.dp).padding(horizontal = 12.dp, vertical = 10.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Icon(Icons.Default.Image, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
@@ -1072,7 +1072,7 @@ private fun NtChatApp(
                                                 storyEditorOpen = true
                                                 storyEditorStage = "edit"
                                                 storyProgressMessage = "Sediakan gambar, teks, caption dan muzik."
-                                            }.padding(horizontal = 12.dp, vertical = 13.dp),
+                                            }.heightIn(min = 50.dp).padding(horizontal = 12.dp, vertical = 10.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
@@ -1085,7 +1085,7 @@ private fun NtChatApp(
                                                 showStoryCreateMenu = false
                                                 storyCreateWithMusic = false
                                                 storyVideoPicker.launch("video/*")
-                                            }.padding(horizontal = 12.dp, vertical = 13.dp),
+                                            }.heightIn(min = 50.dp).padding(horizontal = 12.dp, vertical = 10.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Icon(Icons.Default.Movie, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
