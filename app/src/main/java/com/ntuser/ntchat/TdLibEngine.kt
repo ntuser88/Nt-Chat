@@ -178,6 +178,8 @@ object TdLibEngine {
     val storyChatsLoadingState = mutableStateOf(false)
     val storyViewState = mutableStateOf<TelegramStoryView?>(null)
     val storyViewLoadingState = mutableStateOf(false)
+    val storyDownloadProgressState = mutableStateOf(0)
+    @Volatile private var storyDownloadFileId: Int = 0
     val storyInteractionsState = mutableStateOf<List<TelegramStoryInteractionRow>>(emptyList())
     val storyInteractionsCountState = mutableStateOf(0)
     val storyArchiveState = mutableStateOf<List<TelegramStoryView>>(emptyList())
@@ -420,6 +422,12 @@ object TdLibEngine {
                         }
                         is TdApi.UpdateFile -> {
                             val file = update.file
+                            if (file.id == storyDownloadFileId && file.local != null) {
+                                val total = file.size
+                                val downloaded = file.local.downloadedSize
+                                storyDownloadProgressState.value = if (total > 0L) ((downloaded * 100L / total).toInt()).coerceIn(0, 99) else 0
+                                if (file.local.isDownloadingCompleted) storyDownloadProgressState.value = 100
+                            }
                             if (file.local != null && file.local.isDownloadingCompleted && file.local.path.isNotBlank()) {
                                 android.util.Log.i("NTCHAT_DOWNLOAD", "Download selesai fileId=${file.id} path=${file.local.path}")
                                 mediaPaths[file.id] = file.local.path
@@ -1148,6 +1156,8 @@ object TdLibEngine {
             return
         }
         storyViewLoadingState.value = true
+        storyDownloadProgressState.value = 0
+        storyDownloadFileId = 0
         storyViewState.value = TelegramStoryView(chatId, storyId, title)
         activeClient.send(TdApi.GetStory(chatId, storyId, false)) { result ->
             if (result !is TdApi.Story) {
@@ -1203,14 +1213,21 @@ object TdLibEngine {
 
             val local = file.local
             if (local != null && local.isDownloadingCompleted && local.path.isNotBlank()) {
+                storyDownloadProgressState.value = 100
                 publishStoryFile(local.path)
             } else {
+                storyDownloadFileId = file.id
+                storyDownloadProgressState.value = if (file.size > 0L && local != null) ((local.downloadedSize * 100L / file.size).toInt()).coerceIn(0, 99) else 0
                 activeClient.send(TdApi.DownloadFile(file.id, 20, 0L, 0L, false)) { download ->
                     if (download is TdApi.File && download.local?.isDownloadingCompleted == true &&
                         !download.local.path.isNullOrBlank()
                     ) {
+                        storyDownloadProgressState.value = 100
+                        storyDownloadFileId = 0
                         publishStoryFile(download.local.path)
                     } else {
+                        storyDownloadFileId = 0
+                        storyDownloadProgressState.value = 0
                         storyViewState.value = null
                         storyViewLoadingState.value = false
                         val error = download as? TdApi.Error
