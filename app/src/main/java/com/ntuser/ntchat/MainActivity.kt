@@ -907,7 +907,7 @@ private fun NtChatApp(
                                     Column(
                                         Modifier.fillMaxWidth()
                                             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
-                                            .heightIn(max = maxHeight * 0.48f)
+                                            .heightIn(max = 360.dp)
                                             .verticalScroll(rememberScrollState())
                                             .background(Color(0xF0181D26))
                                             .padding(horizontal = 12.dp, vertical = 8.dp),
