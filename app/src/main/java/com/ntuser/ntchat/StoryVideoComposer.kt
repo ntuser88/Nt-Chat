@@ -49,12 +49,14 @@ object StoryVideoComposer {
             .setImageDurationMs(durationMs)
             .build()
         val audioItem = MediaItem.fromUri(audio.absolutePath)
-        val videoSequence = EditedMediaItemSequence.withVideoFrom(
+        // Media3 1.5.1 creates track sequences through Builder(List<EditedMediaItem>).
+        // The image sequence supplies the video track; the audio-only item supplies audio.
+        val videoSequence = EditedMediaItemSequence.Builder(
             listOf(EditedMediaItem.Builder(imageItem).setFrameRate(30).build())
-        )
-        val audioSequence = EditedMediaItemSequence.withAudioFrom(
+        ).build()
+        val audioSequence = EditedMediaItemSequence.Builder(
             listOf(EditedMediaItem.Builder(audioItem).setRemoveVideo(true).build())
-        )
+        ).build()
         val composition = Composition.Builder(videoSequence, audioSequence).build()
         val transformer = Transformer.Builder(context)
             .addListener(object : Transformer.Listener {
