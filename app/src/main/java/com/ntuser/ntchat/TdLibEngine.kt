@@ -115,6 +115,7 @@ data class TelegramMessageRow(
     val mediaPath: String? = null,
     val mediaThumbnailPath: String? = null,
     val mediaFileName: String? = null,
+    val stickerFormat: String = "static",
     val waveform: List<Float> = emptyList(),
     val sendingStatus: String? = null,
     val reactions: List<TelegramReactionRow> = emptyList(),
