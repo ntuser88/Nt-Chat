@@ -1280,7 +1280,12 @@ object TdLibEngine {
                     TdApi.TextEntity(caption.trim().length + 1, linkLabel.trim().length, TdApi.TextEntityTypeTextUrl(linkUrl.trim()))
                 ) else emptyArray()
                 tdClient.send(TdApi.PostStory(savedMessagesChatId, content, buildStoryLinkArea(if (linkLabel.isNotBlank()) linkUrl else ""), TdApi.FormattedText(captionText, captionEntities), buildStoryMusic(musicPath), privacy, intArrayOf(), 86400, null, false, false)) { result ->
-                    if (result is TdApi.Story) { registerPostedStory(result); onResult(true, "Video Story berjaya diterbitkan dan dipaparkan pada jalur Story.") }
+                    if (result is TdApi.Story) {
+                        messageErrorState.value = ""
+                        registerPostedStory(result)
+                        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ loadActiveStories() }, 900L)
+                        onResult(true, "Video Story berjaya diterbitkan. Sedang mengemas kini jalur Story.")
+                    }
                     else { val error = result as? TdApi.Error; onResult(false, "Gagal menerbitkan video (${error?.code ?: "?"}): ${error?.message ?: "ralat"}") }
                 }
             }, onError = { message -> onResult(false, message) })
@@ -1534,7 +1539,8 @@ object TdLibEngine {
                     if (result is TdApi.Story) {
                         messageErrorState.value = ""
                         registerPostedStory(result)
-                        onResult(true, "Story berjaya diterbitkan dan dipaparkan pada jalur Story selama 24 jam.")
+                        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ loadActiveStories() }, 900L)
+                        onResult(true, "Story berjaya diterbitkan. Sedang mengemas kini jalur Story.")
                     } else {
                         val error = result as? TdApi.Error
                         val detail = error?.message ?: "Respons TDLib tidak dikenali."
