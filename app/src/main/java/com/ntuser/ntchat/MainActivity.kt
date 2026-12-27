@@ -2617,6 +2617,7 @@ private fun ColumnScope.ChatScreen(
     var showStickerPicker by remember { mutableStateOf(false) }
     var selectedEmojiCategory by remember { mutableStateOf(0) }
     var emojiSearchQuery by remember { mutableStateOf("") }
+    var recentEmojis by remember { mutableStateOf<List<String>>(emptyList()) }
     var selectedStickerSet by remember { mutableStateOf("") }
     var showTrendingStickerSets by remember { mutableStateOf(false) }
     var showCreatePoll by remember { mutableStateOf(false) }
@@ -6875,7 +6876,8 @@ private fun ColumnScope.ChatScreen(
                     localizedText(appLanguage, "Alam", "Nature") to listOf("🔥","✨","🌹","🌸","🌺","🌻","🌼","💐","🍀","🌿","🌱","🌴","🌳","🌙","☀️","⭐","🌈","❄️","☁️","🌊"),
                     localizedText(appLanguage, "Makanan", "Food") to listOf("🍎","🍊","🍋","🍉","🍇","🍓","🍒","🥭","🍍","🥑","🍕","🍔","🍟","🌭","🍿","🍩","🍰","☕","🧋","🍜"),
                     localizedText(appLanguage, "Aktiviti", "Activities") to listOf("⚽","🏀","🏈","⚾","🎾","🏐","🏓","🏸","🥊","🥋","🎯","🎮","🎲","🎸","🎹","🥁","🎤","🎧","🏆","🚴","🏃","🏊","🧘","🏋️"),
-                    localizedText(appLanguage, "Simbol", "Symbols") to listOf("🎉","🎊","💯","💡","🎵","🎶","🚀","🎁","🏆","📌","❤️‍🔥","✅","❌","⭐","🔔","💬","📷","💎","✉️","♻️","⚠️","🔒")
+                    localizedText(appLanguage, "Simbol", "Symbols") to listOf("🎉","🎊","💯","💡","🎵","🎶","🚀","🎁","🏆","📌","❤️‍🔥","✅","❌","⭐","🔔","💬","📷","💎","✉️","♻️","⚠️","🔒"),
+                    localizedText(appLanguage, "Terbaru", "Recent") to recentEmojis
                 )
                 val emojiSearchTerms = mapOf(
                     "senyum" to listOf("😀","😃","😄","😁","😊","🙂"), "smile" to listOf("😀","😃","😄","😁","😊","🙂"),
@@ -6976,6 +6978,7 @@ private fun ColumnScope.ChatScreen(
                                         emoji,
                                         fontSize = 25.sp,
                                         modifier = Modifier.size(40.dp).clickable {
+                                            recentEmojis = (listOf(emoji) + recentEmojis.filterNot { it == emoji }).take(32)
                                             draft += emoji
                                             draftUserEdited = true
                                             showEmojiPicker = false
