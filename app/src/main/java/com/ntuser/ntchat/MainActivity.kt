@@ -900,7 +900,7 @@ private fun NtChatApp(
                                 val tooLarge = (reviewFile?.length() ?: 0L) > 28L * 1024L * 1024L
                                 Column(
                                     Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                                        .padding(bottom = 28.dp)
+                                        .navigationBarsPadding()
                                         .background(Color(0xF0181D26))
                                         .padding(horizontal = 12.dp, vertical = 8.dp),
                                     verticalArrangement = Arrangement.spacedBy(7.dp)
