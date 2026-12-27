@@ -367,6 +367,32 @@ private fun applyNtChatTheme(preset: NtChatThemePreset, lightMode: Boolean = IsL
     }
 }
 
+@Composable
+private fun AnimatedWebmStickerPreview(path: String) {
+    val context = LocalContext.current
+    val player = remember(path) {
+        androidx.media3.exoplayer.ExoPlayer.Builder(context).build().apply {
+            repeatMode = androidx.media3.common.Player.REPEAT_MODE_ONE
+            setMediaItem(androidx.media3.common.MediaItem.fromUri(Uri.fromFile(java.io.File(path))))
+            playWhenReady = true
+            prepare()
+        }
+    }
+    DisposableEffect(player) {
+        onDispose { player.release() }
+    }
+    AndroidView(
+        factory = { viewContext ->
+            androidx.media3.ui.PlayerView(viewContext).apply {
+                useController = false
+                this.player = player
+            }
+        },
+        update = { it.player = player },
+        modifier = Modifier.fillMaxSize()
+    )
+}
+
 class MainActivity : ComponentActivity() {
     private var pendingNotificationAnswer by mutableStateOf<Int?>(null)
     private var pendingTelegramLink by mutableStateOf<String?>(null)
@@ -6928,14 +6954,18 @@ private fun ColumnScope.ChatScreen(
                                             val stickerBitmap by produceState<android.graphics.Bitmap?>(initialValue = null, sticker.path) {
                                                 value = if (sticker.path.isNullOrBlank()) null else withContext(Dispatchers.IO) { BitmapFactory.decodeFile(sticker.path) }
                                             }
-                                            if (stickerBitmap != null) {
+                                            if (sticker.format == "webm" && !sticker.path.isNullOrBlank()) {
+                                                AnimatedWebmStickerPreview(sticker.path!!)
+                                            } else if (stickerBitmap != null) {
                                                 Image(bitmap = stickerBitmap!!.asImageBitmap(), contentDescription = sticker.emoji, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                                            } else {
+                                            } else if (sticker.path.isNullOrBlank()) {
                                                 CircularProgressIndicator(
                                                     modifier = Modifier.size(20.dp),
                                                     strokeWidth = 2.dp,
                                                     color = AccentColor
                                                 )
+                                            } else {
+                                                Text(sticker.emoji.ifBlank { "🎞️" }, fontSize = 27.sp, textAlign = TextAlign.Center)
                                             }
                                         }
                                     }
