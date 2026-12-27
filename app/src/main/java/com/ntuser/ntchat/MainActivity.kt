@@ -5684,20 +5684,32 @@ private fun ColumnScope.ChatScreen(
                 containerColor = PanelColor,
                 title = { Text("Butiran ralat penuh", color = ThemeText) },
                 text = {
-                    Column(Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                    Column(
+                        Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
                         SelectionContainer {
                             Text(error, color = MutedText, fontSize = 13.sp)
+                        }
+                        TextButton(
+                            onClick = {
+                                try {
+                                    val clipboard = appContext.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    clipboard.setPrimaryClip(ClipData.newPlainText("NT-Chat error", error))
+                                    android.widget.Toast.makeText(appContext, "Ralat penuh disalin.", android.widget.Toast.LENGTH_SHORT).show()
+                                } catch (e: Exception) {
+                                    android.widget.Toast.makeText(appContext, "Gagal menyalin: ${e.message ?: "ralat"}", android.widget.Toast.LENGTH_LONG).show()
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Salin semua ralat", color = AccentColor)
                         }
                     }
                 },
                 confirmButton = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = {
-                            val clipboard = appContext.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                            clipboard?.setPrimaryClip(ClipData.newPlainText("NT-Chat error", error))
-                            android.widget.Toast.makeText(appContext, "Ralat penuh disalin.", android.widget.Toast.LENGTH_SHORT).show()
-                        }) { Text("Salin", color = AccentColor) }
-                        TextButton(onClick = { showFullStoryErrorDialog = false }) { Text("Tutup", color = AccentColor) }
+                    TextButton(onClick = { showFullStoryErrorDialog = false }) {
+                        Text("Tutup", color = AccentColor)
                     }
                 }
             )
