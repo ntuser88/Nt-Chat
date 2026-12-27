@@ -27,7 +27,6 @@ import android.hardware.SensorManager
 import android.Manifest
 import android.widget.MediaController
 import android.widget.VideoView
-import java.io.File
 import org.webrtc.TextureViewRenderer
 import org.webrtc.RendererCommon
 import io.github.pytgcalls.devices.JavaVideoCapturerModule
@@ -2248,8 +2247,6 @@ private fun ColumnScope.ChatScreen(
     var showBotCommands by remember { mutableStateOf(false) }
     var showBotReplyKeyboard by remember(activeChatId) { mutableStateOf(true) }
     val messages by TdLibEngine.messagesState
-    val stickerRows by TdLibEngine.stickerRowsState
-    val stickersLoading by TdLibEngine.stickersLoadingState
     val botReplyKeyboardRows = messages.lastOrNull { message -> message.botButtonRows.any { row -> row.any { it.type == "text" } } }?.botButtonRows?.filter { row -> row.isNotEmpty() && row.all { it.type == "text" } }.orEmpty()
     val pollVoters by TdLibEngine.pollVotersState
     val pollVotersLoading by TdLibEngine.pollVotersLoadingState
@@ -2499,7 +2496,6 @@ private fun ColumnScope.ChatScreen(
     var includeLinkPreview by remember { mutableStateOf(true) }
     var showAttachmentMenu by remember { mutableStateOf(false) }
     var showEmojiPicker by remember { mutableStateOf(false) }
-    var showStickerPicker by remember { mutableStateOf(false) }
     var showCreatePoll by remember { mutableStateOf(false) }
     var showScheduledMessages by remember { mutableStateOf(false) }
     var scheduledMessages by remember { mutableStateOf<List<TdApi.Message>>(emptyList()) }
@@ -4971,32 +4967,20 @@ private fun ColumnScope.ChatScreen(
                                         Text("Muat turun pelekat", color = AccentColor, fontSize = 12.sp)
                                         Icon(Icons.Default.Download, contentDescription = "Muat turun pelekat", tint = AccentColor)
                                     }
-                                } else if (message.stickerFormat == "webm") {
-                                    key(message.id, stickerPath) {
-                                        AndroidView(
-                                            modifier = Modifier.sizeIn(maxWidth = 190.dp, maxHeight = 190.dp).clip(RoundedCornerShape(10.dp)),
-                                            factory = { viewContext ->
-                                                VideoView(viewContext).apply {
-                                                    setOnPreparedListener { player ->
-                                                        player.isLooping = true
-                                                        player.setVolume(0f, 0f)
-                                                        start()
-                                                    }
-                                                    setVideoPath(stickerPath)
-                                                }
-                                            }
-                                        )
-                                    }
                                 } else {
                                     val stickerBitmap by produceState<android.graphics.Bitmap?>(initialValue = null, stickerPath) {
                                         value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(stickerPath) }
                                     }
                                     if (stickerBitmap != null) {
-                                        Image(bitmap = stickerBitmap!!.asImageBitmap(), contentDescription = "Pelekat Telegram", modifier = Modifier.sizeIn(maxWidth = 190.dp, maxHeight = 190.dp), contentScale = ContentScale.Fit)
+                                        Image(
+                                            bitmap = stickerBitmap!!.asImageBitmap(),
+                                            contentDescription = "Pelekat Telegram",
+                                            modifier = Modifier.sizeIn(maxWidth = 190.dp, maxHeight = 190.dp),
+                                            contentScale = ContentScale.Fit
+                                        )
                                     } else {
                                         Text("Pelekat Telegram", color = MutedText, fontSize = 12.sp)
                                     }
-                                }
                                 }
                             }
                             if (message.mediaType == "animation") {
@@ -5623,7 +5607,7 @@ private fun ColumnScope.ChatScreen(
                 }
                 androidx.compose.animation.AnimatedVisibility(
                     visible = showScrollToBottom,
-                    modifier = Modifier.align(Alignment.End).padding(16.dp),
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
                     enter = androidx.compose.animation.fadeIn(tween(when (AnimationMode) { "off" -> 0; "subtle" -> 100; "dynamic" -> 220; else -> 160 })) +
                         androidx.compose.animation.scaleIn(initialScale = 0.75f, animationSpec = tween(when (AnimationMode) { "off" -> 0; "subtle" -> 100; "dynamic" -> 220; else -> 160 })),
                     exit = androidx.compose.animation.fadeOut(tween(when (AnimationMode) { "off" -> 0; "subtle" -> 80; "dynamic" -> 180; else -> 130 }))
@@ -6702,35 +6686,6 @@ private fun ColumnScope.ChatScreen(
             )
         }
         Column(Modifier.fillMaxWidth().background(PanelColor)) {
-            AnimatedVisibility(visible = showStickerPicker && !showAttachmentMenu, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp).clip(RoundedCornerShape(14.dp)).background(ThemePanelAlt).padding(8.dp)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(localizedText(appLanguage, "Sticker Telegram", "Telegram stickers"), color = ThemeText, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        if (stickersLoading) CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = AccentColor)
-                        TextButton(onClick = { TdLibEngine.loadInstalledStickers() }) { Text(localizedText(appLanguage, "Muat semula", "Refresh"), color = AccentColor, fontSize = 11.sp) }
-                    }
-                    if (stickerRows.isEmpty() && !stickersLoading) {
-                        Text(localizedText(appLanguage, "Belum ada sticker dipasang. Tambah sticker pack dalam Telegram dahulu.", "No installed sticker packs. Add a sticker pack in Telegram first."), color = MutedText, fontSize = 12.sp, modifier = Modifier.padding(vertical = 12.dp))
-                    } else {
-                        Column(Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
-                            stickerRows.take(48).chunked(4).forEach { stickerRow ->
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
-                                    stickerRow.forEach { sticker ->
-                                        Box(Modifier.size(68.dp).clip(RoundedCornerShape(10.dp)).clickable { TdLibEngine.sendSticker(sticker); showStickerPicker = false }.padding(4.dp), contentAlignment = Alignment.Center) {
-                                            val stickerBitmap by produceState<android.graphics.Bitmap?>(initialValue = null, sticker.path) {
-                                                value = if (sticker.path.isNullOrBlank()) null else withContext(Dispatchers.IO) { BitmapFactory.decodeFile(sticker.path) }
-                                            }
-                                            if (stickerBitmap != null) Image(bitmap = stickerBitmap!!.asImageBitmap(), contentDescription = sticker.emoji, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                                            else Text(sticker.emoji.ifBlank { "🎭" }, fontSize = 25.sp)
-                                        }
-                                    }
-                                    repeat((4 - stickerRow.size).coerceAtLeast(0)) { Spacer(Modifier.size(68.dp)) }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
             AnimatedVisibility(visible = showEmojiPicker, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                 val emojiChoices = listOf(
                     "😀","😃","😄","😁","😆","😅","😂","🤣",
@@ -6875,19 +6830,9 @@ private fun ColumnScope.ChatScreen(
                 }
                 AnimatedPressIconButton(onClick = {
                     showEmojiPicker = !showEmojiPicker
-                    if (showEmojiPicker) { showAttachmentMenu = false; showStickerPicker = false }
+                    if (showEmojiPicker) showAttachmentMenu = false
                 }, modifier = Modifier.size(38.dp)) {
                     Text("😊", fontSize = 23.sp)
-                }
-                AnimatedPressIconButton(onClick = {
-                    showStickerPicker = !showStickerPicker
-                    if (showStickerPicker) {
-                        showEmojiPicker = false
-                        showAttachmentMenu = false
-                        if (stickerRows.isEmpty()) TdLibEngine.loadInstalledStickers()
-                    }
-                }, modifier = Modifier.size(36.dp)) {
-                    Text("🎭", fontSize = 21.sp)
                 }
             OutlinedTextField(
                 value = draft,
@@ -6926,7 +6871,7 @@ private fun ColumnScope.ChatScreen(
                 )
             )
 
-                AnimatedPressIconButton(onClick = { showAttachmentMenu = !showAttachmentMenu; if (showAttachmentMenu) { showEmojiPicker = false; showStickerPicker = false } }, modifier = Modifier.size(40.dp)) {
+                AnimatedPressIconButton(onClick = { showAttachmentMenu = !showAttachmentMenu }, modifier = Modifier.size(40.dp)) {
                     Icon(Icons.Default.AttachFile, contentDescription = "Lampiran", tint = if (showAttachmentMenu) AccentColor else ThemeText)
                 }
             if (isRecordingLocked) {
@@ -7188,6 +7133,7 @@ private fun ColumnScope.ChatScreen(
                 }
             }
         }
+    }
     if (showScheduledMessages) {
         AlertDialog(
             onDismissRequest = { showScheduledMessages = false },
