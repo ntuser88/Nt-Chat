@@ -2170,8 +2170,13 @@ private fun ColumnScope.CallHistoryScreen(appLanguage: String) {
     }
 }
 @Composable
-private fun MediaAlbumGrid(media: List<TelegramMessageRow>, onImageClick: (TelegramMessageRow) -> Unit) {
-    val visibleMedia = media.take(4)
+private fun MediaAlbumGrid(
+    media: List<TelegramMessageRow>,
+    onImageClick: (TelegramMessageRow) -> Unit,
+    expanded: Boolean = false,
+    onExpandClick: (() -> Unit)? = null
+) {
+    val visibleMedia = if (expanded) media else media.take(4)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         visibleMedia.chunked(2).forEachIndexed { rowIndex, rowItems ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -2210,10 +2215,23 @@ private fun MediaAlbumGrid(media: List<TelegramMessageRow>, onImageClick: (Teleg
                                 Icon(Icons.Default.Download, contentDescription = "Muat turun", tint = Color.White)
                             }
                         }
-                        if (itemIndex == 3 && media.size > 4) {
+                        if (item.mediaPath.isNullOrBlank() && !item.mediaThumbnailPath.isNullOrBlank()) {
                             Box(
-                                Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.58f))
-                                    .clickable { onImageClick(item) },
+                                Modifier.align(Alignment.BottomEnd).padding(7.dp)
+                                    .size(30.dp).clip(CircleShape)
+                                    .background(Color.Black.copy(alpha = 0.68f))
+                                    .clickable { TdLibEngine.downloadMedia(item.id) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Default.Download, contentDescription = "Muat turun media", tint = Color.White, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                        if (!expanded && itemIndex == 3 && media.size > 4) {
+                            Box(
+                                Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.62f))
+                                    .clickable {
+                                        if (onExpandClick != null) onExpandClick() else onImageClick(item)
+                                    },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text("+${media.size - 4}", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
@@ -2611,6 +2629,7 @@ private fun ColumnScope.ChatScreen(
     var deletingMessage by remember { mutableStateOf<TelegramMessageRow?>(null) }
     var expandedMedia by remember { mutableStateOf<List<TelegramMessageRow>>(emptyList()) }
     var expandedMediaIndex by remember { mutableIntStateOf(0) }
+    val expandedMediaAlbumIds = remember { mutableStateListOf<Long>() }
     var mediaFullscreen by remember { mutableStateOf(false) }
     var showChatMediaGallery by remember { mutableStateOf(false) }
     var mediaGalleryTab by remember { mutableIntStateOf(0) }
@@ -4850,10 +4869,23 @@ private fun ColumnScope.ChatScreen(
                                 }
                             }
                             if (albumMessages.size > 1) {
-                                MediaAlbumGrid(media = albumMessages, onImageClick = { tapped ->
-                                    expandedMedia = messages.filter { (it.mediaType == "photo" || it.mediaType == "video") && !it.mediaPath.isNullOrBlank() }
-                                    expandedMediaIndex = expandedMedia.indexOfFirst { it.id == tapped.id }.coerceAtLeast(0)
-                                })
+                                MediaAlbumGrid(
+                                    media = albumMessages,
+                                    expanded = message.mediaAlbumId != 0L && expandedMediaAlbumIds.contains(message.mediaAlbumId),
+                                    onExpandClick = {
+                                        if (message.mediaAlbumId != 0L && !expandedMediaAlbumIds.contains(message.mediaAlbumId)) {
+                                            expandedMediaAlbumIds.add(message.mediaAlbumId)
+                                        }
+                                    },
+                                    onImageClick = { tapped ->
+                                        if (tapped.mediaPath.isNullOrBlank()) {
+                                            TdLibEngine.downloadMedia(tapped.id)
+                                        } else {
+                                            expandedMedia = albumMessages
+                                            expandedMediaIndex = albumMessages.indexOfFirst { it.id == tapped.id }.coerceAtLeast(0)
+                                        }
+                                    }
+                                )
                             } else if (message.mediaType == "photo" || message.mediaType == "video" || message.mediaType == "voice") {
                                 val mediaPath = message.mediaPath
                                 val previewPath = mediaPath ?: message.mediaThumbnailPath
