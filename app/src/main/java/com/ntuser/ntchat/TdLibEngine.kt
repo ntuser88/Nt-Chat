@@ -155,6 +155,7 @@ data class TelegramPollOptionRow(
 data class TelegramPollVoterRow(val name: String, val date: Int)
 
 data class TelegramStickerRow(val fileId: Int, val emoji: String, val width: Int, val height: Int, val setTitle: String, val path: String? = null, val format: String = "static")
+data class TelegramStickerSetBrowseRow(val setId: Long, val title: String, val size: Int, val animated: Boolean, val installed: Boolean)
 
 data class TelegramReactionRow(
     val emoji: String,
@@ -213,6 +214,8 @@ object TdLibEngine {
     val messagesState = mutableStateOf<List<TelegramMessageRow>>(emptyList())
     val stickerRowsState = mutableStateOf<List<TelegramStickerRow>>(emptyList())
     val stickersLoadingState = mutableStateOf(false)
+    val trendingStickerSetsState = mutableStateOf<List<TelegramStickerSetBrowseRow>>(emptyList())
+    val trendingStickersLoadingState = mutableStateOf(false)
     private val stickerRowsByFileId = linkedMapOf<Int, TelegramStickerRow>()
     val pinnedMessageIdState = mutableStateOf<Long?>(null)
     val pinnedMessagesState = mutableStateOf<List<TelegramMessageRow>>(emptyList())
@@ -3612,6 +3615,36 @@ object TdLibEngine {
         }
     }
 
+    fun loadTrendingStickerSets() {
+        val activeClient = client ?: return
+        trendingStickersLoadingState.value = true
+        activeClient.send(TdApi.GetTrendingStickerSets(TdApi.StickerTypeRegular(), 0, 50)) { result ->
+            if (result is TdApi.TrendingStickerSets) {
+                trendingStickerSetsState.value = result.sets.orEmpty().map { set ->
+                    val animated = set.covers.orEmpty().any { sticker ->
+                        val format = sticker.format?.javaClass?.simpleName.orEmpty()
+                        format == "StickerFormatTgs" || format == "StickerFormatWebm"
+                    }
+                    TelegramStickerSetBrowseRow(set.id, set.title.orEmpty(), set.size, animated, set.isInstalled)
+                }.sortedByDescending { it.animated }
+            } else if (result is TdApi.Error) {
+                messageErrorState.value = "Gagal memuatkan sticker popular (" + result.code + "): " + result.message
+            }
+            trendingStickersLoadingState.value = false
+        }
+    }
+
+    fun installStickerSet(setId: Long) {
+        val activeClient = client ?: return
+        activeClient.send(TdApi.ChangeStickerSet(setId, true, false)) { result ->
+            if (result is TdApi.Ok) {
+                loadInstalledStickers()
+                loadTrendingStickerSets()
+            } else if (result is TdApi.Error) {
+                messageErrorState.value = "Gagal memasang sticker (" + result.code + "): " + result.message
+            }
+        }
+    }
     fun downloadSticker(sticker: TelegramStickerRow) {
         if (!sticker.path.isNullOrBlank()) return
         client?.send(TdApi.DownloadFile(sticker.fileId, 2, 0L, 0L, false)) { result ->
