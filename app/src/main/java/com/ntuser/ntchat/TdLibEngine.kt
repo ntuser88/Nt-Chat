@@ -440,7 +440,7 @@ object TdLibEngine {
                                 mediaPaths[file.id] = file.local.path
                                 stickerRowsByFileId[file.id]?.let { sticker ->
                                     stickerRowsByFileId[file.id] = sticker.copy(path = file.local.path)
-                                    stickerRowsState.value = stickerRowsByFileId.values.toList()
+                                    stickerRowsState.value = stickerRowsByFileId.values.sortedBy { if (it.format == "static") 1 else 0 }
                                 }
                                 if (pendingThumbnailDownloads.remove(file.id)) {
                                     mediaThumbnailPaths[file.id] = file.local.path
@@ -3570,7 +3570,7 @@ object TdLibEngine {
         stickersLoadingState.value = true
         activeClient.send(TdApi.GetInstalledStickerSets(TdApi.StickerTypeRegular())) { result ->
             if (result is TdApi.StickerSets) {
-                val setIds = result.sets.orEmpty().take(20).map { it.id }
+                val setIds = result.sets.orEmpty().map { it.id }
                 if (setIds.isEmpty()) {
                     stickerRowsByFileId.clear()
                     stickerRowsState.value = emptyList()
