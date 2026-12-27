@@ -516,6 +516,7 @@ private fun NtChatApp(
     val storyViewLoading by TdLibEngine.storyViewLoadingState
     val storyDownloadProgress by TdLibEngine.storyDownloadProgressState
     var storyDraftPath by remember { mutableStateOf<String?>(null) }
+    var storySourcePhotoPath by remember { mutableStateOf<String?>(null) }
     var storyEditorOpen by remember { mutableStateOf(false) }
     var storyEditorStage by remember { mutableStateOf("edit") }
     var storyProgressMessage by remember { mutableStateOf("") }
@@ -556,6 +557,7 @@ private fun NtChatApp(
                     storyFile.outputStream().use { output -> input.copyTo(output) }
                 } ?: throw IllegalStateException("Fail gambar tidak dapat dibaca.")
                 storyDraftPath = storyFile.absolutePath
+                if (storyCreateWithMusic) storySourcePhotoPath = storyFile.absolutePath
                 storyDraftCaption = ""
                 storyDraftOverlay = ""
             }.onFailure {
@@ -858,7 +860,7 @@ private fun NtChatApp(
                                             else { Icon(Icons.Default.Send, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Terbitkan Story") }
                                         }
                                         OutlinedButton(
-                                            onClick = { storyEditorStage = "edit"; storyDraftIsVideo = false; storyProgressMessage = "Kembali ke editor." },
+                                            onClick = { storyDraftPath = storySourcePhotoPath; storyEditorStage = "edit"; storyDraftIsVideo = false; storyProgressMessage = "Kembali ke editor." },
                                             enabled = !storyPosting && !storyComposerBusy,
                                             modifier = Modifier.weight(1f),
                                             shape = RoundedCornerShape(12.dp)
