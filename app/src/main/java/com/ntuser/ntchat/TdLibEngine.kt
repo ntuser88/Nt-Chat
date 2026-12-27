@@ -3848,6 +3848,11 @@ object TdLibEngine {
                     mediaThumbnailPath = thumbnailFile?.let { mediaThumbnailPaths[it.id] ?: it.local?.takeIf { local -> local.isDownloadingCompleted }?.path?.takeIf { path -> path.isNotBlank() } },
                     mediaFileName = (message.content as? TdApi.MessageDocument)?.document?.fileName
                         ?: (message.content as? TdApi.MessageAnimation)?.animation?.fileName,
+                    stickerFormat = when ((message.content as? TdApi.MessageSticker)?.sticker?.format?.javaClass?.simpleName) {
+                        "StickerFormatWebm" -> "webm"
+                        "StickerFormatTgs" -> "tgs"
+                        else -> "static"
+                    },
                     locationLatitude = when (val content = message.content) {
                         is TdApi.MessageLocation -> content.location.latitude
                         is TdApi.MessageLiveLocation -> content.location.location.latitude
