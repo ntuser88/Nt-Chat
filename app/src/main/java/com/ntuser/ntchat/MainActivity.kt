@@ -394,6 +394,26 @@ private fun AnimatedWebmStickerPreview(path: String) {
 }
 
 @Composable
+private fun StickerSetCoverPreview(set: TelegramStickerSetBrowseRow) {
+    val path = set.previewPath
+    val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, path) {
+        value = if (path.isNullOrBlank() || set.previewFormat != "static") null
+        else withContext(Dispatchers.IO) { BitmapFactory.decodeFile(path) }
+    }
+    Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
+        if (!path.isNullOrBlank() && set.previewFormat == "webm") {
+            AnimatedWebmStickerPreview(path)
+        } else if (!path.isNullOrBlank() && set.previewFormat == "tgs") {
+            AnimatedTgsStickerPreview(path)
+        } else if (bitmap != null) {
+            Image(bitmap = bitmap!!.asImageBitmap(), contentDescription = set.title, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+        } else {
+            Text(if (set.animated) "🎞️" else "🎨", fontSize = 25.sp)
+        }
+    }
+}
+
+@Composable
 private fun AnimatedTgsStickerPreview(path: String) {
     val context = LocalContext.current
     val jsonPath by produceState<String?>(initialValue = null, path) {
@@ -6967,7 +6987,7 @@ private fun ColumnScope.ChatScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Text(if (set.animated) "🎞️" else "🖼️", fontSize = 22.sp)
+                                        StickerSetCoverPreview(set)
                                         Column(Modifier.weight(1f)) {
                                             Text(set.title, color = ThemeText, fontSize = 13.sp, maxLines = 1)
                                             Text("${set.size} ${localizedText(appLanguage, "sticker", "stickers")}", color = MutedText, fontSize = 10.sp)
