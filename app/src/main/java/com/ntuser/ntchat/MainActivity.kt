@@ -903,6 +903,62 @@ private fun NtChatApp(
                                                 Image(it.asImageBitmap(), contentDescription = "Pratonton Story", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                                             }
                                         }
+                                        // Butang tindakan terapung sentiasa kelihatan di atas preview.
+                                        Row(
+                                            Modifier.align(Alignment.BottomCenter)
+                                                .fillMaxWidth()
+                                                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                                                .padding(horizontal = 18.dp, vertical = 14.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            FloatingActionButton(
+                                                onClick = {
+                                                    storyDraftPath = storySourcePhotoPath
+                                                    storyEditorStage = "edit"
+                                                    storyDraftIsVideo = false
+                                                    storyProgressMessage = "Kembali ke editor."
+                                                },
+                                                modifier = Modifier.size(54.dp),
+                                                shape = CircleShape,
+                                                containerColor = Color(0xFF343B46),
+                                                contentColor = Color.White
+                                            ) {
+                                                Icon(Icons.Default.ArrowBack, contentDescription = "Kembali ke editor")
+                                            }
+                                            FloatingActionButton(
+                                                onClick = {
+                                                    val path = storyDraftPath ?: return@FloatingActionButton
+                                                    storyPosting = true
+                                                    storyProgressMessage = "Sedang menerbitkan Story..."
+                                                    val callback: (Boolean, String) -> Unit = { success, message ->
+                                                        android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                                            storyPosting = false
+                                                            storyProgressMessage = if (success) "Story berjaya diterbitkan." else "Penerbitan gagal: $message"
+                                                            if (success) {
+                                                                storyEditorError = ""
+                                                                storyDraftPath = null
+                                                                storyEditorOpen = false
+                                                                storyEditorStage = "edit"
+                                                                storyDraftAudioPath = null
+                                                                storyCreateWithMusic = false
+                                                                storySourcePhotoPath = null
+                                                                appContext.getSharedPreferences("ntchat_story_drafts", android.content.Context.MODE_PRIVATE).edit().clear().apply()
+                                                            } else storyEditorError = message
+                                                            android.widget.Toast.makeText(appContext, message, android.widget.Toast.LENGTH_LONG).show()
+                                                        }
+                                                    }
+                                                    TdLibEngine.postVideoStory(path, storyDraftCaption, storyPrivacyMode, onResult = callback)
+                                                },
+                                                modifier = Modifier.size(58.dp),
+                                                shape = CircleShape,
+                                                containerColor = AccentColor,
+                                                contentColor = Color.White
+                                            ) {
+                                                if (storyPosting) CircularProgressIndicator(Modifier.size(23.dp), color = Color.White, strokeWidth = 2.dp)
+                                                else Icon(Icons.Default.Send, contentDescription = "Terbitkan Story")
+                                            }
+                                        }
                                     }
                                     Column(
                                         Modifier.fillMaxWidth()
@@ -940,42 +996,7 @@ private fun NtChatApp(
                                         }
                                     }
                                     if (storyEditorError.isNotBlank()) Text(storyEditorError, color = Color(0xFFFF8A80), fontSize = 11.sp)
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Button(onClick = {
-                                            val path = storyDraftPath ?: return@Button
-                                            storyPosting = true
-                                            storyProgressMessage = "Sedang menerbitkan Story..."
-                                            val callback: (Boolean, String) -> Unit = { success, message ->
-                                                android.os.Handler(android.os.Looper.getMainLooper()).post {
-                                                    storyPosting = false
-                                                    storyProgressMessage = if (success) "Story berjaya diterbitkan." else "Penerbitan gagal: $message"
-                                                    if (success) {
-                                                        storyEditorError = ""
-                                                        storyDraftPath = null
-                                                        storyEditorOpen = false
-                                                        storyEditorStage = "edit"
-                                                        storyDraftAudioPath = null
-                                                        storyCreateWithMusic = false
-                                                        storySourcePhotoPath = null
-                                                        appContext.getSharedPreferences("ntchat_story_drafts", android.content.Context.MODE_PRIVATE).edit().clear().apply()
-                                                    } else storyEditorError = message
-                                                    android.widget.Toast.makeText(appContext, message, android.widget.Toast.LENGTH_LONG).show()
-                                                }
-                                            }
-                                            TdLibEngine.postVideoStory(path, storyDraftCaption, storyPrivacyMode, onResult = callback)
-                                        }, enabled = !storyPosting && !storyComposerBusy && !tooLarge && !storyDraftPath.isNullOrBlank(), modifier = Modifier.weight(1f).heightIn(min = 44.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp), shape = RoundedCornerShape(10.dp)) {
-                                            if (storyPosting) CircularProgressIndicator(Modifier.size(15.dp), color = Color.White, strokeWidth = 2.dp)
-                                            else { Icon(Icons.Default.Send, contentDescription = null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(3.dp)); Text("Terbitkan Story", fontSize = 11.sp, maxLines = 1, softWrap = false) }
-                                        }
-                                        OutlinedButton(onClick = {
-                                            storyDraftPath = storySourcePhotoPath
-                                            storyEditorStage = "edit"
-                                            storyDraftIsVideo = false
-                                            storyProgressMessage = "Kembali ke editor."
-                                        }, enabled = !storyPosting && !storyComposerBusy, modifier = Modifier.weight(1f).heightIn(min = 44.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp), shape = RoundedCornerShape(10.dp)) {
-                                            Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(3.dp)); Text("Kembali ke editor", fontSize = 11.sp, maxLines = 1, softWrap = false)
-                                        }
-                                    }
+
                                     }
                                 }
                             }
