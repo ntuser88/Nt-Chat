@@ -538,6 +538,7 @@ private fun NtChatApp(
     val storyArchive by TdLibEngine.storyArchiveState
     val storyAlbums by TdLibEngine.storyAlbumsState
     var storyPosting by remember { mutableStateOf(false) }
+    var storyEditorError by remember { mutableStateOf("") }
     val incomingCall by TdLibEngine.voiceCallState
     val storyPhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
@@ -873,7 +874,7 @@ private fun NtChatApp(
                                                         storyDraftIsVideo = true
                                                         storyCreateWithMusic = false
                                                         android.widget.Toast.makeText(appContext, "Video Story siap. Semak pratonton sebelum terbitkan.", android.widget.Toast.LENGTH_LONG).show()
-                                                    } else android.widget.Toast.makeText(appContext, result, android.widget.Toast.LENGTH_LONG).show()
+                                                    } else storyEditorError = result
                                                 }
                                             }
                                         },
@@ -882,6 +883,25 @@ private fun NtChatApp(
                                     ) {
                                         if (storyComposerBusy) CircularProgressIndicator(Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
                                         else Text("Gabungkan gambar + muzik menjadi video")
+                                    }
+                                }
+                                if (storyEditorError.isNotBlank()) {
+                                    Column(
+                                        Modifier.fillMaxWidth().background(Color(0x443F1717), RoundedCornerShape(8.dp)).padding(10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text("Ralat Story", color = Color(0xFFFF8A80), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                        SelectionContainer {
+                                            Text(storyEditorError, color = Color.White, fontSize = 12.sp)
+                                        }
+                                        TextButton(
+                                            onClick = {
+                                                val clipboard = appContext.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                                clipboard.setPrimaryClip(ClipData.newPlainText("NT-Chat Story error", storyEditorError))
+                                                android.widget.Toast.makeText(appContext, "Ralat Story disalin.", android.widget.Toast.LENGTH_SHORT).show()
+                                            },
+                                            modifier = Modifier.align(Alignment.End)
+                                        ) { Text("Salin ralat penuh", color = AccentColor) }
                                     }
                                 }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -930,11 +950,14 @@ private fun NtChatApp(
                                                 android.os.Handler(android.os.Looper.getMainLooper()).post {
                                                     storyPosting = false
                                                     if (success) {
+                                                        storyEditorError = ""
                                                         storyDraftPath = null
                                                         storyMusicPath = null
                                                         storyDraftAudioPath = null
                                                         storyCreateWithMusic = false
                                                         appContext.getSharedPreferences("ntchat_story_drafts", android.content.Context.MODE_PRIVATE).edit().clear().apply()
+                                                    } else {
+                                                        storyEditorError = message
                                                     }
                                                     android.widget.Toast.makeText(appContext, message, android.widget.Toast.LENGTH_LONG).show()
                                                 }
