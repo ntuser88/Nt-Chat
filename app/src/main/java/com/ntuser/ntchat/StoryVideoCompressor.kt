@@ -5,10 +5,8 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.Composition
-import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
-import androidx.media3.transformer.EncoderSettings
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
@@ -34,13 +32,7 @@ object StoryVideoCompressor {
         val item = EditedMediaItem.Builder(MediaItem.fromUri(input.absolutePath)).build()
         val sequence = EditedMediaItemSequence.Builder(listOf(item)).build()
         val composition = Composition.Builder(sequence).build()
-        val encoderFactory = DefaultEncoderFactory.Builder(context)
-            .setRequestedVideoEncoderSettings(
-                EncoderSettings.Builder().setBitrate(TARGET_VIDEO_BITRATE).build()
-            )
-            .build()
         val transformer = Transformer.Builder(context)
-            .setEncoderFactory(encoderFactory)
             .setVideoMimeType(MimeTypes.VIDEO_H264)
             .addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, exportResult: ExportResult) {
