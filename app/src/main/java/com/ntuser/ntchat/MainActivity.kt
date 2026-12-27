@@ -6876,13 +6876,20 @@ private fun ColumnScope.ChatScreen(
                                                 }.padding(4.dp),
                                             contentAlignment = Alignment.Center
                                         ) {
+                                            LaunchedEffect(sticker.fileId, sticker.path) {
+                                                if (sticker.path.isNullOrBlank()) TdLibEngine.downloadSticker(sticker)
+                                            }
                                             val stickerBitmap by produceState<android.graphics.Bitmap?>(initialValue = null, sticker.path) {
                                                 value = if (sticker.path.isNullOrBlank()) null else withContext(Dispatchers.IO) { BitmapFactory.decodeFile(sticker.path) }
                                             }
                                             if (stickerBitmap != null) {
                                                 Image(bitmap = stickerBitmap!!.asImageBitmap(), contentDescription = sticker.emoji, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                                             } else {
-                                                Text(sticker.emoji.ifBlank { "🎭" }, fontSize = 25.sp)
+                                                CircularProgressIndicator(
+                                                    modifier = Modifier.size(20.dp),
+                                                    strokeWidth = 2.dp,
+                                                    color = AccentColor
+                                                )
                                             }
                                         }
                                     }
