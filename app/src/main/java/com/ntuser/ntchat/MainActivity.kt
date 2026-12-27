@@ -861,10 +861,7 @@ private fun NtChatApp(
                                         if(storyComposerBusy) { CircularProgressIndicator(Modifier.size(18.dp),color=Color.White,strokeWidth=2.dp); Spacer(Modifier.width(8.dp)); Text("Sedang menjana...") }
                                         else { Icon(Icons.Default.Movie,null); Spacer(Modifier.width(8.dp)); Text("Jana video") }
                                     }
-                                    if(storyProgressMessage.isNotBlank()) Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                                        if(storyComposerBusy) CircularProgressIndicator(Modifier.size(16.dp),color=AccentColor,strokeWidth=2.dp) else Icon(Icons.Default.Info,null,tint=AccentColor)
-                                        Text(storyProgressMessage,color=Color(0xFFB9C5D5),fontSize=12.sp)
-                                    }
+
                                     if(storyEditorError.isNotBlank()) Text(storyEditorError,color=Color(0xFFFF8A80),fontSize=12.sp)
                                 }
                             } else {
@@ -992,7 +989,7 @@ private fun NtChatApp(
                                             }
                                         }, enabled = !storyPosting && !storyComposerBusy, modifier = Modifier.fillMaxWidth()) {
                                             if (storyComposerBusy) CircularProgressIndicator(Modifier.size(16.dp), color = AccentColor, strokeWidth = 2.dp)
-                                            else { Icon(Icons.Default.FlashOn, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Compress video") }
+                                            else { Icon(Icons.Default.FlashOn, contentDescription = null); Spacer(Modifier.width(7.dp)); Text(if (storyComposerBusy) "Sedang compress..." else "Compress video") }
                                         }
                                     }
                                     if (storyEditorError.isNotBlank()) Text(storyEditorError, color = Color(0xFFFF8A80), fontSize = 11.sp)
@@ -1000,11 +997,13 @@ private fun NtChatApp(
                                     }
                                 }
                             }
-                            IconButton(
-                                onClick = { storyDraftPath = null; storyEditorOpen = false; storyEditorStage = "edit" },
-                                modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp),
-                                enabled = !storyPosting
-                            ) { Icon(Icons.Default.Close, contentDescription = "Tutup editor", tint = Color.White) }
+                            if (storyEditorStage == "review") {
+                                IconButton(
+                                    onClick = { storyDraftPath = null; storyEditorOpen = false; storyEditorStage = "edit" },
+                                    modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp),
+                                    enabled = !storyPosting
+                                ) { Icon(Icons.Default.Close, contentDescription = "Tutup editor", tint = Color.White) }
+                            }
                         }
                     }
                 }
