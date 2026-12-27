@@ -4932,6 +4932,18 @@ private fun ColumnScope.ChatScreen(
                                             }
                                         }
                                     }
+                                } else if (message.mediaType == "photo" && mediaPath.isNullOrBlank()) {
+                                    Box(
+                                        Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(10.dp))
+                                            .background(ThemePanelAlt)
+                                            .clickable { TdLibEngine.downloadMedia(message.id) },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Icon(Icons.Default.Download, contentDescription = "Muat turun gambar", tint = AccentColor, modifier = Modifier.size(30.dp))
+                                            Text(localizedText(appLanguage, "Muat turun gambar", "Download photo"), color = MutedText, fontSize = 11.sp)
+                                        }
+                                    }
                                 } else if (message.mediaType == "video" && mediaPath.isNullOrBlank()) {
                                     val thumbPath = message.mediaThumbnailPath
                                     Box(
