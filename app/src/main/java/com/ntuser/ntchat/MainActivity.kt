@@ -4970,20 +4970,32 @@ private fun ColumnScope.ChatScreen(
                                         Text("Muat turun pelekat", color = AccentColor, fontSize = 12.sp)
                                         Icon(Icons.Default.Download, contentDescription = "Muat turun pelekat", tint = AccentColor)
                                     }
+                                } else if (message.stickerFormat == "webm") {
+                                    key(message.id, stickerPath) {
+                                        AndroidView(
+                                            modifier = Modifier.sizeIn(maxWidth = 190.dp, maxHeight = 190.dp).clip(RoundedCornerShape(10.dp)),
+                                            factory = { viewContext ->
+                                                VideoView(viewContext).apply {
+                                                    setOnPreparedListener { player ->
+                                                        player.isLooping = true
+                                                        player.setVolume(0f, 0f)
+                                                        start()
+                                                    }
+                                                    setVideoPath(stickerPath)
+                                                }
+                                            }
+                                        )
+                                    }
                                 } else {
                                     val stickerBitmap by produceState<android.graphics.Bitmap?>(initialValue = null, stickerPath) {
                                         value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(stickerPath) }
                                     }
                                     if (stickerBitmap != null) {
-                                        Image(
-                                            bitmap = stickerBitmap!!.asImageBitmap(),
-                                            contentDescription = "Pelekat Telegram",
-                                            modifier = Modifier.sizeIn(maxWidth = 190.dp, maxHeight = 190.dp),
-                                            contentScale = ContentScale.Fit
-                                        )
+                                        Image(bitmap = stickerBitmap!!.asImageBitmap(), contentDescription = "Pelekat Telegram", modifier = Modifier.sizeIn(maxWidth = 190.dp, maxHeight = 190.dp), contentScale = ContentScale.Fit)
                                     } else {
-                                        Text("Pelekat Telegram", color = MutedText, fontSize = 12.sp)
+                                        Text(if (message.stickerFormat == "tgs") "Sticker animasi TGS belum disokong pada paparan ini" else "Pelekat Telegram", color = MutedText, fontSize = 12.sp)
                                     }
+                                }
                                 }
                             }
                             if (message.mediaType == "animation") {
