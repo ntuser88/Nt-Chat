@@ -6948,6 +6948,15 @@ private fun ColumnScope.ChatScreen(
                     }
                     Spacer(Modifier.height(6.dp))
                     val visibleEmojis = if (emojiSearchQuery.isBlank()) emojiCategories[safeCategory].second else searchResults
+                    if (emojiSearchQuery.isBlank() && safeCategory == emojiCategories.lastIndex && visibleEmojis.isEmpty()) {
+                        Text(
+                            localizedText(appLanguage, "Emoji yang digunakan akan muncul di sini.", "Recently used emoji will appear here."),
+                            color = MutedText,
+                            fontSize = 12.sp,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
+                            textAlign = TextAlign.Center
+                        )
+                    }
                     Column(
                         Modifier.fillMaxWidth().heightIn(max = 190.dp)
                             .pointerInput(safeCategory, emojiCategories.size, emojiSearchQuery) {
