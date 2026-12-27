@@ -587,7 +587,6 @@ private fun NtChatApp(
             storyDraftIsVideo = prefs.getBoolean("video", false)
             storyDraftCaption = prefs.getString("caption", "").orEmpty()
             storyDraftOverlay = prefs.getString("overlay", "").orEmpty()
-            storyMusicPath = prefs.getString("music", null)?.takeIf { java.io.File(it).exists() }
         }
     }
     LaunchedEffect(storyView?.chatId, storyView?.storyId, storyView?.canBeDeleted) {
@@ -806,32 +805,6 @@ private fun NtChatApp(
                                     Image(it.asImageBitmap(), contentDescription = "Pratonton Story", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                                 }
                             }
-                            if (!storyDraftIsVideo) {
-                                Canvas(
-                                    modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().fillMaxHeight(0.62f)
-                                        .pointerInput(storyDrawingEnabled) {
-                                            if (storyDrawingEnabled) detectDragGestures(
-                                                onDragStart = { point ->
-                                                    if (storyDrawingPoints.isNotEmpty()) storyDrawingPoints.add(Offset(Float.NaN, Float.NaN))
-                                                    storyDrawingPoints.add(Offset(point.x / size.width.coerceAtLeast(1), point.y / size.height.coerceAtLeast(1)))
-                                                },
-                                                onDrag = { change, _ ->
-                                                    storyDrawingPoints.add(Offset(change.position.x / size.width.coerceAtLeast(1), change.position.y / size.height.coerceAtLeast(1)))
-                                                }
-                                            )
-                                        }
-                                ) {
-                                    var previous: Offset? = null
-                                    storyDrawingPoints.forEach { point ->
-                                        if (point.x.isNaN() || point.y.isNaN()) previous = null
-                                        else {
-                                            val current = Offset(point.x * this.size.width, point.y * this.size.height)
-                                            previous?.let { drawLine(Color.Yellow, it, current, strokeWidth = 5.dp.toPx()) }
-                                            previous = current
-                                        }
-                                    }
-                                }
-                            }
                             Column(
                                 Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                                     .imePadding()
@@ -851,15 +824,6 @@ private fun NtChatApp(
                                         }
                                     }
                                 }
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                    TextButton(onClick = { storyDrawingEnabled = !storyDrawingEnabled }, enabled = !storyPosting && !storyDraftIsVideo) {
-                                        Text(if (storyDrawingEnabled) "Selesai melukis" else "✏️ Lukis", color = if (storyDrawingEnabled) AccentColor else Color.White, fontSize = 12.sp)
-                                    }
-                                    TextButton(onClick = { storyDrawingPoints.clear() }, enabled = !storyPosting && storyDrawingPoints.isNotEmpty()) { Text("Padam lukisan", color = Color.White, fontSize = 11.sp) }
-                                    listOf("❤️", "😂", "🔥", "😍").forEach { emoji ->
-                                        TextButton(onClick = { storyDraftOverlay = (storyDraftOverlay + " " + emoji).trim() }, enabled = !storyPosting) { Text(emoji, fontSize = 17.sp) }
-                                    }
-                                }
                                 OutlinedTextField(
                                     value = storyDraftOverlay,
                                     onValueChange = { storyDraftOverlay = it },
@@ -877,28 +841,12 @@ private fun NtChatApp(
                                     maxLines = 2,
                                     enabled = !storyPosting
                                 )
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text("🔗", color = AccentColor, fontSize = 17.sp)
-                                    Text("Sticker pautan", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                }
-                                OutlinedTextField(value = storyLinkLabel, onValueChange = { storyLinkLabel = it.take(40) }, modifier = Modifier.fillMaxWidth(), label = { Text("Teks pautan") }, singleLine = true, enabled = !storyPosting)
-                                OutlinedTextField(value = storyLinkUrl, onValueChange = { storyLinkUrl = it.take(300) }, modifier = Modifier.fillMaxWidth(), label = { Text("URL https://") }, singleLine = true, enabled = !storyPosting)
-                                Text("Sticker pautan interaktif memerlukan Telegram Premium.", color = MutedText, fontSize = 10.sp)
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    TextButton(onClick = { storyMusicPicker.launch("audio/*") }, enabled = !storyPosting) {
-                                        Text(if (storyMusicPath == null) "♫ Pilih muzik" else "♫ Tukar muzik", color = AccentColor, fontSize = 12.sp)
-                                    }
-                                    Text(if (storyMusicPath != null) "Muzik dipilih" else "Tiada muzik", color = MutedText, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                                    if (storyMusicPath != null) TextButton(onClick = { storyMusicPath = null }) { Text("Buang", color = Color(0xFFFF8A80), fontSize = 11.sp) }
-                                }
-                                Text("Muzik sehingga 60 saat; untuk video, muzik digabungkan sebelum dimuat naik.", color = MutedText, fontSize = 10.sp)
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     TextButton(
                                         onClick = {
                                             appContext.getSharedPreferences("ntchat_story_drafts", android.content.Context.MODE_PRIVATE).edit()
                                                 .putString("path", draftPath).putBoolean("video", storyDraftIsVideo)
-                                                .putString("caption", storyDraftCaption).putString("overlay", storyDraftOverlay)
-                                                .putString("music", storyMusicPath).apply()
+                                                .putString("caption", storyDraftCaption).putString("overlay", storyDraftOverlay).apply()
                                             android.widget.Toast.makeText(appContext, "Draf Story disimpan pada peranti.", android.widget.Toast.LENGTH_SHORT).show()
                                         },
                                         enabled = !storyPosting && !draftPath.isNullOrBlank()
@@ -909,10 +857,6 @@ private fun NtChatApp(
                                     Button(
                                         onClick = {
                                             val path = storyDraftPath ?: return@Button
-                                            if (storyLinkUrl.isNotBlank() && (!storyLinkUrl.startsWith("https://") || storyLinkLabel.isBlank())) {
-                                                android.widget.Toast.makeText(appContext, "Pautan perlu bermula dengan https:// dan mempunyai teks.", android.widget.Toast.LENGTH_LONG).show()
-                                                return@Button
-                                            }
                                             storyPosting = true
                                             val resultCallback: (Boolean, String) -> Unit = { success, message ->
                                                 android.os.Handler(android.os.Looper.getMainLooper()).post {
@@ -920,16 +864,15 @@ private fun NtChatApp(
                                                     if (success) {
                                                         storyDraftPath = null
                                                         storyMusicPath = null
-                                                        storyDrawingPoints.clear()
                                                         appContext.getSharedPreferences("ntchat_story_drafts", android.content.Context.MODE_PRIVATE).edit().clear().apply()
                                                     }
                                                     android.widget.Toast.makeText(appContext, message, android.widget.Toast.LENGTH_LONG).show()
                                                 }
                                             }
-                                            if (storyDraftIsVideo) TdLibEngine.postVideoStory(path, storyDraftCaption, storyPrivacyMode, storyLinkLabel, storyLinkUrl, resultCallback, musicPath = storyMusicPath.orEmpty())
-                                            else {
-                                                val points = storyDrawingPoints.flatMap { listOf(it.x, if (it.y.isNaN()) it.y else it.y * 0.62f) }
-                                                TdLibEngine.postPhotoStory(path, storyDraftCaption, storyDraftOverlay, storyPrivacyMode, storyLinkLabel, storyLinkUrl, points, resultCallback, musicPath = storyMusicPath.orEmpty())
+                                            if (storyDraftIsVideo) {
+                                                TdLibEngine.postVideoStory(path, storyDraftCaption, storyPrivacyMode, onResult = resultCallback)
+                                            } else {
+                                                TdLibEngine.postPhotoStory(path, storyDraftCaption, storyDraftOverlay, storyPrivacyMode, onResult = resultCallback)
                                             }
                                         },
                                         enabled = !storyPosting && !draftPath.isNullOrBlank(),
