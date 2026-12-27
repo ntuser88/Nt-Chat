@@ -6689,7 +6689,7 @@ private fun ColumnScope.ChatScreen(
             )
         }
         Column(Modifier.fillMaxWidth().background(PanelColor)) {
-            AnimatedVisibility(visible = showStickerPicker, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+            AnimatedVisibility(visible = showStickerPicker && !showAttachmentMenu, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp).clip(RoundedCornerShape(14.dp)).background(ThemePanelAlt).padding(8.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(localizedText(appLanguage, "Sticker Telegram", "Telegram stickers"), color = ThemeText, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
@@ -6862,7 +6862,7 @@ private fun ColumnScope.ChatScreen(
                 }
                 AnimatedPressIconButton(onClick = {
                     showEmojiPicker = !showEmojiPicker
-                    if (showEmojiPicker) showAttachmentMenu = false
+                    if (showEmojiPicker) { showAttachmentMenu = false; showStickerPicker = false }
                 }, modifier = Modifier.size(38.dp)) {
                     Text("😊", fontSize = 23.sp)
                 }
@@ -6913,7 +6913,7 @@ private fun ColumnScope.ChatScreen(
                 )
             )
 
-                AnimatedPressIconButton(onClick = { showAttachmentMenu = !showAttachmentMenu }, modifier = Modifier.size(40.dp)) {
+                AnimatedPressIconButton(onClick = { showAttachmentMenu = !showAttachmentMenu; if (showAttachmentMenu) { showEmojiPicker = false; showStickerPicker = false } }, modifier = Modifier.size(40.dp)) {
                     Icon(Icons.Default.AttachFile, contentDescription = "Lampiran", tint = if (showAttachmentMenu) AccentColor else ThemeText)
                 }
             if (isRecordingLocked) {
