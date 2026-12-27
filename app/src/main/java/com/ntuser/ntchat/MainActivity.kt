@@ -830,36 +830,36 @@ private fun NtChatApp(
                             if (storyCreateWithMusic && storyEditorStage != "review") {
                                 Column(Modifier.fillMaxSize().imePadding().background(Color(0xFF151922)).navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                        Column(Modifier.weight(1f)) { Text("EDITOR STORY", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp); Text("Foto + Muzik", color = Color(0xFFADB8CA), fontSize = 12.sp) }
-                                        IconButton(onClick = { storyDraftPath = null; storyDraftAudioPath = null; storyEditorOpen = false; storyEditorStage = "edit"; storyCreateWithMusic = false }) { Icon(Icons.Default.Close, contentDescription = "Tutup editor", tint = Color.White) }
+                                        Column(Modifier.weight(1f)) { Text(localizedText(appLanguage, "EDITOR STORY", "STORY EDITOR"), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp); Text(localizedText(appLanguage, "Foto + Muzik", "Photo + Music"), color = Color(0xFFADB8CA), fontSize = 12.sp) }
+                                        IconButton(onClick = { storyDraftPath = null; storyDraftAudioPath = null; storyEditorOpen = false; storyEditorStage = "edit"; storyCreateWithMusic = false }) { Icon(Icons.Default.Close, contentDescription = localizedText(appLanguage, "Tutup editor", "Close editor"), tint = Color.White) }
                                     }
-                                    Text("1. UPLOAD GAMBAR", color = Color(0xFF8BD8C7), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                    OutlinedButton(onClick = { storyPhotoPicker.launch("image/*") }, enabled = !storyPosting && !storyComposerBusy, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) { Icon(Icons.Default.Image, null); Spacer(Modifier.width(8.dp)); Text(if (storyDraftPath == null) "Pilih gambar" else "Tukar gambar") }
-                                    Text(storyDraftPath?.let { java.io.File(it).name } ?: "Tiada gambar dipilih", color = Color.LightGray, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text("2. PILIH MUZIK", color = Color(0xFF8BD8C7), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                    OutlinedButton(onClick = { storyAudioPicker.launch("audio/*") }, enabled = !storyPosting && !storyComposerBusy, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) { Icon(Icons.Default.MusicNote, null); Spacer(Modifier.width(8.dp)); Text(if (storyDraftAudioPath == null) "Pilih muzik" else "Tukar muzik") }
-                                    Text(storyDraftAudioPath?.let { java.io.File(it).name } ?: "Tiada muzik dipilih", color = Color.LightGray, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text("3. TEKS", color = Color(0xFF8BD8C7), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                    OutlinedTextField(value = storyDraftOverlay, onValueChange = { storyDraftOverlay = it }, modifier = Modifier.fillMaxWidth(), placeholder = { Text("Taip teks untuk video...") }, minLines = 2, maxLines = 4, enabled = !storyPosting && !storyComposerBusy, shape = RoundedCornerShape(12.dp))
-                                    Text("4. CAPTION", color = Color(0xFF8BD8C7), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                    OutlinedTextField(value = storyDraftCaption, onValueChange = { storyDraftCaption = it }, modifier = Modifier.fillMaxWidth(), placeholder = { Text("Taip caption Story...") }, minLines = 2, maxLines = 4, enabled = !storyPosting && !storyComposerBusy, shape = RoundedCornerShape(12.dp))
+                                    Text(localizedText(appLanguage, "1. MUAT NAIK GAMBAR", "1. UPLOAD PHOTO"), color = AccentColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    OutlinedButton(onClick = { storyPhotoPicker.launch("image/*") }, enabled = !storyPosting && !storyComposerBusy, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) { Icon(Icons.Default.Image, null); Spacer(Modifier.width(8.dp)); Text(if (storyDraftPath == null) localizedText(appLanguage, "Pilih gambar", "Choose photo") else localizedText(appLanguage, "Tukar gambar", "Change photo")) }
+                                    Text(storyDraftPath?.let { java.io.File(it).name } ?: localizedText(appLanguage, "Tiada gambar dipilih", "No photo selected"), color = Color.LightGray, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(localizedText(appLanguage, "2. PILIH MUZIK", "2. SELECT MUSIC"), color = AccentColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    OutlinedButton(onClick = { storyAudioPicker.launch("audio/*") }, enabled = !storyPosting && !storyComposerBusy, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) { Icon(Icons.Default.MusicNote, null); Spacer(Modifier.width(8.dp)); Text(if (storyDraftAudioPath == null) localizedText(appLanguage, "Pilih muzik", "Choose music") else localizedText(appLanguage, "Tukar muzik", "Change music")) }
+                                    Text(storyDraftAudioPath?.let { java.io.File(it).name } ?: localizedText(appLanguage, "Tiada muzik dipilih", "No music selected"), color = Color.LightGray, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(localizedText(appLanguage, "3. TEKS", "3. TEXT"), color = AccentColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    OutlinedTextField(value = storyDraftOverlay, onValueChange = { storyDraftOverlay = it }, modifier = Modifier.fillMaxWidth(), placeholder = { Text(localizedText(appLanguage, "Taip teks untuk video...", "Type text for the video...")) }, minLines = 2, maxLines = 4, enabled = !storyPosting && !storyComposerBusy, shape = RoundedCornerShape(12.dp))
+                                    Text(localizedText(appLanguage, "4. KETERANGAN", "4. CAPTION"), color = AccentColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    OutlinedTextField(value = storyDraftCaption, onValueChange = { storyDraftCaption = it }, modifier = Modifier.fillMaxWidth(), placeholder = { Text(localizedText(appLanguage, "Taip keterangan Story...", "Type a Story caption...")) }, minLines = 2, maxLines = 4, enabled = !storyPosting && !storyComposerBusy, shape = RoundedCornerShape(12.dp))
                                     Button(onClick = {
                                         val photo=storyDraftPath ?: return@Button
                                         val audio=storyDraftAudioPath ?: return@Button
                                         storyComposerBusy=true
-                                        storyProgressMessage="Sedang menyediakan gambar dan muzik..."
+                                        storyProgressMessage=localizedText(appLanguage, "Sedang menyediakan gambar dan muzik...", "Preparing photo and music...")
                                         StoryVideoComposer.composePhotoWithMusic(appContext,photo,audio,overlayText=storyDraftOverlay,captionText=storyDraftCaption,onProgress={ message ->
                                             if(message.isNotBlank()) android.os.Handler(android.os.Looper.getMainLooper()).post { storyProgressMessage=message }
                                         }) { success,result ->
                                             android.os.Handler(android.os.Looper.getMainLooper()).post {
                                                 storyComposerBusy=false
-                                                if(success) { storyDraftPath=result; storyDraftIsVideo=true; storyEditorStage="review"; storyProgressMessage="Video siap. Semak sebelum diterbitkan." }
-                                                else { storyEditorError=result; storyProgressMessage="Gagal menjana video." }
+                                                if(success) { storyDraftPath=result; storyDraftIsVideo=true; storyEditorStage="review"; storyProgressMessage=localizedText(appLanguage, "Video siap. Semak sebelum diterbitkan.", "Video is ready. Review before publishing.") }
+                                                else { storyEditorError=result; storyProgressMessage=localizedText(appLanguage, "Gagal menjana video.", "Failed to generate video.") }
                                             }
                                         }
                                     }, enabled=!storyPosting && !storyComposerBusy && !storyDraftPath.isNullOrBlank() && !storyDraftAudioPath.isNullOrBlank(), modifier=Modifier.fillMaxWidth().height(52.dp), shape=RoundedCornerShape(12.dp)) {
-                                        if(storyComposerBusy) { CircularProgressIndicator(Modifier.size(18.dp),color=Color.White,strokeWidth=2.dp); Spacer(Modifier.width(8.dp)); Text("Sedang menjana...") }
-                                        else { Icon(Icons.Default.Movie,null); Spacer(Modifier.width(8.dp)); Text("Jana video") }
+                                        if(storyComposerBusy) { CircularProgressIndicator(Modifier.size(18.dp),color=Color.White,strokeWidth=2.dp); Spacer(Modifier.width(8.dp)); Text(localizedText(appLanguage, "Sedang menjana...", "Generating...")) }
+                                        else { Icon(Icons.Default.Movie,null); Spacer(Modifier.width(8.dp)); Text(localizedText(appLanguage, "Jana video", "Generate video")) }
                                     }
 
                                     if(storyEditorError.isNotBlank()) Text(storyEditorError,color=Color(0xFFFF8A80),fontSize=12.sp)
@@ -897,7 +897,7 @@ private fun NtChatApp(
                                                 value = withContext(Dispatchers.IO) { draftPath?.let { BitmapFactory.decodeFile(it) } }
                                             }
                                             draftBitmap?.let {
-                                                Image(it.asImageBitmap(), contentDescription = "Pratonton Story", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                                                Image(it.asImageBitmap(), contentDescription = localizedText(appLanguage, "Pratonton Story", "Story preview"), modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                                             }
                                         }
                                         // Butang tindakan terapung sentiasa kelihatan di atas preview.
@@ -914,24 +914,24 @@ private fun NtChatApp(
                                                     storyDraftPath = storySourcePhotoPath
                                                     storyEditorStage = "edit"
                                                     storyDraftIsVideo = false
-                                                    storyProgressMessage = "Kembali ke editor."
+                                                    storyProgressMessage = localizedText(appLanguage, "Kembali ke editor.", "Back to editor.")
                                                 },
                                                 modifier = Modifier.size(54.dp),
                                                 shape = CircleShape,
                                                 containerColor = Color(0xFF343B46),
                                                 contentColor = Color.White
                                             ) {
-                                                Icon(Icons.Default.ArrowBack, contentDescription = "Kembali ke editor")
+                                                Icon(Icons.Default.ArrowBack, contentDescription = localizedText(appLanguage, "Kembali ke editor", "Back to editor"))
                                             }
                                             FloatingActionButton(
                                                 onClick = {
                                                     val path = storyDraftPath ?: return@FloatingActionButton
                                                     storyPosting = true
-                                                    storyProgressMessage = "Sedang menerbitkan Story..."
+                                                    storyProgressMessage = localizedText(appLanguage, "Sedang menerbitkan Story...", "Publishing Story...")
                                                     val callback: (Boolean, String) -> Unit = { success, message ->
                                                         android.os.Handler(android.os.Looper.getMainLooper()).post {
                                                             storyPosting = false
-                                                            storyProgressMessage = if (success) "Story berjaya diterbitkan." else "Penerbitan gagal: $message"
+                                                            storyProgressMessage = if (success) localizedText(appLanguage, "Story berjaya diterbitkan.", "Story published successfully.") else localizedText(appLanguage, "Penerbitan gagal: $message", "Failed to publish: $message")
                                                             if (success) {
                                                                 storyEditorError = ""
                                                                 storyDraftPath = null
@@ -953,7 +953,7 @@ private fun NtChatApp(
                                                 contentColor = Color.White
                                             ) {
                                                 if (storyPosting) CircularProgressIndicator(Modifier.size(23.dp), color = Color.White, strokeWidth = 2.dp)
-                                                else Icon(Icons.Default.Send, contentDescription = "Terbitkan Story")
+                                                else Icon(Icons.Default.Send, contentDescription = localizedText(appLanguage, "Terbitkan Story", "Publish Story"))
                                             }
                                         }
                                     }
@@ -968,11 +968,11 @@ private fun NtChatApp(
                                     ) {
                                     if (storyProgressMessage.isNotBlank()) Text(storyProgressMessage, color = Color(0xFFB9C5D5), fontSize = 11.sp)
                                     if (tooLarge) {
-                                        Text("Video melebihi sasaran selamat 28 MB (" + android.text.format.Formatter.formatShortFileSize(appContext, reviewFile!!.length()) + "). Compress dahulu sebelum terbitkan.", color = Color(0xFFFFB86B), fontSize = 11.sp)
+                                        Text(localizedText(appLanguage, "Video melebihi sasaran selamat 28 MB (", "Video exceeds the safe 28 MB target (") + android.text.format.Formatter.formatShortFileSize(appContext, reviewFile!!.length()) + localizedText(appLanguage, "). Compress dahulu sebelum terbitkan.", "). Compress it before publishing."), color = Color(0xFFFFB86B), fontSize = 11.sp)
                                         OutlinedButton(onClick = {
                                             val source = storyDraftPath ?: return@OutlinedButton
                                             storyComposerBusy = true
-                                            storyProgressMessage = "Sedang compress video..."
+                                            storyProgressMessage = localizedText(appLanguage, "Sedang memampatkan video...", "Compressing video...")
                                             StoryVideoCompressor.compress(appContext, source, onProgress = { message ->
                                                 if (message.isNotBlank()) android.os.Handler(android.os.Looper.getMainLooper()).post { storyProgressMessage = message }
                                             }) { success, result ->
@@ -980,16 +980,16 @@ private fun NtChatApp(
                                                     storyComposerBusy = false
                                                     if (success) {
                                                         storyDraftPath = result
-                                                        storyProgressMessage = "Compress selesai. Saiz baru: " + android.text.format.Formatter.formatShortFileSize(appContext, java.io.File(result).length())
+                                                        storyProgressMessage = localizedText(appLanguage, "Pemampatan selesai. Saiz baharu: ", "Compression complete. New size: ") + android.text.format.Formatter.formatShortFileSize(appContext, java.io.File(result).length())
                                                     } else {
                                                         storyEditorError = result
-                                                        storyProgressMessage = "Compress gagal."
+                                                        storyProgressMessage = localizedText(appLanguage, "Pemampatan gagal.", "Compression failed.")
                                                     }
                                                 }
                                             }
                                         }, enabled = !storyPosting && !storyComposerBusy, modifier = Modifier.fillMaxWidth()) {
                                             if (storyComposerBusy) CircularProgressIndicator(Modifier.size(16.dp), color = AccentColor, strokeWidth = 2.dp)
-                                            else { Icon(Icons.Default.FlashOn, contentDescription = null); Spacer(Modifier.width(7.dp)); Text(if (storyComposerBusy) "Sedang compress..." else "Compress video") }
+                                            else { Icon(Icons.Default.FlashOn, contentDescription = null); Spacer(Modifier.width(7.dp)); Text(if (storyComposerBusy) localizedText(appLanguage, "Sedang memampatkan...", "Compressing...") else localizedText(appLanguage, "Mampatkan video", "Compress video")) }
                                         }
                                     }
                                     if (storyEditorError.isNotBlank()) Text(storyEditorError, color = Color(0xFFFF8A80), fontSize = 11.sp)
