@@ -9670,6 +9670,14 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                     var groupsEnabled by remember { mutableStateOf(notificationPrefs.getBoolean("groups_enabled", true)) }
                     var callsEnabled by remember { mutableStateOf(notificationPrefs.getBoolean("calls_enabled", true)) }
                     var badgesEnabled by remember { mutableStateOf(notificationPrefs.getBoolean("badges_enabled", true)) }
+                    var contactJoinedNotificationsDisabled by remember { mutableStateOf(false) }
+                    LaunchedEffect(selectedTopic, selectedSubtopic) {
+                        if (selectedTopic == "Notifications") {
+                            TdLibEngine.getContactJoinedNotificationsDisabled { disabled ->
+                                contactJoinedNotificationsDisabled = disabled
+                            }
+                        }
+                    }
                     Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(14.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(localizedText(appLanguage, "Notifikasi", "Notifications"), color = ThemeText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                         Text(localizedText(appLanguage, "Hidupkan atau matikan kategori notifikasi NT-CHAT.", "Enable or disable NT-CHAT notification categories."), color = MutedText, fontSize = 12.sp)
@@ -9689,6 +9697,20 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                         notificationSwitch("Panggilan", "Notifikasi panggilan suara dan video", callsEnabled) { callsEnabled = it; notificationPrefs.edit().putBoolean("calls_enabled", it).apply() }
                         HorizontalDivider(color = ThemeDivider)
                         notificationSwitch("Lencana aplikasi", "Lencana mesej belum dibaca jika disokong", badgesEnabled) { badgesEnabled = it; notificationPrefs.edit().putBoolean("badges_enabled", it).apply() }
+                        HorizontalDivider(color = ThemeDivider)
+                        notificationSwitch(
+                            localizedText(appLanguage, "Kenalan menyertai Telegram", "Contacts joined Telegram"),
+                            localizedText(appLanguage, "Matikan pemberitahuan apabila kenalan baharu menyertai Telegram.", "Disable notifications when your contacts join Telegram."),
+                            contactJoinedNotificationsDisabled
+                        ) { enabled ->
+                            TdLibEngine.setContactJoinedNotificationsDisabled(enabled) { success ->
+                                if (success) {
+                                    contactJoinedNotificationsDisabled = enabled
+                                } else {
+                                    android.widget.Toast.makeText(context, localizedText(appLanguage, "Tetapan tidak dapat disimpan. Cuba lagi.", "Unable to save this setting. Please try again."), android.widget.Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        }
                         OutlinedButton(onClick = {
                             try {
                                 val intent = if (Build.VERSION.SDK_INT >= 26) Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
