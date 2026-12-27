@@ -115,7 +115,6 @@ data class TelegramMessageRow(
     val mediaPath: String? = null,
     val mediaThumbnailPath: String? = null,
     val mediaFileName: String? = null,
-    val stickerFormat: String? = null,
     val waveform: List<Float> = emptyList(),
     val sendingStatus: String? = null,
     val reactions: List<TelegramReactionRow> = emptyList(),
@@ -153,8 +152,6 @@ data class TelegramPollOptionRow(
 )
 
 data class TelegramPollVoterRow(val name: String, val date: Int)
-
-data class TelegramStickerRow(val fileId: Int, val emoji: String, val width: Int, val height: Int, val setTitle: String, val path: String? = null)
 
 data class TelegramReactionRow(
     val emoji: String,
@@ -211,9 +208,6 @@ object TdLibEngine {
     private var activeBotInlineQueryId = 0L
     val chatActionState = mutableStateOf("")
     val messagesState = mutableStateOf<List<TelegramMessageRow>>(emptyList())
-    val stickerRowsState = mutableStateOf<List<TelegramStickerRow>>(emptyList())
-    val stickersLoadingState = mutableStateOf(false)
-    private val stickerRowsByFileId = linkedMapOf<Int, TelegramStickerRow>()
     val pinnedMessageIdState = mutableStateOf<Long?>(null)
     val pinnedMessagesState = mutableStateOf<List<TelegramMessageRow>>(emptyList())
     val pinnedMessagesLoadingState = mutableStateOf(false)
@@ -322,7 +316,6 @@ object TdLibEngine {
                                     }
                                     registerSavedPushToken()
                                     syncAutoDownloadSettings()
-                                    loadInstalledStickers()
                                 }
                                 is TdApi.AuthorizationStateLoggingOut -> statusState.value = "Sedang log keluar..."
                                 is TdApi.AuthorizationStateClosing -> statusState.value = "TDLib sedang ditutup..."
@@ -438,10 +431,6 @@ object TdLibEngine {
                             if (file.local != null && file.local.isDownloadingCompleted && file.local.path.isNotBlank()) {
                                 android.util.Log.i("NTCHAT_DOWNLOAD", "Download selesai fileId=${file.id} path=${file.local.path}")
                                 mediaPaths[file.id] = file.local.path
-                                stickerRowsByFileId[file.id]?.let { sticker ->
-                                    stickerRowsByFileId[file.id] = sticker.copy(path = file.local.path)
-                                    stickerRowsState.value = stickerRowsByFileId.values.toList()
-                                }
                                 if (pendingThumbnailDownloads.remove(file.id)) {
                                     mediaThumbnailPaths[file.id] = file.local.path
                                 }
@@ -3565,61 +3554,6 @@ object TdLibEngine {
         return output
     }
 
-    fun loadInstalledStickers() {
-        val activeClient = client ?: return
-        stickersLoadingState.value = true
-        activeClient.send(TdApi.GetInstalledStickerSets(TdApi.StickerTypeRegular())) { result ->
-            if (result is TdApi.StickerSets) {
-                val setIds = result.sets.orEmpty().take(20).map { it.id }
-                if (setIds.isEmpty()) {
-                    stickerRowsByFileId.clear()
-                    stickerRowsState.value = emptyList()
-                    stickersLoadingState.value = false
-                } else {
-                    val pending = java.util.concurrent.atomic.AtomicInteger(setIds.size)
-                    setIds.forEach { setId ->
-                        activeClient.send(TdApi.GetStickerSet(setId)) { setResult ->
-                            if (setResult is TdApi.StickerSet) {
-                                synchronized(stickerRowsByFileId) {
-                                    setResult.stickers.orEmpty().forEach { sticker ->
-                                        val file = sticker.sticker
-                                        if (file != null && file.id > 0) {
-                                            val old = stickerRowsByFileId[file.id]
-                                            stickerRowsByFileId[file.id] = TelegramStickerRow(file.id, sticker.emoji.orEmpty(), sticker.width.coerceAtLeast(1), sticker.height.coerceAtLeast(1), setResult.title.orEmpty(), old?.path ?: file.local?.takeIf { it.isDownloadingCompleted }?.path)
-                                        }
-                                    }
-                                    stickerRowsState.value = stickerRowsByFileId.values.toList()
-                                }
-                            }
-                            if (pending.decrementAndGet() == 0) {
-                                stickersLoadingState.value = false
-                                stickerRowsState.value.take(48).forEach { row ->
-                                    if (row.path.isNullOrBlank()) activeClient.send(TdApi.DownloadFile(row.fileId, 2, 0L, 0L, false)) { }
-                                }
-                            }
-                        }
-                    }
-                }
-            } else {
-                stickersLoadingState.value = false
-                if (result is TdApi.Error) messageErrorState.value = "Gagal memuatkan sticker (" + result.code + "): " + result.message
-            }
-        }
-    }
-
-    fun sendSticker(sticker: TelegramStickerRow) {
-        val chatId = activeChatIdState.value ?: return
-        messageErrorState.value = ""
-        val inputSticker = TdApi.InputSticker(TdApi.InputFileId(sticker.fileId), null, sticker.width, sticker.height)
-        val content = TdApi.InputMessageSticker(inputSticker, sticker.emoji)
-        client?.send(TdApi.SendMessage(chatId, null, null, null, null, content)) { result ->
-            when (result) {
-                is TdApi.Error -> messageErrorState.value = "Sticker gagal dihantar (" + result.code + "): " + result.message
-                is TdApi.Message -> { messages[result.id] = result; publishMessages() }
-            }
-        } ?: run { messageErrorState.value = "TDLib belum bersedia." }
-    }
-
     fun sendVoice(path: String, durationSeconds: Int, waveform: List<Float> = emptyList()) {
         val chatId = activeChatIdState.value ?: return
         messageErrorState.value = ""
@@ -3832,7 +3766,6 @@ object TdLibEngine {
                     mediaAlbumId = message.mediaAlbumId,
                     mediaFileId = mediaFileFor(message)?.id,
                     mediaPath = mediaFileFor(message)?.let { mediaPaths[it.id] ?: it.local?.takeIf { local -> local.isDownloadingCompleted }?.path?.takeIf { path -> path.isNotBlank() } },
-                    stickerFormat = (message.content as? TdApi.MessageSticker)?.sticker?.format?.let { format -> when (format) { is TdApi.StickerFormatWebm -> "webm"; is TdApi.StickerFormatTgs -> "tgs"; else -> "static" } },
                     mediaThumbnailPath = thumbnailFile?.let { mediaThumbnailPaths[it.id] ?: it.local?.takeIf { local -> local.isDownloadingCompleted }?.path?.takeIf { path -> path.isNotBlank() } },
                     mediaFileName = (message.content as? TdApi.MessageDocument)?.document?.fileName
                         ?: (message.content as? TdApi.MessageAnimation)?.animation?.fileName,
