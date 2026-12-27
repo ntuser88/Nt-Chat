@@ -153,7 +153,7 @@ data class TelegramPollOptionRow(
 
 data class TelegramPollVoterRow(val name: String, val date: Int)
 
-data class TelegramStickerRow(val fileId: Int, val emoji: String, val width: Int, val height: Int, val setTitle: String, val path: String? = null)
+data class TelegramStickerRow(val fileId: Int, val emoji: String, val width: Int, val height: Int, val setTitle: String, val path: String? = null, val format: String = "static")
 
 data class TelegramReactionRow(
     val emoji: String,
@@ -3584,7 +3584,12 @@ object TdLibEngine {
                                         val file = sticker.sticker
                                         if (file != null && file.id > 0) {
                                             val old = stickerRowsByFileId[file.id]
-                                            stickerRowsByFileId[file.id] = TelegramStickerRow(file.id, sticker.emoji.orEmpty(), sticker.width.coerceAtLeast(1), sticker.height.coerceAtLeast(1), setResult.title.orEmpty(), old?.path ?: file.local?.takeIf { it.isDownloadingCompleted }?.path)
+                                            val stickerFormat = when (sticker.format?.javaClass?.simpleName.orEmpty()) {
+                                                "StickerFormatWebm" -> "webm"
+                                                "StickerFormatTgs" -> "tgs"
+                                                else -> "static"
+                                            }
+                                            stickerRowsByFileId[file.id] = TelegramStickerRow(file.id, sticker.emoji.orEmpty(), sticker.width.coerceAtLeast(1), sticker.height.coerceAtLeast(1), setResult.title.orEmpty(), old?.path ?: file.local?.takeIf { it.isDownloadingCompleted }?.path, stickerFormat)
                                         }
                                     }
                                     stickerRowsState.value = stickerRowsByFileId.values.toList()
