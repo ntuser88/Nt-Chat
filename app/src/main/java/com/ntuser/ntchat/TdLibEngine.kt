@@ -1016,6 +1016,33 @@ object TdLibEngine {
         }
     }
 
+    private fun registerPostedStory(story: TdApi.Story) {
+        val chatId = story.posterChatId
+        val chat = chats[chatId]
+        val previous = storyChatsState.value.firstOrNull { it.chatId == chatId }
+        val ids = (previous?.storyIds.orEmpty() + story.id).distinct()
+        val row = TelegramStoryChatRow(
+            chatId = chatId,
+            title = chat?.title?.takeIf { it.isNotBlank() } ?: previous?.title ?: "Story saya",
+            storyCount = maxOf(previous?.storyCount ?: 0, ids.size),
+            latestDate = maxOf(previous?.latestDate ?: 0, story.date),
+            isUnread = false,
+            photoPath = chat?.photo?.small?.let { file ->
+                mediaPaths[file.id] ?: file.local?.takeIf { it.isDownloadingCompleted && it.path.isNotBlank() }?.path
+            } ?: previous?.photoPath,
+            storyIds = ids
+        )
+        storyChatsState.value = listOf(row) + storyChatsState.value.filterNot { it.chatId == chatId }
+        android.util.Log.i("NTCHAT_STORY", "Posted own story inserted into strip; chat=$chatId story=${story.id}")
+        if (chat == null) {
+            client?.send(TdApi.GetChat(chatId)) { result ->
+                if (result is TdApi.Chat) {
+                    chats[chatId] = result
+                    updateStoryChatAvatar(result)
+                }
+            }
+        } else updateStoryChatAvatar(chat)
+    }
     fun loadActiveStories() {
         // Kekalkan cache supaya Story tidak hilang apabila jalur Story ditutup dan dibuka semula.
         if (storyChatsState.value.isEmpty()) storyChatsLoadingState.value = true
@@ -1253,7 +1280,7 @@ object TdLibEngine {
                     TdApi.TextEntity(caption.trim().length + 1, linkLabel.trim().length, TdApi.TextEntityTypeTextUrl(linkUrl.trim()))
                 ) else emptyArray()
                 tdClient.send(TdApi.PostStory(savedMessagesChatId, content, buildStoryLinkArea(if (linkLabel.isNotBlank()) linkUrl else ""), TdApi.FormattedText(captionText, captionEntities), buildStoryMusic(musicPath), privacy, intArrayOf(), 86400, null, false, false)) { result ->
-                    if (result is TdApi.Story) { loadActiveStories(); onResult(true, "Video Story berjaya diterbitkan.") }
+                    if (result is TdApi.Story) { registerPostedStory(result); onResult(true, "Video Story berjaya diterbitkan dan dipaparkan pada jalur Story.") }
                     else { val error = result as? TdApi.Error; onResult(false, "Gagal menerbitkan video (${error?.code ?: "?"}): ${error?.message ?: "ralat"}") }
                 }
             }, onError = { message -> onResult(false, message) })
@@ -1506,8 +1533,8 @@ object TdLibEngine {
                 tdClient.send(request) { result ->
                     if (result is TdApi.Story) {
                         messageErrorState.value = ""
-                        loadActiveStories()
-                        onResult(true, "Story berjaya diterbitkan dan akan aktif selama 24 jam.")
+                        registerPostedStory(result)
+                        onResult(true, "Story berjaya diterbitkan dan dipaparkan pada jalur Story selama 24 jam.")
                     } else {
                         val error = result as? TdApi.Error
                         val detail = error?.message ?: "Respons TDLib tidak dikenali."
