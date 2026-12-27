@@ -1271,10 +1271,39 @@ object TdLibEngine {
         return TdApi.InputAudio(TdApi.InputFileLocal(file.absolutePath), null, metadata.first, metadata.second.take(64), metadata.third.take(64))
     }
 
-    fun postVideoStory(path: String, caption: String = "", privacyMode: String = "contacts", linkLabel: String = "", linkUrl: String = "", onResult: (Boolean, String) -> Unit = { _, _ -> }, musicPath: String = "") {
+    fun postVideoStory(path: String, caption: String = "", privacyMode: String = "contacts", linkLabel: String = "", linkUrl: String = "", onResult: (Boolean, String) -> Unit = { _, _ -> }, musicPath: String = "", isCompressedRetry: Boolean = false) {
         val tdClient = client ?: run { onResult(false, "TDLib belum bersedia."); return }
         val source = File(path)
         if (!source.exists() || !source.isFile || source.length() <= 0L) { onResult(false, "Fail video tidak ditemui atau kosong."); return }
+        val storyVideoLimitBytes = 28L * 1024L * 1024L
+        if (source.length() > storyVideoLimitBytes && !isCompressedRetry) {
+            val context = appContext
+            if (context == null) { onResult(false, "Pemampatan video tidak tersedia. Mulakan semula aplikasi dan cuba lagi."); return }
+            messageErrorState.value = "Video melebihi had Story. Memampatkan video secara automatik..."
+            StoryVideoCompressor.compress(context, source.absolutePath, onProgress = { progress ->
+                messageErrorState.value = progress
+            }) { success, compressedPath ->
+                if (!success) {
+                    messageErrorState.value = compressedPath
+                    onResult(false, compressedPath)
+                } else {
+                    val compressed = File(compressedPath)
+                    if (!compressed.exists() || compressed.length() <= 0L || compressed.length() > storyVideoLimitBytes) {
+                        compressed.delete()
+                        val error = "Video masih melebihi had 28 MB selepas pemampatan. Cuba video lebih pendek."
+                        messageErrorState.value = error
+                        onResult(false, error)
+                    } else {
+                        messageErrorState.value = "Pemampatan selesai. Menghantar Story..."
+                        postVideoStory(compressed.absolutePath, caption, privacyMode, linkLabel, linkUrl, { posted, message ->
+                            if (!posted) compressed.delete()
+                            onResult(posted, message)
+                        }, musicPath, true)
+                    }
+                }
+            }
+            return
+        }
         try {
             val retriever = android.media.MediaMetadataRetriever()
             retriever.setDataSource(source.absolutePath)
