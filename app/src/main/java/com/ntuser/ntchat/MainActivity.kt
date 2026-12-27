@@ -540,6 +540,7 @@ private fun NtChatApp(
     val storyAlbums by TdLibEngine.storyAlbumsState
     var storyPosting by remember { mutableStateOf(false) }
     var storyEditorError by remember { mutableStateOf("") }
+    var storyPreviewVideoView by remember { mutableStateOf<VideoView?>(null) }
     val incomingCall by TdLibEngine.voiceCallState
     val storyPhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
@@ -821,8 +822,20 @@ private fun NtChatApp(
                             if (storyDraftIsVideo && !draftPath.isNullOrBlank()) {
                                 AndroidView(
                                     modifier = Modifier.fillMaxSize(),
-                                    factory = { ctx -> VideoView(ctx).apply { setVideoPath(draftPath); setOnPreparedListener { it.isLooping = true; start() } } },
-                                    update = { view -> if (view.tag != draftPath) { view.tag = draftPath; view.setVideoPath(draftPath); view.start() } }
+                                    factory = { ctx -> VideoView(ctx).apply {
+                                        tag = draftPath
+                                        setVideoPath(draftPath)
+                                        setOnPreparedListener { it.isLooping = true; start() }
+                                        storyPreviewVideoView = this
+                                    } },
+                                    update = { view ->
+                                        if (view.tag != draftPath) {
+                                            view.tag = draftPath
+                                            view.setVideoPath(draftPath)
+                                            view.setOnPreparedListener { it.isLooping = true; start() }
+                                        }
+                                        storyPreviewVideoView = view
+                                    }
                                 )
                             } else {
                                 val draftBitmap by produceState<android.graphics.Bitmap?>(initialValue = null, draftPath) {
@@ -837,13 +850,56 @@ private fun NtChatApp(
                                     .imePadding()
                                     .heightIn(max = maxHeight * 0.62f)
                                     .verticalScroll(rememberScrollState())
-                                    .background(Color(0xDD101216))
+                                    .background(Color(0xFF151922))
                                     .navigationBarsPadding()
                                     .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 22.dp),
                                 verticalArrangement = Arrangement.spacedBy(7.dp)
                             ) {
-                                Text(if (storyDraftIsVideo) "Editor Video Story" else "Editor Foto Story", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(if (storyDraftIsVideo) "STORY VIDEO EDITOR" else "STORY CREATOR", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                                        Text("Sediakan Story anda langkah demi langkah", color = Color(0xFFADB8CA), fontSize = 11.sp)
+                                    }
+                                    if (storyDraftIsVideo) {
+                                        IconButton(onClick = {
+                                            val view = storyPreviewVideoView
+                                            if (view?.isPlaying == true) view.pause() else view?.start()
+                                        }) {
+                                            Icon(
+                                                if (storyPreviewVideoView?.isPlaying == true) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                                contentDescription = "Main atau jeda pratonton",
+                                                tint = Color.White
+                                            )
+                                        }
+                                    }
+                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    listOf("1 Gambar", "2 Teks", "3 Muzik", "4 Gabung", "5 Saiz", "6 Terbit").forEachIndexed { index, label ->
+                                        Column(
+                                            Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
+                                                .background(if ((index == 0 && storyDraftPath != null) || (index == 1 && storyDraftOverlay.isNotBlank()) || (index == 2 && storyDraftAudioPath != null) || (index == 3 && storyDraftIsVideo) || (index == 4 && storyDraftIsVideo)) Color(0xFF245C50) else Color(0xFF252D3A)
+                                                .padding(vertical = 7.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally
+                                        ) {
+                                            Text(label, color = Color.White, fontSize = 8.sp, maxLines = 1)
+                                        }
+                                    }
+                                }
+                                if (storyDraftIsVideo) {
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                                        Text("▶  Pratonton video", color = Color(0xFFB8C7DA), fontSize = 11.sp)
+                                        Spacer(Modifier.width(10.dp))
+                                        TextButton(onClick = {
+                                            val view = storyPreviewVideoView
+                                            if (view?.isPlaying == true) view.pause() else view?.start()
+                                        }) {
+                                            Icon(if (storyPreviewVideoView?.isPlaying == true) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = Color(0xFF8BD8C7))
+                                            Text(if (storyPreviewVideoView?.isPlaying == true) "Jeda" else "Main", color = Color(0xFF8BD8C7))
+                                        }
+                                    }
+                                }
                                 if (storyCreateWithMusic && !storyDraftIsVideo) {
+                                    Text("3–4. MUZIK & GABUNG VIDEO", color = Color(0xFF8BD8C7), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Column(Modifier.weight(1f)) {
                                             Text("Muzik latar", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -905,6 +961,42 @@ private fun NtChatApp(
                                         ) { Text("Salin ralat penuh", color = AccentColor) }
                                     }
                                 }
+                                if (storyDraftIsVideo) {
+                                    Text("5. RINGKASKAN SAIZ VIDEO", color = Color(0xFF8BD8C7), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    OutlinedButton(
+                                        onClick = {
+                                            val source = storyDraftPath ?: return@OutlinedButton
+                                            storyComposerBusy = true
+                                            StoryVideoCompressor.compress(appContext, source,
+                                                onProgress = { message ->
+                                                    if (message.isNotBlank()) android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                                        android.widget.Toast.makeText(appContext, message, android.widget.Toast.LENGTH_SHORT).show()
+                                                    }
+                                                }
+                                            ) { success, result ->
+                                                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                                    storyComposerBusy = false
+                                                    if (success) {
+                                                        storyDraftPath = result
+                                                        android.widget.Toast.makeText(appContext, "Video berjaya diringkaskan.", android.widget.Toast.LENGTH_LONG).show()
+                                                    } else storyEditorError = result
+                                                }
+                                            }
+                                        },
+                                        enabled = !storyPosting && !storyComposerBusy,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        if (storyComposerBusy) CircularProgressIndicator(Modifier.size(16.dp), color = AccentColor, strokeWidth = 2.dp)
+                                        else {
+                                            Icon(Icons.Default.AutoAwesome, contentDescription = null)
+                                            Spacer(Modifier.width(8.dp))
+                                            Text("Ringkaskan video")
+                                        }
+                                    }
+                                    Text("NT-Chat juga akan menyemak had saiz Telegram sebelum upload.", color = Color(0xFFADB8CA), fontSize = 10.sp)
+                                }
+                                Text("6. PRIVASI & TERBITKAN", color = Color(0xFF8BD8C7), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text("Privasi:", color = Color.White, fontSize = 12.sp)
                                     listOf("everyone" to "Semua", "contacts" to "Kenalan", "close_friends" to "Rakan rapat").forEach { (mode, label) ->
@@ -913,22 +1005,37 @@ private fun NtChatApp(
                                         }
                                     }
                                 }
+                                Text("2. TEKS & CAPTION", color = Color(0xFF8BD8C7), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 OutlinedTextField(
                                     value = storyDraftOverlay,
                                     onValueChange = { storyDraftOverlay = it },
                                     modifier = Modifier.fillMaxWidth(),
                                     label = { Text("Teks atas gambar") },
-                                    placeholder = { Text("Tulis sesuatu pada gambar...") },
+                                    placeholder = { Text("Tulis sesuatu pada gambar... 😊") },
                                     maxLines = 3,
-                                    enabled = !storyPosting
+                                    enabled = !storyPosting,
+                                    shape = RoundedCornerShape(12.dp)
                                 )
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    listOf("😊", "❤️", "🔥", "✨", "😍", "🎉", "🌙", "💯").forEach { emoji ->
+                                        Text(
+                                            emoji,
+                                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFF252D3A))
+                                                .clickable(enabled = !storyPosting) { storyDraftOverlay += emoji }
+                                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                                            fontSize = 18.sp
+                                        )
+                                    }
+                                }
                                 OutlinedTextField(
                                     value = storyDraftCaption,
                                     onValueChange = { storyDraftCaption = it },
                                     modifier = Modifier.fillMaxWidth(),
-                                    label = { Text("Caption") },
+                                    label = { Text("Caption Story") },
+                                    placeholder = { Text("Tambah penerangan ringkas...") },
                                     maxLines = 2,
-                                    enabled = !storyPosting
+                                    enabled = !storyPosting,
+                                    shape = RoundedCornerShape(12.dp)
                                 )
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     TextButton(
