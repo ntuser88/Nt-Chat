@@ -2518,6 +2518,7 @@ private fun ColumnScope.ChatScreen(
     var showEmojiPicker by remember { mutableStateOf(false) }
     var showStickerPicker by remember { mutableStateOf(false) }
     var selectedEmojiCategory by remember { mutableStateOf(0) }
+    var selectedStickerSet by remember { mutableStateOf("") }
     var showCreatePoll by remember { mutableStateOf(false) }
     var showScheduledMessages by remember { mutableStateOf(false) }
     var scheduledMessages by remember { mutableStateOf<List<TdApi.Message>>(emptyList()) }
@@ -6838,8 +6839,33 @@ private fun ColumnScope.ChatScreen(
                             modifier = Modifier.padding(vertical = 12.dp)
                         )
                     } else {
+                        val stickerSetTitles = stickerRows.map { it.setTitle }.filter { it.isNotBlank() }.distinct()
+                        val visibleStickerRows = stickerRows
+                            .filter { selectedStickerSet.isBlank() || it.setTitle == selectedStickerSet }
+                            .take(48)
+                        if (stickerSetTitles.size > 1) {
+                            Row(
+                                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                (listOf(localizedText(appLanguage, "Semua", "All")) + stickerSetTitles).forEachIndexed { index, setTitle ->
+                                    val selected = if (index == 0) selectedStickerSet.isBlank() else selectedStickerSet == setTitle
+                                    Text(
+                                        setTitle,
+                                        color = if (selected) AccentColor else MutedText,
+                                        fontSize = 11.sp,
+                                        maxLines = 1,
+                                        modifier = Modifier.clip(RoundedCornerShape(10.dp))
+                                            .background(if (selected) AccentColor.copy(alpha = 0.14f) else Color.Transparent)
+                                            .clickable { selectedStickerSet = if (index == 0) "" else setTitle }
+                                            .padding(horizontal = 10.dp, vertical = 7.dp)
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(6.dp))
+                        }
                         Column(Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
-                            stickerRows.take(48).chunked(4).forEach { stickerRow ->
+                            visibleStickerRows.chunked(4).forEach { stickerRow ->
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
                                     stickerRow.forEach { sticker ->
                                         Box(
