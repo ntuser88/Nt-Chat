@@ -3609,7 +3609,8 @@ object TdLibEngine {
     fun sendSticker(sticker: TelegramStickerRow) {
         val chatId = activeChatIdState.value ?: return
         messageErrorState.value = ""
-        val content = TdApi.InputMessageSticker(TdApi.InputFileId(sticker.fileId), null, sticker.width, sticker.height, sticker.emoji)
+        val inputSticker = TdApi.InputSticker(TdApi.InputFileId(sticker.fileId), null, sticker.width, sticker.height)
+        val content = TdApi.InputMessageSticker(inputSticker, sticker.emoji)
         client?.send(TdApi.SendMessage(chatId, null, null, null, null, content)) { result ->
             when (result) {
                 is TdApi.Error -> messageErrorState.value = "Sticker gagal dihantar (" + result.code + "): " + result.message
