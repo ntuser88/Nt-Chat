@@ -2104,6 +2104,7 @@ private fun ColumnScope.ChatScreen(
     var showClearChatConfirm by remember { mutableStateOf(false) }
     var showDeleteChatConfirm by remember { mutableStateOf(false) }
     var showBotDeleteBlockConfirm by remember { mutableStateOf(false) }
+    var showFullStoryErrorDialog by remember { mutableStateOf(false) }
     val chatAutoDeleteTime by TdLibEngine.chatAutoDeleteTimeState
     val loading by TdLibEngine.messagesLoadingState
     val error by TdLibEngine.messageErrorState
@@ -5666,7 +5667,39 @@ private fun ColumnScope.ChatScreen(
             )
         }
         if (error.isNotBlank() && !error.startsWith("BOT_URL:") && !error.startsWith("BOT_ALERT:") && !error.startsWith("BOT_NOTICE:")) {
-            Text(error, Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp), color = Color(0xFFFF8A80), fontSize = 12.sp)
+            Text(
+                error,
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)
+                    .clickable { showFullStoryErrorDialog = true },
+                color = Color(0xFFFF8A80),
+                fontSize = 12.sp,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (showFullStoryErrorDialog) {
+            AlertDialog(
+                onDismissRequest = { showFullStoryErrorDialog = false },
+                containerColor = PanelColor,
+                title = { Text("Butiran ralat penuh", color = ThemeText) },
+                text = {
+                    Column(Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                        SelectionContainer {
+                            Text(error, color = MutedText, fontSize = 13.sp)
+                        }
+                    }
+                },
+                confirmButton = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = {
+                            val clipboard = appContext.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            clipboard?.setPrimaryClip(ClipData.newPlainText("NT-Chat error", error))
+                            android.widget.Toast.makeText(appContext, "Ralat penuh disalin.", android.widget.Toast.LENGTH_SHORT).show()
+                        }) { Text("Salin", color = AccentColor) }
+                        TextButton(onClick = { showFullStoryErrorDialog = false }) { Text("Tutup", color = AccentColor) }
+                    }
+                }
+            )
         }
         if (showBulkDeleteConfirm) {
             AlertDialog(onDismissRequest = { showBulkDeleteConfirm = false }, containerColor = PanelColor,
