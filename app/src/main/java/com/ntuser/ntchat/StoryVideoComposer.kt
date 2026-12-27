@@ -6,8 +6,6 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.MimeTypes
 import androidx.media3.transformer.Composition
-import androidx.media3.transformer.DefaultEncoderFactory
-import androidx.media3.transformer.EncoderSettings
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.ExportException
@@ -62,11 +60,7 @@ object StoryVideoComposer {
         ).build()
         val composition = Composition.Builder(videoSequence, audioSequence).build()
         // Tetapkan bitrate video supaya hasil gabungan foto + muzik kekal jauh di bawah had Story 30 MB.
-        val encoderFactory = DefaultEncoderFactory.Builder(context)
-            .setRequestedVideoEncoderSettings(EncoderSettings.Builder().setBitrate(1_000_000).build())
-            .build()
         val transformer = Transformer.Builder(context)
-            .setEncoderFactory(encoderFactory)
             .setVideoMimeType(MimeTypes.VIDEO_H264)
             .addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, exportResult: ExportResult) {
