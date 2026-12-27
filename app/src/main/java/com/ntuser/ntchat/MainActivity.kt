@@ -1577,10 +1577,10 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
         if (selectedChatIds.isEmpty()) showSelectionActions = false
     }
     var showingArchived by remember { mutableStateOf(false) }
+    val folderPrefs = LocalContext.current.getSharedPreferences("ntchat_folders", android.content.Context.MODE_PRIVATE)
     var selectedCategory by remember {
         mutableStateOf(folderPrefs.getString("last_selected_category", "Semua") ?: "Semua")
     }
-    val folderPrefs = LocalContext.current.getSharedPreferences("ntchat_folders", android.content.Context.MODE_PRIVATE)
     val categoryDefaults = listOf("Semua", "Peribadi", "Kumpulan", "Saluran", "Bot")
     val displayOrder = remember {
         val saved = folderPrefs.getString("display_order", null)?.split("|")?.filter { it.startsWith("C:") || it.startsWith("F:") }
