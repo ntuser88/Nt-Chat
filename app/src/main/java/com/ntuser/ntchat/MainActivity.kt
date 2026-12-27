@@ -5668,15 +5668,16 @@ private fun ColumnScope.ChatScreen(
             )
         }
         if (error.isNotBlank() && !error.startsWith("BOT_URL:") && !error.startsWith("BOT_ALERT:") && !error.startsWith("BOT_NOTICE:")) {
-            Text(
-                error,
-                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)
-                    .clickable { showFullStoryErrorDialog = true },
-                color = Color(0xFFFF8A80),
-                fontSize = 12.sp,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis
-            )
+            SelectionContainer {
+                Text(
+                    error,
+                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
+                    color = Color(0xFFFF8A80),
+                    fontSize = 12.sp,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
         if (showFullStoryErrorDialog) {
             AlertDialog(
