@@ -4905,20 +4905,32 @@ private fun ColumnScope.ChatScreen(
                                         label = "photoReveal"
                                     )
                                     if (bitmap != null) {
-                                        Image(
-                                            bitmap = bitmap!!.asImageBitmap(),
-                                            contentDescription = "Gambar Telegram",
-                                            modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp)
-                                                .graphicsLayer { alpha = mediaReveal; scaleX = 0.96f + (0.04f * mediaReveal); scaleY = 0.96f + (0.04f * mediaReveal) }
-                                                .clip(RoundedCornerShape(10.dp)).clickable {
-                                                    if (mediaPath.isNullOrBlank()) TdLibEngine.downloadMedia(message.id)
-                                                    else {
-                                                        expandedMedia = messages.filter { (it.mediaType == "photo" || it.mediaType == "video") && !it.mediaPath.isNullOrBlank() }
-                                                        expandedMediaIndex = expandedMedia.indexOfFirst { it.id == message.id }.coerceAtLeast(0)
-                                                    }
-                                                },
-                                            contentScale = ContentScale.Crop
-                                        )
+                                        Box {
+                                            Image(
+                                                bitmap = bitmap!!.asImageBitmap(),
+                                                contentDescription = "Gambar Telegram",
+                                                modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp)
+                                                    .graphicsLayer { alpha = mediaReveal; scaleX = 0.96f + (0.04f * mediaReveal); scaleY = 0.96f + (0.04f * mediaReveal) }
+                                                    .clip(RoundedCornerShape(10.dp)).clickable {
+                                                        if (mediaPath.isNullOrBlank()) TdLibEngine.downloadMedia(message.id)
+                                                        else {
+                                                            expandedMedia = messages.filter { (it.mediaType == "photo" || it.mediaType == "video") && !it.mediaPath.isNullOrBlank() }
+                                                            expandedMediaIndex = expandedMedia.indexOfFirst { it.id == message.id }.coerceAtLeast(0)
+                                                        }
+                                                    },
+                                                contentScale = ContentScale.Crop
+                                            )
+                                            if (mediaPath.isNullOrBlank()) {
+                                                Box(
+                                                    Modifier.align(Alignment.BottomEnd).padding(8.dp).size(32.dp)
+                                                        .clip(CircleShape).background(Color.Black.copy(alpha = 0.68f))
+                                                        .clickable { TdLibEngine.downloadMedia(message.id) },
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Icon(Icons.Default.Download, contentDescription = "Muat turun gambar", tint = Color.White, modifier = Modifier.size(19.dp))
+                                                }
+                                            }
+                                        }
                                     }
                                 } else if (message.mediaType == "video" && mediaPath.isNullOrBlank()) {
                                     val thumbPath = message.mediaThumbnailPath
@@ -4940,6 +4952,14 @@ private fun ColumnScope.ChatScreen(
                                         Box(Modifier.size(48.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.58f)),
                                             contentAlignment = Alignment.Center) {
                                             Text("▶", color = Color.White, fontSize = 22.sp)
+                                        }
+                                        Box(
+                                            Modifier.align(Alignment.BottomEnd).padding(8.dp).size(32.dp)
+                                                .clip(CircleShape).background(Color.Black.copy(alpha = 0.68f))
+                                                .clickable { TdLibEngine.downloadMedia(message.id) },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(Icons.Default.Download, contentDescription = "Muat turun video", tint = Color.White, modifier = Modifier.size(19.dp))
                                         }
                                     }
                                 } else if (message.mediaType == "video") {
