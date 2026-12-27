@@ -5622,7 +5622,7 @@ private fun ColumnScope.ChatScreen(
                 }
                 androidx.compose.animation.AnimatedVisibility(
                     visible = showScrollToBottom,
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+                    modifier = Modifier.align(Alignment.End).padding(16.dp),
                     enter = androidx.compose.animation.fadeIn(tween(when (AnimationMode) { "off" -> 0; "subtle" -> 100; "dynamic" -> 220; else -> 160 })) +
                         androidx.compose.animation.scaleIn(initialScale = 0.75f, animationSpec = tween(when (AnimationMode) { "off" -> 0; "subtle" -> 100; "dynamic" -> 220; else -> 160 })),
                     exit = androidx.compose.animation.fadeOut(tween(when (AnimationMode) { "off" -> 0; "subtle" -> 80; "dynamic" -> 180; else -> 130 }))
@@ -7187,7 +7187,6 @@ private fun ColumnScope.ChatScreen(
                 }
             }
         }
-    }
     if (showScheduledMessages) {
         AlertDialog(
             onDismissRequest = { showScheduledMessages = false },
