@@ -3606,6 +3606,15 @@ object TdLibEngine {
         }
     }
 
+    fun downloadSticker(sticker: TelegramStickerRow) {
+        if (!sticker.path.isNullOrBlank()) return
+        client?.send(TdApi.DownloadFile(sticker.fileId, 2, 0L, 0L, false)) { result ->
+            if (result is TdApi.Error) {
+                messageErrorState.value = "Sticker gagal dimuat turun (" + result.code + "): " + result.message
+            }
+        }
+    }
+
     fun sendSticker(sticker: TelegramStickerRow) {
         val chatId = activeChatIdState.value ?: return
         messageErrorState.value = ""
