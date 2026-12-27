@@ -6768,22 +6768,22 @@ private fun ColumnScope.ChatScreen(
                     localizedText(appLanguage, "Simbol", "Symbols") to listOf("🎉","🎊","💯","💡","🎵","🎶","🚀","🎁","🏆","📌","❤️‍🔥","✅","❌","⭐","🔔","💬","📷","💎","✉️","♻️","⚠️","🔒")
                 )
                 val emojiSearchTerms = mapOf(
-                    "senyum" to "😀😃😄😁😊🙂", "smile" to "😀😃😄😁😊🙂",
-                    "ketawa" to "😂🤣😆😅", "laugh" to "😂🤣😆😅",
-                    "sedih" to "😭😢🥺", "cry" to "😭😢🥺",
-                    "marah" to "😡🤬", "angry" to "😡🤬",
-                    "love" to "❤️😍🥰😘💕💖", "cinta" to "❤️😍🥰😘💕💖",
-                    "kucing" to "🐱", "cat" to "🐱", "anjing" to "🐶", "dog" to "🐶",
-                    "monyet" to "🐵", "monkey" to "🐵", "beruang" to "🐻", "bear" to "🐻",
-                    "makan" to "🍎🍕🍔🍟🍜", "food" to "🍎🍕🍔🍟🍜",
-                    "bola" to "⚽🏀🏈⚾", "sport" to "⚽🏀🏈⚾",
-                    "api" to "🔥", "fire" to "🔥", "bunga" to "🌹🌸🌺🌻", "flower" to "🌹🌸🌺🌻",
-                    "kereta" to "🚗", "car" to "🚗", "kapal terbang" to "✈️", "airplane" to "✈️",
-                    "hati" to "❤️🧡💛💚💙💜🖤🤍🤎", "heart" to "❤️🧡💛💚💙💜🖤🤍🤎"
+                    "senyum" to listOf("😀","😃","😄","😁","😊","🙂"), "smile" to listOf("😀","😃","😄","😁","😊","🙂"),
+                    "ketawa" to listOf("😂","🤣","😆","😅"), "laugh" to listOf("😂","🤣","😆","😅"),
+                    "sedih" to listOf("😭","😢","🥺"), "cry" to listOf("😭","😢","🥺"),
+                    "marah" to listOf("😡","🤬"), "angry" to listOf("😡","🤬"),
+                    "love" to listOf("❤️","😍","🥰","😘","💕","💖"), "cinta" to listOf("❤️","😍","🥰","😘","💕","💖"),
+                    "kucing" to listOf("🐱"), "cat" to listOf("🐱"), "anjing" to listOf("🐶"), "dog" to listOf("🐶"),
+                    "monyet" to listOf("🐵"), "monkey" to listOf("🐵"), "beruang" to listOf("🐻"), "bear" to listOf("🐻"),
+                    "makan" to listOf("🍎","🍕","🍔","🍟","🍜"), "food" to listOf("🍎","🍕","🍔","🍟","🍜"),
+                    "bola" to listOf("⚽","🏀","🏈","⚾"), "sport" to listOf("⚽","🏀","🏈","⚾"),
+                    "api" to listOf("🔥"), "fire" to listOf("🔥"), "bunga" to listOf("🌹","🌸","🌺","🌻"), "flower" to listOf("🌹","🌸","🌺","🌻"),
+                    "kereta" to listOf("🚗"), "car" to listOf("🚗"), "kapal terbang" to listOf("✈️"), "airplane" to listOf("✈️"),
+                    "hati" to listOf("❤️","🧡","💛","💚","💙","💜","🖤","🤍","🤎"), "heart" to listOf("❤️","🧡","💛","💚","💙","💜","🖤","🤍","🤎")
                 )
                 val searchKey = emojiSearchQuery.trim().lowercase(Locale.ROOT)
                 val searchResults = if (searchKey.isBlank()) emptyList() else
-                    emojiSearchTerms.filterKeys { it.contains(searchKey) }.values.flatMap { it.toList() }.distinct()
+                    emojiSearchTerms.filterKeys { it.contains(searchKey) }.values.flatten().distinct()
                         .ifEmpty { emojiCategories.flatMap { it.second }.filter { it.contains(searchKey) } }
                 val safeCategory = selectedEmojiCategory.coerceIn(0, emojiCategories.lastIndex)
                 Column(
