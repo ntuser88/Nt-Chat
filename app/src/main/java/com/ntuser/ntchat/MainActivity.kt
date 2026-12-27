@@ -7116,18 +7116,23 @@ private fun ColumnScope.ChatScreen(
                                                 value = if (sticker.path.isNullOrBlank() || sticker.format == "webm" || sticker.format == "tgs") null
                                                 else withContext(Dispatchers.IO) { BitmapFactory.decodeFile(sticker.path) }
                                             }
-                                            // Keep the picker lightweight: animated playback remains available in chat,
-                                            // while the grid only displays static previews for animated sticker files.
-                                            if (stickerBitmap != null) {
-                                                Image(bitmap = stickerBitmap!!.asImageBitmap(), contentDescription = sticker.emoji, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                                            } else if (sticker.path.isNullOrBlank()) {
-                                                CircularProgressIndicator(
+                                            // LazyColumn keeps only visible sticker tiles composed, so real animated
+                                            // previews can be shown without creating players for the entire pack.
+                                            when {
+                                                sticker.path.isNullOrBlank() -> CircularProgressIndicator(
                                                     modifier = Modifier.size(20.dp),
                                                     strokeWidth = 2.dp,
                                                     color = AccentColor
                                                 )
-                                            } else {
-                                                Text(sticker.emoji.ifBlank { "🎞️" }, fontSize = 27.sp, textAlign = TextAlign.Center)
+                                                sticker.format == "webm" -> AnimatedWebmStickerPreview(sticker.path)
+                                                sticker.format == "tgs" -> AnimatedTgsStickerPreview(sticker.path)
+                                                stickerBitmap != null -> Image(
+                                                    bitmap = stickerBitmap!!.asImageBitmap(),
+                                                    contentDescription = sticker.emoji,
+                                                    modifier = Modifier.fillMaxSize(),
+                                                    contentScale = ContentScale.Fit
+                                                )
+                                                else -> Text(sticker.emoji.ifBlank { "🎨" }, fontSize = 27.sp, textAlign = TextAlign.Center)
                                             }
                                         }
                                     }
