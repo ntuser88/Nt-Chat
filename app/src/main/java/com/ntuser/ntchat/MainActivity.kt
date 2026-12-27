@@ -1041,7 +1041,7 @@ private fun NtChatApp(
                                     verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
                                     Text(
-                                        "Cipta Story",
+                                        localizedText(appLanguage, "Cipta Story", "Create Story"),
                                         modifier = Modifier.padding(start = 12.dp, top = 5.dp, bottom = 8.dp),
                                         color = ThemeText,
                                         fontSize = 16.sp,
@@ -1058,9 +1058,9 @@ private fun NtChatApp(
                                             }.heightIn(min = 50.dp).padding(horizontal = 12.dp, vertical = 10.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Icon(Icons.Default.Image, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+                                        Icon(Icons.Default.Image, contentDescription = null, tint = AccentColor, modifier = Modifier.size(22.dp))
                                         Spacer(Modifier.width(14.dp))
-                                        Text("Foto", color = ThemeText, fontSize = 14.sp)
+                                        Text(localizedText(appLanguage, "Foto", "Photo"), color = ThemeText, fontSize = 14.sp)
                                     }
                                     Row(
                                         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
@@ -1077,7 +1077,7 @@ private fun NtChatApp(
                                     ) {
                                         Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
                                         Spacer(Modifier.width(14.dp))
-                                        Text("Foto Music", color = ThemeText, fontSize = 14.sp)
+                                        Text(localizedText(appLanguage, "Foto dengan muzik", "Photo with music"), color = ThemeText, fontSize = 14.sp)
                                     }
                                     Row(
                                         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
@@ -1090,7 +1090,7 @@ private fun NtChatApp(
                                     ) {
                                         Icon(Icons.Default.Movie, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
                                         Spacer(Modifier.width(14.dp))
-                                        Text("Video", color = ThemeText, fontSize = 14.sp)
+                                        Text(localizedText(appLanguage, "Video", "Video"), color = ThemeText, fontSize = 14.sp)
                                     }
                                 }
                             }
