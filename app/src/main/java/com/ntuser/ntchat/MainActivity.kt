@@ -28,8 +28,6 @@ import android.Manifest
 import android.widget.MediaController
 import android.widget.VideoView
 import java.io.File
-import java.io.FileInputStream
-import java.util.zip.GZIPInputStream
 import org.webrtc.TextureViewRenderer
 import org.webrtc.RendererCommon
 import io.github.pytgcalls.devices.JavaVideoCapturerModule
@@ -146,10 +144,6 @@ import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.VideocamOff
 import androidx.compose.material.icons.filled.FlipCameraAndroid
 import androidx.compose.material3.*
-import com.airbnb.lottie.compose.LottieAnimation
-import com.airbnb.lottie.compose.LottieCompositionSpec
-import com.airbnb.lottie.compose.LottieConstants
-import com.airbnb.lottie.compose.rememberLottieComposition
 import androidx.compose.runtime.*
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
@@ -4992,37 +4986,6 @@ private fun ColumnScope.ChatScreen(
                                                 }
                                             }
                                         )
-                                    }
-                                } else if (message.stickerFormat == "tgs") {
-                                    val stickerContext = LocalContext.current
-                                    val tgsJsonPath by produceState<String?>(initialValue = null, stickerPath, message.id) {
-                                        value = withContext(Dispatchers.IO) {
-                                            runCatching {
-                                                val jsonFile = File(stickerContext.cacheDir, "ntchat_tgs_${message.id}.json")
-                                                if (!jsonFile.exists() || jsonFile.length() == 0L) {
-                                                    GZIPInputStream(FileInputStream(stickerPath)).use { input ->
-                                                        jsonFile.outputStream().use { output -> input.copyTo(output) }
-                                                    }
-                                                }
-                                                jsonFile.absolutePath
-                                            }.getOrNull() ?: "ERROR"
-                                        }
-                                    }
-                                    if (tgsJsonPath == null) {
-                                        CircularProgressIndicator(modifier = Modifier.size(24.dp), color = AccentColor, strokeWidth = 2.dp)
-                                    } else if (tgsJsonPath == "ERROR") {
-                                        Text("Tidak dapat memuat pelekat animasi", color = MutedText, fontSize = 12.sp)
-                                    } else {
-                                        val composition by rememberLottieComposition(LottieCompositionSpec.File(tgsJsonPath!!))
-                                        if (composition != null) {
-                                            LottieAnimation(
-                                                composition = composition,
-                                                iterations = LottieConstants.IterateForever,
-                                                modifier = Modifier.sizeIn(maxWidth = 190.dp, maxHeight = 190.dp)
-                                            )
-                                        } else {
-                                            CircularProgressIndicator(modifier = Modifier.size(24.dp), color = AccentColor, strokeWidth = 2.dp)
-                                        }
                                     }
                                 } else {
                                     val stickerBitmap by produceState<android.graphics.Bitmap?>(initialValue = null, stickerPath) {
