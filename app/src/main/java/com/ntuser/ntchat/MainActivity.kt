@@ -826,7 +826,7 @@ private fun NtChatApp(
                         properties = DialogProperties(usePlatformDefaultWidth = false)
                     ) {
                         val draftPath = storyDraftPath
-                        BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).navigationBarsPadding()) {
+                        BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
                             if ((storyEditorStage == "review" || !storyCreateWithMusic) && storyDraftIsVideo && !draftPath.isNullOrBlank()) {
                                 AndroidView(
                                     // Tinggalkan ruang tetap untuk panel tindakan supaya butang preview
@@ -900,6 +900,8 @@ private fun NtChatApp(
                                 val tooLarge = (reviewFile?.length() ?: 0L) > 28L * 1024L * 1024L
                                 Column(
                                     Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                                        .padding(bottom = 8.dp)
                                         .background(Color(0xF0181D26))
                                         .padding(horizontal = 12.dp, vertical = 8.dp),
                                     verticalArrangement = Arrangement.spacedBy(7.dp)
