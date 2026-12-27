@@ -7073,8 +7073,8 @@ private fun ColumnScope.ChatScreen(
                             }
                             Spacer(Modifier.height(6.dp))
                         }
-                        Column(
-                            Modifier.fillMaxWidth().heightIn(max = 220.dp)
+                        LazyColumn(
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp)
                                 .pointerInput(selectedStickerSet, stickerSetTitles) {
                                     if (stickerSetTitles.size > 1) {
                                         var dragDistance = 0f
@@ -7097,9 +7097,8 @@ private fun ColumnScope.ChatScreen(
                                         )
                                     }
                                 }
-                                .verticalScroll(rememberScrollState())
                         ) {
-                            visibleStickerRows.chunked(4).forEach { stickerRow ->
+                            items(visibleStickerRows.chunked(4)) { stickerRow ->
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
                                     stickerRow.forEach { sticker ->
                                         Box(
@@ -7114,13 +7113,12 @@ private fun ColumnScope.ChatScreen(
                                                 if (sticker.path.isNullOrBlank()) TdLibEngine.downloadSticker(sticker)
                                             }
                                             val stickerBitmap by produceState<android.graphics.Bitmap?>(initialValue = null, sticker.path) {
-                                                value = if (sticker.path.isNullOrBlank()) null else withContext(Dispatchers.IO) { BitmapFactory.decodeFile(sticker.path) }
+                                                value = if (sticker.path.isNullOrBlank() || sticker.format == "webm" || sticker.format == "tgs") null
+                                                else withContext(Dispatchers.IO) { BitmapFactory.decodeFile(sticker.path) }
                                             }
-                                            if (sticker.format == "webm" && !sticker.path.isNullOrBlank()) {
-                                                AnimatedWebmStickerPreview(sticker.path!!)
-                                            } else if (sticker.format == "tgs" && !sticker.path.isNullOrBlank()) {
-                                                AnimatedTgsStickerPreview(sticker.path!!)
-                                            } else if (stickerBitmap != null) {
+                                            // Keep the picker lightweight: animated playback remains available in chat,
+                                            // while the grid only displays static previews for animated sticker files.
+                                            if (stickerBitmap != null) {
                                                 Image(bitmap = stickerBitmap!!.asImageBitmap(), contentDescription = sticker.emoji, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                                             } else if (sticker.path.isNullOrBlank()) {
                                                 CircularProgressIndicator(
