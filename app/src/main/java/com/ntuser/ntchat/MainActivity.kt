@@ -848,7 +848,7 @@ private fun NtChatApp(
                                         val audio=storyDraftAudioPath ?: return@Button
                                         storyComposerBusy=true
                                         storyProgressMessage="Sedang menyediakan gambar dan muzik..."
-                                        StoryVideoComposer.composePhotoWithMusic(appContext,photo,audio,onProgress={ message ->
+                                        StoryVideoComposer.composePhotoWithMusic(appContext,photo,audio,overlayText=storyDraftOverlay,captionText=storyDraftCaption,onProgress={ message ->
                                             if(message.isNotBlank()) android.os.Handler(android.os.Looper.getMainLooper()).post { storyProgressMessage=message }
                                         }) { success,result ->
                                             android.os.Handler(android.os.Looper.getMainLooper()).post {
