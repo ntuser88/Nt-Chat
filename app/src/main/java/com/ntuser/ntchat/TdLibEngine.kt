@@ -245,6 +245,7 @@ object TdLibEngine {
     private val mediaThumbnailPaths = linkedMapOf<Int, String>()
     private val pendingThumbnailDownloads = ConcurrentHashMap.newKeySet<Int>()
     private val pendingChatPhotoDownloads = ConcurrentHashMap.newKeySet<Int>()
+    private val pendingStoryPostCallbacks = ConcurrentHashMap<Int, (Boolean, String) -> Unit>()
     private val pendingBackgroundUploads = ConcurrentHashMap.newKeySet<Long>()
     private val completedBackgroundUploads = ConcurrentHashMap.newKeySet<Long>()
     private val localOutgoingMedia = ConcurrentHashMap<Long, ConcurrentHashMap<Long, TdApi.Message>>()
@@ -329,6 +330,20 @@ object TdLibEngine {
                                     voiceCallErrorState.value = "Isyarat panggilan gagal: ${error.message ?: "ralat"}"
                                 }
                             }
+                        }
+                        is TdApi.UpdateStoryPostSucceeded -> {
+                            val posted = update.story
+                            val callback = pendingStoryPostCallbacks.remove(update.oldStoryId)
+                            registerPostedStory(posted)
+                            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ loadActiveStories() }, 700L)
+                            callback?.invoke(true, "Story berjaya diterbitkan dan disahkan oleh Telegram.")
+                            android.util.Log.i("NTCHAT_STORY", "Story upload confirmed; old=" + update.oldStoryId + ", final=" + posted.id + ", chat=" + posted.posterChatId)
+                        }
+                        is TdApi.UpdateStoryPostFailed -> {
+                            val failed = update.story
+                            val detail = update.error.message
+                            pendingStoryPostCallbacks.remove(failed.id)?.invoke(false, "Telegram gagal menerbitkan Story: " + detail)
+                            android.util.Log.e("NTCHAT_STORY", "Story upload failed; temp=" + failed.id + ": " + detail)
                         }
                         is TdApi.UpdateChatActiveStories -> {
                             val active = update.activeStories
@@ -1281,10 +1296,16 @@ object TdLibEngine {
                 ) else emptyArray()
                 tdClient.send(TdApi.PostStory(savedMessagesChatId, content, buildStoryLinkArea(if (linkLabel.isNotBlank()) linkUrl else ""), TdApi.FormattedText(captionText, captionEntities), buildStoryMusic(musicPath), privacy, intArrayOf(), 86400, null, false, false)) { result ->
                     if (result is TdApi.Story) {
-                        messageErrorState.value = ""
-                        registerPostedStory(result)
-                        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ loadActiveStories() }, 900L)
-                        onResult(true, "Video Story berjaya diterbitkan. Sedang mengemas kini jalur Story.")
+                        messageErrorState.value = "Video diterima Telegram. Menunggu pengesahan muat naik..."
+                        val temporaryId = result.id
+                        pendingStoryPostCallbacks[temporaryId] = { success, message ->
+                            messageErrorState.value = if (success) "" else message
+                            onResult(success, message)
+                        }
+                        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                            pendingStoryPostCallbacks.remove(temporaryId)?.invoke(false, "Muat naik video belum disahkan oleh Telegram. Cuba semak sambungan dan terbitkan semula.")
+                        }, 120000L)
+                        android.util.Log.i("NTCHAT_STORY", "Video story accepted temporarily; id=" + temporaryId + ", posting=" + result.isBeingPosted)
                     }
                     else { val error = result as? TdApi.Error; onResult(false, "Gagal menerbitkan video (${error?.code ?: "?"}): ${error?.message ?: "ralat"}") }
                 }
@@ -1537,10 +1558,16 @@ object TdLibEngine {
                 )
                 tdClient.send(request) { result ->
                     if (result is TdApi.Story) {
-                        messageErrorState.value = ""
-                        registerPostedStory(result)
-                        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ loadActiveStories() }, 900L)
-                        onResult(true, "Story berjaya diterbitkan. Sedang mengemas kini jalur Story.")
+                        messageErrorState.value = "Story diterima Telegram. Menunggu pengesahan muat naik..."
+                        val temporaryId = result.id
+                        pendingStoryPostCallbacks[temporaryId] = { success, message ->
+                            messageErrorState.value = if (success) "" else message
+                            onResult(success, message)
+                        }
+                        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                            pendingStoryPostCallbacks.remove(temporaryId)?.invoke(false, "Muat naik Story belum disahkan oleh Telegram. Cuba semak sambungan dan terbitkan semula.")
+                        }, 120000L)
+                        android.util.Log.i("NTCHAT_STORY", "Photo story accepted temporarily; id=" + temporaryId + ", posting=" + result.isBeingPosted)
                     } else {
                         val error = result as? TdApi.Error
                         val detail = error?.message ?: "Respons TDLib tidak dikenali."
