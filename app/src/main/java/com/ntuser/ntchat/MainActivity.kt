@@ -92,6 +92,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.FlashOn
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.GroupAdd
 import androidx.compose.material.icons.filled.Home
@@ -513,6 +514,9 @@ private fun NtChatApp(
     val storyViewLoading by TdLibEngine.storyViewLoadingState
     val storyDownloadProgress by TdLibEngine.storyDownloadProgressState
     var storyDraftPath by remember { mutableStateOf<String?>(null) }
+    var storyEditorOpen by remember { mutableStateOf(false) }
+    var storyEditorStage by remember { mutableStateOf("edit") }
+    var storyProgressMessage by remember { mutableStateOf("") }
     var storyDraftIsVideo by remember { mutableStateOf(false) }
     var storyCreateWithMusic by remember { mutableStateOf(false) }
     var storyDraftAudioPath by remember { mutableStateOf<String?>(null) }
@@ -812,9 +816,9 @@ private fun NtChatApp(
                     }
     
                 }
-                if (storyDraftPath != null) {
+                if (storyEditorOpen || storyDraftPath != null) {
                     Dialog(
-                        onDismissRequest = { if (!storyPosting) storyDraftPath = null },
+                        onDismissRequest = { if (!storyPosting) { storyDraftPath = null; storyEditorOpen = false; storyEditorStage = "edit" } },
                         properties = DialogProperties(usePlatformDefaultWidth = false)
                     ) {
                         val draftPath = storyDraftPath
@@ -927,7 +931,7 @@ private fun NtChatApp(
                                             StoryVideoComposer.composePhotoWithMusic(appContext, photo, audio,
                                                 onProgress = { message ->
                                                     if (message.isNotBlank()) android.os.Handler(android.os.Looper.getMainLooper()).post {
-                                                        android.widget.Toast.makeText(appContext, message, android.widget.Toast.LENGTH_SHORT).show()
+                                                        storyProgressMessage = message
                                                     }
                                                 }
                                             ) { success, result ->
@@ -936,6 +940,8 @@ private fun NtChatApp(
                                                     if (success) {
                                                         storyDraftPath = result
                                                         storyDraftIsVideo = true
+                                                        storyEditorStage = "review"
+                                                        storyProgressMessage = "Video siap. Sedia untuk disemak."
                                                         storyCreateWithMusic = false
                                                         android.widget.Toast.makeText(appContext, "Video Story siap. Semak pratonton sebelum terbitkan.", android.widget.Toast.LENGTH_LONG).show()
                                                     } else storyEditorError = result
@@ -1012,6 +1018,15 @@ private fun NtChatApp(
                                         }
                                     }
                                 }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(onClick = { storyPhotoPicker.launch("image/*") }, enabled = !storyPosting && !storyComposerBusy, modifier = Modifier.weight(1f)) {
+                                        Icon(Icons.Default.Image, contentDescription = null); Spacer(Modifier.width(6.dp)); Text("Upload gambar")
+                                    }
+                                    OutlinedButton(onClick = { storyAudioPicker.launch("audio/*") }, enabled = !storyPosting && !storyComposerBusy, modifier = Modifier.weight(1f)) {
+                                        Icon(Icons.Default.MusicNote, contentDescription = null); Spacer(Modifier.width(6.dp)); Text("Pilih muzik")
+                                    }
+                                }
+                                Text(storyDraftPath?.let { "Gambar dipilih: " + java.io.File(it).name } ?: "Belum pilih gambar", color = Color.LightGray, fontSize = 10.sp)
                                 Text("2. TEKS & CAPTION", color = Color(0xFF8BD8C7), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 OutlinedTextField(
                                     value = storyDraftOverlay,
@@ -1112,19 +1127,21 @@ private fun NtChatApp(
                                     storyDraftIsVideo = false
                                     storyDraftAudioPath = null
                                     storyPhotoPicker.launch("image/*")
-                                }) { Text("Foto sahaja") }
+                                }) { Text("🖼️  Foto sahaja") }
                                 TextButton(onClick = {
                                     showStoryCreateMenu = false
                                     storyCreateWithMusic = true
                                     storyDraftIsVideo = false
                                     storyDraftAudioPath = null
-                                    storyPhotoPicker.launch("image/*")
-                                }) { Text("Foto + Muzik") }
+                                    storyEditorOpen = true
+                                    storyEditorStage = "edit"
+                                    storyProgressMessage = "Sediakan gambar, teks, caption dan muzik."
+                                }) { Text("🎵  Foto + Muzik") }
                                 TextButton(onClick = {
                                     showStoryCreateMenu = false
                                     storyCreateWithMusic = false
                                     storyVideoPicker.launch("video/*")
-                                }) { Text("Video sedia ada") }
+                                }) { Text("🎬  Video sedia ada") }
                             }
                         },
                         dismissButton = { TextButton(onClick = { showStoryCreateMenu = false }) { Text("Batal") } }
