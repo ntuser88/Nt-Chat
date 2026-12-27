@@ -827,34 +827,6 @@ private fun NtChatApp(
                     ) {
                         val draftPath = storyDraftPath
                         BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
-                            if ((storyEditorStage == "review" || !storyCreateWithMusic) && storyDraftIsVideo && !draftPath.isNullOrBlank()) {
-                                AndroidView(
-                                    // Tinggalkan ruang tetap untuk panel tindakan supaya butang preview
-                                    // tidak menindih kawasan navigasi atau terkeluar dari skrin.
-                                    modifier = Modifier.fillMaxSize().padding(bottom = 148.dp),
-                                    factory = { ctx -> VideoView(ctx).apply {
-                                        tag = draftPath
-                                        setVideoPath(draftPath)
-                                        setOnPreparedListener { player -> player.isLooping = true; this@apply.start() }
-                                        storyPreviewVideoView = this
-                                    } },
-                                    update = { view ->
-                                        if (view.tag != draftPath) {
-                                            view.tag = draftPath
-                                            view.setVideoPath(draftPath)
-                                            view.setOnPreparedListener { player -> player.isLooping = true; view.start() }
-                                        }
-                                        storyPreviewVideoView = view
-                                    }
-                                )
-                            } else if (storyEditorStage == "review" || !storyCreateWithMusic) {
-                                val draftBitmap by produceState<android.graphics.Bitmap?>(initialValue = null, draftPath) {
-                                    value = withContext(Dispatchers.IO) { draftPath?.let { BitmapFactory.decodeFile(it) } }
-                                }
-                                draftBitmap?.let {
-                                    Image(it.asImageBitmap(), contentDescription = "Pratonton Story", modifier = Modifier.fillMaxSize().padding(bottom = 148.dp), contentScale = ContentScale.Fit)
-                                }
-                            }
                             if (storyCreateWithMusic && storyEditorStage != "review") {
                                 Column(Modifier.fillMaxSize().imePadding().background(Color(0xFF151922)).navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -898,14 +870,49 @@ private fun NtChatApp(
                             } else {
                                 val reviewFile = storyDraftPath?.let { java.io.File(it) }
                                 val tooLarge = (reviewFile?.length() ?: 0L) > 28L * 1024L * 1024L
-                                Column(
-                                    Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
-                                        .padding(bottom = 8.dp)
-                                        .background(Color(0xF0181D26))
-                                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(7.dp)
-                                ) {
+                                Column(Modifier.fillMaxSize()) {
+                                    // Preview mengambil ruang yang tinggal; panel tindakan berada dalam aliran
+                                    // layout supaya ia tidak boleh ditindih atau terkeluar di bawah skrin.
+                                    Box(
+                                        Modifier.weight(1f).fillMaxWidth(),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (storyDraftIsVideo && !draftPath.isNullOrBlank()) {
+                                            AndroidView(
+                                                modifier = Modifier.fillMaxSize(),
+                                                factory = { ctx -> VideoView(ctx).apply {
+                                                    tag = draftPath
+                                                    setVideoPath(draftPath)
+                                                    setOnPreparedListener { player -> player.isLooping = true; this@apply.start() }
+                                                    storyPreviewVideoView = this
+                                                } },
+                                                update = { view ->
+                                                    if (view.tag != draftPath) {
+                                                        view.tag = draftPath
+                                                        view.setVideoPath(draftPath)
+                                                        view.setOnPreparedListener { player -> player.isLooping = true; view.start() }
+                                                    }
+                                                    storyPreviewVideoView = view
+                                                }
+                                            )
+                                        } else {
+                                            val draftBitmap by produceState<android.graphics.Bitmap?>(initialValue = null, draftPath) {
+                                                value = withContext(Dispatchers.IO) { draftPath?.let { BitmapFactory.decodeFile(it) } }
+                                            }
+                                            draftBitmap?.let {
+                                                Image(it.asImageBitmap(), contentDescription = "Pratonton Story", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                                            }
+                                        }
+                                    }
+                                    Column(
+                                        Modifier.fillMaxWidth()
+                                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                                            .heightIn(max = maxHeight * 0.48f)
+                                            .verticalScroll(rememberScrollState())
+                                            .background(Color(0xF0181D26))
+                                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                                    ) {
                                     if (storyProgressMessage.isNotBlank()) Text(storyProgressMessage, color = Color(0xFFB9C5D5), fontSize = 11.sp)
                                     if (tooLarge) {
                                         Text("Video melebihi sasaran selamat 28 MB (" + android.text.format.Formatter.formatShortFileSize(appContext, reviewFile!!.length()) + "). Compress dahulu sebelum terbitkan.", color = Color(0xFFFFB86B), fontSize = 11.sp)
@@ -968,6 +975,7 @@ private fun NtChatApp(
                                         }, enabled = !storyPosting && !storyComposerBusy, modifier = Modifier.weight(1f).heightIn(min = 44.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp), shape = RoundedCornerShape(10.dp)) {
                                             Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(3.dp)); Text("Kembali ke editor", fontSize = 11.sp, maxLines = 1, softWrap = false)
                                         }
+                                    }
                                     }
                                 }
                             }
