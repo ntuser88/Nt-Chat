@@ -512,6 +512,9 @@ private fun NtChatApp(
     val storyViewLoading by TdLibEngine.storyViewLoadingState
     var storyDraftPath by remember { mutableStateOf<String?>(null) }
     var storyDraftIsVideo by remember { mutableStateOf(false) }
+    var storyCreateWithMusic by remember { mutableStateOf(false) }
+    var storyDraftAudioPath by remember { mutableStateOf<String?>(null) }
+    var storyComposerBusy by remember { mutableStateOf(false) }
     var storyPrivacyMode by remember { mutableStateOf("contacts") }
     var storyPrivacyExpanded by remember { mutableStateOf(false) }
     var showStoryCreateMenu by remember { mutableStateOf(false) }
@@ -564,6 +567,27 @@ private fun NtChatApp(
                 if (durationMs <= 0L || durationMs > 60000L) throw IllegalArgumentException("Pilih muzik yang berdurasi tidak melebihi 60 saat.")
                 storyMusicPath = musicFile.absolutePath
             }.onFailure { android.widget.Toast.makeText(appContext, "Gagal membaca muzik: " + (it.message ?: "ralat"), android.widget.Toast.LENGTH_LONG).show() }
+        }
+    }
+    val storyAudioPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                val mime = appContext.contentResolver.getType(uri).orEmpty()
+                val extension = when {
+                    mime.contains("mpeg") -> ".mp3"
+                    mime.contains("aac") -> ".aac"
+                    mime.contains("mp4") || mime.contains("m4a") -> ".m4a"
+                    mime.contains("wav") -> ".wav"
+                    else -> ".audio"
+                }
+                val audioFile = java.io.File.createTempFile("ntchat_story_audio_", extension, appContext.cacheDir)
+                appContext.contentResolver.openInputStream(uri)?.use { input ->
+                    audioFile.outputStream().use { output -> input.copyTo(output) }
+                } ?: throw IllegalStateException("Fail muzik tidak dapat dibaca.")
+                storyDraftAudioPath = audioFile.absolutePath
+            }.onFailure {
+                android.widget.Toast.makeText(appContext, "Gagal membaca muzik: ${it.message ?: "ralat"}", android.widget.Toast.LENGTH_LONG).show()
+            }
         }
     }
     val storyVideoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
@@ -816,6 +840,49 @@ private fun NtChatApp(
                                 verticalArrangement = Arrangement.spacedBy(7.dp)
                             ) {
                                 Text(if (storyDraftIsVideo) "Editor Video Story" else "Editor Foto Story", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                                if (storyCreateWithMusic && !storyDraftIsVideo) {
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text("Muzik latar", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                            Text(storyDraftAudioPath?.let { java.io.File(it).name } ?: "Belum pilih fail muzik", color = Color.LightGray, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                        TextButton(onClick = { storyAudioPicker.launch("audio/*") }, enabled = !storyPosting && !storyComposerBusy) {
+                                            Text(if (storyDraftAudioPath == null) "Pilih muzik" else "Tukar")
+                                        }
+                                    }
+                                    Button(
+                                        onClick = {
+                                            val photo = storyDraftPath ?: return@Button
+                                            val audio = storyDraftAudioPath ?: run {
+                                                android.widget.Toast.makeText(appContext, "Pilih fail muzik dahulu.", android.widget.Toast.LENGTH_SHORT).show()
+                                                return@Button
+                                            }
+                                            storyComposerBusy = true
+                                            StoryVideoComposer.composePhotoWithMusic(appContext, photo, audio,
+                                                onProgress = { message ->
+                                                    if (message.isNotBlank()) android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                                        android.widget.Toast.makeText(appContext, message, android.widget.Toast.LENGTH_SHORT).show()
+                                                    }
+                                                }
+                                            ) { success, result ->
+                                                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                                    storyComposerBusy = false
+                                                    if (success) {
+                                                        storyDraftPath = result
+                                                        storyDraftIsVideo = true
+                                                        storyCreateWithMusic = false
+                                                        android.widget.Toast.makeText(appContext, "Video Story siap. Semak pratonton sebelum terbitkan.", android.widget.Toast.LENGTH_LONG).show()
+                                                    } else android.widget.Toast.makeText(appContext, result, android.widget.Toast.LENGTH_LONG).show()
+                                                }
+                                            }
+                                        },
+                                        enabled = !storyPosting && !storyComposerBusy && storyDraftAudioPath != null,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        if (storyComposerBusy) CircularProgressIndicator(Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
+                                        else Text("Gabungkan gambar + muzik menjadi video")
+                                    }
+                                }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text("Privasi:", color = Color.White, fontSize = 12.sp)
                                     listOf("everyone" to "Semua", "contacts" to "Kenalan", "close_friends" to "Rakan rapat").forEach { (mode, label) ->
@@ -864,6 +931,8 @@ private fun NtChatApp(
                                                     if (success) {
                                                         storyDraftPath = null
                                                         storyMusicPath = null
+                                                        storyDraftAudioPath = null
+                                                        storyCreateWithMusic = false
                                                         appContext.getSharedPreferences("ntchat_story_drafts", android.content.Context.MODE_PRIVATE).edit().clear().apply()
                                                     }
                                                     android.widget.Toast.makeText(appContext, message, android.widget.Toast.LENGTH_LONG).show()
@@ -875,7 +944,7 @@ private fun NtChatApp(
                                                 TdLibEngine.postPhotoStory(path, storyDraftCaption, storyDraftOverlay, storyPrivacyMode, onResult = resultCallback)
                                             }
                                         },
-                                        enabled = !storyPosting && !draftPath.isNullOrBlank(),
+                                        enabled = !storyPosting && !storyComposerBusy && !draftPath.isNullOrBlank() && (!storyCreateWithMusic || storyDraftIsVideo),
                                         modifier = Modifier.weight(1f)
                                     ) {
                                         if (storyPosting) CircularProgressIndicator(Modifier.size(17.dp), color = Color.White, strokeWidth = 2.dp)
@@ -892,10 +961,35 @@ private fun NtChatApp(
                     }
                 }
                 if (showStoryCreateMenu) {
-                    AlertDialog(onDismissRequest = { showStoryCreateMenu = false }, title = { Text("Cipta Story") },
+                    AlertDialog(
+                        onDismissRequest = { showStoryCreateMenu = false },
+                        title = { Text("Cipta Story") },
                         text = { Text("Pilih jenis Story yang ingin diterbitkan.") },
-                        confirmButton = { TextButton(onClick = { showStoryCreateMenu = false; storyDraftIsVideo = false; storyPhotoPicker.launch("image/*") }) { Text("Foto") } },
-                        dismissButton = { TextButton(onClick = { showStoryCreateMenu = false; storyVideoPicker.launch("video/*") }) { Text("Video") } })
+                        confirmButton = {
+                            Column(horizontalAlignment = Alignment.End) {
+                                TextButton(onClick = {
+                                    showStoryCreateMenu = false
+                                    storyCreateWithMusic = false
+                                    storyDraftIsVideo = false
+                                    storyDraftAudioPath = null
+                                    storyPhotoPicker.launch("image/*")
+                                }) { Text("Foto sahaja") }
+                                TextButton(onClick = {
+                                    showStoryCreateMenu = false
+                                    storyCreateWithMusic = true
+                                    storyDraftIsVideo = false
+                                    storyDraftAudioPath = null
+                                    storyPhotoPicker.launch("image/*")
+                                }) { Text("Foto + Muzik") }
+                                TextButton(onClick = {
+                                    showStoryCreateMenu = false
+                                    storyCreateWithMusic = false
+                                    storyVideoPicker.launch("video/*")
+                                }) { Text("Video sedia ada") }
+                            }
+                        },
+                        dismissButton = { TextButton(onClick = { showStoryCreateMenu = false }) { Text("Batal") } }
+                    )
                 }
                 if (showStoryStatsDialog) {
                     AlertDialog(
