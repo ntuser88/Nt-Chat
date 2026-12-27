@@ -4855,7 +4855,7 @@ private fun ColumnScope.ChatScreen(
                     modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp)
                         .clickable(enabled = showAttachmentMenu) { showAttachmentMenu = false },
                     state = listState,
-                    verticalArrangement = Arrangement.spacedBy(chatSpacing, Alignment.Bottom),
+                    verticalArrangement = Arrangement.spacedBy(0.dp, Alignment.Bottom),
                     contentPadding = PaddingValues(vertical = if (chatSpacing == 4.dp) 8.dp else 12.dp)
                 ) {
                     items(
@@ -4897,9 +4897,12 @@ private fun ColumnScope.ChatScreen(
                                 )
                         ) {
                     val isFramelessStickerOrEmoji = message.mediaType == "sticker" || (message.isText && isEmojiOnlyMessageText(message.text))
+                    val isFramelessSystemMessage = message.isServiceMessage
                     Row(
                         Modifier.animateItemPlacement(animationSpec = tween(itemAnimationDuration))
-                            .fillMaxWidth().clickable {
+                            .fillMaxWidth()
+                            .padding(vertical = if (isFramelessSystemMessage) 0.dp else chatSpacing / 2)
+                            .clickable {
                             if (selectedMessageIds.isNotEmpty()) {
                                 if (selectedMessageIds.contains(message.id)) selectedMessageIds.remove(message.id) else selectedMessageIds.add(message.id)
                             } else {
@@ -4914,8 +4917,8 @@ private fun ColumnScope.ChatScreen(
                                     scaleX = messageSelectionScale
                                     scaleY = messageSelectionScale
                                 }
-                                .then(if (isFramelessStickerOrEmoji) Modifier else Modifier.clip(RoundedCornerShape(8.dp)))
-                                .then(if (isFramelessStickerOrEmoji) Modifier else Modifier.border(1.dp, ThemeOutline.copy(alpha = 0.35f), RoundedCornerShape(8.dp)))
+                                 .then(if (isFramelessStickerOrEmoji || isFramelessSystemMessage) Modifier else Modifier.clip(RoundedCornerShape(8.dp)))
+                                .then(if (isFramelessStickerOrEmoji || isFramelessSystemMessage) Modifier else Modifier.border(1.dp, ThemeOutline.copy(alpha = 0.35f), RoundedCornerShape(8.dp)))
                                 .combinedClickable(
                                     onClick = {
                                         if (selectedMessageIds.isNotEmpty()) {
@@ -4928,10 +4931,10 @@ private fun ColumnScope.ChatScreen(
                                         if (selectedMessageIds.contains(message.id)) selectedMessageIds.remove(message.id) else selectedMessageIds.add(message.id)
                                     }
                                 )
-                                .background(if (isFramelessStickerOrEmoji && !isMessageSelected) Color.Transparent else messageSelectionColor)
+                                .background(if ((isFramelessStickerOrEmoji || isFramelessSystemMessage) && !isMessageSelected) Color.Transparent else messageSelectionColor)
                                 .padding(
-                                    horizontal = if (isFramelessStickerOrEmoji) 0.dp else if (message.mediaType == "voice") 6.dp else 7.dp,
-                                    vertical = if (isFramelessStickerOrEmoji) 0.dp else if (message.mediaType == "voice") 2.dp else chatBubbleVerticalPadding
+                                    horizontal = if (isFramelessStickerOrEmoji || isFramelessSystemMessage) 0.dp else if (message.mediaType == "voice") 6.dp else 7.dp,
+                                    vertical = if (isFramelessStickerOrEmoji || isFramelessSystemMessage) 0.dp else if (message.mediaType == "voice") 2.dp else chatBubbleVerticalPadding
                                 )
                         ) {
                             if (message.isServiceMessage) {
@@ -5732,11 +5735,11 @@ private fun ColumnScope.ChatScreen(
                             }
                             }
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(top = if (message.mediaType == "voice") 0.dp else 4.dp),
+                                modifier = Modifier.fillMaxWidth().padding(top = if (message.isServiceMessage || message.mediaType == "voice") 0.dp else 4.dp),
                                 horizontalArrangement = Arrangement.End,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                if (message.outgoing) {
+                                if (message.outgoing && !message.isServiceMessage) {
                                     val statusText = message.sendingStatus ?: if (message.isRead) "✓✓" else "✓"
                                     androidx.compose.animation.AnimatedContent(
                                         targetState = statusText,
@@ -5760,7 +5763,7 @@ private fun ColumnScope.ChatScreen(
                                         )
                                     }
                                 }
-                                Text(
+                                if (!message.isServiceMessage) Text(
                                     SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(message.date * 1000L)),
                                     color = MutedText,
                                     fontSize = 10.sp,
