@@ -1577,7 +1577,9 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
         if (selectedChatIds.isEmpty()) showSelectionActions = false
     }
     var showingArchived by remember { mutableStateOf(false) }
-    var selectedCategory by remember { mutableStateOf("Semua") }
+    var selectedCategory by remember {
+        mutableStateOf(folderPrefs.getString("last_selected_category", "Semua") ?: "Semua")
+    }
     val folderPrefs = LocalContext.current.getSharedPreferences("ntchat_folders", android.content.Context.MODE_PRIVATE)
     val categoryDefaults = listOf("Semua", "Peribadi", "Kumpulan", "Saluran", "Bot")
     val displayOrder = remember {
@@ -1596,7 +1598,9 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
             if (parts.size == 2) parts[0].toLongOrNull()?.let { it to parts[1] } else null
         }.toMap())
     }
-    var selectedFolder by remember { mutableStateOf("") }
+    var selectedFolder by remember {
+        mutableStateOf(folderPrefs.getString("last_selected_folder", "") ?: "")
+    }
 
     BackHandler(enabled = showingArchived) {
         if (selectedChatIds.isNotEmpty()) {
@@ -1607,6 +1611,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
             globalSearchMode = false
             selectedCategory = "Semua"
             selectedFolder = ""
+            folderPrefs.edit().putString("last_selected_category", "Semua").putString("last_selected_folder", "").apply()
         }
     }
     fun saveFolderAssignments(updated: Map<Long, String>) {
@@ -1729,7 +1734,11 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                             val isSelected = selectedCategory == category && selectedFolder.isBlank()
                             FilterChip(
                                 selected = isSelected,
-                                onClick = { selectedCategory = category; selectedFolder = "" },
+                                onClick = {
+                                    selectedCategory = category
+                                    selectedFolder = ""
+                                    folderPrefs.edit().putString("last_selected_category", category).putString("last_selected_folder", "").apply()
+                                },
                                 modifier = Modifier.animateContentSize(animationSpec = tween(when (AnimationMode) { "off" -> 0; "subtle" -> 120; "dynamic" -> 280; else -> 200 })),
                                 leadingIcon = if (isSelected) ({ Text("✓", fontSize = 11.sp, fontWeight = FontWeight.Bold) }) else null,
                                 label = { Text(categoryLabel, maxLines = 1) },
@@ -1740,7 +1749,10 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                             val isSelected = selectedFolder == folder
                             FilterChip(
                                 selected = isSelected,
-                                onClick = { selectedFolder = if (isSelected) "" else folder },
+                                onClick = {
+                                    selectedFolder = if (isSelected) "" else folder
+                                    folderPrefs.edit().putString("last_selected_folder", selectedFolder).apply()
+                                },
                                 modifier = Modifier.animateContentSize(animationSpec = tween(when (AnimationMode) { "off" -> 0; "subtle" -> 120; "dynamic" -> 280; else -> 200 })),
                                 leadingIcon = if (isSelected) ({ Text("✓", fontSize = 11.sp, fontWeight = FontWeight.Bold) }) else null,
                                 label = { Text(folder, maxLines = 1, softWrap = false) },
