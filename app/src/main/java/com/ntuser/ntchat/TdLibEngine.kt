@@ -155,7 +155,7 @@ data class TelegramPollOptionRow(
 data class TelegramPollVoterRow(val name: String, val date: Int)
 
 data class TelegramStickerRow(val fileId: Int, val emoji: String, val width: Int, val height: Int, val setTitle: String, val path: String? = null, val format: String = "static")
-data class TelegramStickerSetBrowseRow(val setId: Long, val title: String, val size: Int, val animated: Boolean, val installed: Boolean)
+data class TelegramStickerSetBrowseRow(val setId: Long, val title: String, val size: Int, val animated: Boolean, val installed: Boolean, val previewFileId: Int? = null, val previewPath: String? = null, val previewFormat: String = "static")
 
 data class TelegramReactionRow(
     val emoji: String,
@@ -444,6 +444,9 @@ object TdLibEngine {
                                 stickerRowsByFileId[file.id]?.let { sticker ->
                                     stickerRowsByFileId[file.id] = sticker.copy(path = file.local.path)
                                     stickerRowsState.value = stickerRowsByFileId.values.sortedBy { if (it.format == "static") 1 else 0 }
+                                }
+                                trendingStickerSetsState.value = trendingStickerSetsState.value.map { set ->
+                                    if (set.previewFileId == file.id) set.copy(previewPath = file.local.path) else set
                                 }
                                 if (pendingThumbnailDownloads.remove(file.id)) {
                                     mediaThumbnailPaths[file.id] = file.local.path
@@ -3621,11 +3624,20 @@ object TdLibEngine {
         activeClient.send(TdApi.GetTrendingStickerSets(TdApi.StickerTypeRegular(), 0, 50)) { result ->
             if (result is TdApi.TrendingStickerSets) {
                 trendingStickerSetsState.value = result.sets.orEmpty().map { set ->
+                    val cover = set.covers.orEmpty().firstOrNull()
+                    val format = cover?.format?.javaClass?.simpleName.orEmpty()
                     val animated = set.covers.orEmpty().any { sticker ->
-                        val format = sticker.format?.javaClass?.simpleName.orEmpty()
-                        format == "StickerFormatTgs" || format == "StickerFormatWebm"
+                        val stickerFormat = sticker.format?.javaClass?.simpleName.orEmpty()
+                        stickerFormat == "StickerFormatTgs" || stickerFormat == "StickerFormatWebm"
                     }
-                    TelegramStickerSetBrowseRow(set.id, set.title.orEmpty(), set.size, animated, set.isInstalled)
+                    val coverFile = cover?.sticker
+                    val coverPath = coverFile?.local?.takeIf { it.isDownloadingCompleted && it.path.isNotBlank() }?.path
+                    if (coverFile != null && coverPath == null) activeClient.send(TdApi.DownloadFile(coverFile.id, 2, 0L, 0L, false)) { }
+                    TelegramStickerSetBrowseRow(
+                        set.id, set.title.orEmpty(), set.size, animated, set.isInstalled,
+                        coverFile?.id, coverPath,
+                        if (format == "StickerFormatTgs") "tgs" else if (format == "StickerFormatWebm") "webm" else "static"
+                    )
                 }.sortedByDescending { it.animated }
             } else if (result is TdApi.Error) {
                 messageErrorState.value = "Gagal memuatkan sticker popular (" + result.code + "): " + result.message
