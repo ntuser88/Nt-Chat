@@ -3,6 +3,7 @@ package com.ntuser.ntchat
 import android.content.Context
 import android.media.MediaMetadataRetriever
 import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
@@ -11,6 +12,7 @@ import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
 import java.io.File
 
+@UnstableApi
 object StoryVideoComposer {
     fun composePhotoWithMusic(
         context: Context,
@@ -47,12 +49,12 @@ object StoryVideoComposer {
             .setImageDurationMs(durationMs)
             .build()
         val audioItem = MediaItem.fromUri(audio.absolutePath)
-        val videoSequence = EditedMediaItemSequence.Builder(
-            EditedMediaItem.Builder(imageItem).build()
-        ).build()
-        val audioSequence = EditedMediaItemSequence.Builder(
-            EditedMediaItem.Builder(audioItem).setRemoveVideo(true).build()
-        ).build()
+        val videoSequence = EditedMediaItemSequence.withVideoFrom(
+            listOf(EditedMediaItem.Builder(imageItem).setFrameRate(30).build())
+        )
+        val audioSequence = EditedMediaItemSequence.withAudioFrom(
+            listOf(EditedMediaItem.Builder(audioItem).setRemoveVideo(true).build())
+        )
         val composition = Composition.Builder(videoSequence, audioSequence).build()
         val transformer = Transformer.Builder(context)
             .addListener(object : Transformer.Listener {
