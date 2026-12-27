@@ -900,9 +900,9 @@ private fun NtChatApp(
                                 val tooLarge = (reviewFile?.length() ?: 0L) > 28L * 1024L * 1024L
                                 Column(
                                     Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                                        .imePadding().navigationBarsPadding()
+                                        .padding(bottom = 28.dp)
                                         .background(Color(0xF0181D26))
-                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
                                     verticalArrangement = Arrangement.spacedBy(7.dp)
                                 ) {
                                     if (storyProgressMessage.isNotBlank()) Text(storyProgressMessage, color = Color(0xFFB9C5D5), fontSize = 11.sp)
@@ -932,7 +932,7 @@ private fun NtChatApp(
                                         }
                                     }
                                     if (storyEditorError.isNotBlank()) Text(storyEditorError, color = Color(0xFFFF8A80), fontSize = 11.sp)
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Button(onClick = {
                                             val path = storyDraftPath ?: return@Button
                                             storyPosting = true
@@ -955,17 +955,17 @@ private fun NtChatApp(
                                                 }
                                             }
                                             TdLibEngine.postVideoStory(path, storyDraftCaption, storyPrivacyMode, onResult = callback)
-                                        }, enabled = !storyPosting && !storyComposerBusy && !tooLarge && !storyDraftPath.isNullOrBlank(), modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) {
-                                            if (storyPosting) CircularProgressIndicator(Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
-                                            else { Icon(Icons.Default.Send, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Terbitkan Story") }
+                                        }, enabled = !storyPosting && !storyComposerBusy && !tooLarge && !storyDraftPath.isNullOrBlank(), modifier = Modifier.weight(1f).heightIn(min = 44.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp), shape = RoundedCornerShape(10.dp)) {
+                                            if (storyPosting) CircularProgressIndicator(Modifier.size(15.dp), color = Color.White, strokeWidth = 2.dp)
+                                            else { Icon(Icons.Default.Send, contentDescription = null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(3.dp)); Text("Terbitkan Story", fontSize = 11.sp, maxLines = 1, softWrap = false) }
                                         }
                                         OutlinedButton(onClick = {
                                             storyDraftPath = storySourcePhotoPath
                                             storyEditorStage = "edit"
                                             storyDraftIsVideo = false
                                             storyProgressMessage = "Kembali ke editor."
-                                        }, enabled = !storyPosting && !storyComposerBusy, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) {
-                                            Icon(Icons.Default.Edit, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Kembali ke editor")
+                                        }, enabled = !storyPosting && !storyComposerBusy, modifier = Modifier.weight(1f).heightIn(min = 44.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp), shape = RoundedCornerShape(10.dp)) {
+                                            Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(3.dp)); Text("Kembali ke editor", fontSize = 11.sp, maxLines = 1, softWrap = false)
                                         }
                                     }
                                 }
