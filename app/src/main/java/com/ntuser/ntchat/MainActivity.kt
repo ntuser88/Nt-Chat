@@ -2496,6 +2496,7 @@ private fun ColumnScope.ChatScreen(
     var includeLinkPreview by remember { mutableStateOf(true) }
     var showAttachmentMenu by remember { mutableStateOf(false) }
     var showEmojiPicker by remember { mutableStateOf(false) }
+    var selectedEmojiCategory by remember { mutableStateOf(0) }
     var showCreatePoll by remember { mutableStateOf(false) }
     var showScheduledMessages by remember { mutableStateOf(false) }
     var scheduledMessages by remember { mutableStateOf<List<TdApi.Message>>(emptyList()) }
@@ -6687,15 +6688,15 @@ private fun ColumnScope.ChatScreen(
         }
         Column(Modifier.fillMaxWidth().background(PanelColor)) {
             AnimatedVisibility(visible = showEmojiPicker, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-                val emojiChoices = listOf(
-                    "😀","😃","😄","😁","😆","😅","😂","🤣",
-                    "😊","😇","🙂","🙃","😉","😍","🥰","😘",
-                    "😋","😎","🤩","🥳","😭","😢","🥺","😡",
-                    "🤔","🤗","🤭","🫡","😴","🤤","😱","🤯",
-                    "👍","👎","👏","🙌","🙏","🤝","💪","❤️",
-                    "🧡","💛","💚","💙","💜","🖤","🔥","🎉",
-                    "💯","✨","🌹","🌸","☀️","🌙","🍀","💐"
+                val emojiCategories = listOf(
+                    localizedText(appLanguage, "Muka", "Smileys") to listOf("😀","😃","😄","😁","😆","😅","😂","🤣","😊","😇","🙂","🙃","😉","😍","🥰","😘","😋","😎","🤩","🥳","😭","😢","🥺","😡","🤔","🤗","🤭","🫡","😴","🤤","😱","🤯"),
+                    localizedText(appLanguage, "Isyarat", "Gestures") to listOf("👍","👎","👏","🙌","🙏","🤝","💪","🫶","👋","👌","✌️","🤞","🤟","🤘","🤙","☝️","👇","👆","✋","🖐️","🤚","👊","✊","🤛","🤜","🫰","🫵","💅","🙏🏻","👏🏻"),
+                    localizedText(appLanguage, "Hati", "Hearts") to listOf("❤️","🧡","💛","💚","💙","💜","🖤","🤍","🤎","💔","❣️","💕","💞","💓","💗","💖","💘","💝","💟","♥️"),
+                    localizedText(appLanguage, "Alam", "Nature") to listOf("🔥","✨","🌹","🌸","🌺","🌻","🌼","💐","🍀","🌿","🌱","🌴","🌳","🌙","☀️","⭐","🌈","❄️","☁️","🌊"),
+                    localizedText(appLanguage, "Makanan", "Food") to listOf("🍎","🍊","🍋","🍉","🍇","🍓","🍒","🥭","🍍","🥑","🍕","🍔","🍟","🌭","🍿","🍩","🍰","☕","🧋","🍜"),
+                    localizedText(appLanguage, "Simbol", "Symbols") to listOf("🎉","🎊","💯","💡","🎵","🎶","🚀","🎁","🏆","⚽","📌","❤️‍🔥","✅","❌","⭐","🔔","💬","📷","🎮","💎")
                 )
+                val safeCategory = selectedEmojiCategory.coerceIn(0, emojiCategories.lastIndex)
                 Column(
                     Modifier.fillMaxWidth()
                         .padding(horizontal = 10.dp, vertical = 8.dp)
@@ -6703,13 +6704,29 @@ private fun ColumnScope.ChatScreen(
                         .background(ThemePanelAlt)
                         .padding(8.dp)
                 ) {
-                    Text("Emoji", color = ThemeText, fontSize = 13.sp)
-                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        emojiCategories.forEachIndexed { index, category ->
+                            Text(
+                                category.first,
+                                color = if (safeCategory == index) AccentColor else MutedText,
+                                fontSize = 11.sp,
+                                fontWeight = if (safeCategory == index) FontWeight.Bold else FontWeight.Normal,
+                                modifier = Modifier.clip(RoundedCornerShape(10.dp))
+                                    .background(if (safeCategory == index) AccentColor.copy(alpha = 0.12f) else Color.Transparent)
+                                    .clickable { selectedEmojiCategory = index }
+                                    .padding(horizontal = 10.dp, vertical = 7.dp)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
                     Column(
                         Modifier.fillMaxWidth().heightIn(max = 190.dp)
                             .verticalScroll(rememberScrollState())
                     ) {
-                        emojiChoices.chunked(8).forEach { emojiRow ->
+                        emojiCategories[safeCategory].second.chunked(8).forEach { emojiRow ->
                             Row(
                                 Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceAround
@@ -6720,6 +6737,7 @@ private fun ColumnScope.ChatScreen(
                                         fontSize = 25.sp,
                                         modifier = Modifier.size(40.dp).clickable {
                                             draft += emoji
+                                            draftUserEdited = true
                                             showEmojiPicker = false
                                         },
                                         textAlign = TextAlign.Center
