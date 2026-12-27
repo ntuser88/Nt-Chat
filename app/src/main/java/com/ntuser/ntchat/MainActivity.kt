@@ -2518,6 +2518,7 @@ private fun ColumnScope.ChatScreen(
     var showEmojiPicker by remember { mutableStateOf(false) }
     var showStickerPicker by remember { mutableStateOf(false) }
     var selectedEmojiCategory by remember { mutableStateOf(0) }
+    var emojiSearchQuery by remember { mutableStateOf("") }
     var selectedStickerSet by remember { mutableStateOf("") }
     var showCreatePoll by remember { mutableStateOf(false) }
     var showScheduledMessages by remember { mutableStateOf(false) }
@@ -6758,12 +6759,32 @@ private fun ColumnScope.ChatScreen(
             AnimatedVisibility(visible = showEmojiPicker, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                 val emojiCategories = listOf(
                     localizedText(appLanguage, "Muka", "Smileys") to listOf("😀","😃","😄","😁","😆","😅","😂","🤣","😊","😇","🙂","🙃","😉","😍","🥰","😘","😋","😎","🤩","🥳","😭","😢","🥺","😡","🤔","🤗","🤭","🫡","😴","🤤","😱","🤯"),
+                    localizedText(appLanguage, "Haiwan", "Animals") to listOf("🐶","🐱","🐭","🐹","🐰","🦊","🐻","🐼","🐨","🐯","🦁","🐮","🐷","🐸","🐵","🐔","🐧","🐦","🦆","🦉","🦋","🐝","🐢","🐍","🦖","🐬","🐳","🦈","🐘","🦒","🦄","🐴"),
                     localizedText(appLanguage, "Isyarat", "Gestures") to listOf("👍","👎","👏","🙌","🙏","🤝","💪","🫶","👋","👌","✌️","🤞","🤟","🤘","🤙","☝️","👇","👆","✋","🖐️","🤚","👊","✊","🤛","🤜","🫰","🫵","💅","🙏🏻","👏🏻"),
                     localizedText(appLanguage, "Hati", "Hearts") to listOf("❤️","🧡","💛","💚","💙","💜","🖤","🤍","🤎","💔","❣️","💕","💞","💓","💗","💖","💘","💝","💟","♥️"),
                     localizedText(appLanguage, "Alam", "Nature") to listOf("🔥","✨","🌹","🌸","🌺","🌻","🌼","💐","🍀","🌿","🌱","🌴","🌳","🌙","☀️","⭐","🌈","❄️","☁️","🌊"),
                     localizedText(appLanguage, "Makanan", "Food") to listOf("🍎","🍊","🍋","🍉","🍇","🍓","🍒","🥭","🍍","🥑","🍕","🍔","🍟","🌭","🍿","🍩","🍰","☕","🧋","🍜"),
-                    localizedText(appLanguage, "Simbol", "Symbols") to listOf("🎉","🎊","💯","💡","🎵","🎶","🚀","🎁","🏆","⚽","📌","❤️‍🔥","✅","❌","⭐","🔔","💬","📷","🎮","💎")
+                    localizedText(appLanguage, "Aktiviti", "Activities") to listOf("⚽","🏀","🏈","⚾","🎾","🏐","🏓","🏸","🥊","🥋","🎯","🎮","🎲","🎸","🎹","🥁","🎤","🎧","🏆","🚴","🏃","🏊","🧘","🏋️"),
+                    localizedText(appLanguage, "Simbol", "Symbols") to listOf("🎉","🎊","💯","💡","🎵","🎶","🚀","🎁","🏆","📌","❤️‍🔥","✅","❌","⭐","🔔","💬","📷","💎","✉️","♻️","⚠️","🔒")
                 )
+                val emojiSearchTerms = mapOf(
+                    "senyum" to "😀😃😄😁😊🙂", "smile" to "😀😃😄😁😊🙂",
+                    "ketawa" to "😂🤣😆😅", "laugh" to "😂🤣😆😅",
+                    "sedih" to "😭😢🥺", "cry" to "😭😢🥺",
+                    "marah" to "😡🤬", "angry" to "😡🤬",
+                    "love" to "❤️😍🥰😘💕💖", "cinta" to "❤️😍🥰😘💕💖",
+                    "kucing" to "🐱", "cat" to "🐱", "anjing" to "🐶", "dog" to "🐶",
+                    "monyet" to "🐵", "monkey" to "🐵", "beruang" to "🐻", "bear" to "🐻",
+                    "makan" to "🍎🍕🍔🍟🍜", "food" to "🍎🍕🍔🍟🍜",
+                    "bola" to "⚽🏀🏈⚾", "sport" to "⚽🏀🏈⚾",
+                    "api" to "🔥", "fire" to "🔥", "bunga" to "🌹🌸🌺🌻", "flower" to "🌹🌸🌺🌻",
+                    "kereta" to "🚗", "car" to "🚗", "kapal terbang" to "✈️", "airplane" to "✈️",
+                    "hati" to "❤️🧡💛💚💙💜🖤🤍🤎", "heart" to "❤️🧡💛💚💙💜🖤🤍🤎"
+                )
+                val searchKey = emojiSearchQuery.trim().lowercase(Locale.ROOT)
+                val searchResults = if (searchKey.isBlank()) emptyList() else
+                    emojiSearchTerms.filterKeys { it.contains(searchKey) }.values.flatMap { it.toList() }.distinct()
+                        .ifEmpty { emojiCategories.flatMap { it.second }.filter { it.contains(searchKey) } }
                 val safeCategory = selectedEmojiCategory.coerceIn(0, emojiCategories.lastIndex)
                 Column(
                     Modifier.fillMaxWidth()
@@ -6772,29 +6793,54 @@ private fun ColumnScope.ChatScreen(
                         .background(ThemePanelAlt)
                         .padding(8.dp)
                 ) {
-                    Row(
-                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        emojiCategories.forEachIndexed { index, category ->
-                            Text(
-                                category.first,
-                                color = if (safeCategory == index) AccentColor else MutedText,
-                                fontSize = 11.sp,
-                                fontWeight = if (safeCategory == index) FontWeight.Bold else FontWeight.Normal,
-                                modifier = Modifier.clip(RoundedCornerShape(10.dp))
-                                    .background(if (safeCategory == index) AccentColor.copy(alpha = 0.12f) else Color.Transparent)
-                                    .clickable { selectedEmojiCategory = index }
-                                    .padding(horizontal = 10.dp, vertical = 7.dp)
-                            )
+                    OutlinedTextField(
+                        value = emojiSearchQuery,
+                        onValueChange = { emojiSearchQuery = it },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp, max = 54.dp),
+                        singleLine = true,
+                        placeholder = { Text(localizedText(appLanguage, "Cari emoji", "Search emoji"), fontSize = 13.sp, color = MutedText) },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = MutedText, modifier = Modifier.size(18.dp)) },
+                        trailingIcon = {
+                            if (emojiSearchQuery.isNotBlank()) {
+                                IconButton(onClick = { emojiSearchQuery = "" }) {
+                                    Icon(Icons.Default.Close, contentDescription = localizedText(appLanguage, "Padam carian", "Clear search"), tint = MutedText)
+                                }
+                            }
+                        },
+                        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, color = ThemeText),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = AccentColor,
+                            unfocusedBorderColor = ThemeOutline,
+                            cursorColor = AccentColor
+                        )
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    if (emojiSearchQuery.isBlank()) {
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            emojiCategories.forEachIndexed { index, category ->
+                                Text(
+                                    category.first,
+                                    color = if (safeCategory == index) AccentColor else MutedText,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (safeCategory == index) FontWeight.Bold else FontWeight.Normal,
+                                    modifier = Modifier.clip(RoundedCornerShape(10.dp))
+                                        .background(if (safeCategory == index) AccentColor.copy(alpha = 0.12f) else Color.Transparent)
+                                        .clickable { selectedEmojiCategory = index }
+                                        .padding(horizontal = 10.dp, vertical = 7.dp)
+                                )
+                            }
                         }
                     }
                     Spacer(Modifier.height(6.dp))
+                    val visibleEmojis = if (emojiSearchQuery.isBlank()) emojiCategories[safeCategory].second else searchResults
                     Column(
                         Modifier.fillMaxWidth().heightIn(max = 190.dp)
                             .verticalScroll(rememberScrollState())
                     ) {
-                        emojiCategories[safeCategory].second.chunked(8).forEach { emojiRow ->
+                        visibleEmojis.chunked(8).forEach { emojiRow ->
                             Row(
                                 Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceAround
