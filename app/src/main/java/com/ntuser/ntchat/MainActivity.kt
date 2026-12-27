@@ -393,6 +393,37 @@ private fun AnimatedWebmStickerPreview(path: String) {
     )
 }
 
+@Composable
+private fun AnimatedTgsStickerPreview(path: String) {
+    val context = LocalContext.current
+    val jsonPath by produceState<String?>(initialValue = null, path) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val source = java.io.File(path)
+                if (!source.exists() || source.length() <= 0L) return@runCatching null
+                val target = java.io.File(context.cacheDir, "ntchat_tgs_${path.hashCode()}.json")
+                if (!target.exists() || target.length() <= 0L) {
+                    java.io.FileInputStream(source).use { raw ->
+                        val input = java.io.BufferedInputStream(raw)
+                        input.mark(2)
+                        val first = input.read()
+                        val second = input.read()
+                        input.reset()
+                        target.outputStream().use { output ->
+                            if (first == 0x1f && second == 0x8b) java.util.zip.GZIPInputStream(input).use { it.copyTo(output) }
+                            else input.use { it.copyTo(output) }
+                        }
+                    }
+                }
+                target.absolutePath.takeIf { target.exists() && target.length() > 0L }
+            }.getOrNull()
+        }
+    }
+    if (jsonPath != null) {
+        val composition by com.airbnb.lottie.compose.rememberLottieComposition(com.airbnb.lottie.compose.LottieCompositionSpec.File(jsonPath!!))
+        com.airbnb.lottie.compose.LottieAnimation(composition = composition, iterations = com.airbnb.lottie.compose.LottieConstants.IterateForever, modifier = Modifier.fillMaxSize())
+    } else CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = AccentColor)
+}
 class MainActivity : ComponentActivity() {
     private var pendingNotificationAnswer by mutableStateOf<Int?>(null)
     private var pendingTelegramLink by mutableStateOf<String?>(null)
@@ -5063,10 +5094,11 @@ private fun ColumnScope.ChatScreen(
                                         Text("Muat turun pelekat", color = AccentColor, fontSize = 12.sp)
                                         Icon(Icons.Default.Download, contentDescription = "Muat turun pelekat", tint = AccentColor)
                                     }
-                                } else if (message.stickerFormat == "webm") {
+                                } else if (message.stickerFormat == "webm" || message.stickerFormat == "tgs") {
                                     key(message.id, stickerPath) {
                                         Box(modifier = Modifier.sizeIn(maxWidth = 190.dp, maxHeight = 190.dp)) {
-                                            AnimatedWebmStickerPreview(stickerPath)
+                                            if (message.stickerFormat == "webm") AnimatedWebmStickerPreview(stickerPath)
+                                            else AnimatedTgsStickerPreview(stickerPath)
                                         }
                                     }
                                 } else {
@@ -5081,7 +5113,7 @@ private fun ColumnScope.ChatScreen(
                                             contentScale = ContentScale.Fit
                                         )
                                     } else {
-                                        Text(if (message.stickerFormat == "tgs") "Sticker animasi TGS belum disokong" else "Pelekat Telegram", color = MutedText, fontSize = 12.sp)
+                                        Text("Pelekat Telegram", color = MutedText, fontSize = 12.sp)
                                     }
                                 }
                             }
@@ -6920,7 +6952,6 @@ private fun ColumnScope.ChatScreen(
                         val stickerSetTitles = stickerRows.map { it.setTitle }.filter { it.isNotBlank() }.distinct()
                         val visibleStickerRows = stickerRows
                             .filter { selectedStickerSet.isBlank() || it.setTitle == selectedStickerSet }
-                            .take(48)
                         if (stickerSetTitles.size > 1) {
                             Row(
                                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -6962,6 +6993,8 @@ private fun ColumnScope.ChatScreen(
                                             }
                                             if (sticker.format == "webm" && !sticker.path.isNullOrBlank()) {
                                                 AnimatedWebmStickerPreview(sticker.path!!)
+                                            } else if (sticker.format == "tgs" && !sticker.path.isNullOrBlank()) {
+                                                AnimatedTgsStickerPreview(sticker.path!!)
                                             } else if (stickerBitmap != null) {
                                                 Image(bitmap = stickerBitmap!!.asImageBitmap(), contentDescription = sticker.emoji, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                                             } else if (sticker.path.isNullOrBlank()) {
