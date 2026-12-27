@@ -1008,37 +1008,94 @@ private fun NtChatApp(
                     }
                 }
                 if (showStoryCreateMenu) {
-                    AlertDialog(
+                    Dialog(
                         onDismissRequest = { showStoryCreateMenu = false },
-                        title = { Text("Cipta Story") },
-                        text = { Text("Pilih jenis Story yang ingin diterbitkan.") },
-                        confirmButton = {
-                            Column(horizontalAlignment = Alignment.End) {
-                                TextButton(onClick = {
-                                    showStoryCreateMenu = false
-                                    storyCreateWithMusic = false
-                                    storyDraftIsVideo = false
-                                    storyDraftAudioPath = null
-                                    storyPhotoPicker.launch("image/*")
-                                }) { Text("🖼️  Foto sahaja") }
-                                TextButton(onClick = {
-                                    showStoryCreateMenu = false
-                                    storyCreateWithMusic = true
-                                    storyDraftIsVideo = false
-                                    storyDraftAudioPath = null
-                                    storyEditorOpen = true
-                                    storyEditorStage = "edit"
-                                    storyProgressMessage = "Sediakan gambar, teks, caption dan muzik."
-                                }) { Text("🎵  Foto + Muzik") }
-                                TextButton(onClick = {
-                                    showStoryCreateMenu = false
-                                    storyCreateWithMusic = false
-                                    storyVideoPicker.launch("video/*")
-                                }) { Text("🎬  Video sedia ada") }
+                        properties = DialogProperties(
+                            usePlatformDefaultWidth = false,
+                            decorFitsSystemWindows = false
+                        )
+                    ) {
+                        Box(
+                            Modifier.fillMaxSize()
+                                .background(Color.Black.copy(alpha = 0.38f))
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) { showStoryCreateMenu = false },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Surface(
+                                modifier = Modifier
+                                    .padding(horizontal = 28.dp)
+                                    .widthIn(min = 240.dp, max = 300.dp)
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null
+                                    ) { },
+                                color = ThemePanel,
+                                shape = RoundedCornerShape(18.dp),
+                                shadowElevation = 18.dp
+                            ) {
+                                Column(
+                                    Modifier.padding(vertical = 12.dp, horizontal = 10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        "Cipta Story",
+                                        modifier = Modifier.padding(start = 12.dp, top = 5.dp, bottom = 8.dp),
+                                        color = ThemeText,
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Row(
+                                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                            .clickable {
+                                                showStoryCreateMenu = false
+                                                storyCreateWithMusic = false
+                                                storyDraftIsVideo = false
+                                                storyDraftAudioPath = null
+                                                storyPhotoPicker.launch("image/*")
+                                            }.padding(horizontal = 12.dp, vertical = 13.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(Icons.Default.Image, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+                                        Spacer(Modifier.width(14.dp))
+                                        Text("Foto", color = ThemeText, fontSize = 14.sp)
+                                    }
+                                    Row(
+                                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                            .clickable {
+                                                showStoryCreateMenu = false
+                                                storyCreateWithMusic = true
+                                                storyDraftIsVideo = false
+                                                storyDraftAudioPath = null
+                                                storyEditorOpen = true
+                                                storyEditorStage = "edit"
+                                                storyProgressMessage = "Sediakan gambar, teks, caption dan muzik."
+                                            }.padding(horizontal = 12.dp, vertical = 13.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+                                        Spacer(Modifier.width(14.dp))
+                                        Text("Foto Music", color = ThemeText, fontSize = 14.sp)
+                                    }
+                                    Row(
+                                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                            .clickable {
+                                                showStoryCreateMenu = false
+                                                storyCreateWithMusic = false
+                                                storyVideoPicker.launch("video/*")
+                                            }.padding(horizontal = 12.dp, vertical = 13.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(Icons.Default.Movie, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+                                        Spacer(Modifier.width(14.dp))
+                                        Text("Video", color = ThemeText, fontSize = 14.sp)
+                                    }
+                                }
                             }
-                        },
-                        dismissButton = { TextButton(onClick = { showStoryCreateMenu = false }) { Text("Batal") } }
-                    )
+                        }
+                    }
                 }
                 if (showStoryStatsDialog) {
                     AlertDialog(
