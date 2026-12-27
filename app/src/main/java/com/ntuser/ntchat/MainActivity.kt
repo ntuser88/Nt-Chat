@@ -61,6 +61,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -364,6 +365,24 @@ private fun applyNtChatTheme(preset: NtChatThemePreset, lightMode: Boolean = IsL
         ThemeDivider = Color(0xFF2B3039)
         ThemeAvatar = Color(0xFF292E38)
         ThemeSelected = preset.accent.copy(alpha = 0.20f)
+    }
+}
+
+private fun isEmojiOnlyMessageText(text: String): Boolean {
+    if (text.isBlank()) return false
+    val points = text.codePoints().toArray()
+    val hasEmoji = points.any { it in 0x1F000..0x1FAFF || it in 0x2600..0x27BF }
+    if (!hasEmoji) return false
+    return points.all { point ->
+        val type = Character.getType(point)
+        Character.isWhitespace(point) ||
+            type == Character.OTHER_SYMBOL.toInt() ||
+            type == Character.MODIFIER_SYMBOL.toInt() ||
+            type == Character.NON_SPACING_MARK.toInt() ||
+            type == Character.ENCLOSING_MARK.toInt() ||
+            type == Character.FORMAT.toInt() ||
+            point in 0x1F3FB..0x1F3FF ||
+            point in 0xE0020..0xE007F
     }
 }
 
@@ -4877,6 +4896,7 @@ private fun ColumnScope.ChatScreen(
                                     animationSpec = tween(itemAnimationDuration)
                                 )
                         ) {
+                    val isFramelessStickerOrEmoji = message.mediaType == "sticker" || (message.isText && isEmojiOnlyMessageText(message.text))
                     Row(
                         Modifier.animateItemPlacement(animationSpec = tween(itemAnimationDuration))
                             .fillMaxWidth().clickable {
@@ -4894,8 +4914,8 @@ private fun ColumnScope.ChatScreen(
                                     scaleX = messageSelectionScale
                                     scaleY = messageSelectionScale
                                 }
-                                .clip(RoundedCornerShape(8.dp))
-                                .border(1.dp, ThemeOutline.copy(alpha = 0.35f), RoundedCornerShape(8.dp))
+                                .then(if (isFramelessStickerOrEmoji) Modifier else Modifier.clip(RoundedCornerShape(8.dp)))
+                                .then(if (isFramelessStickerOrEmoji) Modifier else Modifier.border(1.dp, ThemeOutline.copy(alpha = 0.35f), RoundedCornerShape(8.dp)))
                                 .combinedClickable(
                                     onClick = {
                                         if (selectedMessageIds.isNotEmpty()) {
@@ -4908,10 +4928,10 @@ private fun ColumnScope.ChatScreen(
                                         if (selectedMessageIds.contains(message.id)) selectedMessageIds.remove(message.id) else selectedMessageIds.add(message.id)
                                     }
                                 )
-                                .background(messageSelectionColor)
+                                .background(if (isFramelessStickerOrEmoji && !isMessageSelected) Color.Transparent else messageSelectionColor)
                                 .padding(
-                                    horizontal = if (message.mediaType == "voice") 6.dp else 7.dp,
-                                    vertical = if (message.mediaType == "voice") 2.dp else chatBubbleVerticalPadding
+                                    horizontal = if (isFramelessStickerOrEmoji) 0.dp else if (message.mediaType == "voice") 6.dp else 7.dp,
+                                    vertical = if (isFramelessStickerOrEmoji) 0.dp else if (message.mediaType == "voice") 2.dp else chatBubbleVerticalPadding
                                 )
                         ) {
                             if (message.isServiceMessage) {
@@ -6925,6 +6945,22 @@ private fun ColumnScope.ChatScreen(
                     val visibleEmojis = if (emojiSearchQuery.isBlank()) emojiCategories[safeCategory].second else searchResults
                     Column(
                         Modifier.fillMaxWidth().heightIn(max = 190.dp)
+                            .pointerInput(safeCategory, emojiCategories.size, emojiSearchQuery) {
+                                if (emojiSearchQuery.isBlank()) {
+                                    var dragDistance = 0f
+                                    detectHorizontalDragGestures(
+                                        onHorizontalDrag = { change, amount ->
+                                            change.consume()
+                                            dragDistance += amount
+                                        },
+                                        onDragEnd = {
+                                            if (dragDistance < -55f) selectedEmojiCategory = (safeCategory + 1) % emojiCategories.size
+                                            else if (dragDistance > 55f) selectedEmojiCategory = (safeCategory - 1 + emojiCategories.size) % emojiCategories.size
+                                            dragDistance = 0f
+                                        }
+                                    )
+                                }
+                            }
                             .verticalScroll(rememberScrollState())
                     ) {
                         visibleEmojis.chunked(8).forEach { emojiRow ->
@@ -7034,7 +7070,32 @@ private fun ColumnScope.ChatScreen(
                             }
                             Spacer(Modifier.height(6.dp))
                         }
-                        Column(Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
+                        Column(
+                            Modifier.fillMaxWidth().heightIn(max = 220.dp)
+                                .pointerInput(selectedStickerSet, stickerSetTitles) {
+                                    if (stickerSetTitles.size > 1) {
+                                        var dragDistance = 0f
+                                        detectHorizontalDragGestures(
+                                            onHorizontalDrag = { change, amount ->
+                                                change.consume()
+                                                dragDistance += amount
+                                            },
+                                            onDragEnd = {
+                                                val currentIndex = if (selectedStickerSet.isBlank()) 0 else stickerSetTitles.indexOf(selectedStickerSet).plus(1).coerceAtLeast(0)
+                                                val lastIndex = stickerSetTitles.size
+                                                val nextIndex = when {
+                                                    dragDistance < -55f -> (currentIndex + 1).coerceAtMost(lastIndex)
+                                                    dragDistance > 55f -> (currentIndex - 1).coerceAtLeast(0)
+                                                    else -> currentIndex
+                                                }
+                                                selectedStickerSet = if (nextIndex == 0) "" else stickerSetTitles[nextIndex - 1]
+                                                dragDistance = 0f
+                                            }
+                                        )
+                                    }
+                                }
+                                .verticalScroll(rememberScrollState())
+                        ) {
                             visibleStickerRows.chunked(4).forEach { stickerRow ->
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
                                     stickerRow.forEach { sticker ->
