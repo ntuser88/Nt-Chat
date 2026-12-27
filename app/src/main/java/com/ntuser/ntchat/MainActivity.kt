@@ -1246,7 +1246,45 @@ private fun NtChatApp(
                             }
                         }
                         Box(
-                            Modifier.fillMaxSize().background(Color.Black),
+                            Modifier.fillMaxSize()
+                                .background(Color.Black)
+                                .pointerInput(storyView?.chatId, storyView?.storyId, storyChats) {
+                                    var totalDrag = 0f
+                                    detectHorizontalDragGestures(
+                                        onHorizontalDrag = { change, dragAmount ->
+                                            totalDrag += dragAmount
+                                            change.consume()
+                                        },
+                                        onDragEnd = {
+                                            val current = storyView
+                                            if (current != null && kotlin.math.abs(totalDrag) > 80f) {
+                                                val rows = storyChats
+                                                val chatIndex = rows.indexOfFirst { it.chatId == current.chatId }
+                                                if (chatIndex >= 0) {
+                                                    val ids = rows[chatIndex].storyIds
+                                                    val storyIndex = ids.indexOf(current.storyId)
+                                                    if (totalDrag < 0f) {
+                                                        if (storyIndex >= 0 && storyIndex < ids.lastIndex) {
+                                                            TdLibEngine.openStory(current.chatId, ids[storyIndex + 1])
+                                                        } else if (chatIndex < rows.lastIndex) {
+                                                            val nextRow = rows[chatIndex + 1]
+                                                            nextRow.storyIds.firstOrNull()?.let { TdLibEngine.openStory(nextRow.chatId, it) }
+                                                        }
+                                                    } else {
+                                                        if (storyIndex > 0) {
+                                                            TdLibEngine.openStory(current.chatId, ids[storyIndex - 1])
+                                                        } else if (chatIndex > 0) {
+                                                            val previousRow = rows[chatIndex - 1]
+                                                            previousRow.storyIds.lastOrNull()?.let { TdLibEngine.openStory(previousRow.chatId, it) }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            totalDrag = 0f
+                                        },
+                                        onDragCancel = { totalDrag = 0f }
+                                    )
+                                },
                             contentAlignment = Alignment.Center
                         ) {
                             val storyPath = storyView?.photoPath ?: storyView?.videoPath
