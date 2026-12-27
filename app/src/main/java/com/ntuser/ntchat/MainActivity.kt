@@ -989,7 +989,7 @@ private fun NtChatApp(
                                     ) {
                                         if (storyComposerBusy) CircularProgressIndicator(Modifier.size(16.dp), color = AccentColor, strokeWidth = 2.dp)
                                         else {
-                                            Icon(Icons.Default.AutoAwesome, contentDescription = null)
+                                            Icon(Icons.Default.FlashOn, contentDescription = null)
                                             Spacer(Modifier.width(8.dp))
                                             Text("Ringkaskan video")
                                         }
