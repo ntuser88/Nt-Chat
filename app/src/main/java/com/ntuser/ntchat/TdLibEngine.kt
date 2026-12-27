@@ -115,6 +115,7 @@ data class TelegramMessageRow(
     val mediaPath: String? = null,
     val mediaThumbnailPath: String? = null,
     val mediaFileName: String? = null,
+    val stickerFormat: String? = null,
     val waveform: List<Float> = emptyList(),
     val sendingStatus: String? = null,
     val reactions: List<TelegramReactionRow> = emptyList(),
@@ -3831,6 +3832,7 @@ object TdLibEngine {
                     mediaAlbumId = message.mediaAlbumId,
                     mediaFileId = mediaFileFor(message)?.id,
                     mediaPath = mediaFileFor(message)?.let { mediaPaths[it.id] ?: it.local?.takeIf { local -> local.isDownloadingCompleted }?.path?.takeIf { path -> path.isNotBlank() } },
+                    stickerFormat = (message.content as? TdApi.MessageSticker)?.sticker?.format?.let { format -> when (format) { is TdApi.StickerFormatWebm -> "webm"; is TdApi.StickerFormatTgs -> "tgs"; else -> "static" } },
                     mediaThumbnailPath = thumbnailFile?.let { mediaThumbnailPaths[it.id] ?: it.local?.takeIf { local -> local.isDownloadingCompleted }?.path?.takeIf { path -> path.isNotBlank() } },
                     mediaFileName = (message.content as? TdApi.MessageDocument)?.document?.fileName
                         ?: (message.content as? TdApi.MessageAnimation)?.animation?.fileName,
