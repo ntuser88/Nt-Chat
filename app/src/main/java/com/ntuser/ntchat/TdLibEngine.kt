@@ -4306,6 +4306,23 @@ object TdLibEngine {
         }
     }
 
+    fun getContactJoinedNotificationsDisabled(callback: (Boolean) -> Unit) {
+        client?.send(TdApi.GetOption("disable_contact_registered_notifications")) { result ->
+            callback((result as? TdApi.OptionValueBoolean)?.value ?: false)
+        } ?: callback(false)
+    }
+
+    fun setContactJoinedNotificationsDisabled(disabled: Boolean, callback: (Boolean) -> Unit = {}) {
+        client?.send(
+            TdApi.SetOption(
+                "disable_contact_registered_notifications",
+                TdApi.OptionValueBoolean(disabled)
+            )
+        ) { result ->
+            callback(result is TdApi.Ok)
+        } ?: callback(false)
+    }
+
     fun logOutAccount() {
         accountActionState.value = "Sedang log keluar..."
         client?.send(TdApi.LogOut()) { result ->
