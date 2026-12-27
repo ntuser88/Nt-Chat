@@ -6903,9 +6903,22 @@ private fun ColumnScope.ChatScreen(
                 }
                 AnimatedPressIconButton(onClick = {
                     showEmojiPicker = !showEmojiPicker
-                    if (showEmojiPicker) showAttachmentMenu = false
+                    if (showEmojiPicker) {
+                        showStickerPicker = false
+                        showAttachmentMenu = false
+                    }
                 }, modifier = Modifier.size(38.dp)) {
                     Text("😊", fontSize = 23.sp)
+                }
+                AnimatedPressIconButton(onClick = {
+                    showStickerPicker = !showStickerPicker
+                    if (showStickerPicker) {
+                        showEmojiPicker = false
+                        showAttachmentMenu = false
+                        TdLibEngine.loadInstalledStickers()
+                    }
+                }, modifier = Modifier.size(38.dp)) {
+                    Text("🎭", fontSize = 22.sp)
                 }
             OutlinedTextField(
                 value = draft,
