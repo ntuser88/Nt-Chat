@@ -511,6 +511,7 @@ private fun NtChatApp(
     val storyChatsLoading by TdLibEngine.storyChatsLoadingState
     val storyView by TdLibEngine.storyViewState
     val storyViewLoading by TdLibEngine.storyViewLoadingState
+    val storyDownloadProgress by TdLibEngine.storyDownloadProgressState
     var storyDraftPath by remember { mutableStateOf<String?>(null) }
     var storyDraftIsVideo by remember { mutableStateOf(false) }
     var storyCreateWithMusic by remember { mutableStateOf(false) }
@@ -1180,7 +1181,10 @@ private fun NtChatApp(
                                     update = { view -> if (view.tag != storyPath) { view.tag = storyPath; view.setVideoPath(storyPath); view.start() } }
                                 )
                             } else if (storyViewLoading) {
-                                CircularProgressIndicator(color = Color.White)
+                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    CircularProgressIndicator(progress = { storyDownloadProgress / 100f }, color = AccentColor, trackColor = Color.White.copy(alpha = 0.22f), strokeWidth = 4.dp)
+                                    Text(if (storyDownloadProgress > 0) "Memuat turun Story... $storyDownloadProgress%" else "Menyediakan Story...", color = Color.White, fontSize = 13.sp)
+                                }
                             } else {
                                 Text("Story tidak dapat dipaparkan.", color = Color.White)
                             }
