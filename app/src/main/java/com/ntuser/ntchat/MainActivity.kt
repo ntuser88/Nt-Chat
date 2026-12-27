@@ -849,6 +849,7 @@ private fun NtChatApp(
                                     Image(it.asImageBitmap(), contentDescription = "Pratonton Story", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                                 }
                             }
+                            if (storyEditorStage != "review") {
                             Column(
                                 Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                                     .imePadding()
@@ -1106,8 +1107,58 @@ private fun NtChatApp(
                                     }
                                 }
                             }
+                            } else {
+                                Column(
+                                    Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                                        .background(Color(0xF0181D26)).navigationBarsPadding()
+                                        .padding(horizontal = 18.dp, vertical = 16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Text("SEMAKAN STORY", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                    Text(storyProgressMessage.ifBlank { "Video siap. Semak paparan sebelum diterbitkan." }, color = Color(0xFFB9C5D5), fontSize = 12.sp)
+                                    if (storyDraftCaption.isNotBlank()) Text(storyDraftCaption, color = Color.White, fontSize = 13.sp)
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                        Button(
+                                            onClick = {
+                                                val path = storyDraftPath ?: return@Button
+                                                storyPosting = true
+                                                storyProgressMessage = "Sedang menghantar video ke Telegram..."
+                                                val callback: (Boolean, String) -> Unit = { success, message ->
+                                                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                                        storyPosting = false
+                                                        storyProgressMessage = if (success) "Story berjaya diterbitkan." else "Penerbitan gagal: $message"
+                                                        if (success) {
+                                                            storyEditorError = ""
+                                                            storyDraftPath = null
+                                                            storyEditorOpen = false
+                                                            storyEditorStage = "edit"
+                                                            storyDraftAudioPath = null
+                                                            storyCreateWithMusic = false
+                                                            appContext.getSharedPreferences("ntchat_story_drafts", android.content.Context.MODE_PRIVATE).edit().clear().apply()
+                                                        } else storyEditorError = message
+                                                        android.widget.Toast.makeText(appContext, message, android.widget.Toast.LENGTH_LONG).show()
+                                                    }
+                                                }
+                                                TdLibEngine.postVideoStory(path, storyDraftCaption, storyPrivacyMode, onResult = callback)
+                                            },
+                                            enabled = !storyPosting && !storyComposerBusy && !storyDraftPath.isNullOrBlank(),
+                                            shape = RoundedCornerShape(14.dp)
+                                        ) {
+                                            if (storyPosting) {
+                                                CircularProgressIndicator(Modifier.size(17.dp), color = Color.White, strokeWidth = 2.dp)
+                                                Spacer(Modifier.width(8.dp))
+                                                Text("Menerbitkan...")
+                                            } else {
+                                                Icon(Icons.Default.Send, contentDescription = null)
+                                                Spacer(Modifier.width(8.dp))
+                                                Text("Terbitkan Story")
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                             IconButton(
-                                onClick = { storyDraftPath = null },
+                                onClick = { storyDraftPath = null; storyEditorOpen = false; storyEditorStage = "edit" },
                                 modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp),
                                 enabled = !storyPosting
                             ) { Icon(Icons.Default.Close, contentDescription = "Tutup editor", tint = Color.White) }
