@@ -2321,6 +2321,8 @@ private fun ColumnScope.ChatScreen(
     val botCommands by TdLibEngine.botCommandsState
     val stickerRows by TdLibEngine.stickerRowsState
     val stickersLoading by TdLibEngine.stickersLoadingState
+    val trendingStickerSets by TdLibEngine.trendingStickerSetsState
+    val trendingStickersLoading by TdLibEngine.trendingStickersLoadingState
     var showBotCommands by remember { mutableStateOf(false) }
     var showBotReplyKeyboard by remember(activeChatId) { mutableStateOf(true) }
     val messages by TdLibEngine.messagesState
@@ -2577,6 +2579,7 @@ private fun ColumnScope.ChatScreen(
     var selectedEmojiCategory by remember { mutableStateOf(0) }
     var emojiSearchQuery by remember { mutableStateOf("") }
     var selectedStickerSet by remember { mutableStateOf("") }
+    var showTrendingStickerSets by remember { mutableStateOf(false) }
     var showCreatePoll by remember { mutableStateOf(false) }
     var showScheduledMessages by remember { mutableStateOf(false) }
     var scheduledMessages by remember { mutableStateOf<List<TdApi.Message>>(emptyList()) }
@@ -6936,12 +6939,50 @@ private fun ColumnScope.ChatScreen(
                 ) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(localizedText(appLanguage, "Sticker Telegram", "Telegram stickers"), color = ThemeText, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        TextButton(onClick = {
+                            showTrendingStickerSets = !showTrendingStickerSets
+                            if (showTrendingStickerSets && trendingStickerSets.isEmpty()) TdLibEngine.loadTrendingStickerSets()
+                        }) {
+                            Text(localizedText(appLanguage, "Teroka", "Explore"), color = AccentColor, fontSize = 11.sp)
+                        }
                         if (stickersLoading) CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = AccentColor)
-                        TextButton(onClick = { TdLibEngine.loadInstalledStickers() }) {
+                        TextButton(onClick = {
+                            if (showTrendingStickerSets) TdLibEngine.loadTrendingStickerSets() else TdLibEngine.loadInstalledStickers()
+                        }) {
                             Text(localizedText(appLanguage, "Muat semula", "Refresh"), color = AccentColor, fontSize = 11.sp)
                         }
                     }
-                    if (stickerRows.isEmpty() && !stickersLoading) {
+                    if (showTrendingStickerSets) {
+                        if (trendingStickersLoading) {
+                            Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.Center) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = AccentColor)
+                            }
+                        } else if (trendingStickerSets.isEmpty()) {
+                            Text(localizedText(appLanguage, "Tiada sticker popular ditemui.", "No trending sticker packs found."), color = MutedText, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
+                        } else {
+                            Column(Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
+                                trendingStickerSets.forEach { set ->
+                                    Row(
+                                        Modifier.fillMaxWidth().clickable { if (!set.installed) TdLibEngine.installStickerSet(set.setId) }.padding(horizontal = 8.dp, vertical = 9.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text(if (set.animated) "🎞️" else "🖼️", fontSize = 22.sp)
+                                        Column(Modifier.weight(1f)) {
+                                            Text(set.title, color = ThemeText, fontSize = 13.sp, maxLines = 1)
+                                            Text("${set.size} ${localizedText(appLanguage, "sticker", "stickers")}", color = MutedText, fontSize = 10.sp)
+                                        }
+                                        Text(
+                                            if (set.installed) localizedText(appLanguage, "Dipasang", "Added") else localizedText(appLanguage, "Tambah", "Add"),
+                                            color = if (set.installed) MutedText else AccentColor,
+                                            fontSize = 11.sp
+                                        )
+                                    }
+                                    Divider(color = ThemeDivider, thickness = 0.5.dp)
+                                }
+                            }
+                        }
+                    } else if (stickerRows.isEmpty() && !stickersLoading) {
                         Text(
                             localizedText(appLanguage, "Belum ada sticker dipasang. Tambah sticker pack dalam Telegram dahulu.", "No installed sticker packs. Add a sticker pack in Telegram first."),
                             color = MutedText,
