@@ -5063,6 +5063,12 @@ private fun ColumnScope.ChatScreen(
                                         Text("Muat turun pelekat", color = AccentColor, fontSize = 12.sp)
                                         Icon(Icons.Default.Download, contentDescription = "Muat turun pelekat", tint = AccentColor)
                                     }
+                                } else if (message.stickerFormat == "webm") {
+                                    key(message.id, stickerPath) {
+                                        Box(modifier = Modifier.sizeIn(maxWidth = 190.dp, maxHeight = 190.dp)) {
+                                            AnimatedWebmStickerPreview(stickerPath)
+                                        }
+                                    }
                                 } else {
                                     val stickerBitmap by produceState<android.graphics.Bitmap?>(initialValue = null, stickerPath) {
                                         value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(stickerPath) }
@@ -5075,7 +5081,7 @@ private fun ColumnScope.ChatScreen(
                                             contentScale = ContentScale.Fit
                                         )
                                     } else {
-                                        Text("Pelekat Telegram", color = MutedText, fontSize = 12.sp)
+                                        Text(if (message.stickerFormat == "tgs") "Sticker animasi TGS belum disokong" else "Pelekat Telegram", color = MutedText, fontSize = 12.sp)
                                     }
                                 }
                             }
