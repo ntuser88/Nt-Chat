@@ -825,14 +825,14 @@ private fun NtChatApp(
                                     factory = { ctx -> VideoView(ctx).apply {
                                         tag = draftPath
                                         setVideoPath(draftPath)
-                                        setOnPreparedListener { it.isLooping = true; start() }
+                                        setOnPreparedListener { player -> player.isLooping = true; this@apply.start() }
                                         storyPreviewVideoView = this
                                     } },
                                     update = { view ->
                                         if (view.tag != draftPath) {
                                             view.tag = draftPath
                                             view.setVideoPath(draftPath)
-                                            view.setOnPreparedListener { it.isLooping = true; start() }
+                                            view.setOnPreparedListener { player -> player.isLooping = true; view.start() }
                                         }
                                         storyPreviewVideoView = view
                                     }
