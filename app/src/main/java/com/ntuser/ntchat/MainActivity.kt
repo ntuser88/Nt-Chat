@@ -2244,6 +2244,8 @@ private fun ColumnScope.ChatScreen(
     var callPermissionAction by remember { mutableStateOf("start") }
     val activeChatId by TdLibEngine.activeChatIdState
     val botCommands by TdLibEngine.botCommandsState
+    val stickerRows by TdLibEngine.stickerRowsState
+    val stickersLoading by TdLibEngine.stickersLoadingState
     var showBotCommands by remember { mutableStateOf(false) }
     var showBotReplyKeyboard by remember(activeChatId) { mutableStateOf(true) }
     val messages by TdLibEngine.messagesState
@@ -2496,6 +2498,7 @@ private fun ColumnScope.ChatScreen(
     var includeLinkPreview by remember { mutableStateOf(true) }
     var showAttachmentMenu by remember { mutableStateOf(false) }
     var showEmojiPicker by remember { mutableStateOf(false) }
+    var showStickerPicker by remember { mutableStateOf(false) }
     var selectedEmojiCategory by remember { mutableStateOf(0) }
     var showCreatePoll by remember { mutableStateOf(false) }
     var showScheduledMessages by remember { mutableStateOf(false) }
@@ -6742,6 +6745,58 @@ private fun ColumnScope.ChatScreen(
                                         },
                                         textAlign = TextAlign.Center
                                     )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            AnimatedVisibility(visible = showStickerPicker && !showAttachmentMenu, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                Column(
+                    Modifier.fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(ThemePanelAlt)
+                        .padding(8.dp)
+                ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(localizedText(appLanguage, "Sticker Telegram", "Telegram stickers"), color = ThemeText, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        if (stickersLoading) CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = AccentColor)
+                        TextButton(onClick = { TdLibEngine.loadInstalledStickers() }) {
+                            Text(localizedText(appLanguage, "Muat semula", "Refresh"), color = AccentColor, fontSize = 11.sp)
+                        }
+                    }
+                    if (stickerRows.isEmpty() && !stickersLoading) {
+                        Text(
+                            localizedText(appLanguage, "Belum ada sticker dipasang. Tambah sticker pack dalam Telegram dahulu.", "No installed sticker packs. Add a sticker pack in Telegram first."),
+                            color = MutedText,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(vertical = 12.dp)
+                        )
+                    } else {
+                        Column(Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
+                            stickerRows.take(48).chunked(4).forEach { stickerRow ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
+                                    stickerRow.forEach { sticker ->
+                                        Box(
+                                            Modifier.size(68.dp).clip(RoundedCornerShape(10.dp))
+                                                .clickable {
+                                                    TdLibEngine.sendSticker(sticker)
+                                                    showStickerPicker = false
+                                                }.padding(4.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            val stickerBitmap by produceState<android.graphics.Bitmap?>(initialValue = null, sticker.path) {
+                                                value = if (sticker.path.isNullOrBlank()) null else withContext(Dispatchers.IO) { BitmapFactory.decodeFile(sticker.path) }
+                                            }
+                                            if (stickerBitmap != null) {
+                                                Image(bitmap = stickerBitmap!!.asImageBitmap(), contentDescription = sticker.emoji, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                                            } else {
+                                                Text(sticker.emoji.ifBlank { "🎭" }, fontSize = 25.sp)
+                                            }
+                                        }
+                                    }
+                                    repeat((4 - stickerRow.size).coerceAtLeast(0)) { Spacer(Modifier.size(68.dp)) }
                                 }
                             }
                         }
