@@ -877,7 +877,14 @@ private fun NtChatApp(
                                     listOf("1 Gambar", "2 Teks", "3 Muzik", "4 Gabung", "5 Saiz", "6 Terbit").forEachIndexed { index, label ->
                                         Column(
                                             Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
-                                                .background(if ((index == 0 && storyDraftPath != null) || (index == 1 && storyDraftOverlay.isNotBlank()) || (index == 2 && storyDraftAudioPath != null) || (index == 3 && storyDraftIsVideo) || (index == 4 && storyDraftIsVideo)) Color(0xFF245C50) else Color(0xFF252D3A)
+                                                .background(
+                                                    if ((index == 0 && storyDraftPath != null) ||
+                                                        (index == 1 && storyDraftOverlay.isNotBlank()) ||
+                                                        (index == 2 && storyDraftAudioPath != null) ||
+                                                        (index == 3 && storyDraftIsVideo) ||
+                                                        (index == 4 && storyDraftIsVideo)
+                                                    ) Color(0xFF245C50) else Color(0xFF252D3A)
+                                                )
                                                 .padding(vertical = 7.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally
                                         ) {
