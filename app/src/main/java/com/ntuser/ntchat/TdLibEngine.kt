@@ -3939,6 +3939,10 @@ object TdLibEngine {
     }
     private fun publishMessages() {
         messagesState.value = messages.values
+            .filterNot { message ->
+                val text = (message.content as? TdApi.MessageText)?.text?.text
+                text != null && text.isBlank()
+            }
             .sortedWith(compareBy<TdApi.Message> { it.date }.thenBy { it.id })
             .map { message ->
                 requestMediaThumbnail(message)
@@ -4003,6 +4007,7 @@ object TdLibEngine {
                         is TdApi.MessageVideoChatStarted,
                         is TdApi.MessageVideoChatEnded,
                         is TdApi.MessageInviteVideoChatParticipants,
+                        is TdApi.MessageContactRegistered,
                         is TdApi.MessageCustomServiceAction -> "service"
                         else -> null
                     },
@@ -4134,6 +4139,7 @@ object TdLibEngine {
                         message.content is TdApi.MessageVideoChatStarted ||
                         message.content is TdApi.MessageVideoChatEnded ||
                         message.content is TdApi.MessageInviteVideoChatParticipants ||
+                        message.content is TdApi.MessageContactRegistered ||
                         message.content is TdApi.MessageCustomServiceAction
                 )
             }
@@ -4189,6 +4195,10 @@ object TdLibEngine {
             }
             is TdApi.MessagePoll -> content.poll.question.text
             is TdApi.MessageDice -> "${content.emoji} ${content.value}"
+            is TdApi.MessageContactRegistered -> {
+                val name = userDisplayName(content.userId)
+                serviceText("$name kini menyertai Telegram", "$name joined Telegram")
+            }
             is TdApi.MessageBasicGroupChatCreate -> serviceText("Kumpulan \"${content.title}\" telah diwujudkan", "Group \"${content.title}\" was created")
             is TdApi.MessageSupergroupChatCreate -> serviceText("Kumpulan \"${content.title}\" telah diwujudkan", "Group \"${content.title}\" was created")
             is TdApi.MessageChatChangeTitle -> {
