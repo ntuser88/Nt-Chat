@@ -146,17 +146,24 @@ internal fun PasscodeUnlockScreen(appLanguage: String, context: Context, onUnloc
         Text(if (ms) "Aplikasi dikunci untuk melindungi privasi anda." else "The app is locked to protect your privacy.", color = MutedText, fontSize = 13.sp)
         Spacer(Modifier.height(20.dp))
         OutlinedTextField(
-            value = pin, onValueChange = { pin = it.filter(Char::isDigit).take(6); message = "" },
+            value = pin,
+            onValueChange = { value ->
+                val entered = value.filter(Char::isDigit).take(6)
+                pin = entered
+                message = ""
+                if (entered.length == 6) {
+                    if (NtPasscodeStore.verify(context, entered)) {
+                        onUnlock()
+                    } else {
+                        pin = ""
+                        message = if (ms) "Passcode tidak betul. Cuba lagi." else "Incorrect passcode. Try again."
+                    }
+                }
+            },
             singleLine = true, label = { Text(if (ms) "Passcode 6 digit" else "6-digit passcode") },
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
         )
         if (message.isNotBlank()) Text(message, color = Color(0xFFFF8A80), modifier = Modifier.padding(top = 8.dp))
-        Button(onClick = {
-            if (NtPasscodeStore.verify(context, pin)) onUnlock()
-            else { message = if (ms) "Passcode tidak betul." else "Incorrect passcode."; pin = "" }
-        }, enabled = pin.length == 6, modifier = Modifier.fillMaxWidth().padding(top = 16.dp), colors = ButtonDefaults.buttonColors(containerColor = AccentColor)) {
-            Text(if (ms) "Buka Kunci" else "Unlock", color = ThemeText)
-        }
     }
 }
