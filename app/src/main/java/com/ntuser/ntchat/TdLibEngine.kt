@@ -4196,7 +4196,9 @@ object TdLibEngine {
             is TdApi.MessagePoll -> content.poll.question.text
             is TdApi.MessageDice -> "${content.emoji} ${content.value}"
             is TdApi.MessageContactRegistered -> {
-                val name = userDisplayName(content.userId)
+                val senderUserId = (message.senderId as? TdApi.MessageSenderUser)?.userId
+                val name = senderUserId?.let { userDisplayName(it) }?.takeIf { it.isNotBlank() }
+                    ?: "Kenalan baru"
                 serviceText("$name kini menyertai Telegram", "$name joined Telegram")
             }
             is TdApi.MessageBasicGroupChatCreate -> serviceText("Kumpulan \"${content.title}\" telah diwujudkan", "Group \"${content.title}\" was created")
