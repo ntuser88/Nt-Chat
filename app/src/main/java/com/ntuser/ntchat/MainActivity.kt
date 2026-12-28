@@ -9592,12 +9592,12 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
     var phoneChangeMode by remember { mutableStateOf(false) }
     BackHandler(enabled = selectedTopic != null) { if (selectedSubtopic != null) selectedSubtopic = null else selectedTopic = null }
     LaunchedEffect(Unit) { TdLibEngine.loadAccountInfo() }
-    LaunchedEffect(activeTopic) { if (activeTopic == "Account") TdLibEngine.loadAccountInfo(); if (activeTopic == "Last Seen") TdLibEngine.loadLastSeenPrivacy(); if (activeTopic == "Devices") TdLibEngine.loadActiveSessions(); if (activeTopic == "Blocked Users") TdLibEngine.loadBlockedUsers(); if (activeTopic == "Two-Step Verification") TdLibEngine.loadTwoStepPasswordState(); if (activeTopic == "Auto-Delete Messages") TdLibEngine.loadDefaultAutoDeleteTime() }
+    LaunchedEffect(activeTopic) { if (activeTopic == "Account") TdLibEngine.loadAccountInfo(); if (activeTopic == "Last Seen") TdLibEngine.loadLastSeenPrivacy(); if (activeTopic == "Phone Number") TdLibEngine.loadPhoneNumberPrivacy(); if (activeTopic == "Devices") TdLibEngine.loadActiveSessions(); if (activeTopic == "Blocked Users") TdLibEngine.loadBlockedUsers(); if (activeTopic == "Two-Step Verification") TdLibEngine.loadTwoStepPasswordState(); if (activeTopic == "Auto-Delete Messages") TdLibEngine.loadDefaultAutoDeleteTime() }
 
     val topics = listOf(
         "Account" to emptyList(),
         "Chat Settings" to listOf("Wallpaper" to "Ubah latar belakang perbualan", "Chat Appearance" to "Saiz teks, bentuk gelembung dan jarak mesej", "Chat List View" to "Pilih paparan senarai chat 2 atau 3 baris", "Theme" to "Warna utama seluruh aplikasi", "Appearance" to "Latar cerah atau gelap", "Animations" to "Kesan animasi dalam aplikasi"),
-        "Privacy & Security" to listOf("Last Seen" to "Kawal siapa boleh melihat status terakhir", "Two-Step Verification" to "Tambah kata laluan keselamatan akaun Telegram", "Passcode Lock" to "Kunci aplikasi dengan PIN 6 digit", "Auto-Delete Messages" to "Tetapkan tempoh auto-delete untuk chat baharu", "Blocked Users" to "Lihat dan urus pengguna yang disekat"),
+        "Privacy & Security" to listOf("Last Seen" to "Kawal siapa boleh melihat status terakhir", "Phone Number" to "Kawal privasi dan carian nombor telefon", "Two-Step Verification" to "Tambah kata laluan keselamatan akaun Telegram", "Passcode Lock" to "Kunci aplikasi dengan PIN 6 digit", "Auto-Delete Messages" to "Tetapkan tempoh auto-delete untuk chat baharu", "Blocked Users" to "Lihat dan urus pengguna yang disekat"),
         "Notifications" to listOf("Sounds" to "Bunyi mesej dan notifikasi", "Calls" to "Tetapan notifikasi panggilan", "Badges" to "Lencana bilangan mesej belum dibaca"),
         "Data and Storage" to listOf("Storage Usage" to "Semak ruang storan dan kosongkan cache", "Network Usage" to "Lihat statistik data dihantar dan diterima", "Automatic Media Download" to "Tetapan muat turun media automatik", "Data Usage Controls" to "Kawal penggunaan data dan profil muat turun"),
         "Folders & Filters" to listOf("Manage folders and filters" to "Susun penapis dan folder chat dalam satu senarai"),
@@ -10083,6 +10083,53 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                     Button(onClick = { TdLibEngine.updateLastSeenPrivacy(selectedPrivacy) }, enabled = !privacyLoading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = AccentColor)) { Text(if (privacyLoading) localizedText(appLanguage, "Memuatkan...", "Loading...") else localizedText(appLanguage, "Simpan tetapan", "Save settings"), color = ThemeText) }
                     if (privacyMessage.isNotBlank()) Text(privacyMessage, color = if (privacyMessage.startsWith("Gagal")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
                     Text(localizedText(appLanguage, "Nota: Tetapan ini mengubah peraturan asas dan akan menggantikan pengecualian khusus yang sedia ada.", "Note: This changes the basic privacy rule and replaces any existing exceptions."), color = MutedText, fontSize = 11.sp)
+                }
+            } else if (activeTopic == "Phone Number") {
+                val showPrivacy by TdLibEngine.phoneNumberPrivacyState
+                val findPrivacy by TdLibEngine.phoneFindingPrivacyState
+                val phoneLoading by TdLibEngine.phonePrivacyLoadingState
+                val phoneMessage by TdLibEngine.phonePrivacyMessageState
+                var selectedShow by remember(showPrivacy) { mutableStateOf(showPrivacy) }
+                var selectedFind by remember(findPrivacy) { mutableStateOf(findPrivacy) }
+                val options = listOf("Everyone" to localizedText(appLanguage, "Semua orang", "Everybody"), "Contacts" to localizedText(appLanguage, "Kenalan saya", "My contacts"), "Nobody" to localizedText(appLanguage, "Tiada siapa", "Nobody"))
+                Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(localizedText(appLanguage, "Phone Number", "Phone Number"), color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(localizedText(appLanguage, "Who can see my phone number", "Who can see my phone number"), color = ThemeText, fontWeight = FontWeight.SemiBold)
+                    options.forEach { option ->
+                        Row(Modifier.fillMaxWidth().clickable { selectedShow = option.first }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = selectedShow == option.first, onClick = { selectedShow = option.first })
+                            Text(option.second, color = ThemeText)
+                        }
+                    }
+                    Divider(color = MutedText.copy(alpha = 0.25f))
+                    Text(localizedText(appLanguage, "Who can find me by my number", "Who can find me by my number"), color = ThemeText, fontWeight = FontWeight.SemiBold)
+                    options.forEach { option ->
+                        Row(Modifier.fillMaxWidth().clickable { selectedFind = option.first }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = selectedFind == option.first, onClick = { selectedFind = option.first })
+                            Text(option.second, color = ThemeText)
+                        }
+                    }
+                    Button(onClick = { TdLibEngine.updatePhonePrivacy(selectedShow, selectedFind) }, enabled = !phoneLoading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = AccentColor)) {
+                        Text(localizedText(appLanguage, "Simpan tetapan", "Save settings"), color = ThemeText)
+                    }
+                    if (phoneMessage.isNotBlank()) Text(phoneMessage, color = if (phoneMessage.startsWith("Gagal")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
+                }
+                Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(localizedText(appLanguage, "Public link opens a chat with me", "Public link opens a chat with me"), color = ThemeText, fontWeight = FontWeight.SemiBold)
+                    val publicUsername = settingsAccount?.username.orEmpty()
+                    val publicLink = if (publicUsername.isNotBlank()) "https://t.me/$publicUsername" else ""
+                    Text(if (publicLink.isNotBlank()) publicLink else localizedText(appLanguage, "Tetapkan username Telegram untuk menghasilkan pautan chat awam.", "Set a Telegram username to create your public chat link."), color = MutedText, fontSize = 13.sp)
+                    if (publicLink.isNotBlank()) {
+                        OutlinedButton(onClick = {
+                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("NT-CHAT public link", publicLink))
+                            android.widget.Toast.makeText(context, localizedText(appLanguage, "Pautan disalin", "Link copied"), android.widget.Toast.LENGTH_SHORT).show()
+                        }) { Text(localizedText(appLanguage, "Salin pautan", "Copy link"), color = AccentColor) }
+                    }
+                }
+                Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(localizedText(appLanguage, "Add exceptions", "Add exceptions"), color = ThemeText, fontWeight = FontWeight.SemiBold)
+                    Text(localizedText(appLanguage, "Pengecualian khusus (Always Allow / Never Allow) akan ditambah dalam kemas kini seterusnya. Buat masa ini, tetapan asas di atas disimpan terus ke Telegram.", "Per-user exceptions (Always Allow / Never Allow) will be added in the next update. The basic rules above are saved directly to Telegram for now."), color = MutedText, fontSize = 12.sp)
                 }
             } else if (activeTopic == "Passcode Lock") {
                 PasscodeSettings(appLanguage, context)
