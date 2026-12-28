@@ -78,7 +78,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
@@ -367,6 +369,96 @@ private fun applyNtChatTheme(preset: NtChatThemePreset, lightMode: Boolean = IsL
         ThemeDivider = Color(0xFF2B3039)
         ThemeAvatar = Color(0xFF292E38)
         ThemeSelected = preset.accent.copy(alpha = 0.20f)
+    }
+}
+
+
+private fun messageBubbleShape(style: String, outgoing: Boolean = false): Shape {
+    return when (style) {
+        "pill", "split_pill" -> RoundedCornerShape(50)
+        "squircle", "glass" -> RoundedCornerShape(26.dp)
+        "grouped" -> RoundedCornerShape(
+            topStart = 16.dp, topEnd = 16.dp,
+            bottomEnd = if (outgoing) 4.dp else 16.dp,
+            bottomStart = if (outgoing) 16.dp else 4.dp
+        )
+        "speech" -> GenericShape { size, _ ->
+            val w = size.width; val h = size.height
+            moveTo(14f, 0f); lineTo(w - 14f, 0f); quadraticBezierTo(w, 0f, w, 14f)
+            lineTo(w, h - 14f); quadraticBezierTo(w, h, w - 14f, h)
+            if (outgoing) { lineTo(25f, h); lineTo(15f, h + 9f); lineTo(17f, h) }
+            else { lineTo(14f, h); lineTo(3f, h + 9f); lineTo(8f, h) }
+            lineTo(14f, h); quadraticBezierTo(0f, h, 0f, h - 14f)
+            lineTo(0f, 14f); quadraticBezierTo(0f, 0f, 14f, 0f); close()
+        }
+        "chamfer", "corner_cut" -> GenericShape { size, _ ->
+            val w = size.width; val h = size.height; val c = if (style == "corner_cut") 22f else 12f
+            moveTo(c, 0f); lineTo(w, 0f); lineTo(w, h - c); lineTo(w - c, h); lineTo(0f, h); lineTo(0f, c); close()
+        }
+        "ticket", "stamp" -> GenericShape { size, _ ->
+            val w = size.width; val h = size.height
+            moveTo(10f, 0f); lineTo(w - 10f, 0f); quadraticBezierTo(w, 0f, w, 10f)
+            lineTo(w, h * .38f); quadraticBezierTo(w - 10f, h * .5f, w, h * .62f)
+            lineTo(w, h - 10f); quadraticBezierTo(w, h, w - 10f, h)
+            lineTo(10f, h); quadraticBezierTo(0f, h, 0f, h - 10f)
+            lineTo(0f, h * .62f); quadraticBezierTo(10f, h * .5f, 0f, h * .38f)
+            lineTo(0f, 10f); quadraticBezierTo(0f, 0f, 10f, 0f); close()
+        }
+        "hexagon", "diamond", "octagon", "chevron" -> GenericShape { size, _ ->
+            val w = size.width; val h = size.height
+            when (style) {
+                "hexagon" -> { moveTo(w * .18f, 0f); lineTo(w * .82f, 0f); lineTo(w, h * .5f); lineTo(w * .82f, h); lineTo(w * .18f, h); lineTo(0f, h * .5f) }
+                "diamond" -> { moveTo(w * .5f, 0f); lineTo(w, h * .5f); lineTo(w * .5f, h); lineTo(0f, h * .5f) }
+                "octagon" -> { moveTo(w * .25f, 0f); lineTo(w * .75f, 0f); lineTo(w, h * .25f); lineTo(w, h * .75f); lineTo(w * .75f, h); lineTo(w * .25f, h); lineTo(0f, h * .75f); lineTo(0f, h * .25f) }
+                else -> { moveTo(0f, 0f); lineTo(w * .78f, 0f); lineTo(w, h * .5f); lineTo(w * .78f, h); lineTo(0f, h); lineTo(w * .2f, h * .5f) }
+            }; close()
+        }
+        "zigzag", "scalloped" -> GenericShape { size, _ ->
+            val w = size.width; val h = size.height
+            moveTo(0f, 8f)
+            var x = 0f
+            while (x < w) { lineTo((x + 8f).coerceAtMost(w), if (style == "zigzag") 0f else 5f); lineTo((x + 16f).coerceAtMost(w), 8f); x += 16f }
+            lineTo(w, h - 8f); x = w
+            while (x > 0f) { lineTo((x - 8f).coerceAtLeast(0f), h); lineTo((x - 16f).coerceAtLeast(0f), h - 8f); x -= 16f }
+            close()
+        }
+        "cloud", "blob", "teardrop" -> GenericShape { size, _ ->
+            val w = size.width; val h = size.height
+            if (style == "teardrop") {
+                moveTo(w * .5f, 0f); cubicTo(w * .8f, h * .28f, w, h * .55f, w * .82f, h * .8f)
+                cubicTo(w * .62f, h * 1.05f, w * .22f, h * 1.02f, w * .1f, h * .76f)
+                cubicTo(-w * .05f, h * .48f, w * .22f, h * .18f, w * .5f, 0f)
+            } else if (style == "cloud") {
+                moveTo(w * .2f, h * .78f); cubicTo(-w * .02f, h * .7f, 0f, h * .4f, w * .2f, h * .38f)
+                cubicTo(w * .22f, h * .08f, w * .55f, h * .08f, w * .62f, h * .3f)
+                cubicTo(w * .9f, h * .15f, w * 1.05f, h * .45f, w * .86f, h * .62f)
+                cubicTo(w * 1.02f, h * .9f, w * .72f, h * 1.02f, w * .56f, h * .82f)
+                cubicTo(w * .4f, h * 1.02f, w * .22f, h * .98f, w * .2f, h * .78f)
+            } else {
+                moveTo(w * .08f, h * .2f); cubicTo(w * .35f, -h * .05f, w * .58f, h * .18f, w * .78f, h * .08f)
+                cubicTo(w * 1.08f, h * .3f, w * .88f, h * .55f, w * .98f, h * .78f)
+                cubicTo(w * .72f, h * 1.08f, w * .48f, h * .82f, w * .28f, h * .98f)
+                cubicTo(-w * .02f, h * .78f, w * .18f, h * .48f, w * .08f, h * .2f)
+            }; close()
+        }
+        "folder" -> GenericShape { size, _ ->
+            val w = size.width; val h = size.height
+            moveTo(0f, 12f); lineTo(w * .28f, 12f); lineTo(w * .38f, 0f); lineTo(w * .68f, 0f)
+            lineTo(w * .76f, 12f); lineTo(w - 10f, 12f); quadraticBezierTo(w, 12f, w, 22f)
+            lineTo(w, h - 10f); quadraticBezierTo(w, h, w - 10f, h); lineTo(10f, h)
+            quadraticBezierTo(0f, h, 0f, h - 10f); close()
+        }
+        "bracket" -> GenericShape { size, _ ->
+            val w = size.width; val h = size.height
+            moveTo(14f, 0f); lineTo(0f, 0f); lineTo(0f, h); lineTo(14f, h)
+            lineTo(14f, h - 7f); lineTo(7f, h - 7f); lineTo(7f, 7f); lineTo(14f, 7f)
+            lineTo(w - 14f, 7f); lineTo(w - 7f, 7f); lineTo(w - 7f, h - 7f); lineTo(w - 14f, h - 7f)
+            lineTo(w, h); lineTo(w, 0f); lineTo(w - 14f, 0f); close()
+        }
+        "offset", "postit", "terminal", "envelope", "ribbon" -> RoundedCornerShape(7.dp)
+        "underline", "floating", "cutout" -> RoundedCornerShape(0.dp)
+        "double_border", "neon", "split_tone", "inset" -> RoundedCornerShape(16.dp)
+        else -> RoundedCornerShape(16.dp)
     }
 }
 
@@ -3066,7 +3158,8 @@ private fun ColumnScope.ChatScreen(
     val chatTextSize = when (wallpaperPrefs.getString("chat_text_size", "medium")) { "small" -> 13.sp; "large" -> 17.sp; else -> 15.sp }
     val outgoingBubbleColor = Color(android.graphics.Color.parseColor(wallpaperPrefs.getString("bubble_outgoing_color", "#245A82")))
     val incomingBubbleColor = Color(android.graphics.Color.parseColor(wallpaperPrefs.getString("bubble_incoming_color", "#263342")))
-    val chatBubbleRadius = when (wallpaperPrefs.getString("chat_bubble_style", "classic")) { "soft" -> 22.dp; "square" -> 8.dp; else -> 16.dp }
+    val chatBubbleStyle = wallpaperPrefs.getString("chat_bubble_style", "classic") ?: "classic"
+    val chatBubbleShape = messageBubbleShape(chatBubbleStyle, message.outgoing)
     val chatSpacing = if (wallpaperPrefs.getString("chat_spacing", "comfortable") == "compact") 4.dp else 8.dp
     val chatBubbleVerticalPadding = if (wallpaperPrefs.getString("chat_spacing", "comfortable") == "compact") 6.dp else 9.dp
     val wallpaperBitmap by produceState<android.graphics.Bitmap?>(initialValue = null, wallpaperPath) {
@@ -5052,8 +5145,8 @@ private fun ColumnScope.ChatScreen(
                                     scaleX = messageSelectionScale
                                     scaleY = messageSelectionScale
                                 }
-                                 .then(if (isFramelessStickerOrEmoji || isFramelessSystemMessage) Modifier else Modifier.clip(RoundedCornerShape(8.dp)))
-                                .then(if (isFramelessStickerOrEmoji || isFramelessSystemMessage) Modifier else Modifier.border(1.dp, ThemeOutline.copy(alpha = 0.35f), RoundedCornerShape(8.dp)))
+                                 .then(if (isFramelessStickerOrEmoji || isFramelessSystemMessage) Modifier else Modifier.clip(chatBubbleShape))
+                                .then(if (isFramelessStickerOrEmoji || isFramelessSystemMessage) Modifier else Modifier.border(1.dp, ThemeOutline.copy(alpha = 0.35f), chatBubbleShape))
                                 .combinedClickable(
                                     onClick = {
                                         if (selectedMessageIds.isNotEmpty()) {
