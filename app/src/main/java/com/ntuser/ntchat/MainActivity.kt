@@ -5756,6 +5756,12 @@ private fun ColumnScope.ChatScreen(
                                 horizontalArrangement = Arrangement.End,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+                                if (!message.isServiceMessage) Text(
+                                    SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date(message.date * 1000L)),
+                                    color = MutedText,
+                                    fontSize = 10.sp,
+                                    modifier = Modifier.padding(end = if (message.outgoing) 4.dp else 0.dp)
+                                )
                                 if (message.outgoing && !message.isServiceMessage) {
                                     val statusText = message.sendingStatus ?: if (message.isRead) "✓✓" else "✓"
                                     androidx.compose.animation.AnimatedContent(
@@ -5780,12 +5786,6 @@ private fun ColumnScope.ChatScreen(
                                         )
                                     }
                                 }
-                                if (!message.isServiceMessage) Text(
-                                    SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date(message.date * 1000L)),
-                                    color = MutedText,
-                                    fontSize = 10.sp,
-                                    modifier = Modifier.padding(start = if (message.outgoing) 4.dp else 0.dp)
-                                )
                             }
                         }
                         if (message.mediaType == "photo" || message.mediaType == "video" || message.mediaType == "document") {
