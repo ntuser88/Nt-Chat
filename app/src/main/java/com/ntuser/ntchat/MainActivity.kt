@@ -1574,7 +1574,7 @@ private fun NtChatApp(
                                 }
                             }
                         )
-                        else -> ChatsScreen(appLanguage = appLanguage, onChatClick = { chat ->
+                        else -> ChatsScreen(appLanguage = appLanguage, chatListLines = chatListLines, onChatClick = { chat ->
                             openChatId = chat.id
                             TdLibEngine.openChat(chat.id)
                         }, onOpenCreateMenu = { selectedTab = 4 }, onSetAppearance = { light ->
