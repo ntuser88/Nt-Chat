@@ -4375,7 +4375,11 @@ object TdLibEngine {
         fun rowsFor(archived: Boolean): List<TelegramChatRow> {
             val list: TdApi.ChatList = if (archived) TdApi.ChatListArchive() else TdApi.ChatListMain()
             return chats.values
-                .filter { chat -> chat.positions?.any { it.list.javaClass == list.javaClass && it.order != 0L } == true }
+                .filter { chat ->
+                    // Do not surface Telegram's "contact joined" service event as a chat-list entry.
+                    chat.lastMessage?.content !is TdApi.MessageContactRegistered &&
+                        chat.positions?.any { it.list.javaClass == list.javaClass && it.order != 0L } == true
+                }
                 .sortedWith(
                     compareByDescending<TdApi.Chat> { chat ->
                         chat.positions?.filter { it.list.javaClass == list.javaClass }?.maxOfOrNull { it.order } ?: 0L
