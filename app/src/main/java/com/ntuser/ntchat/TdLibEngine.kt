@@ -71,7 +71,9 @@ data class TelegramChatRow(
     val isPinned: Boolean = false,
     val mediaAlbumId: Long = 0L,
     val photoPath: String? = null,
-    val isBot: Boolean = false
+    val isBot: Boolean = false,
+    val previewThumbnailPath: String? = null,
+    val previewMediaType: String? = null
 )
 
 data class TelegramGlobalSearchRow(val chatId: Long, val chatTitle: String, val text: String, val date: Int, val photoPath: String? = null)
@@ -4398,10 +4400,24 @@ object TdLibEngine {
                             if (result is TdApi.Error) pendingChatPhotoDownloads.remove(photoFile.id)
                         } ?: pendingChatPhotoDownloads.remove(photoFile.id)
                     }
+                    val lastMessage = chat.lastMessage
+                    val thumbnailFile = lastMessage?.let { message ->
+                        mediaThumbnailFileFor(message)?.also { requestMediaThumbnail(message) }
+                    }
+                    val previewThumbnailPath = thumbnailFile?.let { file ->
+                        mediaThumbnailPaths[file.id]
+                            ?: file.local?.takeIf { it.isDownloadingCompleted && it.path.isNotBlank() }?.path
+                    }
+                    val previewMediaType = when (lastMessage?.content) {
+                        is TdApi.MessagePhoto -> "photo"
+                        is TdApi.MessageVideo -> "video"
+                        is TdApi.MessageAnimation -> "animation"
+                        else -> null
+                    }
                     TelegramChatRow(
                         id = chat.id,
                         title = chat.title.ifBlank { "Telegram" },
-                        preview = messagePreview(chat.lastMessage),
+                        preview = messagePreview(lastMessage),
                         unreadCount = chat.unreadCount,
                         isPrivate = chat.type is TdApi.ChatTypePrivate,
                         isGroup = chat.type is TdApi.ChatTypeBasicGroup ||
@@ -4412,7 +4428,9 @@ object TdLibEngine {
                         isMarkedAsUnread = chat.isMarkedAsUnread,
                         isPinned = chat.positions?.any { it.list.javaClass == list.javaClass && it.isPinned } == true,
                         photoPath = photoPath,
-                        isBot = (chat.type as? TdApi.ChatTypePrivate)?.userId?.let { botUserIds.contains(it) } == true
+                        isBot = (chat.type as? TdApi.ChatTypePrivate)?.userId?.let { botUserIds.contains(it) } == true,
+                        previewThumbnailPath = previewThumbnailPath,
+                        previewMediaType = previewMediaType
                     )
                 }
         }
