@@ -4516,6 +4516,58 @@ object TdLibEngine {
             phoneChangeMessageState.value = "TDLib belum bersedia."
         }
     }
+    val twoStepPasswordState = mutableStateOf<TdApi.PasswordState?>(null)
+    val twoStepPasswordLoadingState = mutableStateOf(false)
+    val twoStepPasswordMessageState = mutableStateOf("")
+    val twoStepPasswordCodePendingState = mutableStateOf(false)
+
+    fun loadTwoStepPasswordState() {
+        twoStepPasswordLoadingState.value = true
+        twoStepPasswordMessageState.value = ""
+        client?.send(TdApi.GetPasswordState()) { result ->
+            twoStepPasswordLoadingState.value = false
+            if (result is TdApi.PasswordState) {
+                twoStepPasswordState.value = result
+                twoStepPasswordCodePendingState.value = result.recoveryEmailAddressCodeInfo != null
+            } else {
+                val error = result as? TdApi.Error
+                twoStepPasswordMessageState.value = if (error != null) "Gagal memuatkan status: " + error.message else "Tidak dapat membaca status pengesahan 2 langkah."
+            }
+        } ?: run { twoStepPasswordLoadingState.value = false; twoStepPasswordMessageState.value = "TDLib belum bersedia." }
+    }
+
+    fun updateTwoStepPassword(oldPassword: String, newPassword: String, hint: String, recoveryEmail: String) {
+        if (newPassword.isNotEmpty() && newPassword.length < 4) { twoStepPasswordMessageState.value = "Kata laluan baharu mesti sekurang-kurangnya 4 aksara."; return }
+        twoStepPasswordLoadingState.value = true
+        twoStepPasswordMessageState.value = ""
+        client?.send(TdApi.SetPassword(oldPassword, newPassword, hint, recoveryEmail.isNotBlank(), recoveryEmail.trim())) { result ->
+            twoStepPasswordLoadingState.value = false
+            if (result is TdApi.PasswordState) {
+                twoStepPasswordState.value = result
+                twoStepPasswordCodePendingState.value = result.recoveryEmailAddressCodeInfo != null
+                twoStepPasswordMessageState.value = if (result.recoveryEmailAddressCodeInfo != null) "Kod pengesahan telah dihantar ke e-mel pemulihan. Masukkan kod untuk mengesahkan." else "Tetapan pengesahan 2 langkah berjaya dikemas kini."
+            } else {
+                val error = result as? TdApi.Error
+                twoStepPasswordMessageState.value = if (error != null) "Gagal mengemas kini (" + error.code + "): " + error.message else "Tetapan tidak berjaya dikemas kini."
+            }
+        } ?: run { twoStepPasswordLoadingState.value = false; twoStepPasswordMessageState.value = "TDLib belum bersedia." }
+    }
+
+    fun submitTwoStepRecoveryEmailCode(code: String) {
+        if (code.isBlank()) { twoStepPasswordMessageState.value = "Masukkan kod pengesahan e-mel."; return }
+        twoStepPasswordLoadingState.value = true
+        client?.send(TdApi.CheckRecoveryEmailAddressCode(code.trim())) { result ->
+            twoStepPasswordLoadingState.value = false
+            if (result is TdApi.PasswordState) {
+                twoStepPasswordState.value = result
+                twoStepPasswordCodePendingState.value = result.recoveryEmailAddressCodeInfo != null
+                twoStepPasswordMessageState.value = if (result.recoveryEmailAddressCodeInfo == null) "E-mel pemulihan berjaya disahkan." else "Kod belum dapat disahkan."
+            } else {
+                val error = result as? TdApi.Error
+                twoStepPasswordMessageState.value = if (error != null) "Kod tidak sah (" + error.code + "): " + error.message else "Kod pengesahan tidak sah."
+            }
+        } ?: run { twoStepPasswordLoadingState.value = false; twoStepPasswordMessageState.value = "TDLib belum bersedia." }
+    }
     val lastSeenPrivacyState = mutableStateOf("Contacts")
 
     val blockedUsersState = mutableStateOf<List<TelegramBlockedUserRow>>(emptyList())
