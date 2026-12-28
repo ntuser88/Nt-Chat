@@ -9477,20 +9477,27 @@ private fun SettingsIconTile(label: String, size: Int = 40) {
 }
 
 @Composable
-private fun PhoneNumberSettings(appLanguage: String, username: String) {
+private fun PhoneNumberSettings(appLanguage: String, phoneNumber: String) {
     val context = LocalContext.current
     val showPrivacy by TdLibEngine.phoneNumberPrivacyState
     val findPrivacy by TdLibEngine.phoneFindingPrivacyState
     val phoneLoading by TdLibEngine.phonePrivacyLoadingState
     val phoneMessage by TdLibEngine.phonePrivacyMessageState
     val phoneContacts by TdLibEngine.contactsState
+    val contactsLoading by TdLibEngine.contactsLoadingState
+    val contactsError by TdLibEngine.contactsErrorState
     val savedAllow by TdLibEngine.phoneAllowExceptionsState
     val savedRestrict by TdLibEngine.phoneRestrictExceptionsState
     var selectedAllow by remember(savedAllow) { mutableStateOf(savedAllow.toSet()) }
     var selectedRestrict by remember(savedRestrict) { mutableStateOf(savedRestrict.toSet()) }
     var selectedShow by remember(showPrivacy) { mutableStateOf(showPrivacy) }
     var selectedFind by remember(findPrivacy) { mutableStateOf(findPrivacy) }
+    var showAllowPicker by remember { mutableStateOf(false) }
+    var showRestrictPicker by remember { mutableStateOf(false) }
     val options = listOf("Everyone" to localizedText(appLanguage, "Semua orang", "Everybody"), "Contacts" to localizedText(appLanguage, "Kenalan saya", "My contacts"), "Nobody" to localizedText(appLanguage, "Tiada siapa", "Nobody"))
+    val normalizedPhone = phoneNumber.filter { it.isDigit() }
+    val publicLink = if (normalizedPhone.isNotBlank()) "https://t.me/+$normalizedPhone" else ""
+
     Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(localizedText(appLanguage, "Phone Number", "Phone Number"), color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Text(localizedText(appLanguage, "Who can see my phone number", "Who can see my phone number"), color = ThemeText, fontWeight = FontWeight.SemiBold)
@@ -9513,37 +9520,60 @@ private fun PhoneNumberSettings(appLanguage: String, username: String) {
         }
         if (phoneMessage.isNotBlank()) Text(phoneMessage, color = if (phoneMessage.startsWith("Gagal")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
     }
+
     Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(localizedText(appLanguage, "Public link opens a chat with me", "Public link opens a chat with me"), color = ThemeText, fontWeight = FontWeight.SemiBold)
-        val publicLink = if (username.isNotBlank()) "https://t.me/$username" else ""
-        Text(if (publicLink.isNotBlank()) publicLink else localizedText(appLanguage, "Tetapkan username Telegram untuk menghasilkan pautan chat awam.", "Set a Telegram username to create your public chat link."), color = MutedText, fontSize = 13.sp)
+        Text(if (publicLink.isNotBlank()) publicLink else localizedText(appLanguage, "Nombor telefon akaun belum tersedia.", "Account phone number is not available."), color = MutedText, fontSize = 13.sp)
         if (publicLink.isNotBlank()) OutlinedButton(onClick = {
             val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("NT-CHAT public link", publicLink))
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("NT-CHAT phone link", publicLink))
             android.widget.Toast.makeText(context, localizedText(appLanguage, "Pautan disalin", "Link copied"), android.widget.Toast.LENGTH_SHORT).show()
         }) { Text(localizedText(appLanguage, "Salin pautan", "Copy link"), color = AccentColor) }
+        Text(localizedText(appLanguage, "Pautan ini menggunakan nombor telefon dan hanya berfungsi jika tetapan carian nombor membenarkannya.", "This link uses your phone number and works only when your phone-number discovery privacy allows it."), color = MutedText, fontSize = 11.sp)
     }
+
     Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(localizedText(appLanguage, "Add exceptions", "Add exceptions"), color = ThemeText, fontWeight = FontWeight.SemiBold)
         Text(localizedText(appLanguage, "Always Allow", "Always Allow"), color = AccentColor, fontWeight = FontWeight.SemiBold)
-        phoneContacts.forEach { person ->
-            Row(Modifier.fillMaxWidth().clickable { selectedAllow = if (person.userId in selectedAllow) selectedAllow - person.userId else selectedAllow + person.userId }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = person.userId in selectedAllow, onCheckedChange = { checked -> selectedAllow = if (checked) selectedAllow + person.userId else selectedAllow - person.userId })
-                Text(person.name, color = ThemeText, modifier = Modifier.weight(1f))
-            }
-        }
+        Text(localizedText(appLanguage, "${selectedAllow.size} kenalan dipilih", "${selectedAllow.size} contacts selected"), color = MutedText, fontSize = 12.sp)
+        OutlinedButton(onClick = { showAllowPicker = true }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, "Pilih kenalan", "Choose contacts"), color = AccentColor) }
         Divider(color = MutedText.copy(alpha = 0.25f))
         Text(localizedText(appLanguage, "Never Allow", "Never Allow"), color = AccentColor, fontWeight = FontWeight.SemiBold)
-        phoneContacts.forEach { person ->
-            Row(Modifier.fillMaxWidth().clickable { selectedRestrict = if (person.userId in selectedRestrict) selectedRestrict - person.userId else selectedRestrict + person.userId }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = person.userId in selectedRestrict, onCheckedChange = { checked -> selectedRestrict = if (checked) selectedRestrict + person.userId else selectedRestrict - person.userId })
-                Text(person.name, color = ThemeText, modifier = Modifier.weight(1f))
-            }
-        }
-        if (phoneContacts.isEmpty()) Text(localizedText(appLanguage, "Kenalan belum dimuatkan atau senarai kosong.", "Contacts are still loading or the list is empty."), color = MutedText, fontSize = 12.sp)
+        Text(localizedText(appLanguage, "${selectedRestrict.size} kenalan dipilih", "${selectedRestrict.size} contacts selected"), color = MutedText, fontSize = 12.sp)
+        OutlinedButton(onClick = { showRestrictPicker = true }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, "Pilih kenalan", "Choose contacts"), color = AccentColor) }
+        if (contactsLoading) CircularProgressIndicator(color = AccentColor, modifier = Modifier.size(22.dp))
+        if (contactsError.isNotBlank()) Text(contactsError, color = Color(0xFFFF8A80), fontSize = 12.sp)
         Button(onClick = { TdLibEngine.updatePhonePrivacy(selectedShow, selectedFind, selectedAllow.toList(), selectedRestrict.toList()) }, enabled = !phoneLoading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = AccentColor)) {
             Text(localizedText(appLanguage, "Simpan pengecualian", "Save exceptions"), color = ThemeText)
         }
+    }
+
+    if (showAllowPicker || showRestrictPicker) {
+        val allowMode = showAllowPicker
+        val selected = if (allowMode) selectedAllow else selectedRestrict
+        AlertDialog(
+            onDismissRequest = { showAllowPicker = false; showRestrictPicker = false },
+            title = { Text(localizedText(appLanguage, if (allowMode) "Always Allow" else "Never Allow", if (allowMode) "Always Allow" else "Never Allow"), color = ThemeText) },
+            text = {
+                Column(Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                    if (phoneContacts.isEmpty()) Text(localizedText(appLanguage, "Tiada kenalan tersedia.", "No contacts available."), color = MutedText)
+                    phoneContacts.forEach { person ->
+                        Row(Modifier.fillMaxWidth().clickable {
+                            if (allowMode) selectedAllow = if (person.userId in selectedAllow) selectedAllow - person.userId else selectedAllow + person.userId
+                            else selectedRestrict = if (person.userId in selectedRestrict) selectedRestrict - person.userId else selectedRestrict + person.userId
+                        }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = person.userId in selected, onCheckedChange = { checked ->
+                                if (allowMode) selectedAllow = if (checked) selectedAllow + person.userId else selectedAllow - person.userId
+                                else selectedRestrict = if (checked) selectedRestrict + person.userId else selectedRestrict - person.userId
+                            })
+                            Text(person.name, color = ThemeText, modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showAllowPicker = false; showRestrictPicker = false }) { Text(localizedText(appLanguage, "Selesai", "Done"), color = AccentColor) } },
+            containerColor = PanelColor
+        )
     }
 }
 
@@ -10156,7 +10186,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                     Text(localizedText(appLanguage, "Nota: Tetapan ini mengubah peraturan asas dan akan menggantikan pengecualian khusus yang sedia ada.", "Note: This changes the basic privacy rule and replaces any existing exceptions."), color = MutedText, fontSize = 11.sp)
                 }
             } else if (activeTopic == "Phone Number") {
-                PhoneNumberSettings(appLanguage, settingsAccount?.username.orEmpty())
+                PhoneNumberSettings(appLanguage, settingsAccount?.phoneNumber.orEmpty())
             } else if (activeTopic == "Passcode Lock") {
                 PasscodeSettings(appLanguage, context)
             } else if (activeTopic == "Auto-Delete Messages") {
