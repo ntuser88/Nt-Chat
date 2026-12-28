@@ -3397,31 +3397,7 @@ private fun ColumnScope.ChatScreen(
     }
 
     Column(Modifier.fillMaxWidth().weight(1f).statusBarsPadding().imePadding()) {
-        if (activeVoicePath != null) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp)
-                .clip(RoundedCornerShape(12.dp)).background(ThemePanelAlt).padding(horizontal = 10.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                IconButton(onClick = { activeVoicePath?.let { toggleVoicePlayback(it) } }, modifier = Modifier.size(34.dp)) {
-                    Text(if (activeVoicePlaying) "Ⅱ" else "▶", color = AccentColor, fontSize = 18.sp)
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Mesej suara", color = ThemeText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                    Slider(value = activeVoicePosition.toFloat().coerceIn(0f, activeVoiceDuration.coerceAtLeast(1).toFloat()),
-                        onValueChange = { activeVoicePosition = it.toInt() },
-                        onValueChangeFinished = { runCatching { if (activeVoicePrepared) activeVoicePlayer.seekTo(activeVoicePosition) } },
-                        valueRange = 0f..activeVoiceDuration.coerceAtLeast(1).toFloat(), enabled = activeVoicePrepared,
-                        modifier = Modifier.fillMaxWidth().height(18.dp),
-                        colors = SliderDefaults.colors(thumbColor = AccentColor, activeTrackColor = AccentColor, inactiveTrackColor = ThemeOutline))
-                }
-                Text(when (activeVoiceSpeeds[activeVoiceSpeedIndex]) { 1f -> "1×"; 1.5f -> "1.5×"; else -> "2×" },
-                    color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clickable { activeVoiceSpeedIndex = (activeVoiceSpeedIndex + 1) % activeVoiceSpeeds.size }.padding(4.dp))
-                IconButton(onClick = {
-                    activeVoicePlaying = false; activeVoicePath = null; activeVoicePrepared = false; activeVoicePosition = 0
-                    runCatching { activeVoicePlayer.stop(); activeVoicePlayer.reset() }
-                }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.Close, contentDescription = "Tutup pemain audio", tint = MutedText, modifier = Modifier.size(18.dp)) }
-            }
-        }
+
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -3624,6 +3600,31 @@ private fun ColumnScope.ChatScreen(
                     }
                 }
             }
+            }
+        }
+        if (activeVoicePath != null) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp)
+                .clip(RoundedCornerShape(12.dp)).background(ThemePanelAlt).padding(horizontal = 10.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                IconButton(onClick = { activeVoicePath?.let { toggleVoicePlayback(it) } }, modifier = Modifier.size(34.dp)) {
+                    Text(if (activeVoicePlaying) "Ⅱ" else "▶", color = AccentColor, fontSize = 18.sp)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Mesej suara", color = ThemeText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Slider(value = activeVoicePosition.toFloat().coerceIn(0f, activeVoiceDuration.coerceAtLeast(1).toFloat()),
+                        onValueChange = { activeVoicePosition = it.toInt() },
+                        onValueChangeFinished = { runCatching { if (activeVoicePrepared) activeVoicePlayer.seekTo(activeVoicePosition) } },
+                        valueRange = 0f..activeVoiceDuration.coerceAtLeast(1).toFloat(), enabled = activeVoicePrepared,
+                        modifier = Modifier.fillMaxWidth().height(18.dp),
+                        colors = SliderDefaults.colors(thumbColor = AccentColor, activeTrackColor = AccentColor, inactiveTrackColor = ThemeOutline))
+                }
+                Text(when (activeVoiceSpeeds[activeVoiceSpeedIndex]) { 1f -> "1×"; 1.5f -> "1.5×"; else -> "2×" },
+                    color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable { activeVoiceSpeedIndex = (activeVoiceSpeedIndex + 1) % activeVoiceSpeeds.size }.padding(4.dp))
+                IconButton(onClick = {
+                    activeVoicePlaying = false; activeVoicePath = null; activeVoicePrepared = false; activeVoicePosition = 0
+                    runCatching { activeVoicePlayer.stop(); activeVoicePlayer.reset() }
+                }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.Close, contentDescription = "Tutup pemain audio", tint = MutedText, modifier = Modifier.size(18.dp)) }
             }
         }
         if (showChatMediaGallery) {
