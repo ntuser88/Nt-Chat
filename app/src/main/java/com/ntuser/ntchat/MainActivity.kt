@@ -119,6 +119,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Flag
@@ -3327,7 +3328,7 @@ private fun ColumnScope.ChatScreen(
                 AnimatedPressIconButton(onClick = { selectedMessageIds.clear() }) { Icon(Icons.Default.Close, contentDescription = "Batal pilih", tint = ThemeText) }
                 Text("${selectedMessageIds.size} dipilih", modifier = Modifier.weight(1f), color = ThemeText, fontWeight = FontWeight.SemiBold)
                 AnimatedPressIconButton(onClick = { showBulkForwardPicker = true }) { Icon(Icons.Default.Send, contentDescription = "Forward pilihan", tint = AccentColor) }
-                AnimatedPressIconButton(onClick = { showBulkDeleteConfirm = true }) { Icon(Icons.Default.Close, contentDescription = "Padam pilihan", tint = Color(0xFFFF8A80)) }
+                AnimatedPressIconButton(onClick = { showBulkDeleteConfirm = true }) { Icon(Icons.Default.Delete, contentDescription = "Padam pilihan", tint = Color(0xFFFF8A80)) }
                 AnimatedPressIconButton(onClick = {
                     val selectedText = messages.filter { selectedMessageIds.contains(it.id) }.map { it.text }.filter { it.isNotBlank() }.joinToString("\n")
                     if (selectedText.isNotBlank()) {
@@ -3336,7 +3337,7 @@ private fun ColumnScope.ChatScreen(
                         android.widget.Toast.makeText(context, "Mesej disalin.", android.widget.Toast.LENGTH_SHORT).show()
                     }
                     selectedMessageIds.clear()
-                }) { Icon(Icons.Default.Check, contentDescription = "Salin pilihan", tint = AccentColor) }
+                }) { Icon(Icons.Default.ContentCopy, contentDescription = "Salin pilihan", tint = AccentColor) }
             } else {
             AnimatedPressIconButton(onClick = onBack) {
                 Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Color.White)
