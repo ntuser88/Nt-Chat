@@ -2729,6 +2729,9 @@ private fun ColumnScope.ChatScreen(
     val selectedMessageIds = remember { mutableStateListOf<Long>() }
     val pendingMessageRemovalIds = remember { mutableStateListOf<Long>() }
     var showBulkDeleteConfirm by remember { mutableStateOf(false) }
+    var bulkCanDeleteForSelf by remember { mutableStateOf(false) }
+    var bulkCanDeleteForAll by remember { mutableStateOf(false) }
+    var bulkDeletePermissionsLoading by remember { mutableStateOf(false) }
     var showBulkForwardPicker by remember { mutableStateOf(false) }
     var editingMessage by remember { mutableStateOf<TelegramMessageRow?>(null) }
     var editDraft by remember { mutableStateOf("") }
@@ -3331,7 +3334,20 @@ private fun ColumnScope.ChatScreen(
                 AnimatedPressIconButton(onClick = { selectedMessageIds.clear() }) { Icon(Icons.Default.Close, contentDescription = "Batal pilih", tint = ThemeText) }
                 Text("${selectedMessageIds.size} dipilih", modifier = Modifier.weight(1f), color = ThemeText, fontWeight = FontWeight.SemiBold)
                 AnimatedPressIconButton(onClick = { showBulkForwardPicker = true }) { Icon(Icons.Default.Send, contentDescription = "Forward pilihan", tint = AccentColor) }
-                AnimatedPressIconButton(onClick = { showBulkDeleteConfirm = true }) { Icon(Icons.Default.Delete, contentDescription = "Padam pilihan", tint = Color(0xFFFF8A80)) }
+                AnimatedPressIconButton(onClick = {
+                    val chatId = activeChatId
+                    if (chatId != null) {
+                        bulkDeletePermissionsLoading = true
+                        bulkCanDeleteForSelf = false
+                        bulkCanDeleteForAll = false
+                        showBulkDeleteConfirm = true
+                        TdLibEngine.loadBulkDeletePermissions(chatId, selectedMessageIds.toLongArray()) { canSelf, canAll ->
+                            bulkCanDeleteForSelf = canSelf
+                            bulkCanDeleteForAll = canAll
+                            bulkDeletePermissionsLoading = false
+                        }
+                    }
+                }) { Icon(Icons.Default.Delete, contentDescription = "Padam pilihan", tint = Color(0xFFFF8A80)) }
                 AnimatedPressIconButton(onClick = {
                     val selectedText = messages.filter { selectedMessageIds.contains(it.id) }.map { it.text }.filter { it.isNotBlank() }.joinToString("\n")
                     if (selectedText.isNotBlank()) {
@@ -6074,20 +6090,48 @@ private fun ColumnScope.ChatScreen(
         if (showBulkDeleteConfirm) {
             AlertDialog(onDismissRequest = { showBulkDeleteConfirm = false }, containerColor = PanelColor,
                 title = { Text(localizedText(appLanguage, "Padam mesej dipilih?", "Delete selected messages?"), color = ThemeText) },
-                text = { Text(localizedText(appLanguage, "Anda akan memadam ${selectedMessageIds.size} mesej daripada perbualan ini.", "${selectedMessageIds.size} messages will be deleted from this chat."), color = MutedText) },
-                confirmButton = { TextButton(onClick = {
-                    val idsToDelete = selectedMessageIds.toList()
-                    pendingMessageRemovalIds.addAll(idsToDelete.filterNot { pendingMessageRemovalIds.contains(it) })
-                    selectedMessageIds.clear()
-                    showBulkDeleteConfirm = false
-                    chatCoroutineScope.launch {
-                        val exitDuration = when (AnimationMode) { "off" -> 0L; "subtle" -> 120L; "dynamic" -> 280L; else -> 200L }
-                        if (exitDuration > 0L) kotlinx.coroutines.delay(exitDuration)
-                        TdLibEngine.deleteMessages(idsToDelete.toLongArray(), true)
-                        pendingMessageRemovalIds.removeAll(idsToDelete.toSet())
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(localizedText(appLanguage, "${selectedMessageIds.size} mesej dipilih.", "${selectedMessageIds.size} messages selected."), color = MutedText)
+                        if (bulkDeletePermissionsLoading) {
+                            CircularProgressIndicator(modifier = Modifier.size(22.dp), color = AccentColor, strokeWidth = 2.dp)
+                        } else if (!bulkCanDeleteForSelf && !bulkCanDeleteForAll) {
+                            Text(localizedText(appLanguage, "Mesej yang dipilih tidak boleh dipadam.", "The selected messages cannot be deleted."), color = MutedText)
+                        }
                     }
-                    showBulkDeleteConfirm = false
-                }) { Text(localizedText(appLanguage, "Padam", "Delete"), color = Color(0xFFFF8A80)) } },
+                },
+                confirmButton = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (bulkCanDeleteForSelf) {
+                            TextButton(enabled = !bulkDeletePermissionsLoading, onClick = {
+                                val ids = selectedMessageIds.toList()
+                                pendingMessageRemovalIds.addAll(ids.filterNot { pendingMessageRemovalIds.contains(it) })
+                                selectedMessageIds.clear()
+                                showBulkDeleteConfirm = false
+                                chatCoroutineScope.launch {
+                                    val delayMs = when (AnimationMode) { "off" -> 0L; "subtle" -> 120L; "dynamic" -> 280L; else -> 200L }
+                                    if (delayMs > 0L) kotlinx.coroutines.delay(delayMs)
+                                    TdLibEngine.deleteMessages(ids.toLongArray(), false)
+                                    pendingMessageRemovalIds.removeAll(ids.toSet())
+                                }
+                            }) { Text(localizedText(appLanguage, "Untuk saya", "For me"), color = AccentColor) }
+                        }
+                        if (bulkCanDeleteForAll) {
+                            TextButton(enabled = !bulkDeletePermissionsLoading, onClick = {
+                                val ids = selectedMessageIds.toList()
+                                pendingMessageRemovalIds.addAll(ids.filterNot { pendingMessageRemovalIds.contains(it) })
+                                selectedMessageIds.clear()
+                                showBulkDeleteConfirm = false
+                                chatCoroutineScope.launch {
+                                    val delayMs = when (AnimationMode) { "off" -> 0L; "subtle" -> 120L; "dynamic" -> 280L; else -> 200L }
+                                    if (delayMs > 0L) kotlinx.coroutines.delay(delayMs)
+                                    TdLibEngine.deleteMessages(ids.toLongArray(), true)
+                                    pendingMessageRemovalIds.removeAll(ids.toSet())
+                                }
+                            }) { Text(localizedText(appLanguage, "Untuk semua", "For everyone"), color = Color(0xFFFF8A80)) }
+                        }
+                    }
+                },
                 dismissButton = { TextButton(onClick = { showBulkDeleteConfirm = false }) { Text(localizedText(appLanguage, "Batal", "Cancel"), color = AccentColor) } }
             )
         }
