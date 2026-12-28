@@ -226,6 +226,9 @@ object TdLibEngine {
     val pinnedMessagesState = mutableStateOf<List<TelegramMessageRow>>(emptyList())
     val pinnedMessagesLoadingState = mutableStateOf(false)
     val chatAutoDeleteTimeState = mutableStateOf(0)
+    val defaultAutoDeleteTimeState = mutableStateOf(0)
+    val defaultAutoDeleteLoadingState = mutableStateOf(false)
+    val defaultAutoDeleteMessageState = mutableStateOf("")
     val messagesLoadingState = mutableStateOf(false)
     val olderMessagesLoadingState = mutableStateOf(false)
     val hasOlderMessagesState = mutableStateOf(false)
@@ -1751,6 +1754,39 @@ object TdLibEngine {
                     }
                 } else commonGroupsLoadingState.value = false
             } ?: run { commonGroupsLoadingState.value = false }
+        }
+    }
+
+    fun loadDefaultAutoDeleteTime() {
+        defaultAutoDeleteLoadingState.value = true
+        defaultAutoDeleteMessageState.value = ""
+        client?.send(TdApi.GetDefaultMessageAutoDeleteTime()) { result ->
+            defaultAutoDeleteLoadingState.value = false
+            if (result is TdApi.MessageAutoDeleteTime) {
+                defaultAutoDeleteTimeState.value = result.time
+            } else if (result is TdApi.Error) {
+                defaultAutoDeleteMessageState.value = "Gagal memuat tetapan auto-delete: ${result.message}"
+            }
+        } ?: run {
+            defaultAutoDeleteLoadingState.value = false
+            defaultAutoDeleteMessageState.value = "TDLib belum bersedia."
+        }
+    }
+
+    fun setDefaultAutoDeleteTime(seconds: Int) {
+        defaultAutoDeleteLoadingState.value = true
+        defaultAutoDeleteMessageState.value = ""
+        client?.send(TdApi.SetDefaultMessageAutoDeleteTime(TdApi.MessageAutoDeleteTime(seconds))) { result ->
+            defaultAutoDeleteLoadingState.value = false
+            if (result is TdApi.Ok) {
+                defaultAutoDeleteTimeState.value = seconds
+                defaultAutoDeleteMessageState.value = if (seconds == 0) "Auto-delete lalai dimatikan untuk chat baharu." else "Auto-delete lalai dikemas kini untuk chat baharu."
+            } else if (result is TdApi.Error) {
+                defaultAutoDeleteMessageState.value = "Gagal menetapkan auto-delete (${result.code}): ${result.message}"
+            }
+        } ?: run {
+            defaultAutoDeleteLoadingState.value = false
+            defaultAutoDeleteMessageState.value = "TDLib belum bersedia."
         }
     }
 
