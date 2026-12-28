@@ -3609,15 +3609,12 @@ private fun ColumnScope.ChatScreen(
                 IconButton(onClick = { activeVoicePath?.let { toggleVoicePlayback(it) } }, modifier = Modifier.size(34.dp)) {
                     Text(if (activeVoicePlaying) "Ⅱ" else "▶", color = AccentColor, fontSize = 18.sp)
                 }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Mesej suara", color = ThemeText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                    Slider(value = activeVoicePosition.toFloat().coerceIn(0f, activeVoiceDuration.coerceAtLeast(1).toFloat()),
-                        onValueChange = { activeVoicePosition = it.toInt() },
-                        onValueChangeFinished = { runCatching { if (activeVoicePrepared) activeVoicePlayer.seekTo(activeVoicePosition) } },
-                        valueRange = 0f..activeVoiceDuration.coerceAtLeast(1).toFloat(), enabled = activeVoicePrepared,
-                        modifier = Modifier.fillMaxWidth().height(18.dp),
-                        colors = SliderDefaults.colors(thumbColor = AccentColor, activeTrackColor = AccentColor, inactiveTrackColor = ThemeOutline))
-                }
+                Slider(value = activeVoicePosition.toFloat().coerceIn(0f, activeVoiceDuration.coerceAtLeast(1).toFloat()),
+                    onValueChange = { activeVoicePosition = it.toInt() },
+                    onValueChangeFinished = { runCatching { if (activeVoicePrepared) activeVoicePlayer.seekTo(activeVoicePosition) } },
+                    valueRange = 0f..activeVoiceDuration.coerceAtLeast(1).toFloat(), enabled = activeVoicePrepared,
+                    modifier = Modifier.weight(1f).height(28.dp),
+                    colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color.White.copy(alpha = 0.38f)))
                 Text(when (activeVoiceSpeeds[activeVoiceSpeedIndex]) { 1f -> "1×"; 1.5f -> "1.5×"; else -> "2×" },
                     color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.clickable { activeVoiceSpeedIndex = (activeVoiceSpeedIndex + 1) % activeVoiceSpeeds.size }.padding(4.dp))
