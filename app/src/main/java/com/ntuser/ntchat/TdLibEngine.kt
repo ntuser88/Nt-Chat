@@ -3795,11 +3795,15 @@ object TdLibEngine {
             return
         }
         messageErrorState.value = ""
-        val content = TdApi.InputMessageDocument(
+        val inputDocument = TdApi.InputDocument(
             TdApi.InputFileLocal(source.absolutePath),
             fileName.ifBlank { source.name },
             null,
             false
+        )
+        val content = TdApi.InputMessageDocument(
+            inputDocument,
+            TdApi.FormattedText("", emptyArray())
         )
         client?.send(TdApi.SendChatAction(chatId, null, null, TdApi.ChatActionUploadingDocument(0))) { }
         startBackgroundUpload()
