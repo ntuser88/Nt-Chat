@@ -5456,31 +5456,8 @@ private fun ColumnScope.ChatScreen(
                             }
                             if (message.mediaType == "document" ||
                                 message.mediaType == "audio" || message.mediaType == "video_note") {
-                                val defaultMediaName = when (message.mediaType) {
-                                    "animation" -> "GIF Telegram"
-                                    "audio" -> "Audio Telegram"
-                                    "sticker" -> "Pelekat Telegram"
-                                    "video_note" -> "Video bulat Telegram"
-                                    else -> "Fail Telegram"
-                                }
-                                val fileName = message.mediaFileName?.takeIf { it.isNotBlank() }
-                                    ?: message.text.takeIf { it.isNotBlank() && it !in listOf("GIF", "Audio", "Pelekat", "Video bulat") }
-                                    ?: defaultMediaName
+                                val fileName = message.mediaFileName?.takeIf { it.isNotBlank() }.orEmpty()
                                 val extension = fileName.substringAfterLast(".", "").uppercase(Locale.ROOT)
-                                val fileKind = when (extension) {
-                                    "PDF" -> "Dokumen PDF"
-                                    "APK" -> "Aplikasi Android"
-                                    "M3U", "M3U8" -> "Senarai main IPTV"
-                                    "ZIP", "RAR", "7Z", "TAR", "GZ" -> "Fail arkib"
-                                    "DOC", "DOCX", "ODT" -> "Dokumen teks"
-                                    "XLS", "XLSX", "CSV" -> "Fail hamparan"
-                                    "PPT", "PPTX" -> "Pembentangan"
-                                    "MP3", "M4A", "FLAC", "WAV" -> "Fail audio"
-                                    "MP4", "MKV", "AVI", "MOV" -> "Fail video"
-                                    "JPG", "JPEG", "PNG", "WEBP", "GIF" -> "Fail imej"
-                                    "TXT", "LOG" -> "Fail teks"
-                                    else -> if (extension.isNotBlank()) "Fail $extension" else "Fail"
-                                }
                                 Row(
                                     Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
                                         .background(ThemePanelAlt).clickable {
@@ -5510,8 +5487,6 @@ private fun ColumnScope.ChatScreen(
                                         Text(if (extension.isNotBlank()) extension.take(4) else "FILE", color = AccentColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                     }
                                     Column(Modifier.weight(1f)) {
-                                        Text(fileName, color = ThemeText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
-                                        Text(fileKind, color = MutedText, fontSize = 11.sp)
                                         if (!message.mediaPath.isNullOrBlank()) {
                                             Text("Fail telah dimuat turun", color = AccentColor, fontSize = 10.sp)
                                         }
