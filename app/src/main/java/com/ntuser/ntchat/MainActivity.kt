@@ -1541,7 +1541,7 @@ private fun NtChatApp(
                     ) { tab ->
                         Column(Modifier.fillMaxSize()) {
                     when (tab) {
-                        0 -> ChatsScreen(appLanguage = appLanguage, onChatClick = { chat ->
+                        0 -> ChatsScreen(appLanguage = appLanguage, chatListLines = chatListLines, onChatClick = { chat ->
                             openChatId = chat.id
                             TdLibEngine.openChat(chat.id)
                         }, onOpenCreateMenu = { selectedTab = 4 }, onSetAppearance = { light ->
@@ -1653,7 +1653,7 @@ private fun LoginScreen(appLanguage: String, step: String, error: String) {
 
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramChatRow) -> Unit, onOpenCreateMenu: () -> Unit, onSetAppearance: (Boolean) -> Unit, onOpenSavedMessages: () -> Unit) {
+private fun ColumnScope.ChatsScreen(appLanguage: String, chatListLines: Int, onChatClick: (TelegramChatRow) -> Unit, onOpenCreateMenu: () -> Unit, onSetAppearance: (Boolean) -> Unit, onOpenSavedMessages: () -> Unit) {
     val chats by TdLibEngine.chatsState
     var searchQuery by remember { mutableStateOf("") }
     var globalSearchMode by remember { mutableStateOf(false) }
