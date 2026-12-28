@@ -191,11 +191,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 
 
-private var AppBackground by mutableStateOf(Color(0xFF0B1220))
-private var PanelColor by mutableStateOf(Color(0xFF17202E))
-private var AccentColor by mutableStateOf(Color(0xFF25A8E0))
-private var MutedText by mutableStateOf(Color(0xFF91A4BC))
-private var ThemeText by mutableStateOf(Color.White)
+internal var AppBackground by mutableStateOf(Color(0xFF0B1220))
+internal var PanelColor by mutableStateOf(Color(0xFF17202E))
+internal var AccentColor by mutableStateOf(Color(0xFF25A8E0))
+internal var MutedText by mutableStateOf(Color(0xFF91A4BC))
+internal var ThemeText by mutableStateOf(Color.White)
 private var ThemePanelAlt by mutableStateOf(Color(0xFF202B3B))
 private var ThemeOutline by mutableStateOf(Color(0xFF52647D))
 private var ThemeDivider by mutableStateOf(Color(0xFF293A52))
