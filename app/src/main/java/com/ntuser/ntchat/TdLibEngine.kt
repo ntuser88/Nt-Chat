@@ -3787,6 +3787,40 @@ object TdLibEngine {
         }
     }
 
+    fun sendDocument(path: String, fileName: String) {
+        val chatId = activeChatIdState.value ?: return
+        val source = File(path)
+        if (!source.isFile || source.length() <= 0L) {
+            messageErrorState.value = "Fail dokumen tidak sah atau kosong."
+            return
+        }
+        messageErrorState.value = ""
+        val content = TdApi.InputMessageDocument(
+            TdApi.InputFileLocal(source.absolutePath),
+            fileName.ifBlank { source.name },
+            null,
+            false
+        )
+        client?.send(TdApi.SendChatAction(chatId, null, null, TdApi.ChatActionUploadingDocument(0))) { }
+        startBackgroundUpload()
+        client?.send(TdApi.SendMessage(chatId, null, null, null, null, content)) { result ->
+            when (result) {
+                is TdApi.Error -> {
+                    messageErrorState.value = "Dokumen gagal dihantar (${result.code}): ${result.message}"
+                    stopBackgroundUploadIfIdle()
+                }
+                is TdApi.Message -> {
+                    trackBackgroundUpload(result)
+                    messages[result.id] = result
+                    publishMessages()
+                }
+            }
+        } ?: run {
+            messageErrorState.value = "TDLib belum bersedia."
+            stopBackgroundUploadIfIdle()
+        }
+    }
+
     fun sendMedia(path: String, isVideo: Boolean) {
         val chatId = activeChatIdState.value ?: return
         messageErrorState.value = ""
