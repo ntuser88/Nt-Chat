@@ -3256,6 +3256,28 @@ private fun ColumnScope.ChatScreen(
         }
     }
 
+    val documentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris: List<Uri> ->
+        if (uris.isNotEmpty()) {
+            try {
+                uris.forEach { uri ->
+                    val fileName = context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                        if (cursor.moveToFirst()) cursor.getString(0) else null
+                    }?.takeIf { it.isNotBlank() } ?: "document"
+                    val extension = fileName.substringAfterLast('.', "").takeIf { fileName.contains('.') && it.isNotBlank() }
+                        ?: android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(context.contentResolver.getType(uri)).orEmpty()
+                    val suffix = if (extension.isBlank()) ".bin" else ".${extension}"
+                    val file = java.io.File.createTempFile("ntchat_document_", suffix, context.cacheDir)
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        file.outputStream().use { output -> input.copyTo(output) }
+                    } ?: throw IllegalStateException("Fail tidak dapat dibaca: $fileName")
+                    TdLibEngine.sendDocument(file.absolutePath, fileName)
+                }
+            } catch (error: Exception) {
+                TdLibEngine.reportMediaError("Gagal membaca dokumen: ${error.message ?: "ralat"}")
+            }
+        }
+    }
+
     var didInitialScroll by remember(activeChatId) { mutableStateOf(false) }
 
     LaunchedEffect(activeChatId) {
@@ -7268,7 +7290,7 @@ private fun ColumnScope.ChatScreen(
                         }
                     }
                     AttachmentAction("🖼️", localizedText(appLanguage, "Galeri", "Gallery")) { showAttachmentMenu = false; mediaPicker.launch("image/*") }
-                    AttachmentAction("📁", localizedText(appLanguage, "Fail", "File")) { showAttachmentMenu = false; mediaPicker.launch("*/*") }
+                    AttachmentAction("📁", localizedText(appLanguage, "Fail", "File")) { showAttachmentMenu = false; documentPicker.launch(arrayOf("*/*")) }
                     AttachmentAction("📍", localizedText(appLanguage, "Lokasi", "Location")) {
                         showAttachmentMenu = false
                         locationPermissionLauncher.launch(arrayOf(
