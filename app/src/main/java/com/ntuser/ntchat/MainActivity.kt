@@ -558,6 +558,8 @@ private fun AnimatedTgsStickerPreview(path: String) {
     } else CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = AccentColor)
 }
 class MainActivity : ComponentActivity() {
+    private var passcodeLocked by mutableStateOf(false)
+    private var lockOnNextStart = false
     private var pendingNotificationAnswer by mutableStateOf<Int?>(null)
     private var pendingTelegramLink by mutableStateOf<String?>(null)
     private var pendingChatShortcutId by mutableStateOf<Long?>(null)
@@ -614,8 +616,20 @@ class MainActivity : ComponentActivity() {
         source.action = null
     }
 
+    override fun onStart() {
+        super.onStart()
+        if (lockOnNextStart && NtPasscodeStore.isEnabled(this)) passcodeLocked = true
+        lockOnNextStart = false
+    }
+
+    override fun onStop() {
+        if (NtPasscodeStore.isEnabled(this)) lockOnNextStart = true
+        super.onStop()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        passcodeLocked = NtPasscodeStore.isEnabled(this)
         readCallAction(intent)
         handleMiniAppShortcutIntent(intent)
         handleChatShortcutIntent(intent)
@@ -660,7 +674,9 @@ class MainActivity : ComponentActivity() {
                     pendingTelegramLink = pendingTelegramLink,
                     onTelegramLinkHandled = { pendingTelegramLink = null },
                     pendingChatShortcutId = pendingChatShortcutId,
-                    onChatShortcutHandled = { pendingChatShortcutId = null }
+                    onChatShortcutHandled = { pendingChatShortcutId = null },
+                    isPasscodeLocked = passcodeLocked,
+                    onPasscodeUnlocked = { passcodeLocked = false }
                 )
             }
         }
@@ -683,7 +699,9 @@ private fun NtChatApp(
     pendingTelegramLink: String?,
     onTelegramLinkHandled: () -> Unit,
     pendingChatShortcutId: Long?,
-    onChatShortcutHandled: () -> Unit
+    onChatShortcutHandled: () -> Unit,
+    isPasscodeLocked: Boolean,
+    onPasscodeUnlocked: () -> Unit
 ) {
     val tdlibStatus by TdLibEngine.statusState
     val authStep by TdLibEngine.authStepState
@@ -886,7 +904,9 @@ private fun NtChatApp(
         selectedTab = 0
     }
     Surface(Modifier.fillMaxSize(), color = AppBackground, contentColor = ThemeText) {
-        if (authStep != "ready") {
+        if (isPasscodeLocked) {
+            PasscodeUnlockScreen(appLanguage, appContext, onPasscodeUnlocked)
+        } else if (authStep != "ready") {
             LoginScreen(appLanguage, authStep, authError)
         } else {
             Column(Modifier.fillMaxSize()) {
@@ -9577,7 +9597,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
     val topics = listOf(
         "Account" to emptyList(),
         "Chat Settings" to listOf("Wallpaper" to "Ubah latar belakang perbualan", "Chat Appearance" to "Saiz teks, bentuk gelembung dan jarak mesej", "Chat List View" to "Pilih paparan senarai chat 2 atau 3 baris", "Theme" to "Warna utama seluruh aplikasi", "Appearance" to "Latar cerah atau gelap", "Animations" to "Kesan animasi dalam aplikasi"),
-        "Privacy & Security" to listOf("Last Seen" to "Kawal siapa boleh melihat status terakhir", "Two-Step Verification" to "Tambah kata laluan keselamatan akaun Telegram", "Auto-Delete Messages" to "Tetapkan tempoh auto-delete untuk chat baharu", "Blocked Users" to "Lihat dan urus pengguna yang disekat"),
+        "Privacy & Security" to listOf("Last Seen" to "Kawal siapa boleh melihat status terakhir", "Two-Step Verification" to "Tambah kata laluan keselamatan akaun Telegram", "Passcode Lock" to "Kunci aplikasi dengan PIN 6 digit", "Auto-Delete Messages" to "Tetapkan tempoh auto-delete untuk chat baharu", "Blocked Users" to "Lihat dan urus pengguna yang disekat"),
         "Notifications" to listOf("Sounds" to "Bunyi mesej dan notifikasi", "Calls" to "Tetapan notifikasi panggilan", "Badges" to "Lencana bilangan mesej belum dibaca"),
         "Data and Storage" to listOf("Storage Usage" to "Semak ruang storan dan kosongkan cache", "Network Usage" to "Lihat statistik data dihantar dan diterima", "Automatic Media Download" to "Tetapan muat turun media automatik", "Data Usage Controls" to "Kawal penggunaan data dan profil muat turun"),
         "Folders & Filters" to listOf("Manage folders and filters" to "Susun penapis dan folder chat dalam satu senarai"),
@@ -10064,6 +10084,8 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                     if (privacyMessage.isNotBlank()) Text(privacyMessage, color = if (privacyMessage.startsWith("Gagal")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
                     Text(localizedText(appLanguage, "Nota: Tetapan ini mengubah peraturan asas dan akan menggantikan pengecualian khusus yang sedia ada.", "Note: This changes the basic privacy rule and replaces any existing exceptions."), color = MutedText, fontSize = 11.sp)
                 }
+            } else if (activeTopic == "Passcode Lock") {
+                PasscodeSettings(appLanguage, context)
             } else if (activeTopic == "Auto-Delete Messages") {
                 DefaultAutoDeleteSettings(appLanguage)
             } else if (activeTopic == "Two-Step Verification") {
