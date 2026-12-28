@@ -3797,7 +3797,6 @@ object TdLibEngine {
         messageErrorState.value = ""
         val inputDocument = TdApi.InputDocument(
             TdApi.InputFileLocal(source.absolutePath),
-            fileName.ifBlank { source.name },
             null,
             false
         )
