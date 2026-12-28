@@ -10876,66 +10876,69 @@ private fun VoiceNotePlayer(path: String, waveform: List<Float>) {
         }
     }
 
-    Row(
+    Column(
         modifier = Modifier.width(230.dp).height(48.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalArrangement = Arrangement.Center
     ) {
-        Box(
-            modifier = Modifier
-                .size(30.dp)
-                .clip(CircleShape)
-                .clickable {
-                    try {
-                        if (playing) {
-                            player.pause()
-                            playing = false
-                        } else if (prepared) {
-                            if (playbackPosition >= durationMs) player.seekTo(0)
-                            player.start()
-                            playing = true
-                        } else {
-                            player.setDataSource(path)
-                            player.setOnPreparedListener {
-                                durationMs = it.duration.coerceAtLeast(1)
-                                prepared = true
-                                it.start()
-                                playing = true
-                            }
-                            player.setOnCompletionListener {
-                                playing = false
-                                playbackPosition = 0
-                                it.seekTo(0)
-                            }
-                            player.prepareAsync()
-                        }
-                    } catch (_: Exception) {
-                        playing = false
-                    }
-                }
-                .graphicsLayer {
-                    scaleX = playButtonScale
-                    scaleY = playButtonScale
-                },
-            contentAlignment = Alignment.Center
+        Row(
+            modifier = Modifier.fillMaxWidth().height(30.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(if (playing) "Ⅱ" else "▶", color = AccentColor, fontSize = 17.sp)
-        }
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .clickable {
+                        try {
+                            if (playing) {
+                                player.pause()
+                                playing = false
+                            } else if (prepared) {
+                                if (playbackPosition >= durationMs) player.seekTo(0)
+                                player.start()
+                                playing = true
+                            } else {
+                                player.setDataSource(path)
+                                player.setOnPreparedListener {
+                                    durationMs = it.duration.coerceAtLeast(1)
+                                    prepared = true
+                                    it.start()
+                                    playing = true
+                                }
+                                player.setOnCompletionListener {
+                                    playing = false
+                                    playbackPosition = 0
+                                    it.seekTo(0)
+                                }
+                                player.prepareAsync()
+                            }
+                        } catch (_: Exception) {
+                            playing = false
+                        }
+                    }
+                    .graphicsLayer {
+                        scaleX = playButtonScale
+                        scaleY = playButtonScale
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(if (playing) "Ⅱ" else "▶", color = AccentColor, fontSize = 17.sp)
+            }
 
-        Column(modifier = Modifier.weight(1f)) {
             Row(
-                modifier = Modifier.fillMaxWidth().height(30.dp),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
                 horizontalArrangement = Arrangement.spacedBy(1.5.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 displayWaveform.forEachIndexed { index, level ->
                     val fraction = index.toFloat() / displayWaveform.size.coerceAtLeast(1)
-                    val playedFraction = animatedProgress
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .height((5f + level.coerceIn(0.08f, 1f) * 22f).dp)
                             .clip(RoundedCornerShape(2.dp))
-                            .background(if (fraction <= playedFraction) AccentColor else ThemeOutline)
+                            .background(if (fraction <= animatedProgress) AccentColor else ThemeOutline)
                             .clickable(enabled = prepared) {
                                 val target = (fraction * durationMs).toInt().coerceIn(0, durationMs)
                                 try {
@@ -10946,35 +10949,39 @@ private fun VoiceNotePlayer(path: String, waveform: List<Float>) {
                     )
                 }
             }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(
-                    if (prepared) String.format(Locale.getDefault(), "%d:%02d", playbackPosition / 60000, (playbackPosition / 1000) % 60) else "0:00",
-                    color = MutedText, fontSize = 9.sp
-                )
-                Text(
-                    if (prepared) String.format(Locale.getDefault(), "%d:%02d", durationMs / 60000, (durationMs / 1000) % 60) else "Memuatkan…",
-                    color = MutedText, fontSize = 9.sp
-                )
-            }
         }
 
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .clickable { speedIndex = (speedIndex + 1) % playbackSpeeds.size }
-                    .padding(horizontal = 4.dp, vertical = 4.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    when (playbackSpeeds[speedIndex]) {
-                        1f -> "1×"
-                        1.5f -> "1.5×"
-                        else -> "2×"
-                    },
-                    color = AccentColor,
-                    fontSize = 10.sp
-                )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 38.dp, end = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                if (prepared) String.format(Locale.getDefault(), "%d:%02d", playbackPosition / 60000, (playbackPosition / 1000) % 60) else "0:00",
+                color = MutedText, fontSize = 9.sp
+            )
+            Text(
+                if (prepared) String.format(Locale.getDefault(), "%d:%02d", durationMs / 60000, (durationMs / 1000) % 60) else "Memuatkan…",
+                color = MutedText, fontSize = 9.sp
+            )
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable { speedIndex = (speedIndex + 1) % playbackSpeeds.size }
+                        .padding(horizontal = 3.dp, vertical = 2.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        when (playbackSpeeds[speedIndex]) {
+                            1f -> "1×"
+                            1.5f -> "1.5×"
+                            else -> "2×"
+                        },
+                        color = AccentColor,
+                        fontSize = 10.sp
+                    )
+                }
             }
         }
     }
