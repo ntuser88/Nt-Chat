@@ -2616,6 +2616,7 @@ private fun ColumnScope.ChatScreen(
     var showAttachmentMenu by remember { mutableStateOf(false) }
     var showEmojiPicker by remember { mutableStateOf(false) }
     var showStickerPicker by remember { mutableStateOf(false) }
+    var showStickerPickerExpanded by remember { mutableStateOf(false) }
     var selectedEmojiCategory by remember { mutableStateOf(0) }
     var emojiSearchQuery by remember { mutableStateOf("") }
     var recentEmojis by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -7017,6 +7018,9 @@ private fun ColumnScope.ChatScreen(
                 ) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(localizedText(appLanguage, "Sticker Telegram", "Telegram stickers"), color = ThemeText, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { showStickerPickerExpanded = !showStickerPickerExpanded }) {
+                            Text(if (showStickerPickerExpanded) "▢" else "⛶", color = AccentColor, fontSize = 19.sp)
+                        }
                         TextButton(onClick = {
                             showTrendingStickerSets = !showTrendingStickerSets
                             if (showTrendingStickerSets && trendingStickerSets.isEmpty()) TdLibEngine.loadTrendingStickerSets()
@@ -7038,7 +7042,7 @@ private fun ColumnScope.ChatScreen(
                         } else if (trendingStickerSets.isEmpty()) {
                             Text(localizedText(appLanguage, "Tiada sticker popular ditemui.", "No trending sticker packs found."), color = MutedText, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
                         } else {
-                            Column(Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
+                            Column(Modifier.fillMaxWidth().heightIn(max = if (showStickerPickerExpanded) 380.dp else 220.dp).verticalScroll(rememberScrollState())) {
                                 trendingStickerSets.forEach { set ->
                                     Row(
                                         Modifier.fillMaxWidth().clickable { if (!set.installed) TdLibEngine.installStickerSet(set.setId) }.padding(horizontal = 8.dp, vertical = 9.dp),
@@ -7093,7 +7097,7 @@ private fun ColumnScope.ChatScreen(
                             Spacer(Modifier.height(6.dp))
                         }
                         LazyColumn(
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp)
+                            modifier = Modifier.fillMaxWidth().heightIn(max = if (showStickerPickerExpanded) 380.dp else 220.dp)
                                 .pointerInput(selectedStickerSet, stickerSetTitles) {
                                     if (stickerSetTitles.size > 1) {
                                         var dragDistance = 0f
@@ -7125,6 +7129,7 @@ private fun ColumnScope.ChatScreen(
                                                 .clickable {
                                                     TdLibEngine.sendSticker(sticker)
                                                     showStickerPicker = false
+                                                    showStickerPickerExpanded = false
                                                 }.padding(4.dp),
                                             contentAlignment = Alignment.Center
                                         ) {
