@@ -10754,7 +10754,11 @@ private fun ChatAppearanceSettingsContent(appLanguage: String, context: android.
 
                 val chatPrefs = remember { context.getSharedPreferences("ntchat_chat_settings", android.content.Context.MODE_PRIVATE) }
                 var appliedTextSize by remember { mutableStateOf(chatPrefs.getString("chat_text_size", "medium") ?: "medium") }
-                var appliedBubbleStyle by remember { mutableStateOf(chatPrefs.getString("chat_bubble_style", "classic") ?: "classic") }
+                var appliedBubbleStyle by remember { mutableStateOf(run {
+                    val saved = chatPrefs.getString("chat_bubble_style", "classic") ?: "classic"
+                    val removed = setOf("glass", "squircle", "chevron", "cloud", "teardrop", "postit", "envelope", "terminal", "underline", "split_tone", "double_border", "neon", "cutout", "floating", "inset", "diamond", "split_pill")
+                    if (saved in removed) { chatPrefs.edit().putString("chat_bubble_style", "classic").apply(); "classic" } else saved
+                }) }
                 var appliedSpacing by remember { mutableStateOf(chatPrefs.getString("chat_spacing", "comfortable") ?: "comfortable") }
                 val bubbleColors = listOf(
                     "#17324D", "#1F4563", "#245A82", "#176B87", "#147D86", "#176B55",
@@ -10829,34 +10833,17 @@ private fun ChatAppearanceSettingsContent(appLanguage: String, context: android.
                         "speech" to "Komik / speech tail",
                         "chamfer" to "Potongan pepenjuru (chamfer)",
                         "offset" to "Kad bertindih (offset shadow)",
-                        "glass" to "Kaca kabur (glassmorphism pill)",
-                        "squircle" to "Squircle (superellipse)",
                         "ticket" to "Ticket / berlekuk sisi",
                         "ribbon" to "Ribbon / reben berlipat",
                         "hexagon" to "Hexagon / heksagon",
                         "octagon" to "Octagon / oktagon",
-                        "chevron" to "Chevron / panah sisi",
                         "zigzag" to "Zig-zag / bergerigi",
                         "scalloped" to "Scalloped / berombak tepi",
-                        "cloud" to "Cloud / awan",
                         "blob" to "Blob / organik cair",
-                        "teardrop" to "Teardrop / titisan air",
                         "folder" to "Folder tab / tab fail",
-                        "postit" to "Post-it / nota melekit berlipat",
-                        "envelope" to "Envelope / sampul surat",
                         "stamp" to "Stamp / setem bergerigi",
-                        "terminal" to "Terminal / bingkai console",
                         "bracket" to "Bracket / kurungan sisi",
-                        "underline" to "Underline / garis bawah sahaja",
-                        "split_tone" to "Split-tone / dua tona pepenjuru",
-                        "double_border" to "Double-border / bingkai berkembar",
-                        "neon" to "Neon glow / bingkai berpendar",
-                        "cutout" to "Cutout / tebukan latar",
-                        "floating" to "Floating / tanpa latar",
-                        "inset" to "Inset / lekuk ke dalam",
                         "corner_cut" to "Corner-cut / potongan 1 bucu",
-                        "diamond" to "Diamond / berlian",
-                        "split_pill" to "Capsule terbelah (split pill)"
                     ).forEach { option ->
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
