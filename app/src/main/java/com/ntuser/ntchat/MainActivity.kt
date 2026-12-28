@@ -2037,6 +2037,24 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, chatListLines: Int, onC
                                 )
                             }
                         }
+                        val previewThumbBitmap = remember(chat.previewThumbnailPath) {
+                            chat.previewThumbnailPath?.takeIf { it.isNotBlank() }?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() }
+                        }
+                        if (previewThumbBitmap != null) {
+                            Box(Modifier.padding(start = 8.dp).size(48.dp).clip(RoundedCornerShape(8.dp))) {
+                                Image(
+                                    bitmap = previewThumbBitmap,
+                                    contentDescription = if (chat.previewMediaType == "video") "Thumbnail video" else "Thumbnail media",
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Crop
+                                )
+                                if (chat.previewMediaType == "video" || chat.previewMediaType == "animation") {
+                                    Box(Modifier.align(Alignment.Center).size(22.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                    }
+                                }
+                            }
+                        }
                         Column(Modifier.weight(1f).padding(start = 13.dp), verticalArrangement = Arrangement.Center) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(chat.title, color = ThemeText, fontWeight = FontWeight.SemiBold, maxLines = 1)
