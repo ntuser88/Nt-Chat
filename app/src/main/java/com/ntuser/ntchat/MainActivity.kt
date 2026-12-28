@@ -2361,6 +2361,7 @@ private fun ColumnScope.ChatScreen(
     val activeChatId by TdLibEngine.activeChatIdState
     val botCommands by TdLibEngine.botCommandsState
     val stickerRows by TdLibEngine.stickerRowsState
+    val favoriteStickerRows by TdLibEngine.favoriteStickerRowsState
     val stickersLoading by TdLibEngine.stickersLoadingState
     val trendingStickerSets by TdLibEngine.trendingStickerSetsState
     val trendingStickersLoading by TdLibEngine.trendingStickersLoadingState
@@ -7073,7 +7074,7 @@ private fun ColumnScope.ChatScreen(
                                 }
                             }
                         }
-                    } else if (stickerRows.isEmpty() && !stickersLoading) {
+                    } else if (stickerRows.isEmpty() && favoriteStickerRows.isEmpty() && !stickersLoading) {
                         Text(
                             localizedText(appLanguage, "Belum ada sticker dipasang. Tambah sticker pack dalam Telegram dahulu.", "No installed sticker packs. Add a sticker pack in Telegram first."),
                             color = MutedText,
@@ -7082,23 +7083,30 @@ private fun ColumnScope.ChatScreen(
                         )
                     } else {
                         val stickerSetTitles = stickerRows.map { it.setTitle }.filter { it.isNotBlank() }.distinct()
-                        val visibleStickerRows = stickerRows
-                            .filter { selectedStickerSet.isBlank() || it.setTitle == selectedStickerSet }
-                        if (stickerSetTitles.size > 1) {
+                        val visibleStickerRows = when (selectedStickerSet) {
+                            "__favorites__" -> favoriteStickerRows
+                            else -> stickerRows.filter { selectedStickerSet.isBlank() || it.setTitle == selectedStickerSet }
+                        }
+                        if (stickerSetTitles.size > 1 || favoriteStickerRows.isNotEmpty()) {
                             Row(
                                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                (listOf(localizedText(appLanguage, "Semua", "All")) + stickerSetTitles).forEachIndexed { index, setTitle ->
-                                    val selected = if (index == 0) selectedStickerSet.isBlank() else selectedStickerSet == setTitle
+                                val stickerTabs = buildList {
+                                    if (favoriteStickerRows.isNotEmpty()) add("⭐ Favorites" to "__favorites__")
+                                    add(localizedText(appLanguage, "Semua", "All") to "")
+                                    stickerSetTitles.forEach { add(it to it) }
+                                }
+                                stickerTabs.forEach { (label, key) ->
+                                    val selected = selectedStickerSet == key
                                     Text(
-                                        setTitle,
+                                        label,
                                         color = if (selected) AccentColor else MutedText,
                                         fontSize = 11.sp,
                                         maxLines = 1,
                                         modifier = Modifier.clip(RoundedCornerShape(10.dp))
                                             .background(if (selected) AccentColor.copy(alpha = 0.14f) else Color.Transparent)
-                                            .clickable { selectedStickerSet = if (index == 0) "" else setTitle }
+                                            .clickable { selectedStickerSet = key }
                                             .padding(horizontal = 10.dp, vertical = 7.dp)
                                     )
                                 }
@@ -7135,11 +7143,14 @@ private fun ColumnScope.ChatScreen(
                                     stickerRow.forEach { sticker ->
                                         Box(
                                             Modifier.size(68.dp).clip(RoundedCornerShape(10.dp))
-                                                .clickable {
-                                                    TdLibEngine.sendSticker(sticker)
-                                                    showStickerPicker = false
-                                                    showStickerPickerExpanded = false
-                                                }.padding(4.dp),
+                                                .combinedClickable(
+                                                    onClick = {
+                                                        TdLibEngine.sendSticker(sticker)
+                                                        showStickerPicker = false
+                                                        showStickerPickerExpanded = false
+                                                    },
+                                                    onLongClick = { TdLibEngine.toggleFavoriteSticker(sticker) }
+                                                ).padding(4.dp),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             LaunchedEffect(sticker.fileId, sticker.path) {
@@ -7289,6 +7300,7 @@ private fun ColumnScope.ChatScreen(
                         showEmojiPicker = false
                         showAttachmentMenu = false
                         TdLibEngine.loadInstalledStickers()
+                        TdLibEngine.loadFavoriteStickers()
                     }
                 }, modifier = Modifier.size(38.dp)) {
                     Text("🎭", fontSize = 22.sp)
