@@ -5014,16 +5014,6 @@ private fun ColumnScope.ChatScreen(
                                     maxLines = 1
                                 )
                             }
-                            if (albumMessages.size <= 1 && (message.mediaType == "photo" || message.mediaType == "video")) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(bottom = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Text(if (message.mediaType == "photo") "📷" else "🎬", fontSize = 15.sp)
-                                    Text(if (message.mediaType == "photo") "Gambar" else "Video", color = MutedText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                                }
-                            }
                             if (albumMessages.size > 1) {
                                 MediaAlbumGrid(
                                     media = albumMessages,
