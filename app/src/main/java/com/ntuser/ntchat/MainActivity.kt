@@ -4896,7 +4896,13 @@ private fun ColumnScope.ChatScreen(
                                 androidx.compose.animation.slideInVertically(
                                     initialOffsetY = { if (AnimationMode == "dynamic") it / 5 else it / 10 },
                                     animationSpec = tween(itemAnimationDuration)
-                                )
+                                ),
+                            exit = androidx.compose.animation.fadeOut(animationSpec = tween(itemAnimationDuration)) +
+                                androidx.compose.animation.slideOutVertically(
+                                    targetOffsetY = { if (AnimationMode == "dynamic") -it / 6 else -it / 10 },
+                                    animationSpec = tween(itemAnimationDuration)
+                                ) +
+                                androidx.compose.animation.shrinkVertically(animationSpec = tween(itemAnimationDuration))
                         ) {
                     val isFramelessStickerOrEmoji = message.mediaType == "sticker" || (message.isText && isEmojiOnlyMessageText(message.text))
                     val isFramelessSystemMessage = message.isServiceMessage
