@@ -2707,6 +2707,45 @@ object TdLibEngine {
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
     }
 
+    fun loadBulkDeletePermissions(chatId: Long, messageIds: LongArray, callback: (Boolean, Boolean) -> Unit) {
+        if (messageIds.isEmpty()) {
+            callback(false, false)
+            return
+        }
+        var remaining = messageIds.size
+        var canDeleteForSelf = true
+        var canDeleteForAll = true
+        var completed = false
+        messageIds.forEach { messageId ->
+            client?.send(TdApi.GetMessageProperties(chatId, messageId)) { result ->
+                synchronized(messageIds) {
+                    if (result is TdApi.MessageProperties) {
+                        canDeleteForSelf = canDeleteForSelf && result.canBeDeletedOnlyForSelf
+                        canDeleteForAll = canDeleteForAll && result.canBeDeletedForAllUsers
+                    } else {
+                        canDeleteForSelf = false
+                        canDeleteForAll = false
+                    }
+                    remaining--
+                    if (remaining == 0 && !completed) {
+                        completed = true
+                        callback(canDeleteForSelf, canDeleteForAll)
+                    }
+                }
+            } ?: run {
+                synchronized(messageIds) {
+                    canDeleteForSelf = false
+                    canDeleteForAll = false
+                    remaining--
+                    if (remaining == 0 && !completed) {
+                        completed = true
+                        callback(canDeleteForSelf, canDeleteForAll)
+                    }
+                }
+            }
+        }
+    }
+
     fun loadMessageActions(chatId: Long, messageId: Long) {
         messageActionsState.value = null
         client?.send(TdApi.GetMessageProperties(chatId, messageId)) { result ->
