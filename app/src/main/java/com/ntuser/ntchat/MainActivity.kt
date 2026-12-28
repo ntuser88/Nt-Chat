@@ -600,6 +600,8 @@ private fun NtChatApp(
     var selectedTab by remember { mutableIntStateOf(0) }
     val languagePrefs = remember { appContext.getSharedPreferences("ntchat_language", android.content.Context.MODE_PRIVATE) }
     var appLanguage by remember { mutableStateOf(languagePrefs.getString("language", "ms") ?: "ms") }
+    val chatListPrefs = remember { appContext.getSharedPreferences("ntchat_chat_settings", android.content.Context.MODE_PRIVATE) }
+    var chatListLines by remember { mutableIntStateOf(chatListPrefs.getInt("chat_list_lines", 2).coerceIn(2, 3)) }
     var openChatId by remember { mutableStateOf<Long?>(null) }
     var showStoryList by remember { mutableStateOf(false) }
     LaunchedEffect(showStoryList) {
@@ -1562,7 +1564,7 @@ private fun NtChatApp(
                             }
                         )
                         2 -> CallHistoryScreen(appLanguage)
-                        3 -> SettingsScreen(appLanguage, onLanguageChange = { appLanguage = it })
+                        3 -> SettingsScreen(appLanguage, onLanguageChange = { appLanguage = it }, chatListLines = chatListLines, onChatListLinesChange = { lines -> chatListLines = lines; chatListPrefs.edit().putInt("chat_list_lines", lines).apply() })
                         4 -> GroupsScreen(
                             onBack = { selectedTab = 0 },
                             onContactClick = { contact ->
@@ -2043,7 +2045,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                                 if (chat.isPinned) Text("  📌", fontSize = 12.sp)
                                 if (chat.isMarkedAsUnread) Text("  • ${localizedText(appLanguage, "Belum dibaca", "Unread")}", color = AccentColor, fontSize = 11.sp)
                             }
-                            Text(chat.preview, color = MutedText, fontSize = 13.sp, maxLines = 1)
+                            Text(chat.preview, color = MutedText, fontSize = 13.sp, maxLines = if (chatListLines == 3) 2 else 1, lineHeight = 16.sp)
                         }
                         if (chat.unreadCount > 0) {
                             Box(Modifier.padding(start = 8.dp).defaultMinSize(minWidth = 22.dp).clip(CircleShape).background(AccentColor).padding(horizontal = 6.dp, vertical = 3.dp), contentAlignment = Alignment.Center) {
@@ -9290,7 +9292,7 @@ private fun SettingsIconTile(label: String, size: Int = 40) {
 }
 
 @Composable
-private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (String) -> Unit) {
+private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (String) -> Unit, chatListLines: Int, onChatListLinesChange: (Int) -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("ntchat_folders", android.content.Context.MODE_PRIVATE) }
     var selectedWallpaperPath by remember {
@@ -9336,7 +9338,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
 
     val topics = listOf(
         "Account" to listOf("Number" to "Nombor telefon akaun Telegram", "Username" to "Nama pengguna Telegram", "Bio" to "Maklumat ringkas profil"),
-        "Chat Settings" to listOf("Wallpaper" to "Ubah latar belakang perbualan", "Chat Appearance" to "Saiz teks, bentuk gelembung dan jarak mesej", "Theme" to "Warna utama seluruh aplikasi", "Appearance" to "Latar cerah atau gelap", "Animations" to "Kesan animasi dalam aplikasi"),
+        "Chat Settings" to listOf("Wallpaper" to "Ubah latar belakang perbualan", "Chat Appearance" to "Saiz teks, bentuk gelembung dan jarak mesej", "Chat List View" to "Pilih paparan senarai chat 2 atau 3 baris", "Theme" to "Warna utama seluruh aplikasi", "Appearance" to "Latar cerah atau gelap", "Animations" to "Kesan animasi dalam aplikasi"),
         "Privacy & Security" to listOf("Last Seen" to "Kawal siapa boleh melihat status terakhir"),
         "Notifications" to listOf("Sounds" to "Bunyi mesej dan notifikasi", "Calls" to "Tetapan notifikasi panggilan", "Badges" to "Lencana bilangan mesej belum dibaca"),
         "Data and Storage" to listOf("Storage Usage" to "Semak ruang storan dan kosongkan cache", "Network Usage" to "Lihat statistik data dihantar dan diterima", "Automatic Media Download" to "Tetapan muat turun media automatik", "Data Usage Controls" to "Kawal penggunaan data dan profil muat turun"),
@@ -9662,6 +9664,26 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                 }
             } else if (activeTopic == "Chat Appearance") {
                 ChatAppearanceSettingsContent(appLanguage, context)
+            } else if (activeTopic == "Chat List View") {
+                Column(
+                    Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(localizedText(appLanguage, "Paparan senarai chat", "Chat list view"), color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(localizedText(appLanguage, "Pilih jumlah baris untuk pratonton mesej pada setiap chat.", "Choose how many lines to show in each chat preview."), color = MutedText, fontSize = 12.sp)
+                    listOf(2, 3).forEach { lines ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onChatListLinesChange(lines) }.padding(vertical = 10.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(localizedText(appLanguage, "$lines baris", "$lines lines"), color = ThemeText, fontWeight = FontWeight.SemiBold)
+                                Text(if (lines == 2) localizedText(appLanguage, "Nama chat + satu baris mesej terakhir", "Chat name + one preview line") else localizedText(appLanguage, "Nama chat + dua baris pratonton mesej", "Chat name + two preview lines"), color = MutedText, fontSize = 12.sp)
+                            }
+                            RadioButton(selected = chatListLines == lines, onClick = { onChatListLinesChange(lines) })
+                        }
+                    }
+                }
             } else if (activeTopic == "Theme") {
                 val appearancePrefs = remember { context.getSharedPreferences("ntchat_appearance", android.content.Context.MODE_PRIVATE) }
                 var appliedThemeId by remember { mutableStateOf(appearancePrefs.getString("theme_preset", "ocean") ?: "ocean") }
