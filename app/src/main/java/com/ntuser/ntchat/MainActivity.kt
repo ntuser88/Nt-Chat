@@ -9457,6 +9457,31 @@ private fun SettingsIconTile(label: String, size: Int = 40) {
 }
 
 @Composable
+private fun DefaultAutoDeleteSettings(appLanguage: String) {
+    val currentTime by TdLibEngine.defaultAutoDeleteTimeState
+    val loading by TdLibEngine.defaultAutoDeleteLoadingState
+    val message by TdLibEngine.defaultAutoDeleteMessageState
+    val options = listOf(
+        0 to localizedText(appLanguage, "Dimatikan", "Off"),
+        86400 to localizedText(appLanguage, "1 hari", "1 day"),
+        604800 to localizedText(appLanguage, "1 minggu", "1 week"),
+        2592000 to localizedText(appLanguage, "1 bulan", "1 month")
+    )
+    Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(localizedText(appLanguage, "Auto-Delete Messages", "Auto-Delete Messages"), color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(localizedText(appLanguage, "Tetapan ini digunakan sebagai tempoh auto-delete lalai untuk chat baharu. Tetapan auto-delete bagi chat sedia ada tidak berubah.", "This sets the default auto-delete timer for new chats. Existing chats keep their current auto-delete settings."), color = MutedText, fontSize = 12.sp)
+        options.forEach { (seconds, label) ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(selected = currentTime == seconds, onClick = { TdLibEngine.setDefaultAutoDeleteTime(seconds) }, enabled = !loading)
+                Text(label, modifier = Modifier.weight(1f).clickable(enabled = !loading) { TdLibEngine.setDefaultAutoDeleteTime(seconds) }, color = ThemeText, fontSize = 14.sp)
+            }
+        }
+        if (loading) CircularProgressIndicator(color = AccentColor, modifier = Modifier.size(22.dp))
+        if (message.isNotBlank()) Text(message, color = if (message.startsWith("Gagal")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
+    }
+}
+
+@Composable
 private fun TwoStepVerificationSettings(appLanguage: String, context: android.content.Context) {
                 val passwordState by TdLibEngine.twoStepPasswordState
                 val loadingPassword by TdLibEngine.twoStepPasswordLoadingState
@@ -9547,12 +9572,12 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
     var phoneChangeMode by remember { mutableStateOf(false) }
     BackHandler(enabled = selectedTopic != null) { if (selectedSubtopic != null) selectedSubtopic = null else selectedTopic = null }
     LaunchedEffect(Unit) { TdLibEngine.loadAccountInfo() }
-    LaunchedEffect(activeTopic) { if (activeTopic == "Account") TdLibEngine.loadAccountInfo(); if (activeTopic == "Last Seen") TdLibEngine.loadLastSeenPrivacy(); if (activeTopic == "Devices") TdLibEngine.loadActiveSessions(); if (activeTopic == "Blocked Users") TdLibEngine.loadBlockedUsers(); if (activeTopic == "Two-Step Verification") TdLibEngine.loadTwoStepPasswordState() }
+    LaunchedEffect(activeTopic) { if (activeTopic == "Account") TdLibEngine.loadAccountInfo(); if (activeTopic == "Last Seen") TdLibEngine.loadLastSeenPrivacy(); if (activeTopic == "Devices") TdLibEngine.loadActiveSessions(); if (activeTopic == "Blocked Users") TdLibEngine.loadBlockedUsers(); if (activeTopic == "Two-Step Verification") TdLibEngine.loadTwoStepPasswordState(); if (activeTopic == "Auto-Delete Messages") TdLibEngine.loadDefaultAutoDeleteTime() }
 
     val topics = listOf(
         "Account" to emptyList(),
         "Chat Settings" to listOf("Wallpaper" to "Ubah latar belakang perbualan", "Chat Appearance" to "Saiz teks, bentuk gelembung dan jarak mesej", "Chat List View" to "Pilih paparan senarai chat 2 atau 3 baris", "Theme" to "Warna utama seluruh aplikasi", "Appearance" to "Latar cerah atau gelap", "Animations" to "Kesan animasi dalam aplikasi"),
-        "Privacy & Security" to listOf("Last Seen" to "Kawal siapa boleh melihat status terakhir", "Two-Step Verification" to "Tambah kata laluan keselamatan akaun Telegram", "Blocked Users" to "Lihat dan urus pengguna yang disekat"),
+        "Privacy & Security" to listOf("Last Seen" to "Kawal siapa boleh melihat status terakhir", "Two-Step Verification" to "Tambah kata laluan keselamatan akaun Telegram", "Auto-Delete Messages" to "Tetapkan tempoh auto-delete untuk chat baharu", "Blocked Users" to "Lihat dan urus pengguna yang disekat"),
         "Notifications" to listOf("Sounds" to "Bunyi mesej dan notifikasi", "Calls" to "Tetapan notifikasi panggilan", "Badges" to "Lencana bilangan mesej belum dibaca"),
         "Data and Storage" to listOf("Storage Usage" to "Semak ruang storan dan kosongkan cache", "Network Usage" to "Lihat statistik data dihantar dan diterima", "Automatic Media Download" to "Tetapan muat turun media automatik", "Data Usage Controls" to "Kawal penggunaan data dan profil muat turun"),
         "Folders & Filters" to listOf("Manage folders and filters" to "Susun penapis dan folder chat dalam satu senarai"),
@@ -10039,6 +10064,8 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                     if (privacyMessage.isNotBlank()) Text(privacyMessage, color = if (privacyMessage.startsWith("Gagal")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
                     Text(localizedText(appLanguage, "Nota: Tetapan ini mengubah peraturan asas dan akan menggantikan pengecualian khusus yang sedia ada.", "Note: This changes the basic privacy rule and replaces any existing exceptions."), color = MutedText, fontSize = 11.sp)
                 }
+            } else if (activeTopic == "Auto-Delete Messages") {
+                DefaultAutoDeleteSettings(appLanguage)
             } else if (activeTopic == "Two-Step Verification") {
                 TwoStepVerificationSettings(appLanguage, context)
             } else if (activeTopic == "Blocked Users") {
