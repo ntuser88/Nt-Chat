@@ -4422,21 +4422,11 @@ object TdLibEngine {
 
     private fun messagePreview(message: TdApi.Message?): String {
         if (message == null) return "Tiada mesej"
-        return when (val content = message.content) {
-            is TdApi.MessageText -> content.text.text.ifBlank { "Mesej" }
-            is TdApi.MessagePhoto -> content.caption.text.ifBlank { "📷 Foto" }
-            is TdApi.MessageVideo -> content.caption.text.ifBlank { "🎥 Video" }
-            is TdApi.MessageDocument -> content.caption.text.ifBlank { "📎 Fail" }
-            is TdApi.MessageSticker -> "Pelekat"
-            is TdApi.MessageAnimation -> "GIF"
-            is TdApi.MessageAudio -> "Audio"
-            is TdApi.MessageVoiceNote -> "Mesej suara"
-            is TdApi.MessageVideoNote -> "Video bulat"
-            is TdApi.MessageLocation -> "Lokasi"
-            is TdApi.MessageContact -> "Kenalan"
-            is TdApi.MessagePoll -> "Undian"
-            else -> "Mesej"
-        }.replace("\n", " ").take(100)
+        // Reuse the full formatter so TDLib service events remain readable in chat-list previews.
+        return messageBody(message)
+            .ifBlank { "Mesej" }
+            .replace("\n", " ")
+            .take(100)
     }
 
     val accountActionState = mutableStateOf("")
