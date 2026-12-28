@@ -10773,7 +10773,8 @@ private fun ChatAppearanceSettingsContent(appLanguage: String, context: android.
                 val previewTextSize = when (draftTextSize) { "small" -> 12.sp; "large" -> 16.sp; else -> 14.sp }
                 val outgoingPreviewColor = Color(android.graphics.Color.parseColor(draftOutgoingColor))
                 val incomingPreviewColor = Color(android.graphics.Color.parseColor(draftIncomingColor))
-                val previewRadius = when (draftBubbleStyle) { "soft" -> 22.dp; "square" -> 7.dp; else -> 15.dp }
+                val previewIncomingShape = messageBubbleShape(draftBubbleStyle, false)
+                val previewOutgoingShape = messageBubbleShape(draftBubbleStyle, true)
                 Column(
                     Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -10787,12 +10788,12 @@ private fun ChatAppearanceSettingsContent(appLanguage: String, context: android.
                     ) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
                             Text(localizedText(appLanguage, "Hai! Ini contoh mesej.", "Hi! This is a sample message."), color = ThemeText, fontSize = previewTextSize,
-                                modifier = Modifier.clip(RoundedCornerShape(previewRadius)).background(incomingPreviewColor)
+                                modifier = Modifier.clip(previewIncomingShape).background(incomingPreviewColor)
                                     .padding(horizontal = 12.dp, vertical = if (draftSpacing == "compact") 6.dp else 9.dp))
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                             Text(localizedText(appLanguage, "Nampak lebih kemas 😊", "Looks neater 😊"), color = Color.White, fontSize = previewTextSize,
-                                modifier = Modifier.clip(RoundedCornerShape(previewRadius)).background(outgoingPreviewColor)
+                                modifier = Modifier.clip(previewOutgoingShape).background(outgoingPreviewColor)
                                     .padding(horizontal = 12.dp, vertical = if (draftSpacing == "compact") 6.dp else 9.dp))
                         }
                     }
@@ -10830,12 +10831,47 @@ private fun ChatAppearanceSettingsContent(appLanguage: String, context: android.
                                 .clickable { draftTextSize = option.first }.padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(option.second, color = ThemeText, modifier = Modifier.weight(1f))
+                            Text(localizedText(appLanguage, option.second, option.second), color = ThemeText, modifier = Modifier.weight(1f))
                             if (draftTextSize == option.first) Icon(Icons.Default.Check, null, tint = AccentColor)
                         }
                     }
                     Text(localizedText(appLanguage, "Bentuk gelembung mesej", "Message bubble shape"), color = ThemeText, fontWeight = FontWeight.SemiBold)
-                    listOf("classic" to localizedText(appLanguage, "Klasik", "Classic"), "soft" to localizedText(appLanguage, "Bulat lembut", "Rounded"), "square" to localizedText(appLanguage, "Petak lembut", "Soft square")).forEach { option ->
+                    listOf(
+                        "classic" to "Klasik",
+                        "grouped" to "Sudut asimetri (grouped)",
+                        "pill" to "Pill / kapsul",
+                        "speech" to "Komik / speech tail",
+                        "chamfer" to "Potongan pepenjuru (chamfer)",
+                        "offset" to "Kad bertindih (offset shadow)",
+                        "glass" to "Kaca kabur (glassmorphism pill)",
+                        "squircle" to "Squircle (superellipse)",
+                        "ticket" to "Ticket / berlekuk sisi",
+                        "ribbon" to "Ribbon / reben berlipat",
+                        "hexagon" to "Hexagon / heksagon",
+                        "octagon" to "Octagon / oktagon",
+                        "chevron" to "Chevron / panah sisi",
+                        "zigzag" to "Zig-zag / bergerigi",
+                        "scalloped" to "Scalloped / berombak tepi",
+                        "cloud" to "Cloud / awan",
+                        "blob" to "Blob / organik cair",
+                        "teardrop" to "Teardrop / titisan air",
+                        "folder" to "Folder tab / tab fail",
+                        "postit" to "Post-it / nota melekit berlipat",
+                        "envelope" to "Envelope / sampul surat",
+                        "stamp" to "Stamp / setem bergerigi",
+                        "terminal" to "Terminal / bingkai console",
+                        "bracket" to "Bracket / kurungan sisi",
+                        "underline" to "Underline / garis bawah sahaja",
+                        "split_tone" to "Split-tone / dua tona pepenjuru",
+                        "double_border" to "Double-border / bingkai berkembar",
+                        "neon" to "Neon glow / bingkai berpendar",
+                        "cutout" to "Cutout / tebukan latar",
+                        "floating" to "Floating / tanpa latar",
+                        "inset" to "Inset / lekuk ke dalam",
+                        "corner_cut" to "Corner-cut / potongan 1 bucu",
+                        "diamond" to "Diamond / berlian",
+                        "split_pill" to "Capsule terbelah (split pill)"
+                    ).forEach { option ->
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
                                 .background(if (draftBubbleStyle == option.first) AccentColor.copy(alpha = 0.15f) else ThemePanelAlt)
