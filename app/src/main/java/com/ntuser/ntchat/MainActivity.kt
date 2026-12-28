@@ -1986,6 +1986,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                         else -> 200
                     }
                     androidx.compose.animation.AnimatedVisibility(
+                        modifier = Modifier.animateItemPlacement(animationSpec = tween(chatItemAnimationDuration)),
                         visible = true,
                         enter = androidx.compose.animation.fadeIn(animationSpec = tween(chatItemAnimationDuration)) +
                             androidx.compose.animation.slideInVertically(
@@ -1998,7 +1999,6 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, onChatClick: (TelegramC
                     ) {
                     Row(
                         Modifier
-                            .animateItemPlacement(animationSpec = tween(chatItemAnimationDuration))
                             .animateContentSize(animationSpec = tween(chatItemAnimationDuration))
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 7.dp)
@@ -4890,6 +4890,7 @@ private fun ColumnScope.ChatScreen(
                             label = "messageSelectionScale"
                         )
                         androidx.compose.animation.AnimatedVisibility(
+                            modifier = Modifier.animateItemPlacement(animationSpec = tween(itemAnimationDuration)),
                             visible = !pendingMessageRemovalIds.contains(message.id),
                             enter = androidx.compose.animation.fadeIn(animationSpec = tween(itemAnimationDuration)) +
                                 androidx.compose.animation.slideInVertically(
@@ -4900,8 +4901,7 @@ private fun ColumnScope.ChatScreen(
                     val isFramelessStickerOrEmoji = message.mediaType == "sticker" || (message.isText && isEmojiOnlyMessageText(message.text))
                     val isFramelessSystemMessage = message.isServiceMessage
                     Row(
-                        Modifier.animateItemPlacement(animationSpec = tween(itemAnimationDuration))
-                            .fillMaxWidth()
+                        Modifier.fillMaxWidth()
                             .padding(vertical = if (isFramelessSystemMessage) 0.dp else chatSpacing / 2)
                             .clickable {
                             if (selectedMessageIds.isNotEmpty()) {
