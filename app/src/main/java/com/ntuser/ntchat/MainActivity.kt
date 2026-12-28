@@ -3159,7 +3159,6 @@ private fun ColumnScope.ChatScreen(
     val outgoingBubbleColor = Color(android.graphics.Color.parseColor(wallpaperPrefs.getString("bubble_outgoing_color", "#245A82")))
     val incomingBubbleColor = Color(android.graphics.Color.parseColor(wallpaperPrefs.getString("bubble_incoming_color", "#263342")))
     val chatBubbleStyle = wallpaperPrefs.getString("chat_bubble_style", "classic") ?: "classic"
-    val chatBubbleShape = messageBubbleShape(chatBubbleStyle, message.outgoing)
     val chatSpacing = if (wallpaperPrefs.getString("chat_spacing", "comfortable") == "compact") 4.dp else 8.dp
     val chatBubbleVerticalPadding = if (wallpaperPrefs.getString("chat_spacing", "comfortable") == "compact") 6.dp else 9.dp
     val wallpaperBitmap by produceState<android.graphics.Bitmap?>(initialValue = null, wallpaperPath) {
@@ -5126,6 +5125,7 @@ private fun ColumnScope.ChatScreen(
                                 androidx.compose.animation.shrinkVertically(animationSpec = tween(itemAnimationDuration))
                         ) {
                     val isFramelessStickerOrEmoji = message.mediaType == "sticker" || (message.isText && isEmojiOnlyMessageText(message.text))
+                    val chatBubbleShape = messageBubbleShape(chatBubbleStyle, message.outgoing)
                     val isFramelessSystemMessage = message.isServiceMessage
                     Row(
                         Modifier.fillMaxWidth()
