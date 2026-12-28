@@ -10663,7 +10663,13 @@ private fun ChatAppearanceSettingsContent(appLanguage: String, context: android.
                 var appliedTextSize by remember { mutableStateOf(chatPrefs.getString("chat_text_size", "medium") ?: "medium") }
                 var appliedBubbleStyle by remember { mutableStateOf(chatPrefs.getString("chat_bubble_style", "classic") ?: "classic") }
                 var appliedSpacing by remember { mutableStateOf(chatPrefs.getString("chat_spacing", "comfortable") ?: "comfortable") }
-                val bubbleColors = listOf("#245A82", "#236B55", "#6B4C8A", "#80552D", "#7A3F5D", "#34495E", "#D5F0FF", "#D9F2E3", "#E9DDF8", "#F4E5D2", "#F7DDE8", "#F0F2F5")
+                val bubbleColors = listOf(
+                    "#17324D", "#1F4563", "#245A82", "#176B87", "#147D86", "#176B55",
+                    "#28734A", "#526B24", "#806515", "#8A4F18", "#85401D", "#87352B",
+                    "#8A2945", "#762D59", "#663B83", "#51418A", "#3F4F91", "#34495E",
+                    "#263342", "#37474F", "#455A64", "#5D4037", "#4E342E", "#3E2723",
+                    "#5D3A1A", "#6D4C41", "#4A3B2A", "#3B3B3B", "#202A44", "#30364F"
+                )
                 var appliedOutgoingColor by remember { mutableStateOf(chatPrefs.getString("bubble_outgoing_color", "#245A82") ?: "#245A82") }
                 var appliedIncomingColor by remember { mutableStateOf(chatPrefs.getString("bubble_incoming_color", "#263342") ?: "#263342") }
                 var draftOutgoingColor by remember(appliedOutgoingColor) { mutableStateOf(appliedOutgoingColor) }
@@ -10698,25 +10704,29 @@ private fun ChatAppearanceSettingsContent(appLanguage: String, context: android.
                         }
                     }
                     Text(localizedText(appLanguage, "Warna bubble mesej dihantar", "Sent message bubble color"), color = ThemeText, fontWeight = FontWeight.SemiBold)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
-                        bubbleColors.take(6).forEach { hex ->
-                            Box(
-                                Modifier.size(34.dp).clip(CircleShape).background(Color(android.graphics.Color.parseColor(hex)))
-                                    .border(if (draftOutgoingColor == hex) 3.dp else 1.dp, if (draftOutgoingColor == hex) AccentColor else ThemeOutline, CircleShape)
-                                    .clickable { draftOutgoingColor = hex },
-                                contentAlignment = Alignment.Center
-                            ) { if (draftOutgoingColor == hex) Icon(Icons.Default.Check, null, tint = Color.White, modifier = Modifier.size(17.dp)) }
+                    bubbleColors.chunked(6).forEach { colorRow ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                            colorRow.forEach { hex ->
+                                Box(
+                                    Modifier.size(34.dp).clip(CircleShape).background(Color(android.graphics.Color.parseColor(hex)))
+                                        .border(if (draftOutgoingColor == hex) 3.dp else 1.dp, if (draftOutgoingColor == hex) AccentColor else ThemeOutline, CircleShape)
+                                        .clickable { draftOutgoingColor = hex },
+                                    contentAlignment = Alignment.Center
+                                ) { if (draftOutgoingColor == hex) Icon(Icons.Default.Check, null, tint = Color.White, modifier = Modifier.size(17.dp)) }
+                            }
                         }
                     }
                     Text(localizedText(appLanguage, "Warna bubble mesej diterima", "Received message bubble color"), color = ThemeText, fontWeight = FontWeight.SemiBold)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
-                        bubbleColors.drop(6).forEach { hex ->
-                            Box(
-                                Modifier.size(34.dp).clip(CircleShape).background(Color(android.graphics.Color.parseColor(hex)))
-                                    .border(if (draftIncomingColor == hex) 3.dp else 1.dp, if (draftIncomingColor == hex) AccentColor else ThemeOutline, CircleShape)
-                                    .clickable { draftIncomingColor = hex },
-                                contentAlignment = Alignment.Center
-                            ) { if (draftIncomingColor == hex) Icon(Icons.Default.Check, null, tint = Color(0xFF17202E), modifier = Modifier.size(17.dp)) }
+                    bubbleColors.chunked(6).forEach { colorRow ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                            colorRow.forEach { hex ->
+                                Box(
+                                    Modifier.size(34.dp).clip(CircleShape).background(Color(android.graphics.Color.parseColor(hex)))
+                                        .border(if (draftIncomingColor == hex) 3.dp else 1.dp, if (draftIncomingColor == hex) AccentColor else ThemeOutline, CircleShape)
+                                        .clickable { draftIncomingColor = hex },
+                                    contentAlignment = Alignment.Center
+                                ) { if (draftIncomingColor == hex) Icon(Icons.Default.Check, null, tint = Color.White, modifier = Modifier.size(17.dp)) }
+                            }
                         }
                     }
                     Text(localizedText(appLanguage, "Saiz teks", "Text size"), color = ThemeText, fontWeight = FontWeight.SemiBold)
