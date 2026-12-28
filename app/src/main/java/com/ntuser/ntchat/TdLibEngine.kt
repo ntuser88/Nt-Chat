@@ -451,8 +451,10 @@ object TdLibEngine {
                                 trendingStickerSetsState.value = trendingStickerSetsState.value.map { set ->
                                     if (set.previewFileId == file.id) set.copy(previewPath = file.local.path) else set
                                 }
-                                if (pendingThumbnailDownloads.remove(file.id)) {
+                                val chatPreviewThumbnailReady = pendingThumbnailDownloads.remove(file.id)
+                                if (chatPreviewThumbnailReady) {
                                     mediaThumbnailPaths[file.id] = file.local.path
+                                    publishChats()
                                 }
                                 if (messages.values.any { mediaFileFor(it)?.id == file.id || mediaThumbnailFileFor(it)?.id == file.id }) publishMessages()
                                 searchResultsState.value = searchResultsState.value.map { result ->
@@ -3535,6 +3537,7 @@ object TdLibEngine {
                 result.local.isDownloadingCompleted && result.local.path.isNotBlank()) {
                 mediaThumbnailPaths[result.id] = result.local.path
                 pendingThumbnailDownloads.remove(result.id)
+                publishChats()
                 if (messages[message.id] != null) publishMessages()
             }
         }
