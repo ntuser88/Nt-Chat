@@ -9527,7 +9527,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
     Column(
         Modifier.fillMaxWidth().weight(1f)
             .animateContentSize(tween(settingsNavigationDuration))
-            .verticalScroll(rememberScrollState())
+            .then(if (activeTopic == "Chat Appearance") Modifier else Modifier.verticalScroll(rememberScrollState()))
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -10775,28 +10775,14 @@ private fun ChatAppearanceSettingsContent(appLanguage: String, context: android.
                 val incomingPreviewColor = Color(android.graphics.Color.parseColor(draftIncomingColor))
                 val previewIncomingShape = messageBubbleShape(draftBubbleStyle, false)
                 val previewOutgoingShape = messageBubbleShape(draftBubbleStyle, true)
+                Box(Modifier.fillMaxSize()) {
                 Column(
-                    Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(16.dp),
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                        .background(PanelColor, RoundedCornerShape(16.dp)).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 176.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Text(localizedText(appLanguage, "Penampilan chat", "Chat appearance"), color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Text(localizedText(appLanguage, "Ubah paparan mesej dalam semua perbualan Nt-Chat. Perubahan hanya digunakan selepas tekan Guna.", "Customize message appearance in all NT-CHAT conversations. Changes take effect after you tap Apply."), color = MutedText, fontSize = 12.sp)
-                    Text(localizedText(appLanguage, "Pratonton", "Preview"), color = ThemeText, fontWeight = FontWeight.SemiBold)
-                    Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(AppBackground).padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(if (draftSpacing == "compact") 4.dp else 9.dp)
-                    ) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
-                            Text(localizedText(appLanguage, "Hai! Ini contoh mesej.", "Hi! This is a sample message."), color = ThemeText, fontSize = previewTextSize,
-                                modifier = Modifier.clip(previewIncomingShape).background(incomingPreviewColor)
-                                    .padding(horizontal = 12.dp, vertical = if (draftSpacing == "compact") 6.dp else 9.dp))
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                            Text(localizedText(appLanguage, "Nampak lebih kemas 😊", "Looks neater 😊"), color = Color.White, fontSize = previewTextSize,
-                                modifier = Modifier.clip(previewOutgoingShape).background(outgoingPreviewColor)
-                                    .padding(horizontal = 12.dp, vertical = if (draftSpacing == "compact") 6.dp else 9.dp))
-                        }
-                    }
                     Text(localizedText(appLanguage, "Warna bubble mesej dihantar", "Sent message bubble color"), color = ThemeText, fontWeight = FontWeight.SemiBold)
                     bubbleColors.chunked(6).forEach { colorRow ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -10925,6 +10911,32 @@ private fun ChatAppearanceSettingsContent(appLanguage: String, context: android.
                         enabled = draftTextSize != appliedTextSize || draftBubbleStyle != appliedBubbleStyle || draftSpacing != appliedSpacing,
                         modifier = Modifier.fillMaxWidth()
                     ) { Text(localizedText(appLanguage, "Batal perubahan", "Discard changes"), color = ThemeText) }
+                }
+                Column(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 8.dp)
+                        .border(1.dp, ThemeOutline.copy(alpha = 0.75f), RoundedCornerShape(16.dp))
+                        .background(PanelColor.copy(alpha = 0.97f), RoundedCornerShape(16.dp))
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Text(localizedText(appLanguage, "Pratonton", "Preview"), color = ThemeText, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(AppBackground).padding(9.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (draftSpacing == "compact") 4.dp else 7.dp)
+                    ) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+                            Text(localizedText(appLanguage, "Hai! Ini contoh mesej.", "Hi! This is a sample message."), color = ThemeText, fontSize = previewTextSize,
+                                modifier = Modifier.clip(previewIncomingShape).background(incomingPreviewColor)
+                                    .padding(horizontal = 12.dp, vertical = if (draftSpacing == "compact") 6.dp else 9.dp))
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            Text(localizedText(appLanguage, "Nampak lebih kemas 😊", "Looks neater 😊"), color = Color.White, fontSize = previewTextSize,
+                                modifier = Modifier.clip(previewOutgoingShape).background(outgoingPreviewColor)
+                                    .padding(horizontal = 12.dp, vertical = if (draftSpacing == "compact") 6.dp else 9.dp))
+                        }
+                    }
+                }
                 }
 }
 
