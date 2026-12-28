@@ -5554,6 +5554,7 @@ private fun ColumnScope.ChatScreen(
                                 message.mediaType != "document" &&
                                 message.mediaType != "animation" &&
                                 message.mediaType != "audio" &&
+                                !(message.mediaType == "voice" && message.text == "Mesej suara") &&
                                 message.mediaType != "sticker" &&
                                 message.mediaType != "video_note" &&
                                 message.mediaType != "call" &&
