@@ -35,6 +35,8 @@ data class TelegramStorageUsage(
 data class TelegramAccountInfo(val name: String, val phoneNumber: String, val username: String, val bio: String, val profilePhotoPath: String = "", val profilePhotoId: Long = 0L)
 
 
+data class TelegramBlockedUserRow(val userId: Long, val name: String, val username: String = "")
+
 data class TelegramSessionRow(val id: Long, val isCurrent: Boolean, val applicationName: String, val applicationVersion: String, val deviceModel: String, val platform: String, val systemVersion: String, val ipAddress: String, val location: String, val lastActiveDate: Int)
 
 data class TelegramCallHistoryRow(
@@ -2882,7 +2884,8 @@ object TdLibEngine {
         val userId = (chats[chatId]?.type as? TdApi.ChatTypePrivate)?.userId
         if (userId == null) { onResult(false, "Pengguna tidak ditemui."); return }
         client?.send(TdApi.SetMessageSenderBlockList(TdApi.MessageSenderUser(userId), TdApi.BlockListMain())) { result ->
-            if (result is TdApi.Error) onResult(false, "Gagal menyekat pengguna: ${result.message}") else onResult(true, "Pengguna telah disekat.")
+            if (result is TdApi.Error) onResult(false, "Gagal menyekat pengguna: ${result.message}")
+            else { loadBlockedUsers(); onResult(true, "Pengguna telah disekat.") }
         } ?: onResult(false, "TDLib belum bersedia.")
     }
 
@@ -4514,6 +4517,67 @@ object TdLibEngine {
         }
     }
     val lastSeenPrivacyState = mutableStateOf("Contacts")
+
+    val blockedUsersState = mutableStateOf<List<TelegramBlockedUserRow>>(emptyList())
+    val blockedUsersLoadingState = mutableStateOf(false)
+    val blockedUsersMessageState = mutableStateOf("")
+
+    fun loadBlockedUsers() {
+        blockedUsersLoadingState.value = true
+        blockedUsersMessageState.value = ""
+        client?.send(TdApi.GetBlockedMessageSenders(TdApi.BlockListMain(), 0, 100)) { result ->
+            if (result is TdApi.MessageSenders) {
+                val ids = result.senders.orEmpty().mapNotNull { (it as? TdApi.MessageSenderUser)?.userId }.distinct()
+                if (ids.isEmpty()) {
+                    blockedUsersState.value = emptyList()
+                    blockedUsersLoadingState.value = false
+                    blockedUsersMessageState.value = "Tiada pengguna disekat."
+                } else {
+                    val rows = ConcurrentHashMap<Long, TelegramBlockedUserRow>()
+                    val remaining = java.util.concurrent.atomic.AtomicInteger(ids.size)
+                    ids.forEach { userId ->
+                        client?.send(TdApi.GetUser(userId)) { userResult ->
+                            if (userResult is TdApi.User) {
+                                val name = listOf(userResult.firstName, userResult.lastName)
+                                    .filter { it.isNotBlank() }.joinToString(" ")
+                                    .ifBlank { "Pengguna Telegram" }
+                                val username = userResult.usernames?.activeUsernames?.firstOrNull().orEmpty()
+                                rows[userId] = TelegramBlockedUserRow(userId, name, username)
+                            }
+                            if (remaining.decrementAndGet() == 0) {
+                                blockedUsersState.value = rows.values.sortedBy { it.name.lowercase() }
+                                blockedUsersLoadingState.value = false
+                                if (blockedUsersState.value.isEmpty()) blockedUsersMessageState.value = "Maklumat pengguna yang disekat tidak dapat dimuatkan."
+                            }
+                        } ?: run {
+                            if (remaining.decrementAndGet() == 0) {
+                                blockedUsersState.value = rows.values.sortedBy { it.name.lowercase() }
+                                blockedUsersLoadingState.value = false
+                            }
+                        }
+                    }
+                }
+            } else {
+                blockedUsersLoadingState.value = false
+                blockedUsersMessageState.value = if (result is TdApi.Error) "Gagal memuatkan senarai sekatan: ${result.message}" else "Senarai pengguna disekat tidak dapat dibaca."
+            }
+        } ?: run {
+            blockedUsersLoadingState.value = false
+            blockedUsersMessageState.value = "TDLib belum bersedia."
+        }
+    }
+
+    fun unblockUser(userId: Long, onResult: (Boolean, String) -> Unit = { _, _ -> }) {
+        client?.send(TdApi.SetMessageSenderBlockList(TdApi.MessageSenderUser(userId), null)) { result ->
+            if (result is TdApi.Error) {
+                onResult(false, "Gagal membuka sekatan: ${result.message}")
+            } else {
+                blockedUsersState.value = blockedUsersState.value.filterNot { it.userId == userId }
+                blockedUsersMessageState.value = if (blockedUsersState.value.isEmpty()) "Tiada pengguna disekat." else ""
+                onResult(true, "Sekatan pengguna berjaya dibuka.")
+            }
+        } ?: onResult(false, "TDLib belum bersedia.")
+    }
     val lastSeenPrivacyLoadingState = mutableStateOf(false)
     val lastSeenPrivacyMessageState = mutableStateOf("")
     val activeSessionsState = mutableStateOf<List<TelegramSessionRow>>(emptyList())
