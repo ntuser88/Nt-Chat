@@ -9499,12 +9499,12 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
     var phoneChangeMode by remember { mutableStateOf(false) }
     BackHandler(enabled = selectedTopic != null) { if (selectedSubtopic != null) selectedSubtopic = null else selectedTopic = null }
     LaunchedEffect(Unit) { TdLibEngine.loadAccountInfo() }
-    LaunchedEffect(activeTopic) { if (activeTopic == "Account") TdLibEngine.loadAccountInfo(); if (activeTopic == "Last Seen") TdLibEngine.loadLastSeenPrivacy(); if (activeTopic == "Devices") TdLibEngine.loadActiveSessions(); if (activeTopic == "Blocked Users") TdLibEngine.loadBlockedUsers() }
+    LaunchedEffect(activeTopic) { if (activeTopic == "Account") TdLibEngine.loadAccountInfo(); if (activeTopic == "Last Seen") TdLibEngine.loadLastSeenPrivacy(); if (activeTopic == "Devices") TdLibEngine.loadActiveSessions(); if (activeTopic == "Blocked Users") TdLibEngine.loadBlockedUsers(); if (activeTopic == "Two-Step Verification") TdLibEngine.loadTwoStepPasswordState() }
 
     val topics = listOf(
         "Account" to emptyList(),
         "Chat Settings" to listOf("Wallpaper" to "Ubah latar belakang perbualan", "Chat Appearance" to "Saiz teks, bentuk gelembung dan jarak mesej", "Chat List View" to "Pilih paparan senarai chat 2 atau 3 baris", "Theme" to "Warna utama seluruh aplikasi", "Appearance" to "Latar cerah atau gelap", "Animations" to "Kesan animasi dalam aplikasi"),
-        "Privacy & Security" to listOf("Last Seen" to "Kawal siapa boleh melihat status terakhir", "Blocked Users" to "Lihat dan urus pengguna yang disekat"),
+        "Privacy & Security" to listOf("Last Seen" to "Kawal siapa boleh melihat status terakhir", "Two-Step Verification" to "Tambah kata laluan keselamatan akaun Telegram", "Blocked Users" to "Lihat dan urus pengguna yang disekat"),
         "Notifications" to listOf("Sounds" to "Bunyi mesej dan notifikasi", "Calls" to "Tetapan notifikasi panggilan", "Badges" to "Lencana bilangan mesej belum dibaca"),
         "Data and Storage" to listOf("Storage Usage" to "Semak ruang storan dan kosongkan cache", "Network Usage" to "Lihat statistik data dihantar dan diterima", "Automatic Media Download" to "Tetapan muat turun media automatik", "Data Usage Controls" to "Kawal penggunaan data dan profil muat turun"),
         "Folders & Filters" to listOf("Manage folders and filters" to "Susun penapis dan folder chat dalam satu senarai"),
@@ -9991,6 +9991,51 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                     if (privacyMessage.isNotBlank()) Text(privacyMessage, color = if (privacyMessage.startsWith("Gagal")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
                     Text(localizedText(appLanguage, "Nota: Tetapan ini mengubah peraturan asas dan akan menggantikan pengecualian khusus yang sedia ada.", "Note: This changes the basic privacy rule and replaces any existing exceptions."), color = MutedText, fontSize = 11.sp)
                 }
+            } else if (activeTopic == "Two-Step Verification") {
+                val passwordState by TdLibEngine.twoStepPasswordState
+                val loadingPassword by TdLibEngine.twoStepPasswordLoadingState
+                val passwordMessage by TdLibEngine.twoStepPasswordMessageState
+                val codePending by TdLibEngine.twoStepPasswordCodePendingState
+                var oldPassword by remember { mutableStateOf("") }
+                var newPassword by remember { mutableStateOf("") }
+                var confirmPassword by remember { mutableStateOf("") }
+                var passwordHint by remember { mutableStateOf("") }
+                var recoveryEmail by remember { mutableStateOf("") }
+                var recoveryCode by remember { mutableStateOf("") }
+                var showDisableConfirm by remember { mutableStateOf(false) }
+                Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(localizedText(appLanguage, "Pengesahan 2 langkah", "Two-step verification"), color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text(if (passwordState?.hasPassword == true) localizedText(appLanguage, "Diaktifkan", "Enabled") else localizedText(appLanguage, "Tidak diaktifkan", "Not enabled"), color = if (passwordState?.hasPassword == true) AccentColor else MutedText, fontSize = 13.sp)
+                        }
+                        AnimatedPressIconButton(onClick = { TdLibEngine.loadTwoStepPasswordState() }, enabled = !loadingPassword) { Icon(Icons.Default.Refresh, contentDescription = localizedText(appLanguage, "Muat semula", "Refresh"), tint = AccentColor) }
+                    }
+                    Text(localizedText(appLanguage, "Kata laluan ini akan diminta apabila akaun Telegram anda dilog masuk pada peranti baharu.", "This password will be required when your Telegram account is logged in on a new device."), color = MutedText, fontSize = 12.sp)
+                    if (loadingPassword && passwordState == null) { Box(Modifier.fillMaxWidth().padding(18.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AccentColor) } }
+                    if (passwordState != null && !codePending) {
+                        if (passwordState?.hasPassword == true) {
+                            Text(localizedText(appLanguage, "Kata laluan semasa diperlukan untuk menukar atau mematikan ciri ini.", "Your current password is required to change or disable this feature."), color = MutedText, fontSize = 12.sp)
+                            OutlinedTextField(value = oldPassword, onValueChange = { oldPassword = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(localizedText(appLanguage, "Kata laluan semasa", "Current password")) }, visualTransformation = PasswordVisualTransformation())
+                        }
+                        OutlinedTextField(value = newPassword, onValueChange = { newPassword = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(if (passwordState?.hasPassword == true) localizedText(appLanguage, "Kata laluan baharu", "New password") else localizedText(appLanguage, "Cipta kata laluan", "Create password")) }, visualTransformation = PasswordVisualTransformation())
+                        OutlinedTextField(value = confirmPassword, onValueChange = { confirmPassword = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(localizedText(appLanguage, "Sahkan kata laluan", "Confirm password")) }, visualTransformation = PasswordVisualTransformation())
+                        OutlinedTextField(value = passwordHint, onValueChange = { passwordHint = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(localizedText(appLanguage, "Petunjuk kata laluan (pilihan)", "Password hint (optional)")) })
+                        OutlinedTextField(value = recoveryEmail, onValueChange = { recoveryEmail = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(localizedText(appLanguage, "E-mel pemulihan (pilihan)", "Recovery email (optional)")) }, placeholder = { Text("name@example.com") })
+                        Button(onClick = {
+                            if (newPassword != confirmPassword) android.widget.Toast.makeText(context, localizedText(appLanguage, "Kata laluan tidak sepadan.", "Passwords do not match."), android.widget.Toast.LENGTH_SHORT).show()
+                            else { TdLibEngine.updateTwoStepPassword(oldPassword, newPassword, passwordHint, recoveryEmail); oldPassword = ""; newPassword = ""; confirmPassword = ""; passwordHint = ""; recoveryEmail = "" }
+                        }, enabled = !loadingPassword && newPassword.isNotBlank() && confirmPassword.isNotBlank() && (passwordState?.hasPassword != true || oldPassword.isNotBlank()), modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = AccentColor)) { Text(if (passwordState?.hasPassword == true) localizedText(appLanguage, "Tukar kata laluan", "Change password") else localizedText(appLanguage, "Aktifkan pengesahan 2 langkah", "Enable two-step verification"), color = ThemeText) }
+                        if (passwordState?.hasPassword == true) TextButton(onClick = { showDisableConfirm = true }, enabled = !loadingPassword, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, "Matikan pengesahan 2 langkah", "Turn off two-step verification"), color = Color(0xFFFF8A80)) }
+                    }
+                    if (codePending) {
+                        Text(localizedText(appLanguage, "Masukkan kod yang dihantar ke e-mel pemulihan untuk melengkapkan perubahan.", "Enter the code sent to your recovery email to complete the change."), color = MutedText, fontSize = 12.sp)
+                        OutlinedTextField(value = recoveryCode, onValueChange = { recoveryCode = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(localizedText(appLanguage, "Kod e-mel", "Email code")) })
+                        Button(onClick = { TdLibEngine.submitTwoStepRecoveryEmailCode(recoveryCode); recoveryCode = "" }, enabled = !loadingPassword && recoveryCode.isNotBlank(), modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = AccentColor)) { Text(localizedText(appLanguage, "Sahkan e-mel", "Verify email"), color = ThemeText) }
+                    }
+                    if (passwordMessage.isNotBlank()) Text(passwordMessage, color = if (passwordMessage.startsWith("Gagal") || passwordMessage.startsWith("Kod tidak sah")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
+                }
+                if (showDisableConfirm) AlertDialog(onDismissRequest = { showDisableConfirm = false }, title = { Text(localizedText(appLanguage, "Matikan pengesahan 2 langkah?", "Turn off two-step verification?"), color = ThemeText) }, text = { Text(localizedText(appLanguage, "Akaun anda tidak lagi dilindungi oleh kata laluan tambahan. Masukkan kata laluan semasa dan kosongkan medan kata laluan baharu untuk mematikannya.", "Your account will no longer be protected by the additional password. Enter your current password and leave the new password fields empty to turn it off."), color = MutedText) }, confirmButton = { TextButton(onClick = { showDisableConfirm = false; TdLibEngine.updateTwoStepPassword(oldPassword, "", "", ""); oldPassword = "" }) { Text(localizedText(appLanguage, "Teruskan", "Continue"), color = Color(0xFFFF8A80)) } }, dismissButton = { TextButton(onClick = { showDisableConfirm = false }) { Text(localizedText(appLanguage, "Batal", "Cancel"), color = MutedText) } }, containerColor = PanelColor)
             } else if (activeTopic == "Blocked Users") {
                 val blockedUsers by TdLibEngine.blockedUsersState
                 val loadingBlockedUsers by TdLibEngine.blockedUsersLoadingState
