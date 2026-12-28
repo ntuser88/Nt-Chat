@@ -4604,6 +4604,67 @@ object TdLibEngine {
             }
         } ?: run { twoStepPasswordLoadingState.value = false; twoStepPasswordMessageState.value = "TDLib belum bersedia." }
     }
+    val phoneNumberPrivacyState = mutableStateOf("Nobody")
+    val phoneFindingPrivacyState = mutableStateOf("Contacts")
+    val phonePrivacyLoadingState = mutableStateOf(false)
+    val phonePrivacyMessageState = mutableStateOf("")
+
+    fun loadPhoneNumberPrivacy() {
+        phonePrivacyLoadingState.value = true
+        phonePrivacyMessageState.value = ""
+        var pending = 2
+        fun done() { pending--; if (pending <= 0) phonePrivacyLoadingState.value = false }
+        client?.send(TdApi.GetUserPrivacySettingRules(TdApi.UserPrivacySettingShowPhoneNumber())) { result ->
+            if (result is TdApi.UserPrivacySettingRules) {
+                val rules = result.rules.orEmpty()
+                phoneNumberPrivacyState.value = when {
+                    rules.any { it is TdApi.UserPrivacySettingRuleAllowAll } -> "Everyone"
+                    rules.any { it is TdApi.UserPrivacySettingRuleAllowContacts } -> "Contacts"
+                    else -> "Nobody"
+                }
+            } else phonePrivacyMessageState.value = (result as? TdApi.Error)?.message ?: "Gagal memuatkan tetapan nombor telefon."
+            done()
+        }
+        client?.send(TdApi.GetUserPrivacySettingRules(TdApi.UserPrivacySettingAllowFindingByPhoneNumber())) { result ->
+            if (result is TdApi.UserPrivacySettingRules) {
+                val rules = result.rules.orEmpty()
+                phoneFindingPrivacyState.value = when {
+                    rules.any { it is TdApi.UserPrivacySettingRuleAllowAll } -> "Everyone"
+                    rules.any { it is TdApi.UserPrivacySettingRuleAllowContacts } -> "Contacts"
+                    else -> "Nobody"
+                }
+            } else phonePrivacyMessageState.value = (result as? TdApi.Error)?.message ?: "Gagal memuatkan tetapan carian nombor."
+            done()
+        }
+        if (client == null) { phonePrivacyLoadingState.value = false; phonePrivacyMessageState.value = "TDLib belum bersedia." }
+    }
+
+    fun updatePhonePrivacy(show: String, find: String) {
+        if (show !in listOf("Everyone", "Contacts", "Nobody") || find !in listOf("Everyone", "Contacts", "Nobody")) return
+        phonePrivacyLoadingState.value = true
+        phonePrivacyMessageState.value = "Menyimpan tetapan..."
+        fun rules(value: String): TdApi.UserPrivacySettingRules {
+            val entries = when (value) {
+                "Everyone" -> arrayOf<TdApi.UserPrivacySettingRule>(TdApi.UserPrivacySettingRuleAllowAll())
+                "Contacts" -> arrayOf<TdApi.UserPrivacySettingRule>(TdApi.UserPrivacySettingRuleAllowContacts(), TdApi.UserPrivacySettingRuleRestrictAll())
+                else -> arrayOf<TdApi.UserPrivacySettingRule>(TdApi.UserPrivacySettingRuleRestrictAll())
+            }
+            return TdApi.UserPrivacySettingRules(entries)
+        }
+        var remaining = 2
+        var failed = false
+        fun finish(error: TdApi.Error?) {
+            if (error != null) { failed = true; phonePrivacyMessageState.value = "Gagal (${error.code}): ${error.message}" }
+            remaining--
+            if (remaining == 0) {
+                phonePrivacyLoadingState.value = false
+                if (!failed) { phonePrivacyMessageState.value = "Tetapan nombor telefon berjaya disimpan."; loadPhoneNumberPrivacy() }
+            }
+        }
+        client?.send(TdApi.SetUserPrivacySettingRules(TdApi.UserPrivacySettingShowPhoneNumber(), rules(show))) { result -> finish(result as? TdApi.Error) }
+        client?.send(TdApi.SetUserPrivacySettingRules(TdApi.UserPrivacySettingAllowFindingByPhoneNumber(), rules(find))) { result -> finish(result as? TdApi.Error) }
+    }
+
     val lastSeenPrivacyState = mutableStateOf("Contacts")
 
     val blockedUsersState = mutableStateOf<List<TelegramBlockedUserRow>>(emptyList())
