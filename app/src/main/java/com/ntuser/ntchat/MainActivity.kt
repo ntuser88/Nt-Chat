@@ -9592,7 +9592,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
     var phoneChangeMode by remember { mutableStateOf(false) }
     BackHandler(enabled = selectedTopic != null) { if (selectedSubtopic != null) selectedSubtopic = null else selectedTopic = null }
     LaunchedEffect(Unit) { TdLibEngine.loadAccountInfo() }
-    LaunchedEffect(activeTopic) { if (activeTopic == "Account") TdLibEngine.loadAccountInfo(); if (activeTopic == "Last Seen") TdLibEngine.loadLastSeenPrivacy(); if (activeTopic == "Phone Number") TdLibEngine.loadPhoneNumberPrivacy(); if (activeTopic == "Devices") TdLibEngine.loadActiveSessions(); if (activeTopic == "Blocked Users") TdLibEngine.loadBlockedUsers(); if (activeTopic == "Two-Step Verification") TdLibEngine.loadTwoStepPasswordState(); if (activeTopic == "Auto-Delete Messages") TdLibEngine.loadDefaultAutoDeleteTime() }
+    LaunchedEffect(activeTopic) { if (activeTopic == "Account") TdLibEngine.loadAccountInfo(); if (activeTopic == "Last Seen") TdLibEngine.loadLastSeenPrivacy(); if (activeTopic == "Phone Number") { TdLibEngine.loadPhoneNumberPrivacy(); TdLibEngine.loadContacts() }; if (activeTopic == "Devices") TdLibEngine.loadActiveSessions(); if (activeTopic == "Blocked Users") TdLibEngine.loadBlockedUsers(); if (activeTopic == "Two-Step Verification") TdLibEngine.loadTwoStepPasswordState(); if (activeTopic == "Auto-Delete Messages") TdLibEngine.loadDefaultAutoDeleteTime() }
 
     val topics = listOf(
         "Account" to emptyList(),
@@ -10089,6 +10089,11 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                 val findPrivacy by TdLibEngine.phoneFindingPrivacyState
                 val phoneLoading by TdLibEngine.phonePrivacyLoadingState
                 val phoneMessage by TdLibEngine.phonePrivacyMessageState
+                val phoneContacts by TdLibEngine.contactsState
+                val savedAllow by TdLibEngine.phoneAllowExceptionsState
+                val savedRestrict by TdLibEngine.phoneRestrictExceptionsState
+                var selectedAllow by remember(savedAllow) { mutableStateOf(savedAllow.toSet()) }
+                var selectedRestrict by remember(savedRestrict) { mutableStateOf(savedRestrict.toSet()) }
                 var selectedShow by remember(showPrivacy) { mutableStateOf(showPrivacy) }
                 var selectedFind by remember(findPrivacy) { mutableStateOf(findPrivacy) }
                 val options = listOf("Everyone" to localizedText(appLanguage, "Semua orang", "Everybody"), "Contacts" to localizedText(appLanguage, "Kenalan saya", "My contacts"), "Nobody" to localizedText(appLanguage, "Tiada siapa", "Nobody"))
@@ -10127,9 +10132,27 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                         }) { Text(localizedText(appLanguage, "Salin pautan", "Copy link"), color = AccentColor) }
                     }
                 }
-                Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(localizedText(appLanguage, "Add exceptions", "Add exceptions"), color = ThemeText, fontWeight = FontWeight.SemiBold)
-                    Text(localizedText(appLanguage, "Pengecualian khusus (Always Allow / Never Allow) akan ditambah dalam kemas kini seterusnya. Buat masa ini, tetapan asas di atas disimpan terus ke Telegram.", "Per-user exceptions (Always Allow / Never Allow) will be added in the next update. The basic rules above are saved directly to Telegram for now."), color = MutedText, fontSize = 12.sp)
+                    Text(localizedText(appLanguage, "Always Allow", "Always Allow"), color = AccentColor, fontWeight = FontWeight.SemiBold)
+                    phoneContacts.forEach { person ->
+                        Row(Modifier.fillMaxWidth().clickable { selectedAllow = if (person.userId in selectedAllow) selectedAllow - person.userId else selectedAllow + person.userId }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = person.userId in selectedAllow, onCheckedChange = { checked -> selectedAllow = if (checked) selectedAllow + person.userId else selectedAllow - person.userId })
+                            Text(person.name, color = ThemeText, modifier = Modifier.weight(1f))
+                        }
+                    }
+                    Divider(color = MutedText.copy(alpha = 0.25f))
+                    Text(localizedText(appLanguage, "Never Allow", "Never Allow"), color = AccentColor, fontWeight = FontWeight.SemiBold)
+                    phoneContacts.forEach { person ->
+                        Row(Modifier.fillMaxWidth().clickable { selectedRestrict = if (person.userId in selectedRestrict) selectedRestrict - person.userId else selectedRestrict + person.userId }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = person.userId in selectedRestrict, onCheckedChange = { checked -> selectedRestrict = if (checked) selectedRestrict + person.userId else selectedRestrict - person.userId })
+                            Text(person.name, color = ThemeText, modifier = Modifier.weight(1f))
+                        }
+                    }
+                    if (phoneContacts.isEmpty()) Text(localizedText(appLanguage, "Kenalan belum dimuatkan atau senarai kosong.", "Contacts are still loading or the list is empty."), color = MutedText, fontSize = 12.sp)
+                    Button(onClick = { TdLibEngine.updatePhonePrivacy(selectedShow, selectedFind, selectedAllow.toList(), selectedRestrict.toList()) }, enabled = !phoneLoading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = AccentColor)) {
+                        Text(localizedText(appLanguage, "Simpan pengecualian", "Save exceptions"), color = ThemeText)
+                    }
                 }
             } else if (activeTopic == "Passcode Lock") {
                 PasscodeSettings(appLanguage, context)
