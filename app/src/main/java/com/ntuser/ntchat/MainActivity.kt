@@ -9504,12 +9504,12 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
     var phoneChangeMode by remember { mutableStateOf(false) }
     BackHandler(enabled = selectedTopic != null) { if (selectedSubtopic != null) selectedSubtopic = null else selectedTopic = null }
     LaunchedEffect(Unit) { TdLibEngine.loadAccountInfo() }
-    LaunchedEffect(activeTopic) { if (activeTopic == "Account") TdLibEngine.loadAccountInfo(); if (activeTopic == "Last Seen") TdLibEngine.loadLastSeenPrivacy(); if (activeTopic == "Devices") TdLibEngine.loadActiveSessions() }
+    LaunchedEffect(activeTopic) { if (activeTopic == "Account") TdLibEngine.loadAccountInfo(); if (activeTopic == "Last Seen") TdLibEngine.loadLastSeenPrivacy(); if (activeTopic == "Devices") TdLibEngine.loadActiveSessions(); if (activeTopic == "Blocked Users") TdLibEngine.loadBlockedUsers() }
 
     val topics = listOf(
         "Account" to emptyList(),
         "Chat Settings" to listOf("Wallpaper" to "Ubah latar belakang perbualan", "Chat Appearance" to "Saiz teks, bentuk gelembung dan jarak mesej", "Chat List View" to "Pilih paparan senarai chat 2 atau 3 baris", "Theme" to "Warna utama seluruh aplikasi", "Appearance" to "Latar cerah atau gelap", "Animations" to "Kesan animasi dalam aplikasi"),
-        "Privacy & Security" to listOf("Last Seen" to "Kawal siapa boleh melihat status terakhir"),
+        "Privacy & Security" to listOf("Last Seen" to "Kawal siapa boleh melihat status terakhir", "Blocked Users" to "Lihat dan urus pengguna yang disekat"),
         "Notifications" to listOf("Sounds" to "Bunyi mesej dan notifikasi", "Calls" to "Tetapan notifikasi panggilan", "Badges" to "Lencana bilangan mesej belum dibaca"),
         "Data and Storage" to listOf("Storage Usage" to "Semak ruang storan dan kosongkan cache", "Network Usage" to "Lihat statistik data dihantar dan diterima", "Automatic Media Download" to "Tetapan muat turun media automatik", "Data Usage Controls" to "Kawal penggunaan data dan profil muat turun"),
         "Folders & Filters" to listOf("Manage folders and filters" to "Susun penapis dan folder chat dalam satu senarai"),
@@ -9995,6 +9995,61 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                     Button(onClick = { TdLibEngine.updateLastSeenPrivacy(selectedPrivacy) }, enabled = !privacyLoading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = AccentColor)) { Text(if (privacyLoading) localizedText(appLanguage, "Memuatkan...", "Loading...") else localizedText(appLanguage, "Simpan tetapan", "Save settings"), color = ThemeText) }
                     if (privacyMessage.isNotBlank()) Text(privacyMessage, color = if (privacyMessage.startsWith("Gagal")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
                     Text(localizedText(appLanguage, "Nota: Tetapan ini mengubah peraturan asas dan akan menggantikan pengecualian khusus yang sedia ada.", "Note: This changes the basic privacy rule and replaces any existing exceptions."), color = MutedText, fontSize = 11.sp)
+                }
+            } else if (activeTopic == "Blocked Users") {
+                val blockedUsers by TdLibEngine.blockedUsersState
+                val loadingBlockedUsers by TdLibEngine.blockedUsersLoadingState
+                val blockedUsersMessage by TdLibEngine.blockedUsersMessageState
+                var pendingUnblock by remember { mutableStateOf<TelegramBlockedUserRow?>(null) }
+                Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(localizedText(appLanguage, "Pengguna disekat", "Blocked users"), color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text(localizedText(appLanguage, "${blockedUsers.size} pengguna disekat", "${blockedUsers.size} blocked users"), color = MutedText, fontSize = 12.sp)
+                        }
+                        AnimatedPressIconButton(onClick = { TdLibEngine.loadBlockedUsers() }, enabled = !loadingBlockedUsers) {
+                            Icon(Icons.Default.Refresh, contentDescription = localizedText(appLanguage, "Muat semula", "Refresh"), tint = AccentColor)
+                        }
+                    }
+                    if (loadingBlockedUsers && blockedUsers.isEmpty()) {
+                        Row(Modifier.fillMaxWidth().padding(vertical = 22.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(color = AccentColor, modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                            Text(localizedText(appLanguage, "Memuatkan senarai...", "Loading list..."), color = MutedText, modifier = Modifier.padding(start = 10.dp))
+                        }
+                    } else if (blockedUsers.isEmpty()) {
+                        Text(blockedUsersMessage.ifBlank { localizedText(appLanguage, "Tiada pengguna disekat.", "No blocked users.") }, color = MutedText, modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp), textAlign = TextAlign.Center)
+                    } else {
+                        blockedUsers.forEach { user ->
+                            Row(Modifier.fillMaxWidth().background(ThemePanelAlt, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(42.dp).clip(CircleShape).background(AccentColor.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+                                    Text(user.name.firstOrNull()?.uppercase() ?: "?", color = AccentColor, fontWeight = FontWeight.Bold)
+                                }
+                                Column(Modifier.weight(1f).padding(start = 11.dp)) {
+                                    Text(user.name, color = ThemeText, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                    if (user.username.isNotBlank()) Text("@${user.username}", color = MutedText, fontSize = 12.sp, maxLines = 1)
+                                }
+                                TextButton(onClick = { pendingUnblock = user }) { Text(localizedText(appLanguage, "Unblock", "Unblock"), color = AccentColor) }
+                            }
+                        }
+                    }
+                    if (blockedUsersMessage.startsWith("Gagal")) Text(blockedUsersMessage, color = Color(0xFFFF8A80), fontSize = 12.sp)
+                }
+                pendingUnblock?.let { user ->
+                    AlertDialog(
+                        onDismissRequest = { pendingUnblock = null },
+                        title = { Text(localizedText(appLanguage, "Buka sekatan?", "Unblock user?"), color = ThemeText) },
+                        text = { Text(localizedText(appLanguage, "Benarkan ${user.name} menghubungi anda semula di Telegram?", "Allow ${user.name} to contact you on Telegram again?"), color = MutedText) },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                pendingUnblock = null
+                                TdLibEngine.unblockUser(user.userId) { _, message ->
+                                    android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
+                                }
+                            }) { Text(localizedText(appLanguage, "Unblock", "Unblock"), color = AccentColor) }
+                        },
+                        dismissButton = { TextButton(onClick = { pendingUnblock = null }) { Text(localizedText(appLanguage, "Batal", "Cancel"), color = MutedText) } },
+                        containerColor = PanelColor
+                    )
                 }
             } else if (activeTopic == "Devices") {
                 var scannedQrLink by remember { mutableStateOf<String?>(null) }
