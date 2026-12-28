@@ -213,6 +213,7 @@ object TdLibEngine {
     val chatActionState = mutableStateOf("")
     val messagesState = mutableStateOf<List<TelegramMessageRow>>(emptyList())
     val stickerRowsState = mutableStateOf<List<TelegramStickerRow>>(emptyList())
+    val favoriteStickerRowsState = mutableStateOf<List<TelegramStickerRow>>(emptyList())
     val stickersLoadingState = mutableStateOf(false)
     val trendingStickerSetsState = mutableStateOf<List<TelegramStickerSetBrowseRow>>(emptyList())
     val trendingStickersLoadingState = mutableStateOf(false)
@@ -3614,6 +3615,47 @@ object TdLibEngine {
             } else {
                 stickersLoadingState.value = false
                 if (result is TdApi.Error) messageErrorState.value = "Gagal memuatkan sticker (" + result.code + "): " + result.message
+            }
+        }
+    }
+
+    fun loadFavoriteStickers() {
+        val activeClient = client ?: return
+        activeClient.send(TdApi.GetFavoriteStickers()) { result ->
+            if (result is TdApi.Stickers) {
+                val rows = result.stickers.orEmpty().mapNotNull { sticker ->
+                    val file = sticker.sticker ?: return@mapNotNull null
+                    if (file.id <= 0) return@mapNotNull null
+                    val format = when (sticker.format?.javaClass?.simpleName.orEmpty()) {
+                        "StickerFormatWebm" -> "webm"
+                        "StickerFormatTgs" -> "tgs"
+                        else -> "static"
+                    }
+                    TelegramStickerRow(
+                        file.id, sticker.emoji.orEmpty(), sticker.width.coerceAtLeast(1),
+                        sticker.height.coerceAtLeast(1), "⭐ Favorites",
+                        file.local?.takeIf { it.isDownloadingCompleted }?.path, format
+                    )
+                }
+                favoriteStickerRowsState.value = rows
+                rows.filter { it.path.isNullOrBlank() }.forEach { downloadSticker(it) }
+            } else if (result is TdApi.Error) {
+                messageErrorState.value = "Gagal memuatkan sticker kegemaran (" + result.code + "): " + result.message
+            }
+        }
+    }
+
+    fun toggleFavoriteSticker(sticker: TelegramStickerRow) {
+        val activeClient = client ?: return
+        val alreadyFavorite = favoriteStickerRowsState.value.any { it.fileId == sticker.fileId }
+        val inputFile = TdApi.InputFileId(sticker.fileId)
+        val request = if (alreadyFavorite) TdApi.RemoveFavoriteSticker(inputFile)
+            else TdApi.AddFavoriteSticker(inputFile)
+        activeClient.send(request) { result ->
+            if (result is TdApi.Ok) {
+                loadFavoriteStickers()
+            } else if (result is TdApi.Error) {
+                messageErrorState.value = "Gagal mengemas kini sticker kegemaran (" + result.code + "): " + result.message
             }
         }
     }
