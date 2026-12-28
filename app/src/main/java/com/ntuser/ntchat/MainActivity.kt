@@ -9508,6 +9508,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
         "Notifications" to listOf("Sounds" to "Bunyi mesej dan notifikasi", "Calls" to "Tetapan notifikasi panggilan", "Badges" to "Lencana bilangan mesej belum dibaca"),
         "Data and Storage" to listOf("Storage Usage" to "Semak ruang storan dan kosongkan cache", "Network Usage" to "Lihat statistik data dihantar dan diterima", "Automatic Media Download" to "Tetapan muat turun media automatik", "Data Usage Controls" to "Kawal penggunaan data dan profil muat turun"),
         "Folders & Filters" to listOf("Manage folders and filters" to "Susun penapis dan folder chat dalam satu senarai"),
+        "Devices" to emptyList(),
         "Power Saving" to listOf("Reduce power usage on low charge" to "Kurangkan penggunaan kuasa apabila bateri rendah"),
         "Language" to listOf("App language" to "Pilih bahasa paparan NT-CHAT")
     )
