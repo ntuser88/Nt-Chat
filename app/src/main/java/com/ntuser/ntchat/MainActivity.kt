@@ -6397,11 +6397,15 @@ private fun ColumnScope.ChatScreen(
                 },
                 confirmButton = {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = { confirmMessageDelete(false) }) {
-                            Text(localizedText(appLanguage, "Untuk saya", "For me"), color = AccentColor)
+                        if (canDeleteForSelf) {
+                            TextButton(onClick = { confirmMessageDelete(false) }) {
+                                Text(localizedText(appLanguage, "Untuk saya", "For me"), color = AccentColor)
+                            }
                         }
-                        TextButton(onClick = { confirmMessageDelete(true) }) {
-                            Text(localizedText(appLanguage, "Untuk semua", "For everyone"), color = Color(0xFFFF8A80))
+                        if (canDeleteForAll) {
+                            TextButton(onClick = { confirmMessageDelete(true) }) {
+                                Text(localizedText(appLanguage, "Untuk semua", "For everyone"), color = Color(0xFFFF8A80))
+                            }
                         }
                     }
                 },
