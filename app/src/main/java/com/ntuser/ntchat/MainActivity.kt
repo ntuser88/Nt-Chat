@@ -3064,6 +3064,8 @@ private fun ColumnScope.ChatScreen(
         }
     }
     val chatTextSize = when (wallpaperPrefs.getString("chat_text_size", "medium")) { "small" -> 13.sp; "large" -> 17.sp; else -> 15.sp }
+    val outgoingBubbleColor = Color(android.graphics.Color.parseColor(wallpaperPrefs.getString("bubble_outgoing_color", "#245A82")))
+    val incomingBubbleColor = Color(android.graphics.Color.parseColor(wallpaperPrefs.getString("bubble_incoming_color", "#263342")))
     val chatBubbleRadius = when (wallpaperPrefs.getString("chat_bubble_style", "classic")) { "soft" -> 22.dp; "square" -> 8.dp; else -> 16.dp }
     val chatSpacing = if (wallpaperPrefs.getString("chat_spacing", "comfortable") == "compact") 4.dp else 8.dp
     val chatBubbleVerticalPadding = if (wallpaperPrefs.getString("chat_spacing", "comfortable") == "compact") 6.dp else 9.dp
@@ -5064,7 +5066,14 @@ private fun ColumnScope.ChatScreen(
                                         if (selectedMessageIds.contains(message.id)) selectedMessageIds.remove(message.id) else selectedMessageIds.add(message.id)
                                     }
                                 )
-                                .background(if ((isFramelessStickerOrEmoji || isFramelessSystemMessage) && !isMessageSelected) Color.Transparent else messageSelectionColor)
+                                .background(
+                                    when {
+                                        isMessageSelected -> messageSelectionColor
+                                        isFramelessStickerOrEmoji || isFramelessSystemMessage -> Color.Transparent
+                                        message.outgoing -> outgoingBubbleColor
+                                        else -> incomingBubbleColor
+                                    }
+                                )
                                 .padding(
                                     horizontal = if (isFramelessStickerOrEmoji || isFramelessSystemMessage) 0.dp else if (message.mediaType == "voice") 6.dp else 7.dp,
                                     vertical = if (isFramelessStickerOrEmoji || isFramelessSystemMessage) 0.dp else if (message.mediaType == "voice") 2.dp else chatBubbleVerticalPadding
@@ -10654,10 +10663,17 @@ private fun ChatAppearanceSettingsContent(appLanguage: String, context: android.
                 var appliedTextSize by remember { mutableStateOf(chatPrefs.getString("chat_text_size", "medium") ?: "medium") }
                 var appliedBubbleStyle by remember { mutableStateOf(chatPrefs.getString("chat_bubble_style", "classic") ?: "classic") }
                 var appliedSpacing by remember { mutableStateOf(chatPrefs.getString("chat_spacing", "comfortable") ?: "comfortable") }
+                val bubbleColors = listOf("#245A82", "#236B55", "#6B4C8A", "#80552D", "#7A3F5D", "#34495E", "#D5F0FF", "#D9F2E3", "#E9DDF8", "#F4E5D2", "#F7DDE8", "#F0F2F5")
+                var appliedOutgoingColor by remember { mutableStateOf(chatPrefs.getString("bubble_outgoing_color", "#245A82") ?: "#245A82") }
+                var appliedIncomingColor by remember { mutableStateOf(chatPrefs.getString("bubble_incoming_color", "#263342") ?: "#263342") }
+                var draftOutgoingColor by remember(appliedOutgoingColor) { mutableStateOf(appliedOutgoingColor) }
+                var draftIncomingColor by remember(appliedIncomingColor) { mutableStateOf(appliedIncomingColor) }
                 var draftTextSize by remember(appliedTextSize) { mutableStateOf(appliedTextSize) }
                 var draftBubbleStyle by remember(appliedBubbleStyle) { mutableStateOf(appliedBubbleStyle) }
                 var draftSpacing by remember(appliedSpacing) { mutableStateOf(appliedSpacing) }
                 val previewTextSize = when (draftTextSize) { "small" -> 12.sp; "large" -> 16.sp; else -> 14.sp }
+                val outgoingPreviewColor = Color(android.graphics.Color.parseColor(draftOutgoingColor))
+                val incomingPreviewColor = Color(android.graphics.Color.parseColor(draftIncomingColor))
                 val previewRadius = when (draftBubbleStyle) { "soft" -> 22.dp; "square" -> 7.dp; else -> 15.dp }
                 Column(
                     Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(16.dp),
@@ -10672,13 +10688,35 @@ private fun ChatAppearanceSettingsContent(appLanguage: String, context: android.
                     ) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
                             Text(localizedText(appLanguage, "Hai! Ini contoh mesej.", "Hi! This is a sample message."), color = ThemeText, fontSize = previewTextSize,
-                                modifier = Modifier.clip(RoundedCornerShape(previewRadius)).background(ThemePanelAlt)
+                                modifier = Modifier.clip(RoundedCornerShape(previewRadius)).background(incomingPreviewColor)
                                     .padding(horizontal = 12.dp, vertical = if (draftSpacing == "compact") 6.dp else 9.dp))
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                             Text(localizedText(appLanguage, "Nampak lebih kemas 😊", "Looks neater 😊"), color = Color.White, fontSize = previewTextSize,
-                                modifier = Modifier.clip(RoundedCornerShape(previewRadius)).background(AccentColor)
+                                modifier = Modifier.clip(RoundedCornerShape(previewRadius)).background(outgoingPreviewColor)
                                     .padding(horizontal = 12.dp, vertical = if (draftSpacing == "compact") 6.dp else 9.dp))
+                        }
+                    }
+                    Text(localizedText(appLanguage, "Warna bubble mesej dihantar", "Sent message bubble color"), color = ThemeText, fontWeight = FontWeight.SemiBold)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                        bubbleColors.take(6).forEach { hex ->
+                            Box(
+                                Modifier.size(34.dp).clip(CircleShape).background(Color(android.graphics.Color.parseColor(hex)))
+                                    .border(if (draftOutgoingColor == hex) 3.dp else 1.dp, if (draftOutgoingColor == hex) AccentColor else ThemeOutline, CircleShape)
+                                    .clickable { draftOutgoingColor = hex },
+                                contentAlignment = Alignment.Center
+                            ) { if (draftOutgoingColor == hex) Icon(Icons.Default.Check, null, tint = Color.White, modifier = Modifier.size(17.dp)) }
+                        }
+                    }
+                    Text(localizedText(appLanguage, "Warna bubble mesej diterima", "Received message bubble color"), color = ThemeText, fontWeight = FontWeight.SemiBold)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                        bubbleColors.drop(6).forEach { hex ->
+                            Box(
+                                Modifier.size(34.dp).clip(CircleShape).background(Color(android.graphics.Color.parseColor(hex)))
+                                    .border(if (draftIncomingColor == hex) 3.dp else 1.dp, if (draftIncomingColor == hex) AccentColor else ThemeOutline, CircleShape)
+                                    .clickable { draftIncomingColor = hex },
+                                contentAlignment = Alignment.Center
+                            ) { if (draftIncomingColor == hex) Icon(Icons.Default.Check, null, tint = Color(0xFF17202E), modifier = Modifier.size(17.dp)) }
                         }
                     }
                     Text(localizedText(appLanguage, "Saiz teks", "Text size"), color = ThemeText, fontWeight = FontWeight.SemiBold)
@@ -10723,13 +10761,17 @@ private fun ChatAppearanceSettingsContent(appLanguage: String, context: android.
                                 .putString("chat_text_size", draftTextSize)
                                 .putString("chat_bubble_style", draftBubbleStyle)
                                 .putString("chat_spacing", draftSpacing)
+                                .putString("bubble_outgoing_color", draftOutgoingColor)
+                                .putString("bubble_incoming_color", draftIncomingColor)
                                 .apply()
                             appliedTextSize = draftTextSize
                             appliedBubbleStyle = draftBubbleStyle
                             appliedSpacing = draftSpacing
+                            appliedOutgoingColor = draftOutgoingColor
+                            appliedIncomingColor = draftIncomingColor
                             android.widget.Toast.makeText(context, localizedText(appLanguage, "Paparan chat berjaya dikemas kini.", "Chat appearance updated successfully."), android.widget.Toast.LENGTH_SHORT).show()
                         },
-                        enabled = draftTextSize != appliedTextSize || draftBubbleStyle != appliedBubbleStyle || draftSpacing != appliedSpacing,
+                        enabled = draftTextSize != appliedTextSize || draftBubbleStyle != appliedBubbleStyle || draftSpacing != appliedSpacing || draftOutgoingColor != appliedOutgoingColor || draftIncomingColor != appliedIncomingColor,
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = AccentColor)
                     ) { Text(localizedText(appLanguage, "Guna", "Apply"), color = Color.White) }
@@ -10738,6 +10780,8 @@ private fun ChatAppearanceSettingsContent(appLanguage: String, context: android.
                             draftTextSize = appliedTextSize
                             draftBubbleStyle = appliedBubbleStyle
                             draftSpacing = appliedSpacing
+                            draftOutgoingColor = appliedOutgoingColor
+                            draftIncomingColor = appliedIncomingColor
                         },
                         enabled = draftTextSize != appliedTextSize || draftBubbleStyle != appliedBubbleStyle || draftSpacing != appliedSpacing,
                         modifier = Modifier.fillMaxWidth()
