@@ -10778,7 +10778,7 @@ private fun ChatAppearanceSettingsContent(appLanguage: String, context: android.
                 Box(Modifier.fillMaxSize()) {
                 Column(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                        .background(PanelColor, RoundedCornerShape(16.dp)).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 176.dp),
+                        .background(PanelColor, RoundedCornerShape(16.dp)).padding(start = 16.dp, end = 16.dp, top = 156.dp, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Text(localizedText(appLanguage, "Penampilan chat", "Chat appearance"), color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -10913,7 +10913,7 @@ private fun ChatAppearanceSettingsContent(appLanguage: String, context: android.
                     ) { Text(localizedText(appLanguage, "Batal perubahan", "Discard changes"), color = ThemeText) }
                 }
                 Column(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    Modifier.align(Alignment.TopCenter).fillMaxWidth()
                         .padding(horizontal = 8.dp, vertical = 8.dp)
                         .border(1.dp, ThemeOutline.copy(alpha = 0.75f), RoundedCornerShape(16.dp))
                         .background(PanelColor.copy(alpha = 0.97f), RoundedCornerShape(16.dp))
