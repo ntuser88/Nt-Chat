@@ -2370,6 +2370,53 @@ private fun ColumnScope.ChatScreen(
     var showBotCommands by remember { mutableStateOf(false) }
     var showBotReplyKeyboard by remember(activeChatId) { mutableStateOf(true) }
     val messages by TdLibEngine.messagesState
+    var activeVoicePath by remember(activeChatId) { mutableStateOf<String?>(null) }
+    var activeVoicePlaying by remember(activeChatId) { mutableStateOf(false) }
+    var activeVoicePrepared by remember(activeChatId) { mutableStateOf(false) }
+    var activeVoiceDuration by remember(activeChatId) { mutableIntStateOf(0) }
+    var activeVoicePosition by remember(activeChatId) { mutableIntStateOf(0) }
+    var activeVoiceSpeedIndex by remember(activeChatId) { mutableIntStateOf(0) }
+    val activeVoiceSpeeds = listOf(1f, 1.5f, 2f)
+    val activeVoicePlayer = remember(activeChatId) { MediaPlayer() }
+    fun toggleVoicePlayback(path: String) {
+        try {
+            if (activeVoicePath == path && activeVoicePrepared) {
+                if (activeVoicePlaying) { activeVoicePlayer.pause(); activeVoicePlaying = false }
+                else {
+                    if (activeVoicePosition >= activeVoiceDuration) activeVoicePlayer.seekTo(0)
+                    activeVoicePlayer.start(); activeVoicePlaying = true
+                }
+            } else {
+                activeVoicePlayer.reset()
+                activeVoicePath = path; activeVoicePrepared = false; activeVoicePlaying = false
+                activeVoicePosition = 0; activeVoiceDuration = 0
+                activeVoicePlayer.setDataSource(path)
+                activeVoicePlayer.setOnPreparedListener { media ->
+                    activeVoiceDuration = media.duration.coerceAtLeast(1)
+                    activeVoicePrepared = true; media.start(); activeVoicePlaying = true
+                }
+                activeVoicePlayer.setOnCompletionListener {
+                    activeVoicePlaying = false; activeVoicePosition = 0; it.seekTo(0)
+                }
+                activeVoicePlayer.prepareAsync()
+            }
+        } catch (_: Exception) { activeVoicePlaying = false; activeVoicePrepared = false }
+    }
+    DisposableEffect(activeVoicePlayer) { onDispose { runCatching { activeVoicePlayer.release() } } }
+    LaunchedEffect(activeVoicePlaying, activeVoicePrepared) {
+        while (activeVoicePlaying && activeVoicePrepared) {
+            runCatching {
+                activeVoicePosition = activeVoicePlayer.currentPosition
+                if (!activeVoicePlayer.isPlaying) activeVoicePlaying = false
+            }
+            delay(100)
+        }
+    }
+    LaunchedEffect(activeVoiceSpeedIndex, activeVoicePrepared) {
+        if (activeVoicePrepared && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            runCatching { activeVoicePlayer.playbackParams = activeVoicePlayer.playbackParams.setSpeed(activeVoiceSpeeds[activeVoiceSpeedIndex]) }
+        }
+    }
     val botReplyKeyboardRows = messages.lastOrNull { message -> message.botButtonRows.any { row -> row.any { it.type == "text" } } }?.botButtonRows?.filter { row -> row.isNotEmpty() && row.all { it.type == "text" } }.orEmpty()
     val pollVoters by TdLibEngine.pollVotersState
     val pollVotersLoading by TdLibEngine.pollVotersLoadingState
@@ -3350,6 +3397,31 @@ private fun ColumnScope.ChatScreen(
     }
 
     Column(Modifier.fillMaxWidth().weight(1f).statusBarsPadding().imePadding()) {
+        if (activeVoicePath != null) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp)
+                .clip(RoundedCornerShape(12.dp)).background(ThemePanelAlt).padding(horizontal = 10.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                IconButton(onClick = { activeVoicePath?.let { toggleVoicePlayback(it) } }, modifier = Modifier.size(34.dp)) {
+                    Text(if (activeVoicePlaying) "Ⅱ" else "▶", color = AccentColor, fontSize = 18.sp)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Mesej suara", color = ThemeText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Slider(value = activeVoicePosition.toFloat().coerceIn(0f, activeVoiceDuration.coerceAtLeast(1).toFloat()),
+                        onValueChange = { activeVoicePosition = it.toInt() },
+                        onValueChangeFinished = { runCatching { if (activeVoicePrepared) activeVoicePlayer.seekTo(activeVoicePosition) } },
+                        valueRange = 0f..activeVoiceDuration.coerceAtLeast(1).toFloat(), enabled = activeVoicePrepared,
+                        modifier = Modifier.fillMaxWidth().height(18.dp),
+                        colors = SliderDefaults.colors(thumbColor = AccentColor, activeTrackColor = AccentColor, inactiveTrackColor = ThemeOutline))
+                }
+                Text(when (activeVoiceSpeeds[activeVoiceSpeedIndex]) { 1f -> "1×"; 1.5f -> "1.5×"; else -> "2×" },
+                    color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable { activeVoiceSpeedIndex = (activeVoiceSpeedIndex + 1) % activeVoiceSpeeds.size }.padding(4.dp))
+                IconButton(onClick = {
+                    activeVoicePlaying = false; activeVoicePath = null; activeVoicePrepared = false; activeVoicePosition = 0
+                    runCatching { activeVoicePlayer.stop(); activeVoicePlayer.reset() }
+                }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.Close, contentDescription = "Tutup pemain audio", tint = MutedText, modifier = Modifier.size(18.dp)) }
+            }
+        }
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -5148,7 +5220,7 @@ private fun ColumnScope.ChatScreen(
                                         )
                                     }
                                 } else if (message.mediaType == "voice") {
-                                    if (!mediaPath.isNullOrBlank()) VoiceNotePlayer(mediaPath, message.waveform)
+                                    if (!mediaPath.isNullOrBlank()) VoiceNotePlayer(path = mediaPath, waveform = message.waveform, isActive = activeVoicePath == mediaPath, isPlaying = activeVoicePath == mediaPath && activeVoicePlaying, progress = if (activeVoicePath == mediaPath && activeVoiceDuration > 0) activeVoicePosition.toFloat() / activeVoiceDuration else 0f, onPlay = { toggleVoicePlayback(mediaPath) })
                                     else Icon(Icons.Default.Download, contentDescription = "Muat turun nota suara",
                                         tint = AccentColor, modifier = Modifier.clickable { TdLibEngine.downloadMedia(message.id) }.size(22.dp))
                                 }
@@ -10819,174 +10891,27 @@ private fun VoiceRecordingPreview(
 }
 
 @Composable
-private fun VoiceNotePlayer(path: String, waveform: List<Float>) {
-    // Telegram kadangkala tidak membekalkan metadata waveform. Kekalkan paparan
-    // waveform supaya pemain suara tidak kosong dalam keadaan tersebut.
+private fun VoiceNotePlayer(path: String, waveform: List<Float>, isActive: Boolean, isPlaying: Boolean, progress: Float, onPlay: () -> Unit) {
     val displayWaveform = remember(path, waveform) {
         if (waveform.isNotEmpty()) waveform else List(32) { index ->
             val phase = index * 0.47 + (path.hashCode() and 0xFF) * 0.013
             (0.18 + 0.72 * kotlin.math.abs(kotlin.math.sin(phase))).toFloat()
         }
     }
-    var playing by remember(path) { mutableStateOf(false) }
-    var prepared by remember(path) { mutableStateOf(false) }
-    var durationMs by remember(path) { mutableIntStateOf(0) }
-    var playbackPosition by remember(path) { mutableIntStateOf(0) }
-    var speedIndex by remember(path) { mutableIntStateOf(0) }
-    val playbackSpeeds = listOf(1f, 1.5f, 2f)
-    val progressTarget = if (durationMs > 0) playbackPosition.toFloat() / durationMs else 0f
-    val animatedProgress by animateFloatAsState(
-        targetValue = progressTarget.coerceIn(0f, 1f),
-        animationSpec = tween(durationMillis = 100)
-    )
-    val playButtonScale by animateFloatAsState(
-        targetValue = if (playing) 0.92f else 1f,
-        animationSpec = tween(durationMillis = 180)
-    )
-    val player = remember(path) { MediaPlayer() }
-
-    DisposableEffect(path) {
-        onDispose {
-            try { player.release() } catch (_: Exception) { }
+    Row(Modifier.width(230.dp).height(48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.size(36.dp).clip(CircleShape).background(AccentColor.copy(alpha = 0.14f)).clickable(onClick = onPlay), contentAlignment = Alignment.Center) {
+            Text(if (isActive && isPlaying) "Ⅱ" else "▶", color = AccentColor, fontSize = 17.sp)
         }
-    }
-
-    LaunchedEffect(speedIndex, prepared) {
-        if (prepared && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
-            try {
-                player.setPlaybackParams(
-                    player.playbackParams.setSpeed(playbackSpeeds[speedIndex])
-                )
-            } catch (_: Exception) { }
-        }
-    }
-
-    LaunchedEffect(playing, prepared) {
-        while (playing && prepared) {
-            try {
-                playbackPosition = player.currentPosition
-                if (!player.isPlaying) {
-                    playing = false
-                    playbackPosition = 0
-                }
-            } catch (_: Exception) {
-                playing = false
-            }
-            delay(60)
-        }
-    }
-
-    Column(
-        modifier = Modifier.width(230.dp).height(48.dp),
-        verticalArrangement = Arrangement.Center
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().height(30.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(30.dp)
-                    .clip(CircleShape)
-                    .clickable {
-                        try {
-                            if (playing) {
-                                player.pause()
-                                playing = false
-                            } else if (prepared) {
-                                if (playbackPosition >= durationMs) player.seekTo(0)
-                                player.start()
-                                playing = true
-                            } else {
-                                player.setDataSource(path)
-                                player.setOnPreparedListener {
-                                    durationMs = it.duration.coerceAtLeast(1)
-                                    prepared = true
-                                    it.start()
-                                    playing = true
-                                }
-                                player.setOnCompletionListener {
-                                    playing = false
-                                    playbackPosition = 0
-                                    it.seekTo(0)
-                                }
-                                player.prepareAsync()
-                            }
-                        } catch (_: Exception) {
-                            playing = false
-                        }
-                    }
-                    .graphicsLayer {
-                        scaleX = playButtonScale
-                        scaleY = playButtonScale
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(if (playing) "Ⅱ" else "▶", color = AccentColor, fontSize = 17.sp)
-            }
-
-            Row(
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-                horizontalArrangement = Arrangement.spacedBy(1.5.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                displayWaveform.forEachIndexed { index, level ->
-                    val fraction = index.toFloat() / displayWaveform.size.coerceAtLeast(1)
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height((5f + level.coerceIn(0.08f, 1f) * 22f).dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(if (fraction <= animatedProgress) AccentColor else ThemeOutline)
-                            .clickable(enabled = prepared) {
-                                val target = (fraction * durationMs).toInt().coerceIn(0, durationMs)
-                                try {
-                                    player.seekTo(target)
-                                    playbackPosition = target
-                                } catch (_: Exception) { }
-                            }
-                    )
-                }
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 38.dp, end = 2.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                if (prepared) String.format(Locale.getDefault(), "%d:%02d", playbackPosition / 60000, (playbackPosition / 1000) % 60) else "0:00",
-                color = MutedText, fontSize = 9.sp
-            )
-            Text(
-                if (prepared) String.format(Locale.getDefault(), "%d:%02d", durationMs / 60000, (durationMs / 1000) % 60) else "Memuatkan…",
-                color = MutedText, fontSize = 9.sp
-            )
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable { speedIndex = (speedIndex + 1) % playbackSpeeds.size }
-                        .padding(horizontal = 3.dp, vertical = 2.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        when (playbackSpeeds[speedIndex]) {
-                            1f -> "1×"
-                            1.5f -> "1.5×"
-                            else -> "2×"
-                        },
-                        color = AccentColor,
-                        fontSize = 10.sp
-                    )
-                }
+        Row(Modifier.weight(1f).height(34.dp), horizontalArrangement = Arrangement.spacedBy(1.5.dp), verticalAlignment = Alignment.CenterVertically) {
+            displayWaveform.forEachIndexed { index, level ->
+                val fraction = index.toFloat() / displayWaveform.size.coerceAtLeast(1)
+                Box(Modifier.weight(1f).height((5f + level.coerceIn(0.08f, 1f) * 22f).dp)
+                    .clip(RoundedCornerShape(2.dp)).background(if (isActive && fraction <= progress) AccentColor else ThemeOutline)
+                    .clickable(onClick = onPlay))
             }
         }
     }
 }
-
 
 @Composable
 private fun ZoomableMediaImage(pagePath: String) {
