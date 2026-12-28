@@ -6372,32 +6372,48 @@ private fun ColumnScope.ChatScreen(
         }
         if (deletingMessage != null) {
             val canDeleteForAll = messageActions?.canDeleteForAll == true
+            val canDeleteForSelf = messageActions?.canDeleteForSelf == true
+            fun confirmMessageDelete(forEveryone: Boolean) {
+                deletingMessage?.let { target ->
+                    pendingMessageRemovalIds.add(target.id)
+                    chatCoroutineScope.launch {
+                        val exitDuration = when (AnimationMode) { "off" -> 0L; "subtle" -> 120L; "dynamic" -> 280L; else -> 200L }
+                        if (exitDuration > 0L) kotlinx.coroutines.delay(exitDuration)
+                        TdLibEngine.deleteMessage(target.id, forEveryone)
+                        pendingMessageRemovalIds.remove(target.id)
+                    }
+                }
+                deletingMessage = null
+            }
             AlertDialog(
                 onDismissRequest = { deletingMessage = null },
                 containerColor = PanelColor,
                 title = { Text(localizedText(appLanguage, "Padam mesej?", "Delete message?"), color = ThemeText) },
                 text = {
                     Text(
-                        if (canDeleteForAll) localizedText(appLanguage, "Mesej ini akan dipadam untuk semua ahli perbualan.", "This message will be deleted for everyone in the chat.")
-                        else localizedText(appLanguage, "Mesej ini akan dipadam untuk anda sahaja.", "This message will be deleted only for you."),
+                        localizedText(appLanguage, "Pilih cara mesej ini dipadam.", "Choose how you want to delete this message."),
                         color = MutedText
                     )
                 },
                 confirmButton = {
-                    TextButton(onClick = {
-                        deletingMessage?.let { target ->
-                            pendingMessageRemovalIds.add(target.id)
-                            chatCoroutineScope.launch {
-                                val exitDuration = when (AnimationMode) { "off" -> 0L; "subtle" -> 120L; "dynamic" -> 280L; else -> 200L }
-                                if (exitDuration > 0L) kotlinx.coroutines.delay(exitDuration)
-                                TdLibEngine.deleteMessage(target.id, canDeleteForAll)
-                                pendingMessageRemovalIds.remove(target.id)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (canDeleteForSelf) {
+                            TextButton(onClick = { confirmMessageDelete(false) }) {
+                                Text(localizedText(appLanguage, "Untuk saya", "For me"), color = AccentColor)
                             }
                         }
-                        deletingMessage = null
-                    }) { Text(localizedText(appLanguage, "Padam", "Delete"), color = Color(0xFFFF8A80)) }
+                        if (canDeleteForAll) {
+                            TextButton(onClick = { confirmMessageDelete(true) }) {
+                                Text(localizedText(appLanguage, "Untuk semua", "For everyone"), color = Color(0xFFFF8A80))
+                            }
+                        }
+                    }
                 },
-                dismissButton = { TextButton(onClick = { deletingMessage = null }) { Text("Batal", color = MutedText) } }
+                dismissButton = {
+                    TextButton(onClick = { deletingMessage = null }) {
+                        Text(localizedText(appLanguage, "Batal", "Cancel"), color = MutedText)
+                    }
+                }
             )
         }
         if (forwardingTo != null) {
