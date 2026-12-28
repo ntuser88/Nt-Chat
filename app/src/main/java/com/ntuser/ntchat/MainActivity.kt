@@ -5221,7 +5221,7 @@ private fun ColumnScope.ChatScreen(
                                         )
                                     }
                                 } else if (message.mediaType == "voice") {
-                                    if (!mediaPath.isNullOrBlank()) VoiceNotePlayer(path = mediaPath, waveform = message.waveform, isActive = activeVoicePath == mediaPath, isPlaying = activeVoicePath == mediaPath && activeVoicePlaying, progress = if (activeVoicePath == mediaPath && activeVoiceDuration > 0) activeVoicePosition.toFloat() / activeVoiceDuration else 0f, onPlay = { toggleVoicePlayback(mediaPath) })
+                                    if (!mediaPath.isNullOrBlank()) VoiceNotePlayer(path = mediaPath, isActive = activeVoicePath == mediaPath, isPlaying = activeVoicePath == mediaPath && activeVoicePlaying, progress = if (activeVoicePath == mediaPath && activeVoiceDuration > 0) activeVoicePosition.toFloat() / activeVoiceDuration else 0f, onPlay = { toggleVoicePlayback(mediaPath) }, onSeek = { fraction -> if (activeVoicePath == mediaPath && activeVoicePrepared) { activeVoicePosition = (fraction * activeVoiceDuration).toInt(); runCatching { activeVoicePlayer.seekTo(activeVoicePosition) } } })
                                     else Icon(Icons.Default.Download, contentDescription = "Muat turun nota suara",
                                         tint = AccentColor, modifier = Modifier.clickable { TdLibEngine.downloadMedia(message.id) }.size(22.dp))
                                 }
@@ -10892,25 +10892,39 @@ private fun VoiceRecordingPreview(
 }
 
 @Composable
-private fun VoiceNotePlayer(path: String, waveform: List<Float>, isActive: Boolean, isPlaying: Boolean, progress: Float, onPlay: () -> Unit) {
-    val displayWaveform = remember(path, waveform) {
-        if (waveform.isNotEmpty()) waveform else List(32) { index ->
-            val phase = index * 0.47 + (path.hashCode() and 0xFF) * 0.013
-            (0.18 + 0.72 * kotlin.math.abs(kotlin.math.sin(phase))).toFloat()
-        }
-    }
-    Row(Modifier.width(230.dp).height(48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.size(36.dp).clip(CircleShape).background(AccentColor.copy(alpha = 0.14f)).clickable(onClick = onPlay), contentAlignment = Alignment.Center) {
+private fun VoiceNotePlayer(
+    path: String,
+    isActive: Boolean,
+    isPlaying: Boolean,
+    progress: Float,
+    onPlay: () -> Unit,
+    onSeek: (Float) -> Unit
+) {
+    Row(
+        Modifier.width(230.dp).height(48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(
+            Modifier.size(36.dp).clip(CircleShape)
+                .background(AccentColor.copy(alpha = 0.14f))
+                .clickable(onClick = onPlay),
+            contentAlignment = Alignment.Center
+        ) {
             Text(if (isActive && isPlaying) "Ⅱ" else "▶", color = AccentColor, fontSize = 17.sp)
         }
-        Row(Modifier.weight(1f).height(34.dp), horizontalArrangement = Arrangement.spacedBy(1.5.dp), verticalAlignment = Alignment.CenterVertically) {
-            displayWaveform.forEachIndexed { index, level ->
-                val fraction = index.toFloat() / displayWaveform.size.coerceAtLeast(1)
-                Box(Modifier.weight(1f).height((5f + level.coerceIn(0.08f, 1f) * 22f).dp)
-                    .clip(RoundedCornerShape(2.dp)).background(if (isActive && fraction <= progress) AccentColor else ThemeOutline)
-                    .clickable(onClick = onPlay))
-            }
-        }
+        Slider(
+            value = if (isActive) progress.coerceIn(0f, 1f) else 0f,
+            onValueChange = onSeek,
+            modifier = Modifier.weight(1f).height(28.dp),
+            colors = SliderDefaults.colors(
+                thumbColor = Color.White,
+                activeTrackColor = Color.White,
+                inactiveTrackColor = Color.White.copy(alpha = 0.38f),
+                activeTickColor = Color.Transparent,
+                inactiveTickColor = Color.Transparent
+            )
+        )
     }
 }
 
