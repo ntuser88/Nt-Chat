@@ -2599,7 +2599,11 @@ object TdLibEngine {
                 callback(result.messages.orEmpty().filterNotNull())
             } else {
                 if (result is TdApi.Error) {
-                    messageErrorState.value = "Gagal memuatkan mesej berjadual (${result.code}): ${result.message}"
+                    messageErrorState.value = if (result.code == 400 && result.message.contains("Not enough rights", ignoreCase = true)) {
+                        "Mesej berjadual tidak tersedia untuk chat ini kerana kebenaran Telegram tidak mencukupi."
+                    } else {
+                        "Gagal memuatkan mesej berjadual (${result.code}): ${result.message}"
+                    }
                 }
                 callback(emptyList())
             }
