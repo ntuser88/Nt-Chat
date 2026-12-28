@@ -4606,6 +4606,8 @@ object TdLibEngine {
     }
     val phoneNumberPrivacyState = mutableStateOf("Nobody")
     val phoneFindingPrivacyState = mutableStateOf("Contacts")
+    val phoneAllowExceptionsState = mutableStateOf<List<Long>>(emptyList())
+    val phoneRestrictExceptionsState = mutableStateOf<List<Long>>(emptyList())
     val phonePrivacyLoadingState = mutableStateOf(false)
     val phonePrivacyMessageState = mutableStateOf("")
 
@@ -4617,6 +4619,8 @@ object TdLibEngine {
         client?.send(TdApi.GetUserPrivacySettingRules(TdApi.UserPrivacySettingShowPhoneNumber())) { result ->
             if (result is TdApi.UserPrivacySettingRules) {
                 val rules = result.rules.orEmpty()
+                phoneAllowExceptionsState.value = rules.filterIsInstance<TdApi.UserPrivacySettingRuleAllowUsers>().flatMap { it.userIds.toList() }.distinct()
+                phoneRestrictExceptionsState.value = rules.filterIsInstance<TdApi.UserPrivacySettingRuleRestrictUsers>().flatMap { it.userIds.toList() }.distinct()
                 phoneNumberPrivacyState.value = when {
                     rules.any { it is TdApi.UserPrivacySettingRuleAllowAll } -> "Everyone"
                     rules.any { it is TdApi.UserPrivacySettingRuleAllowContacts } -> "Contacts"
@@ -4639,17 +4643,20 @@ object TdLibEngine {
         if (client == null) { phonePrivacyLoadingState.value = false; phonePrivacyMessageState.value = "TDLib belum bersedia." }
     }
 
-    fun updatePhonePrivacy(show: String, find: String) {
+    fun updatePhonePrivacy(show: String, find: String, allowIds: List<Long> = emptyList(), restrictIds: List<Long> = emptyList()) {
         if (show !in listOf("Everyone", "Contacts", "Nobody") || find !in listOf("Everyone", "Contacts", "Nobody")) return
         phonePrivacyLoadingState.value = true
         phonePrivacyMessageState.value = "Menyimpan tetapan..."
         fun rules(value: String): TdApi.UserPrivacySettingRules {
-            val entries = when (value) {
-                "Everyone" -> arrayOf<TdApi.UserPrivacySettingRule>(TdApi.UserPrivacySettingRuleAllowAll())
-                "Contacts" -> arrayOf<TdApi.UserPrivacySettingRule>(TdApi.UserPrivacySettingRuleAllowContacts(), TdApi.UserPrivacySettingRuleRestrictAll())
-                else -> arrayOf<TdApi.UserPrivacySettingRule>(TdApi.UserPrivacySettingRuleRestrictAll())
+            val entries = mutableListOf<TdApi.UserPrivacySettingRule>()
+            if (allowIds.isNotEmpty()) entries.add(TdApi.UserPrivacySettingRuleAllowUsers(allowIds.distinct().toLongArray()))
+            if (restrictIds.isNotEmpty()) entries.add(TdApi.UserPrivacySettingRuleRestrictUsers(restrictIds.distinct().toLongArray()))
+            when (value) {
+                "Everyone" -> entries.add(TdApi.UserPrivacySettingRuleAllowAll())
+                "Contacts" -> { entries.add(TdApi.UserPrivacySettingRuleAllowContacts()); entries.add(TdApi.UserPrivacySettingRuleRestrictAll()) }
+                else -> entries.add(TdApi.UserPrivacySettingRuleRestrictAll())
             }
-            return TdApi.UserPrivacySettingRules(entries)
+            return TdApi.UserPrivacySettingRules(entries.toTypedArray())
         }
         var remaining = 2
         var failed = false
@@ -4658,7 +4665,7 @@ object TdLibEngine {
             remaining--
             if (remaining == 0) {
                 phonePrivacyLoadingState.value = false
-                if (!failed) { phonePrivacyMessageState.value = "Tetapan nombor telefon berjaya disimpan."; loadPhoneNumberPrivacy() }
+                if (!failed) { phoneAllowExceptionsState.value = allowIds.distinct(); phoneRestrictExceptionsState.value = restrictIds.distinct(); phonePrivacyMessageState.value = "Tetapan nombor telefon berjaya disimpan."; loadPhoneNumberPrivacy() }
             }
         }
         client?.send(TdApi.SetUserPrivacySettingRules(TdApi.UserPrivacySettingShowPhoneNumber(), rules(show))) { result -> finish(result as? TdApi.Error) }
