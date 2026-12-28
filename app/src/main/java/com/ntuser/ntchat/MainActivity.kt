@@ -109,6 +109,7 @@ import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Pause
@@ -7018,8 +7019,16 @@ private fun ColumnScope.ChatScreen(
                 ) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(localizedText(appLanguage, "Sticker Telegram", "Telegram stickers"), color = ThemeText, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { showStickerPickerExpanded = !showStickerPickerExpanded }) {
-                            Text(if (showStickerPickerExpanded) "▢" else "⛶", color = AccentColor, fontSize = 19.sp)
+                        IconButton(
+                            onClick = { showStickerPickerExpanded = !showStickerPickerExpanded },
+                            modifier = Modifier.size(36.dp).clip(CircleShape)
+                                .background(AccentColor.copy(alpha = 0.14f))
+                        ) {
+                            Icon(
+                                imageVector = if (showStickerPickerExpanded) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowUp,
+                                contentDescription = if (showStickerPickerExpanded) localizedText(appLanguage, "Kecilkan panel sticker", "Collapse sticker panel") else localizedText(appLanguage, "Besarkan panel sticker", "Expand sticker panel"),
+                                tint = AccentColor
+                            )
                         }
                         TextButton(onClick = {
                             showTrendingStickerSets = !showTrendingStickerSets
@@ -7042,7 +7051,7 @@ private fun ColumnScope.ChatScreen(
                         } else if (trendingStickerSets.isEmpty()) {
                             Text(localizedText(appLanguage, "Tiada sticker popular ditemui.", "No trending sticker packs found."), color = MutedText, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
                         } else {
-                            Column(Modifier.fillMaxWidth().heightIn(max = if (showStickerPickerExpanded) 380.dp else 220.dp).verticalScroll(rememberScrollState())) {
+                            Column(Modifier.fillMaxWidth().heightIn(max = if (showStickerPickerExpanded) 440.dp else 220.dp).verticalScroll(rememberScrollState())) {
                                 trendingStickerSets.forEach { set ->
                                     Row(
                                         Modifier.fillMaxWidth().clickable { if (!set.installed) TdLibEngine.installStickerSet(set.setId) }.padding(horizontal = 8.dp, vertical = 9.dp),
@@ -7097,7 +7106,7 @@ private fun ColumnScope.ChatScreen(
                             Spacer(Modifier.height(6.dp))
                         }
                         LazyColumn(
-                            modifier = Modifier.fillMaxWidth().heightIn(max = if (showStickerPickerExpanded) 380.dp else 220.dp)
+                            modifier = Modifier.fillMaxWidth().heightIn(max = if (showStickerPickerExpanded) 440.dp else 220.dp)
                                 .pointerInput(selectedStickerSet, stickerSetTitles) {
                                     if (stickerSetTitles.size > 1) {
                                         var dragDistance = 0f
