@@ -9565,22 +9565,48 @@ private fun PhoneNumberSettings(appLanguage: String, phoneNumber: String) {
                         label = { Text(localizedText(appLanguage, "Cari kenalan", "Search contacts")) },
                         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) }
                     )
-                    val filteredPhoneContacts = phoneContacts.filter { it.name.contains(contactSearch.trim(), ignoreCase = true) }
-                    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                    if (phoneContacts.isEmpty()) Text(localizedText(appLanguage, "Tiada kenalan tersedia.", "No contacts available."), color = MutedText)
-                    else if (filteredPhoneContacts.isEmpty()) Text(localizedText(appLanguage, "Kenalan tidak ditemui.", "No contacts found."), color = MutedText, modifier = Modifier.padding(vertical = 12.dp))
-                    filteredPhoneContacts.forEach { person ->
-                        Row(Modifier.fillMaxWidth().clickable {
-                            if (allowMode) selectedAllow = if (person.userId in selectedAllow) selectedAllow - person.userId else selectedAllow + person.userId
-                            else selectedRestrict = if (person.userId in selectedRestrict) selectedRestrict - person.userId else selectedRestrict + person.userId
-                        }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = person.userId in selected, onCheckedChange = { checked ->
-                                if (allowMode) selectedAllow = if (checked) selectedAllow + person.userId else selectedAllow - person.userId
-                                else selectedRestrict = if (checked) selectedRestrict + person.userId else selectedRestrict - person.userId
-                            })
-                            Text(person.name, color = ThemeText, modifier = Modifier.weight(1f))
+                    val filteredPhoneContacts = phoneContacts
+                        .asSequence()
+                        .filter { it.name.contains(contactSearch.trim(), ignoreCase = true) }
+                        .sortedBy { it.name.lowercase() }
+                        .toList()
+                    when {
+                        contactsLoading && phoneContacts.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = AccentColor)
                         }
-                    }
+                        phoneContacts.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                            Text(localizedText(appLanguage, "Tiada kenalan tersedia.", "No contacts available."), color = MutedText)
+                        }
+                        filteredPhoneContacts.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                            Text(localizedText(appLanguage, "Kenalan tidak ditemui.", "No contacts found."), color = MutedText)
+                        }
+                        else -> LazyColumn(
+                            modifier = Modifier.fillMaxWidth().weight(1f),
+                            contentPadding = PaddingValues(vertical = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            items(filteredPhoneContacts, key = { it.userId }) { person ->
+                                Row(
+                                    Modifier.fillMaxWidth()
+                                        .heightIn(min = 52.dp)
+                                        .clickable {
+                                            if (allowMode) selectedAllow = if (person.userId in selectedAllow) selectedAllow - person.userId else selectedAllow + person.userId
+                                            else selectedRestrict = if (person.userId in selectedRestrict) selectedRestrict - person.userId else selectedRestrict + person.userId
+                                        }
+                                        .padding(horizontal = 4.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Checkbox(
+                                        checked = person.userId in selected,
+                                        onCheckedChange = { checked ->
+                                            if (allowMode) selectedAllow = if (checked) selectedAllow + person.userId else selectedAllow - person.userId
+                                            else selectedRestrict = if (checked) selectedRestrict + person.userId else selectedRestrict - person.userId
+                                        }
+                                    )
+                                    Text(person.name, color = ThemeText, modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
                     }
                 }
             },
