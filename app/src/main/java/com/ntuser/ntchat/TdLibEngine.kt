@@ -4700,6 +4700,8 @@ object TdLibEngine {
     val peerToPeerPrivacyState = mutableStateOf("Contacts")
     val peerToPeerPrivacyLoadingState = mutableStateOf(false)
     val peerToPeerPrivacyMessageState = mutableStateOf("")
+    val peerToPeerAllowExceptionsState = mutableStateOf<List<Long>>(emptyList())
+    val peerToPeerRestrictExceptionsState = mutableStateOf<List<Long>>(emptyList())
 
     fun loadForwardedLinkPrivacy() {
         forwardedLinkPrivacyLoadingState.value = true
@@ -4815,6 +4817,8 @@ object TdLibEngine {
             peerToPeerPrivacyLoadingState.value = false
             if (result is TdApi.UserPrivacySettingRules) {
                 val rules = result.rules.orEmpty()
+                peerToPeerAllowExceptionsState.value = rules.filterIsInstance<TdApi.UserPrivacySettingRuleAllowUsers>().flatMap { it.userIds.toList() }.distinct()
+                peerToPeerRestrictExceptionsState.value = rules.filterIsInstance<TdApi.UserPrivacySettingRuleRestrictUsers>().flatMap { it.userIds.toList() }.distinct()
                 peerToPeerPrivacyState.value = when {
                     rules.any { it is TdApi.UserPrivacySettingRuleAllowAll } -> "Everyone"
                     rules.any { it is TdApi.UserPrivacySettingRuleAllowContacts } -> "Contacts"
@@ -4829,19 +4833,24 @@ object TdLibEngine {
         }
     }
 
-    fun updatePeerToPeerPrivacy(value: String) {
+    fun updatePeerToPeerPrivacy(value: String, allowIds: List<Long> = peerToPeerAllowExceptionsState.value, restrictIds: List<Long> = peerToPeerRestrictExceptionsState.value) {
         if (value !in listOf("Everyone", "Contacts", "Nobody")) return
         peerToPeerPrivacyLoadingState.value = true
         peerToPeerPrivacyMessageState.value = "Menyimpan tetapan peer-to-peer..."
-        val entries = when (value) {
-            "Everyone" -> arrayOf(TdApi.UserPrivacySettingRuleAllowAll())
-            "Contacts" -> arrayOf(TdApi.UserPrivacySettingRuleAllowContacts(), TdApi.UserPrivacySettingRuleRestrictAll())
-            else -> arrayOf(TdApi.UserPrivacySettingRuleRestrictAll())
+        val entries = mutableListOf<TdApi.UserPrivacySettingRule>()
+        if (allowIds.isNotEmpty()) entries.add(TdApi.UserPrivacySettingRuleAllowUsers(allowIds.distinct().toLongArray()))
+        if (restrictIds.isNotEmpty()) entries.add(TdApi.UserPrivacySettingRuleRestrictUsers(restrictIds.distinct().toLongArray()))
+        when (value) {
+            "Everyone" -> entries.add(TdApi.UserPrivacySettingRuleAllowAll())
+            "Contacts" -> { entries.add(TdApi.UserPrivacySettingRuleAllowContacts()); entries.add(TdApi.UserPrivacySettingRuleRestrictAll()) }
+            else -> entries.add(TdApi.UserPrivacySettingRuleRestrictAll())
         }
-        client?.send(TdApi.SetUserPrivacySettingRules(TdApi.UserPrivacySettingAllowPeerToPeerCalls(), TdApi.UserPrivacySettingRules(entries))) { result ->
+        client?.send(TdApi.SetUserPrivacySettingRules(TdApi.UserPrivacySettingAllowPeerToPeerCalls(), TdApi.UserPrivacySettingRules(entries.toTypedArray()))) { result ->
             peerToPeerPrivacyLoadingState.value = false
             if (result is TdApi.Ok) {
                 peerToPeerPrivacyState.value = value
+                peerToPeerAllowExceptionsState.value = allowIds.distinct()
+                peerToPeerRestrictExceptionsState.value = restrictIds.distinct()
                 peerToPeerPrivacyMessageState.value = "Tetapan peer-to-peer berjaya disimpan."
                 loadPeerToPeerPrivacy()
             } else {
@@ -4853,6 +4862,7 @@ object TdLibEngine {
             peerToPeerPrivacyMessageState.value = "TDLib belum bersedia."
         }
     }
+
 
     fun loadProfilePhotoPrivacy() {
         profilePhotoPrivacyLoadingState.value = true
