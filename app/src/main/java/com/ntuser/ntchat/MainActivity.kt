@@ -9477,8 +9477,6 @@ private fun SettingsIconTile(label: String, size: Int = 40) {
 }
 
 @Composable
-@Composable
-@Composable
 private fun LastSeenSettings(appLanguage: String) {
     val privacy by TdLibEngine.lastSeenPrivacyState
     val privacyLoading by TdLibEngine.lastSeenPrivacyLoadingState
@@ -9559,6 +9557,7 @@ private fun LastSeenSettings(appLanguage: String) {
 
 }
 
+@Composable
 private fun PhoneNumberSettings(appLanguage: String, phoneNumber: String) {
     val context = LocalContext.current
     val showPrivacy by TdLibEngine.phoneNumberPrivacyState
