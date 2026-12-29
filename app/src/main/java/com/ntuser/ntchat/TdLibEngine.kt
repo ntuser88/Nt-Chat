@@ -4673,6 +4673,9 @@ object TdLibEngine {
     }
 
     val lastSeenPrivacyState = mutableStateOf("Contacts")
+    val lastSeenReadDateState = mutableStateOf(true)
+    val lastSeenReadDateLoadingState = mutableStateOf(false)
+    val lastSeenReadDateMessageState = mutableStateOf("")
     val lastSeenAllowExceptionsState = mutableStateOf<List<Long>>(emptyList())
     val lastSeenRestrictExceptionsState = mutableStateOf<List<Long>>(emptyList())
 
@@ -4898,6 +4901,42 @@ object TdLibEngine {
             if (result is TdApi.Ok) { accountActionState.value = "Gambar profil berjaya dibuang."; loadAccountInfo() }
             else accountActionState.value = (result as? TdApi.Error)?.let { "Gagal membuang gambar: ${it.message}" } ?: "Gagal membuang gambar profil."
         } ?: run { accountActionState.value = "TDLib belum bersedia." }
+    }
+
+    fun loadReadDatePrivacy() {
+        lastSeenReadDateLoadingState.value = true
+        lastSeenReadDateMessageState.value = ""
+        client?.send(TdApi.GetReadDatePrivacySettings()) { result ->
+            lastSeenReadDateLoadingState.value = false
+            if (result is TdApi.ReadDatePrivacySettings) {
+                lastSeenReadDateState.value = result.showReadDate
+            } else {
+                val error = result as? TdApi.Error
+                lastSeenReadDateMessageState.value = if (error != null) "Gagal memuatkan Hide Read Time: ${error.message}" else "Tetapan Hide Read Time tidak dapat dimuatkan."
+            }
+        } ?: run {
+            lastSeenReadDateLoadingState.value = false
+            lastSeenReadDateMessageState.value = "TDLib belum bersedia."
+        }
+    }
+
+    fun updateReadDatePrivacy(showReadDate: Boolean) {
+        lastSeenReadDateLoadingState.value = true
+        lastSeenReadDateMessageState.value = "Menyimpan tetapan Hide Read Time..."
+        client?.send(TdApi.SetReadDatePrivacySettings(TdApi.ReadDatePrivacySettings(showReadDate))) { result ->
+            lastSeenReadDateLoadingState.value = false
+            if (result is TdApi.Ok) {
+                lastSeenReadDateState.value = showReadDate
+                lastSeenReadDateMessageState.value = "Tetapan Hide Read Time berjaya disimpan."
+            } else {
+                val error = result as? TdApi.Error
+                lastSeenReadDateMessageState.value = if (error != null) "Gagal menyimpan Hide Read Time: ${error.message}" else "Gagal menyimpan tetapan Hide Read Time."
+                loadReadDatePrivacy()
+            }
+        } ?: run {
+            lastSeenReadDateLoadingState.value = false
+            lastSeenReadDateMessageState.value = "TDLib belum bersedia."
+        }
     }
 
     fun loadLastSeenPrivacy() {
