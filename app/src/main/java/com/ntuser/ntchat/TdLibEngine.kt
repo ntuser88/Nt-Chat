@@ -4687,6 +4687,66 @@ object TdLibEngine {
     val publicProfilePhotoLoadingState = mutableStateOf(false)
     val publicProfilePhotoMessageState = mutableStateOf("")
 
+    val forwardedLinkPrivacyState = mutableStateOf("Contacts")
+    val forwardedLinkPrivacyLoadingState = mutableStateOf(false)
+    val forwardedLinkPrivacyMessageState = mutableStateOf("")
+    val forwardedLinkAllowExceptionsState = mutableStateOf<List<Long>>(emptyList())
+    val forwardedLinkRestrictExceptionsState = mutableStateOf<List<Long>>(emptyList())
+
+    fun loadForwardedLinkPrivacy() {
+        forwardedLinkPrivacyLoadingState.value = true
+        forwardedLinkPrivacyMessageState.value = ""
+        client?.send(TdApi.GetUserPrivacySettingRules(TdApi.UserPrivacySettingShowLinkInForwardedMessages())) { result ->
+            forwardedLinkPrivacyLoadingState.value = false
+            if (result is TdApi.UserPrivacySettingRules) {
+                val rules = result.rules.orEmpty()
+                forwardedLinkAllowExceptionsState.value = rules.filterIsInstance<TdApi.UserPrivacySettingRuleAllowUsers>().flatMap { it.userIds.toList() }.distinct()
+                forwardedLinkRestrictExceptionsState.value = rules.filterIsInstance<TdApi.UserPrivacySettingRuleRestrictUsers>().flatMap { it.userIds.toList() }.distinct()
+                forwardedLinkPrivacyState.value = when {
+                    rules.any { it is TdApi.UserPrivacySettingRuleAllowAll } -> "Everyone"
+                    rules.any { it is TdApi.UserPrivacySettingRuleAllowContacts } -> "Contacts"
+                    else -> "Nobody"
+                }
+            } else {
+                forwardedLinkPrivacyMessageState.value = (result as? TdApi.Error)?.message ?: "Tetapan pautan akaun dalam mesej forward tidak dapat dimuatkan."
+            }
+        } ?: run {
+            forwardedLinkPrivacyLoadingState.value = false
+            forwardedLinkPrivacyMessageState.value = "TDLib belum bersedia."
+        }
+    }
+
+    fun updateForwardedLinkPrivacy(value: String, allowIds: List<Long> = forwardedLinkAllowExceptionsState.value, restrictIds: List<Long> = forwardedLinkRestrictExceptionsState.value) {
+        if (value !in listOf("Everyone", "Contacts", "Nobody")) return
+        forwardedLinkPrivacyLoadingState.value = true
+        forwardedLinkPrivacyMessageState.value = "Menyimpan tetapan pautan forward..."
+        val entries = mutableListOf<TdApi.UserPrivacySettingRule>()
+        if (allowIds.isNotEmpty()) entries.add(TdApi.UserPrivacySettingRuleAllowUsers(allowIds.distinct().toLongArray()))
+        if (restrictIds.isNotEmpty()) entries.add(TdApi.UserPrivacySettingRuleRestrictUsers(restrictIds.distinct().toLongArray()))
+        when (value) {
+            "Everyone" -> entries.add(TdApi.UserPrivacySettingRuleAllowAll())
+            "Contacts" -> { entries.add(TdApi.UserPrivacySettingRuleAllowContacts()); entries.add(TdApi.UserPrivacySettingRuleRestrictAll()) }
+            else -> entries.add(TdApi.UserPrivacySettingRuleRestrictAll())
+        }
+        client?.send(TdApi.SetUserPrivacySettingRules(TdApi.UserPrivacySettingShowLinkInForwardedMessages(), TdApi.UserPrivacySettingRules(entries.toTypedArray()))) { result ->
+            forwardedLinkPrivacyLoadingState.value = false
+            if (result is TdApi.Ok) {
+                forwardedLinkPrivacyState.value = value
+                forwardedLinkAllowExceptionsState.value = allowIds.distinct()
+                forwardedLinkRestrictExceptionsState.value = restrictIds.distinct()
+                forwardedLinkPrivacyMessageState.value = "Tetapan pautan akaun ketika forward berjaya disimpan."
+                loadForwardedLinkPrivacy()
+            } else {
+                val err = result as? TdApi.Error
+                forwardedLinkPrivacyMessageState.value = if (err != null) "Gagal (${err.code}): ${err.message}" else "Gagal menyimpan tetapan pautan forward."
+            }
+        } ?: run {
+            forwardedLinkPrivacyLoadingState.value = false
+            forwardedLinkPrivacyMessageState.value = "TDLib belum bersedia."
+        }
+    }
+
+
     fun loadProfilePhotoPrivacy() {
         profilePhotoPrivacyLoadingState.value = true
         profilePhotoPrivacyMessageState.value = ""
