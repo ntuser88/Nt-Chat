@@ -9478,6 +9478,9 @@ private fun SettingsIconTile(label: String, size: Int = 40) {
 
 @Composable
 private fun LastSeenSettings(appLanguage: String) {
+    val showReadDate by TdLibEngine.lastSeenReadDateState
+    val readDateLoading by TdLibEngine.lastSeenReadDateLoadingState
+    val readDateMessage by TdLibEngine.lastSeenReadDateMessageState
     val privacy by TdLibEngine.lastSeenPrivacyState
     val privacyLoading by TdLibEngine.lastSeenPrivacyLoadingState
     val privacyMessage by TdLibEngine.lastSeenPrivacyMessageState
@@ -9491,10 +9494,18 @@ private fun LastSeenSettings(appLanguage: String) {
     var showLastSeenAllowPicker by remember { mutableStateOf(false) }
     var showLastSeenRestrictPicker by remember { mutableStateOf(false) }
     var lastSeenContactSearch by remember { mutableStateOf("") }
-    LaunchedEffect(Unit) { if (lastSeenContacts.isEmpty()) TdLibEngine.loadContacts() }
+    LaunchedEffect(Unit) { if (lastSeenContacts.isEmpty()) TdLibEngine.loadContacts(); TdLibEngine.loadReadDatePrivacy() }
     Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(localizedText(appLanguage, "Last Seen & Online", "Last seen & online"), color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Text(localizedText(appLanguage, "Pilih siapa yang boleh melihat masa terakhir anda aktif dan status dalam talian.", "Choose who can see your last seen time and online status."), color = MutedText, fontSize = 13.sp)
+        Row(Modifier.fillMaxWidth().background(ThemePanelAlt, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(localizedText(appLanguage, "Hide Read Time", "Hide Read Time"), color = ThemeText, fontWeight = FontWeight.SemiBold)
+                Text(localizedText(appLanguage, "Sembunyikan masa mesej dibaca dalam chat peribadi daripada pengguna yang tidak dapat melihat Last Seen anda. Tidak terpakai untuk group chat.", "Hide message read time in private chats from users who cannot see your Last Seen. This doesn't apply to group chats."), color = MutedText, fontSize = 11.sp)
+            }
+            Switch(checked = !showReadDate, onCheckedChange = { hide -> TdLibEngine.updateReadDatePrivacy(!hide) }, enabled = !readDateLoading)
+        }
+        if (readDateMessage.isNotBlank()) Text(readDateMessage, color = if (readDateMessage.startsWith("Gagal")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
         listOf("Everyone" to localizedText(appLanguage, "Semua orang", "Everyone"), "Contacts" to localizedText(appLanguage, "Kenalan saya", "My contacts"), "Nobody" to localizedText(appLanguage, "Tiada siapa", "Nobody")).forEach { option ->
             Row(
                 Modifier.fillMaxWidth()
