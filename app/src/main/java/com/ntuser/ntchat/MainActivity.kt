@@ -10202,6 +10202,16 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                 val privacyLoading by TdLibEngine.lastSeenPrivacyLoadingState
                 val privacyMessage by TdLibEngine.lastSeenPrivacyMessageState
                 var selectedPrivacy by remember(privacy) { mutableStateOf(privacy) }
+                val lastSeenContacts by TdLibEngine.contactsState
+                val lastSeenContactsLoading by TdLibEngine.contactsLoadingState
+                val lastSeenAllow by TdLibEngine.lastSeenAllowExceptionsState
+                val lastSeenRestrict by TdLibEngine.lastSeenRestrictExceptionsState
+                var selectedLastSeenAllow by remember(lastSeenAllow) { mutableStateOf(lastSeenAllow.toSet()) }
+                var selectedLastSeenRestrict by remember(lastSeenRestrict) { mutableStateOf(lastSeenRestrict.toSet()) }
+                var showLastSeenAllowPicker by remember { mutableStateOf(false) }
+                var showLastSeenRestrictPicker by remember { mutableStateOf(false) }
+                var lastSeenContactSearch by remember { mutableStateOf("") }
+                LaunchedEffect(activeTopic) { if (activeTopic == "Last Seen" && lastSeenContacts.isEmpty()) TdLibEngine.loadContacts() }
                 Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Text(localizedText(appLanguage, "Last Seen & Online", "Last seen & online"), color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Text(localizedText(appLanguage, "Pilih siapa yang boleh melihat masa terakhir anda aktif dan status dalam talian.", "Choose who can see your last seen time and online status."), color = MutedText, fontSize = 13.sp)
@@ -10222,7 +10232,47 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                     }
                     Button(onClick = { TdLibEngine.updateLastSeenPrivacy(selectedPrivacy) }, enabled = !privacyLoading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = AccentColor)) { Text(if (privacyLoading) localizedText(appLanguage, "Memuatkan...", "Loading...") else localizedText(appLanguage, "Simpan tetapan", "Save settings"), color = ThemeText) }
                     if (privacyMessage.isNotBlank()) Text(privacyMessage, color = if (privacyMessage.startsWith("Gagal")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
-                    Text(localizedText(appLanguage, "Nota: Tetapan ini mengubah peraturan asas dan akan menggantikan pengecualian khusus yang sedia ada.", "Note: This changes the basic privacy rule and replaces any existing exceptions."), color = MutedText, fontSize = 11.sp)
+                    Divider(color = MutedText.copy(alpha = 0.25f))
+                    Text(localizedText(appLanguage, "Add exceptions", "Add exceptions"), color = ThemeText, fontWeight = FontWeight.SemiBold)
+                    Text(localizedText(appLanguage, "Always Allow · ${selectedLastSeenAllow.size} kenalan", "Always Allow · ${selectedLastSeenAllow.size} contacts"), color = MutedText, fontSize = 12.sp)
+                    OutlinedButton(onClick = { lastSeenContactSearch = ""; showLastSeenAllowPicker = true }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, "Pilih kenalan", "Choose contacts"), color = AccentColor) }
+                    Text(localizedText(appLanguage, "Never Allow · ${selectedLastSeenRestrict.size} kenalan", "Never Allow · ${selectedLastSeenRestrict.size} contacts"), color = MutedText, fontSize = 12.sp)
+                    OutlinedButton(onClick = { lastSeenContactSearch = ""; showLastSeenRestrictPicker = true }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, "Pilih kenalan", "Choose contacts"), color = AccentColor) }
+                    Button(onClick = { TdLibEngine.updateLastSeenPrivacy(selectedPrivacy, selectedLastSeenAllow.toList(), selectedLastSeenRestrict.toList()) }, enabled = !privacyLoading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = AccentColor)) { Text(localizedText(appLanguage, "Simpan tetapan & pengecualian", "Save settings & exceptions"), color = ThemeText) }
+                }
+                if (showLastSeenAllowPicker || showLastSeenRestrictPicker) {
+                    val allowMode = showLastSeenAllowPicker
+                    val chosen = if (allowMode) selectedLastSeenAllow else selectedLastSeenRestrict
+                    AlertDialog(
+                        onDismissRequest = { showLastSeenAllowPicker = false; showLastSeenRestrictPicker = false },
+                        title = { Text(if (allowMode) "Always Allow" else "Never Allow", color = ThemeText) },
+                        text = {
+                            Column(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
+                                OutlinedTextField(value = lastSeenContactSearch, onValueChange = { lastSeenContactSearch = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text(localizedText(appLanguage, "Cari kenalan", "Search contacts")) }, leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) })
+                                val filtered = lastSeenContacts.filter { it.name.contains(lastSeenContactSearch.trim(), ignoreCase = true) }.sortedBy { it.name.lowercase() }
+                                when {
+                                    lastSeenContactsLoading && lastSeenContacts.isEmpty() -> Box(Modifier.fillMaxWidth().height(180.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AccentColor) }
+                                    filtered.isEmpty() -> Box(Modifier.fillMaxWidth().height(100.dp), contentAlignment = Alignment.Center) { Text(localizedText(appLanguage, "Kenalan tidak ditemui.", "No contacts found."), color = MutedText) }
+                                    else -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = 300.dp)) {
+                                        items(filtered, key = { it.userId }) { person ->
+                                            Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable {
+                                                if (allowMode) selectedLastSeenAllow = if (person.userId in selectedLastSeenAllow) selectedLastSeenAllow - person.userId else selectedLastSeenAllow + person.userId
+                                                else selectedLastSeenRestrict = if (person.userId in selectedLastSeenRestrict) selectedLastSeenRestrict - person.userId else selectedLastSeenRestrict + person.userId
+                                            }, verticalAlignment = Alignment.CenterVertically) {
+                                                Checkbox(checked = person.userId in chosen, onCheckedChange = { checked ->
+                                                    if (allowMode) selectedLastSeenAllow = if (checked) selectedLastSeenAllow + person.userId else selectedLastSeenAllow - person.userId
+                                                    else selectedLastSeenRestrict = if (checked) selectedLastSeenRestrict + person.userId else selectedLastSeenRestrict - person.userId
+                                                })
+                                                Text(person.name, color = ThemeText, modifier = Modifier.weight(1f))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        confirmButton = { TextButton(onClick = { showLastSeenAllowPicker = false; showLastSeenRestrictPicker = false; lastSeenContactSearch = "" }) { Text(localizedText(appLanguage, "Selesai", "Done"), color = AccentColor) } },
+                        containerColor = PanelColor
+                    )
                 }
             } else if (activeTopic == "Phone Number") {
                 PhoneNumberSettings(appLanguage, settingsAccount?.phoneNumber.orEmpty())
