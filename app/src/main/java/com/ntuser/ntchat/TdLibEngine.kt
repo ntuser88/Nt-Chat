@@ -4673,6 +4673,8 @@ object TdLibEngine {
     }
 
     val lastSeenPrivacyState = mutableStateOf("Contacts")
+    val lastSeenAllowExceptionsState = mutableStateOf<List<Long>>(emptyList())
+    val lastSeenRestrictExceptionsState = mutableStateOf<List<Long>>(emptyList())
 
     val blockedUsersState = mutableStateOf<List<TelegramBlockedUserRow>>(emptyList())
     val blockedUsersLoadingState = mutableStateOf(false)
@@ -4905,6 +4907,8 @@ object TdLibEngine {
             lastSeenPrivacyLoadingState.value = false
             if (result is TdApi.UserPrivacySettingRules) {
                 val rules = result.rules.orEmpty()
+                lastSeenAllowExceptionsState.value = rules.filterIsInstance<TdApi.UserPrivacySettingRuleAllowUsers>().flatMap { it.userIds.toList() }.distinct()
+                lastSeenRestrictExceptionsState.value = rules.filterIsInstance<TdApi.UserPrivacySettingRuleRestrictUsers>().flatMap { it.userIds.toList() }.distinct()
                 lastSeenPrivacyState.value = when {
                     rules.any { it is TdApi.UserPrivacySettingRuleAllowAll } -> "Everyone"
                     rules.any { it is TdApi.UserPrivacySettingRuleAllowContacts } -> "Contacts"
@@ -4919,24 +4923,31 @@ object TdLibEngine {
         }
     }
 
-    fun updateLastSeenPrivacy(value: String) {
+    fun updateLastSeenPrivacy(value: String, allowIds: List<Long> = lastSeenAllowExceptionsState.value, restrictIds: List<Long> = lastSeenRestrictExceptionsState.value) {
         if (value !in listOf("Everyone", "Contacts", "Nobody")) return
+        lastSeenPrivacyLoadingState.value = true
         lastSeenPrivacyMessageState.value = "Menyimpan tetapan..."
-        val rules = when (value) {
-            "Everyone" -> arrayOf<TdApi.UserPrivacySettingRule>(TdApi.UserPrivacySettingRuleAllowAll())
-            "Contacts" -> arrayOf<TdApi.UserPrivacySettingRule>(TdApi.UserPrivacySettingRuleAllowContacts(), TdApi.UserPrivacySettingRuleRestrictAll())
-            else -> arrayOf<TdApi.UserPrivacySettingRule>(TdApi.UserPrivacySettingRuleRestrictAll())
+        val entries = mutableListOf<TdApi.UserPrivacySettingRule>()
+        if (allowIds.isNotEmpty()) entries.add(TdApi.UserPrivacySettingRuleAllowUsers(allowIds.distinct().toLongArray()))
+        if (restrictIds.isNotEmpty()) entries.add(TdApi.UserPrivacySettingRuleRestrictUsers(restrictIds.distinct().toLongArray()))
+        when (value) {
+            "Everyone" -> entries.add(TdApi.UserPrivacySettingRuleAllowAll())
+            "Contacts" -> { entries.add(TdApi.UserPrivacySettingRuleAllowContacts()); entries.add(TdApi.UserPrivacySettingRuleRestrictAll()) }
+            else -> entries.add(TdApi.UserPrivacySettingRuleRestrictAll())
         }
-        client?.send(TdApi.SetUserPrivacySettingRules(TdApi.UserPrivacySettingShowStatus(), TdApi.UserPrivacySettingRules(rules))) { result ->
+        client?.send(TdApi.SetUserPrivacySettingRules(TdApi.UserPrivacySettingShowStatus(), TdApi.UserPrivacySettingRules(entries.toTypedArray()))) { result ->
+            lastSeenPrivacyLoadingState.value = false
             if (result is TdApi.Ok) {
                 lastSeenPrivacyState.value = value
+                lastSeenAllowExceptionsState.value = allowIds.distinct()
+                lastSeenRestrictExceptionsState.value = restrictIds.distinct()
                 lastSeenPrivacyMessageState.value = "Tetapan Last Seen & Online berjaya disimpan."
                 loadLastSeenPrivacy()
             } else {
                 val err = result as? TdApi.Error
                 lastSeenPrivacyMessageState.value = if (err != null) "Gagal (" + err.code + "): " + err.message else "Gagal menyimpan tetapan."
             }
-        } ?: run { lastSeenPrivacyMessageState.value = "TDLib belum bersedia." }
+        } ?: run { lastSeenPrivacyLoadingState.value = false; lastSeenPrivacyMessageState.value = "TDLib belum bersedia." }
     }
 
     fun loadAccountInfo() {
