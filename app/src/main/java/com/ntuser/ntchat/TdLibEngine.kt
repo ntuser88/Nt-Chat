@@ -4679,6 +4679,96 @@ object TdLibEngine {
     val lastSeenAllowExceptionsState = mutableStateOf<List<Long>>(emptyList())
     val lastSeenRestrictExceptionsState = mutableStateOf<List<Long>>(emptyList())
 
+    val profilePhotoPrivacyState = mutableStateOf("Contacts")
+    val profilePhotoPrivacyLoadingState = mutableStateOf(false)
+    val profilePhotoPrivacyMessageState = mutableStateOf("")
+    val profilePhotoAllowExceptionsState = mutableStateOf<List<Long>>(emptyList())
+    val profilePhotoRestrictExceptionsState = mutableStateOf<List<Long>>(emptyList())
+    val publicProfilePhotoLoadingState = mutableStateOf(false)
+    val publicProfilePhotoMessageState = mutableStateOf("")
+
+    fun loadProfilePhotoPrivacy() {
+        profilePhotoPrivacyLoadingState.value = true
+        profilePhotoPrivacyMessageState.value = ""
+        client?.send(TdApi.GetUserPrivacySettingRules(TdApi.UserPrivacySettingShowProfilePhoto())) { result ->
+            profilePhotoPrivacyLoadingState.value = false
+            if (result is TdApi.UserPrivacySettingRules) {
+                val rules = result.rules.orEmpty()
+                profilePhotoAllowExceptionsState.value = rules.filterIsInstance<TdApi.UserPrivacySettingRuleAllowUsers>().flatMap { it.userIds.toList() }.distinct()
+                profilePhotoRestrictExceptionsState.value = rules.filterIsInstance<TdApi.UserPrivacySettingRuleRestrictUsers>().flatMap { it.userIds.toList() }.distinct()
+                profilePhotoPrivacyState.value = when {
+                    rules.any { it is TdApi.UserPrivacySettingRuleAllowAll } -> "Everyone"
+                    rules.any { it is TdApi.UserPrivacySettingRuleAllowContacts } -> "Contacts"
+                    else -> "Nobody"
+                }
+            } else {
+                profilePhotoPrivacyMessageState.value = (result as? TdApi.Error)?.message ?: "Tetapan gambar profil tidak dapat dimuatkan."
+            }
+        } ?: run {
+            profilePhotoPrivacyLoadingState.value = false
+            profilePhotoPrivacyMessageState.value = "TDLib belum bersedia."
+        }
+    }
+
+    fun updateProfilePhotoPrivacy(value: String, allowIds: List<Long> = profilePhotoAllowExceptionsState.value, restrictIds: List<Long> = profilePhotoRestrictExceptionsState.value) {
+        if (value !in listOf("Everyone", "Contacts", "Nobody")) return
+        profilePhotoPrivacyLoadingState.value = true
+        profilePhotoPrivacyMessageState.value = "Menyimpan tetapan gambar profil..."
+        val entries = mutableListOf<TdApi.UserPrivacySettingRule>()
+        if (allowIds.isNotEmpty()) entries.add(TdApi.UserPrivacySettingRuleAllowUsers(allowIds.distinct().toLongArray()))
+        if (restrictIds.isNotEmpty()) entries.add(TdApi.UserPrivacySettingRuleRestrictUsers(restrictIds.distinct().toLongArray()))
+        when (value) {
+            "Everyone" -> entries.add(TdApi.UserPrivacySettingRuleAllowAll())
+            "Contacts" -> { entries.add(TdApi.UserPrivacySettingRuleAllowContacts()); entries.add(TdApi.UserPrivacySettingRuleRestrictAll()) }
+            else -> entries.add(TdApi.UserPrivacySettingRuleRestrictAll())
+        }
+        client?.send(TdApi.SetUserPrivacySettingRules(TdApi.UserPrivacySettingShowProfilePhoto(), TdApi.UserPrivacySettingRules(entries.toTypedArray()))) { result ->
+            profilePhotoPrivacyLoadingState.value = false
+            if (result is TdApi.Ok) {
+                profilePhotoPrivacyState.value = value
+                profilePhotoAllowExceptionsState.value = allowIds.distinct()
+                profilePhotoRestrictExceptionsState.value = restrictIds.distinct()
+                profilePhotoPrivacyMessageState.value = "Tetapan gambar profil berjaya disimpan."
+                loadProfilePhotoPrivacy()
+            } else {
+                val err = result as? TdApi.Error
+                profilePhotoPrivacyMessageState.value = if (err != null) "Gagal (${err.code}): ${err.message}" else "Gagal menyimpan tetapan gambar profil."
+            }
+        } ?: run {
+            profilePhotoPrivacyLoadingState.value = false
+            profilePhotoPrivacyMessageState.value = "TDLib belum bersedia."
+        }
+    }
+
+    fun setCurrentProfilePhotoAsPublic() {
+        publicProfilePhotoLoadingState.value = true
+        publicProfilePhotoMessageState.value = "Menetapkan gambar profil awam..."
+        client?.send(TdApi.GetMe()) { me ->
+            val user = me as? TdApi.User
+            val photoId = user?.profilePhoto?.id ?: 0L
+            if (photoId == 0L) {
+                publicProfilePhotoLoadingState.value = false
+                publicProfilePhotoMessageState.value = "Tiada gambar profil untuk dijadikan gambar awam."
+                return@send
+            }
+            client?.send(TdApi.SetProfilePhoto(TdApi.InputChatPhotoPrevious(photoId), true)) { result ->
+                publicProfilePhotoLoadingState.value = false
+                publicProfilePhotoMessageState.value = if (result is TdApi.Ok) {
+                    "Gambar profil semasa berjaya ditetapkan sebagai gambar awam."
+                } else {
+                    "Gagal menetapkan gambar awam: ${(result as? TdApi.Error)?.message ?: "ralat tidak diketahui"}"
+                }
+            } ?: run {
+                publicProfilePhotoLoadingState.value = false
+                publicProfilePhotoMessageState.value = "TDLib belum bersedia."
+            }
+        } ?: run {
+            publicProfilePhotoLoadingState.value = false
+            publicProfilePhotoMessageState.value = "TDLib belum bersedia."
+        }
+    }
+
+
     val blockedUsersState = mutableStateOf<List<TelegramBlockedUserRow>>(emptyList())
     val blockedUsersLoadingState = mutableStateOf(false)
     val blockedUsersMessageState = mutableStateOf("")
