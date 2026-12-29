@@ -9676,11 +9676,12 @@ private fun ForwardedLinkPrivacySettings(appLanguage: String) {
         Text(if (loading) localizedText(appLanguage, "Menyimpan...", "Saving...") else localizedText(appLanguage, "Simpan tetapan forward", "Save forwarding settings"), color = ThemeText)
     }
     if (message.isNotBlank()) Text(message, color = if (message.startsWith("Gagal")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
-    if (showAllowPicker || showRestrictPicker) {
-        val allowMode = showAllowPicker
-        val chosen = if (allowMode) selectedAllow else selectedRestrict
+    if (showAllowPicker || showRestrictPicker || showPeerAllowPicker || showPeerRestrictPicker) {
+        val peerMode = showPeerAllowPicker || showPeerRestrictPicker
+        val allowMode = showAllowPicker || showPeerAllowPicker
+        val chosen = when { peerMode && allowMode -> selectedPeerAllow; peerMode -> selectedPeerRestrict; allowMode -> selectedAllow; else -> selectedRestrict }
         AlertDialog(
-            onDismissRequest = { showAllowPicker = false; showRestrictPicker = false },
+            onDismissRequest = { showAllowPicker = false; showRestrictPicker = false; showPeerAllowPicker = false; showPeerRestrictPicker = false },
             title = { Text(if (allowMode) "Always Allow" else "Never Allow", color = ThemeText) },
             text = {
                 Column(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
@@ -9692,11 +9693,15 @@ private fun ForwardedLinkPrivacySettings(appLanguage: String) {
                         else -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = 300.dp)) {
                             items(filtered, key = { it.userId }) { person ->
                                 Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable {
-                                    if (allowMode) selectedAllow = if (person.userId in selectedAllow) selectedAllow - person.userId else selectedAllow + person.userId
+                                    if (peerMode && allowMode) selectedPeerAllow = if (person.userId in selectedPeerAllow) selectedPeerAllow - person.userId else selectedPeerAllow + person.userId
+                                    else if (peerMode) selectedPeerRestrict = if (person.userId in selectedPeerRestrict) selectedPeerRestrict - person.userId else selectedPeerRestrict + person.userId
+                                    else if (allowMode) selectedAllow = if (person.userId in selectedAllow) selectedAllow - person.userId else selectedAllow + person.userId
                                     else selectedRestrict = if (person.userId in selectedRestrict) selectedRestrict - person.userId else selectedRestrict + person.userId
                                 }, verticalAlignment = Alignment.CenterVertically) {
                                     Checkbox(checked = person.userId in chosen, onCheckedChange = { checked ->
-                                        if (allowMode) selectedAllow = if (checked) selectedAllow + person.userId else selectedAllow - person.userId
+                                        if (peerMode && allowMode) selectedPeerAllow = if (checked) selectedPeerAllow + person.userId else selectedPeerAllow - person.userId
+                                        else if (peerMode) selectedPeerRestrict = if (checked) selectedPeerRestrict + person.userId else selectedPeerRestrict - person.userId
+                                        else if (allowMode) selectedAllow = if (checked) selectedAllow + person.userId else selectedAllow - person.userId
                                         else selectedRestrict = if (checked) selectedRestrict + person.userId else selectedRestrict - person.userId
                                     })
                                     Text(person.name, color = ThemeText, modifier = Modifier.weight(1f))
@@ -9706,7 +9711,7 @@ private fun ForwardedLinkPrivacySettings(appLanguage: String) {
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showAllowPicker = false; showRestrictPicker = false; contactSearch = "" }) { Text(localizedText(appLanguage, "Selesai", "Done"), color = AccentColor) } },
+            confirmButton = { TextButton(onClick = { showAllowPicker = false; showRestrictPicker = false; showPeerAllowPicker = false; showPeerRestrictPicker = false; contactSearch = "" }) { Text(localizedText(appLanguage, "Selesai", "Done"), color = AccentColor) } },
             containerColor = PanelColor
         )
     }
@@ -9722,14 +9727,20 @@ private fun CallPrivacySettings(appLanguage: String) {
     val peerPrivacy by TdLibEngine.peerToPeerPrivacyState
     val peerLoading by TdLibEngine.peerToPeerPrivacyLoadingState
     val peerMessage by TdLibEngine.peerToPeerPrivacyMessageState
+    val peerAllow by TdLibEngine.peerToPeerAllowExceptionsState
+    val peerRestrict by TdLibEngine.peerToPeerRestrictExceptionsState
     val contacts by TdLibEngine.contactsState
     val contactsLoading by TdLibEngine.contactsLoadingState
     var selectedCall by remember(callPrivacy) { mutableStateOf(callPrivacy) }
     var selectedAllow by remember(allow) { mutableStateOf(allow.toSet()) }
     var selectedRestrict by remember(restrict) { mutableStateOf(restrict.toSet()) }
     var selectedPeer by remember(peerPrivacy) { mutableStateOf(peerPrivacy) }
+    var selectedPeerAllow by remember(peerAllow) { mutableStateOf(peerAllow.toSet()) }
+    var selectedPeerRestrict by remember(peerRestrict) { mutableStateOf(peerRestrict.toSet()) }
     var showAllowPicker by remember { mutableStateOf(false) }
     var showRestrictPicker by remember { mutableStateOf(false) }
+    var showPeerAllowPicker by remember { mutableStateOf(false) }
+    var showPeerRestrictPicker by remember { mutableStateOf(false) }
     var contactSearch by remember { mutableStateOf("") }
     val options = listOf(
         "Everyone" to localizedText(appLanguage, "Semua orang", "Everyone"),
@@ -9769,7 +9780,12 @@ private fun CallPrivacySettings(appLanguage: String) {
                 if (selectedPeer == option.first) Icon(Icons.Default.Check, contentDescription = localizedText(appLanguage, "Dipilih", "Selected"), tint = AccentColor)
             }
         }
-        Button(onClick = { TdLibEngine.updatePeerToPeerPrivacy(selectedPeer) }, enabled = !peerLoading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = AccentColor)) {
+        Text("Add exceptions", color = ThemeText, fontWeight = FontWeight.SemiBold)
+        Text("Always Allow · ${selectedPeerAllow.size} contacts", color = MutedText, fontSize = 12.sp)
+        OutlinedButton(onClick = { contactSearch = ""; showPeerAllowPicker = true }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, "Pilih kenalan", "Choose contacts"), color = AccentColor) }
+        Text("Never Allow · ${selectedPeerRestrict.size} contacts", color = MutedText, fontSize = 12.sp)
+        OutlinedButton(onClick = { contactSearch = ""; showPeerRestrictPicker = true }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, "Pilih kenalan", "Choose contacts"), color = AccentColor) }
+        Button(onClick = { TdLibEngine.updatePeerToPeerPrivacy(selectedPeer, selectedPeerAllow.toList(), selectedPeerRestrict.toList()) }, enabled = !peerLoading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = AccentColor)) {
             Text(if (peerLoading) localizedText(appLanguage, "Menyimpan...", "Saving...") else localizedText(appLanguage, "Simpan tetapan peer-to-peer", "Save peer-to-peer settings"), color = ThemeText)
         }
         if (peerMessage.isNotBlank()) Text(peerMessage, color = if (peerMessage.startsWith("Gagal")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
