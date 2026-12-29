@@ -9564,6 +9564,7 @@ private fun LastSeenSettings(appLanguage: String) {
         Text(localizedText(appLanguage, "Jadikan gambar profil semasa sebagai gambar awam yang masih boleh dilihat apabila gambar utama disembunyikan oleh tetapan privasi.", "Use your current profile photo as a public photo that remains visible when your main photo is hidden by privacy settings."), color = MutedText, fontSize = 12.sp)
         Button(onClick = { TdLibEngine.setCurrentProfilePhotoAsPublic() }, enabled = !publicPhotoLoading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = AccentColor)) { Text(if (publicPhotoLoading) localizedText(appLanguage, "Memproses...", "Working...") else localizedText(appLanguage, "Set public photo", "Set public photo"), color = ThemeText) }
         if (publicPhotoMessage.isNotBlank()) Text(publicPhotoMessage, color = if (publicPhotoMessage.startsWith("Gagal") || publicPhotoMessage.startsWith("Tiada")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
+        ForwardedLinkPrivacySettings(appLanguage)
     }
     if (showPhotoAllowPicker || showPhotoRestrictPicker) {
         val allowPhotoMode = showPhotoAllowPicker
@@ -9634,6 +9635,80 @@ private fun LastSeenSettings(appLanguage: String) {
         )
     }
 
+}
+
+
+@Composable
+private fun ForwardedLinkPrivacySettings(appLanguage: String) {
+    val privacy by TdLibEngine.forwardedLinkPrivacyState
+    val loading by TdLibEngine.forwardedLinkPrivacyLoadingState
+    val message by TdLibEngine.forwardedLinkPrivacyMessageState
+    val allow by TdLibEngine.forwardedLinkAllowExceptionsState
+    val restrict by TdLibEngine.forwardedLinkRestrictExceptionsState
+    val contacts by TdLibEngine.contactsState
+    val contactsLoading by TdLibEngine.contactsLoadingState
+    var selectedPrivacy by remember(privacy) { mutableStateOf(privacy) }
+    var selectedAllow by remember(allow) { mutableStateOf(allow.toSet()) }
+    var selectedRestrict by remember(restrict) { mutableStateOf(restrict.toSet()) }
+    var showAllowPicker by remember { mutableStateOf(false) }
+    var showRestrictPicker by remember { mutableStateOf(false) }
+    var contactSearch by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        if (contacts.isEmpty()) TdLibEngine.loadContacts()
+        TdLibEngine.loadForwardedLinkPrivacy()
+    }
+    Divider(color = MutedText.copy(alpha = 0.25f))
+    Text(localizedText(appLanguage, "Who can add a link to my account when forwarding my messages", "Who can add a link to my account when forwarding my messages"), color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+    Text(localizedText(appLanguage, "Kawal sama ada pautan ke akaun anda dipaparkan apabila orang lain forward mesej anda.", "Control whether a link to your account is included when other people forward your messages."), color = MutedText, fontSize = 13.sp)
+    listOf("Everyone" to localizedText(appLanguage, "Semua orang", "Everyone"), "Contacts" to localizedText(appLanguage, "Kenalan saya", "My contacts"), "Nobody" to localizedText(appLanguage, "Tiada siapa", "Nobody")).forEach { option ->
+        Row(Modifier.fillMaxWidth().background(if (selectedPrivacy == option.first) Color(0xFF173B55) else ThemePanelAlt, RoundedCornerShape(12.dp)).clickable { selectedPrivacy = option.first }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(option.second, color = ThemeText, modifier = Modifier.weight(1f))
+            if (selectedPrivacy == option.first) Icon(Icons.Default.Check, contentDescription = localizedText(appLanguage, "Dipilih", "Selected"), tint = AccentColor)
+        }
+    }
+    Text(localizedText(appLanguage, "Add exceptions", "Add exceptions"), color = ThemeText, fontWeight = FontWeight.SemiBold)
+    Text(localizedText(appLanguage, "Always Allow · ${selectedAllow.size} kenalan", "Always Allow · ${selectedAllow.size} contacts"), color = MutedText, fontSize = 12.sp)
+    OutlinedButton(onClick = { contactSearch = ""; showAllowPicker = true }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, "Pilih kenalan", "Choose contacts"), color = AccentColor) }
+    Text(localizedText(appLanguage, "Never Allow · ${selectedRestrict.size} kenalan", "Never Allow · ${selectedRestrict.size} contacts"), color = MutedText, fontSize = 12.sp)
+    OutlinedButton(onClick = { contactSearch = ""; showRestrictPicker = true }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, "Pilih kenalan", "Choose contacts"), color = AccentColor) }
+    Button(onClick = { TdLibEngine.updateForwardedLinkPrivacy(selectedPrivacy, selectedAllow.toList(), selectedRestrict.toList()) }, enabled = !loading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = AccentColor)) {
+        Text(if (loading) localizedText(appLanguage, "Menyimpan...", "Saving...") else localizedText(appLanguage, "Simpan tetapan forward", "Save forwarding settings"), color = ThemeText)
+    }
+    if (message.isNotBlank()) Text(message, color = if (message.startsWith("Gagal")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
+    if (showAllowPicker || showRestrictPicker) {
+        val allowMode = showAllowPicker
+        val chosen = if (allowMode) selectedAllow else selectedRestrict
+        AlertDialog(
+            onDismissRequest = { showAllowPicker = false; showRestrictPicker = false },
+            title = { Text(if (allowMode) "Always Allow" else "Never Allow", color = ThemeText) },
+            text = {
+                Column(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
+                    OutlinedTextField(value = contactSearch, onValueChange = { contactSearch = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text(localizedText(appLanguage, "Cari kenalan", "Search contacts")) }, leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) })
+                    val filtered = contacts.filter { it.name.contains(contactSearch.trim(), ignoreCase = true) }.sortedBy { it.name.lowercase() }
+                    when {
+                        contactsLoading && contacts.isEmpty() -> Box(Modifier.fillMaxWidth().height(180.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AccentColor) }
+                        filtered.isEmpty() -> Box(Modifier.fillMaxWidth().height(100.dp), contentAlignment = Alignment.Center) { Text(localizedText(appLanguage, "Kenalan tidak ditemui.", "No contacts found."), color = MutedText) }
+                        else -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = 300.dp)) {
+                            items(filtered, key = { it.userId }) { person ->
+                                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable {
+                                    if (allowMode) selectedAllow = if (person.userId in selectedAllow) selectedAllow - person.userId else selectedAllow + person.userId
+                                    else selectedRestrict = if (person.userId in selectedRestrict) selectedRestrict - person.userId else selectedRestrict + person.userId
+                                }, verticalAlignment = Alignment.CenterVertically) {
+                                    Checkbox(checked = person.userId in chosen, onCheckedChange = { checked ->
+                                        if (allowMode) selectedAllow = if (checked) selectedAllow + person.userId else selectedAllow - person.userId
+                                        else selectedRestrict = if (checked) selectedRestrict + person.userId else selectedRestrict - person.userId
+                                    })
+                                    Text(person.name, color = ThemeText, modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showAllowPicker = false; showRestrictPicker = false; contactSearch = "" }) { Text(localizedText(appLanguage, "Selesai", "Done"), color = AccentColor) } },
+            containerColor = PanelColor
+        )
+    }
 }
 
 @Composable
