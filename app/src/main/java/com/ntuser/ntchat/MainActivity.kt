@@ -9722,14 +9722,20 @@ private fun CallPrivacySettings(appLanguage: String) {
     val peerPrivacy by TdLibEngine.peerToPeerPrivacyState
     val peerLoading by TdLibEngine.peerToPeerPrivacyLoadingState
     val peerMessage by TdLibEngine.peerToPeerPrivacyMessageState
+    val peerAllow by TdLibEngine.peerToPeerAllowExceptionsState
+    val peerRestrict by TdLibEngine.peerToPeerRestrictExceptionsState
     val contacts by TdLibEngine.contactsState
     val contactsLoading by TdLibEngine.contactsLoadingState
     var selectedCall by remember(callPrivacy) { mutableStateOf(callPrivacy) }
     var selectedAllow by remember(allow) { mutableStateOf(allow.toSet()) }
     var selectedRestrict by remember(restrict) { mutableStateOf(restrict.toSet()) }
     var selectedPeer by remember(peerPrivacy) { mutableStateOf(peerPrivacy) }
+    var selectedPeerAllow by remember(peerAllow) { mutableStateOf(peerAllow.toSet()) }
+    var selectedPeerRestrict by remember(peerRestrict) { mutableStateOf(peerRestrict.toSet()) }
     var showAllowPicker by remember { mutableStateOf(false) }
     var showRestrictPicker by remember { mutableStateOf(false) }
+    var showPeerAllowPicker by remember { mutableStateOf(false) }
+    var showPeerRestrictPicker by remember { mutableStateOf(false) }
     var contactSearch by remember { mutableStateOf("") }
     val options = listOf(
         "Everyone" to localizedText(appLanguage, "Semua orang", "Everyone"),
@@ -9769,7 +9775,12 @@ private fun CallPrivacySettings(appLanguage: String) {
                 if (selectedPeer == option.first) Icon(Icons.Default.Check, contentDescription = localizedText(appLanguage, "Dipilih", "Selected"), tint = AccentColor)
             }
         }
-        Button(onClick = { TdLibEngine.updatePeerToPeerPrivacy(selectedPeer) }, enabled = !peerLoading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = AccentColor)) {
+        Text("Add exceptions", color = ThemeText, fontWeight = FontWeight.SemiBold)
+        Text("Always Allow · ${selectedPeerAllow.size} contacts", color = MutedText, fontSize = 12.sp)
+        OutlinedButton(onClick = { contactSearch = ""; showPeerAllowPicker = true }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, "Pilih kenalan", "Choose contacts"), color = AccentColor) }
+        Text("Never Allow · ${selectedPeerRestrict.size} contacts", color = MutedText, fontSize = 12.sp)
+        OutlinedButton(onClick = { contactSearch = ""; showPeerRestrictPicker = true }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, "Pilih kenalan", "Choose contacts"), color = AccentColor) }
+        Button(onClick = { TdLibEngine.updatePeerToPeerPrivacy(selectedPeer, selectedPeerAllow.toList(), selectedPeerRestrict.toList()) }, enabled = !peerLoading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = AccentColor)) {
             Text(if (peerLoading) localizedText(appLanguage, "Menyimpan...", "Saving...") else localizedText(appLanguage, "Simpan tetapan peer-to-peer", "Save peer-to-peer settings"), color = ThemeText)
         }
         if (peerMessage.isNotBlank()) Text(peerMessage, color = if (peerMessage.startsWith("Gagal")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
