@@ -9478,6 +9478,7 @@ private fun SettingsIconTile(label: String, size: Int = 40) {
 
 @Composable
 @Composable
+@Composable
 private fun LastSeenSettings(appLanguage: String) {
     val privacy by TdLibEngine.lastSeenPrivacyState
     val privacyLoading by TdLibEngine.lastSeenPrivacyLoadingState
