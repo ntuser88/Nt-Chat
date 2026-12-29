@@ -9676,12 +9676,11 @@ private fun ForwardedLinkPrivacySettings(appLanguage: String) {
         Text(if (loading) localizedText(appLanguage, "Menyimpan...", "Saving...") else localizedText(appLanguage, "Simpan tetapan forward", "Save forwarding settings"), color = ThemeText)
     }
     if (message.isNotBlank()) Text(message, color = if (message.startsWith("Gagal")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
-    if (showAllowPicker || showRestrictPicker || showPeerAllowPicker || showPeerRestrictPicker) {
-        val peerMode = showPeerAllowPicker || showPeerRestrictPicker
-        val allowMode = showAllowPicker || showPeerAllowPicker
-        val chosen = when { peerMode && allowMode -> selectedPeerAllow; peerMode -> selectedPeerRestrict; allowMode -> selectedAllow; else -> selectedRestrict }
+    if (showAllowPicker || showRestrictPicker) {
+        val allowMode = showAllowPicker
+        val chosen = if (allowMode) selectedAllow else selectedRestrict
         AlertDialog(
-            onDismissRequest = { showAllowPicker = false; showRestrictPicker = false; showPeerAllowPicker = false; showPeerRestrictPicker = false },
+            onDismissRequest = { showAllowPicker = false; showRestrictPicker = false },
             title = { Text(if (allowMode) "Always Allow" else "Never Allow", color = ThemeText) },
             text = {
                 Column(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
@@ -9693,15 +9692,11 @@ private fun ForwardedLinkPrivacySettings(appLanguage: String) {
                         else -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = 300.dp)) {
                             items(filtered, key = { it.userId }) { person ->
                                 Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable {
-                                    if (peerMode && allowMode) selectedPeerAllow = if (person.userId in selectedPeerAllow) selectedPeerAllow - person.userId else selectedPeerAllow + person.userId
-                                    else if (peerMode) selectedPeerRestrict = if (person.userId in selectedPeerRestrict) selectedPeerRestrict - person.userId else selectedPeerRestrict + person.userId
-                                    else if (allowMode) selectedAllow = if (person.userId in selectedAllow) selectedAllow - person.userId else selectedAllow + person.userId
+                                    if (allowMode) selectedAllow = if (person.userId in selectedAllow) selectedAllow - person.userId else selectedAllow + person.userId
                                     else selectedRestrict = if (person.userId in selectedRestrict) selectedRestrict - person.userId else selectedRestrict + person.userId
                                 }, verticalAlignment = Alignment.CenterVertically) {
                                     Checkbox(checked = person.userId in chosen, onCheckedChange = { checked ->
-                                        if (peerMode && allowMode) selectedPeerAllow = if (checked) selectedPeerAllow + person.userId else selectedPeerAllow - person.userId
-                                        else if (peerMode) selectedPeerRestrict = if (checked) selectedPeerRestrict + person.userId else selectedPeerRestrict - person.userId
-                                        else if (allowMode) selectedAllow = if (checked) selectedAllow + person.userId else selectedAllow - person.userId
+                                        if (allowMode) selectedAllow = if (checked) selectedAllow + person.userId else selectedAllow - person.userId
                                         else selectedRestrict = if (checked) selectedRestrict + person.userId else selectedRestrict - person.userId
                                     })
                                     Text(person.name, color = ThemeText, modifier = Modifier.weight(1f))
@@ -9711,7 +9706,7 @@ private fun ForwardedLinkPrivacySettings(appLanguage: String) {
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showAllowPicker = false; showRestrictPicker = false; showPeerAllowPicker = false; showPeerRestrictPicker = false; contactSearch = "" }) { Text(localizedText(appLanguage, "Selesai", "Done"), color = AccentColor) } },
+            confirmButton = { TextButton(onClick = { showAllowPicker = false; showRestrictPicker = false; contactSearch = "" }) { Text(localizedText(appLanguage, "Selesai", "Done"), color = AccentColor) } },
             containerColor = PanelColor
         )
     }
