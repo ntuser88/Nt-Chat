@@ -9565,6 +9565,7 @@ private fun LastSeenSettings(appLanguage: String) {
         Button(onClick = { TdLibEngine.setCurrentProfilePhotoAsPublic() }, enabled = !publicPhotoLoading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = AccentColor)) { Text(if (publicPhotoLoading) localizedText(appLanguage, "Memproses...", "Working...") else localizedText(appLanguage, "Set public photo", "Set public photo"), color = ThemeText) }
         if (publicPhotoMessage.isNotBlank()) Text(publicPhotoMessage, color = if (publicPhotoMessage.startsWith("Gagal") || publicPhotoMessage.startsWith("Tiada")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
         ForwardedLinkPrivacySettings(appLanguage)
+        CallPrivacySettings(appLanguage)
     }
     if (showPhotoAllowPicker || showPhotoRestrictPicker) {
         val allowPhotoMode = showPhotoAllowPicker
@@ -9675,6 +9676,104 @@ private fun ForwardedLinkPrivacySettings(appLanguage: String) {
         Text(if (loading) localizedText(appLanguage, "Menyimpan...", "Saving...") else localizedText(appLanguage, "Simpan tetapan forward", "Save forwarding settings"), color = ThemeText)
     }
     if (message.isNotBlank()) Text(message, color = if (message.startsWith("Gagal")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
+    if (showAllowPicker || showRestrictPicker) {
+        val allowMode = showAllowPicker
+        val chosen = if (allowMode) selectedAllow else selectedRestrict
+        AlertDialog(
+            onDismissRequest = { showAllowPicker = false; showRestrictPicker = false },
+            title = { Text(if (allowMode) "Always Allow" else "Never Allow", color = ThemeText) },
+            text = {
+                Column(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
+                    OutlinedTextField(value = contactSearch, onValueChange = { contactSearch = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text(localizedText(appLanguage, "Cari kenalan", "Search contacts")) }, leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) })
+                    val filtered = contacts.filter { it.name.contains(contactSearch.trim(), ignoreCase = true) }.sortedBy { it.name.lowercase() }
+                    when {
+                        contactsLoading && contacts.isEmpty() -> Box(Modifier.fillMaxWidth().height(180.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AccentColor) }
+                        filtered.isEmpty() -> Box(Modifier.fillMaxWidth().height(100.dp), contentAlignment = Alignment.Center) { Text(localizedText(appLanguage, "Kenalan tidak ditemui.", "No contacts found."), color = MutedText) }
+                        else -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = 300.dp)) {
+                            items(filtered, key = { it.userId }) { person ->
+                                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable {
+                                    if (allowMode) selectedAllow = if (person.userId in selectedAllow) selectedAllow - person.userId else selectedAllow + person.userId
+                                    else selectedRestrict = if (person.userId in selectedRestrict) selectedRestrict - person.userId else selectedRestrict + person.userId
+                                }, verticalAlignment = Alignment.CenterVertically) {
+                                    Checkbox(checked = person.userId in chosen, onCheckedChange = { checked ->
+                                        if (allowMode) selectedAllow = if (checked) selectedAllow + person.userId else selectedAllow - person.userId
+                                        else selectedRestrict = if (checked) selectedRestrict + person.userId else selectedRestrict - person.userId
+                                    })
+                                    Text(person.name, color = ThemeText, modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showAllowPicker = false; showRestrictPicker = false; contactSearch = "" }) { Text(localizedText(appLanguage, "Selesai", "Done"), color = AccentColor) } },
+            containerColor = PanelColor
+        )
+    }
+}
+
+@Composable
+private fun CallPrivacySettings(appLanguage: String) {
+    val callPrivacy by TdLibEngine.callPrivacyState
+    val callLoading by TdLibEngine.callPrivacyLoadingState
+    val callMessage by TdLibEngine.callPrivacyMessageState
+    val allow by TdLibEngine.callAllowExceptionsState
+    val restrict by TdLibEngine.callRestrictExceptionsState
+    val peerPrivacy by TdLibEngine.peerToPeerPrivacyState
+    val peerLoading by TdLibEngine.peerToPeerPrivacyLoadingState
+    val peerMessage by TdLibEngine.peerToPeerPrivacyMessageState
+    val contacts by TdLibEngine.contactsState
+    val contactsLoading by TdLibEngine.contactsLoadingState
+    var selectedCall by remember(callPrivacy) { mutableStateOf(callPrivacy) }
+    var selectedAllow by remember(allow) { mutableStateOf(allow.toSet()) }
+    var selectedRestrict by remember(restrict) { mutableStateOf(restrict.toSet()) }
+    var selectedPeer by remember(peerPrivacy) { mutableStateOf(peerPrivacy) }
+    var showAllowPicker by remember { mutableStateOf(false) }
+    var showRestrictPicker by remember { mutableStateOf(false) }
+    var contactSearch by remember { mutableStateOf("") }
+    val options = listOf(
+        "Everyone" to localizedText(appLanguage, "Semua orang", "Everyone"),
+        "Contacts" to localizedText(appLanguage, "Kenalan saya", "My contacts"),
+        "Nobody" to localizedText(appLanguage, "Tiada siapa", "Nobody")
+    )
+    LaunchedEffect(Unit) {
+        if (contacts.isEmpty()) TdLibEngine.loadContacts()
+        TdLibEngine.loadCallPrivacy()
+        TdLibEngine.loadPeerToPeerPrivacy()
+    }
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Divider(color = MutedText.copy(alpha = 0.25f))
+        Text("Who can call me", color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(localizedText(appLanguage, "Pilih siapa yang dibenarkan membuat panggilan suara atau video kepada anda.", "Choose who can make voice or video calls to you."), color = MutedText, fontSize = 13.sp)
+        options.forEach { option ->
+            Row(Modifier.fillMaxWidth().background(if (selectedCall == option.first) Color(0xFF173B55) else ThemePanelAlt, RoundedCornerShape(12.dp)).clickable { selectedCall = option.first }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(option.second, color = ThemeText, modifier = Modifier.weight(1f))
+                if (selectedCall == option.first) Icon(Icons.Default.Check, contentDescription = localizedText(appLanguage, "Dipilih", "Selected"), tint = AccentColor)
+            }
+        }
+        Text("Add exceptions", color = ThemeText, fontWeight = FontWeight.SemiBold)
+        Text("Always Allow · ${selectedAllow.size} contacts", color = MutedText, fontSize = 12.sp)
+        OutlinedButton(onClick = { contactSearch = ""; showAllowPicker = true }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, "Pilih kenalan", "Choose contacts"), color = AccentColor) }
+        Text("Never Allow · ${selectedRestrict.size} contacts", color = MutedText, fontSize = 12.sp)
+        OutlinedButton(onClick = { contactSearch = ""; showRestrictPicker = true }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, "Pilih kenalan", "Choose contacts"), color = AccentColor) }
+        Button(onClick = { TdLibEngine.updateCallPrivacy(selectedCall, selectedAllow.toList(), selectedRestrict.toList()) }, enabled = !callLoading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = AccentColor)) {
+            Text(if (callLoading) localizedText(appLanguage, "Menyimpan...", "Saving...") else localizedText(appLanguage, "Simpan tetapan panggilan", "Save call settings"), color = ThemeText)
+        }
+        if (callMessage.isNotBlank()) Text(callMessage, color = if (callMessage.startsWith("Gagal")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
+        Divider(color = MutedText.copy(alpha = 0.25f))
+        Text("Use peer-to-peer with", color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(localizedText(appLanguage, "Panggilan peer-to-peer boleh mendedahkan alamat IP anda kepada pihak satu lagi. Pilih siapa yang dibenarkan menggunakan sambungan terus.", "Peer-to-peer calls may reveal your IP address to the other person. Choose who can use a direct connection."), color = MutedText, fontSize = 13.sp)
+        options.forEach { option ->
+            Row(Modifier.fillMaxWidth().background(if (selectedPeer == option.first) Color(0xFF173B55) else ThemePanelAlt, RoundedCornerShape(12.dp)).clickable { selectedPeer = option.first }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(option.second, color = ThemeText, modifier = Modifier.weight(1f))
+                if (selectedPeer == option.first) Icon(Icons.Default.Check, contentDescription = localizedText(appLanguage, "Dipilih", "Selected"), tint = AccentColor)
+            }
+        }
+        Button(onClick = { TdLibEngine.updatePeerToPeerPrivacy(selectedPeer) }, enabled = !peerLoading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = AccentColor)) {
+            Text(if (peerLoading) localizedText(appLanguage, "Menyimpan...", "Saving...") else localizedText(appLanguage, "Simpan tetapan peer-to-peer", "Save peer-to-peer settings"), color = ThemeText)
+        }
+        if (peerMessage.isNotBlank()) Text(peerMessage, color = if (peerMessage.startsWith("Gagal")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
+    }
     if (showAllowPicker || showRestrictPicker) {
         val allowMode = showAllowPicker
         val chosen = if (allowMode) selectedAllow else selectedRestrict
