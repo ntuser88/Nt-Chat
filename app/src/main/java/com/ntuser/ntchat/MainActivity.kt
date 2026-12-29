@@ -9494,7 +9494,20 @@ private fun LastSeenSettings(appLanguage: String) {
     var showLastSeenAllowPicker by remember { mutableStateOf(false) }
     var showLastSeenRestrictPicker by remember { mutableStateOf(false) }
     var lastSeenContactSearch by remember { mutableStateOf("") }
-    LaunchedEffect(Unit) { if (lastSeenContacts.isEmpty()) TdLibEngine.loadContacts(); TdLibEngine.loadReadDatePrivacy() }
+    val profilePhotoPrivacy by TdLibEngine.profilePhotoPrivacyState
+    val profilePhotoLoading by TdLibEngine.profilePhotoPrivacyLoadingState
+    val profilePhotoMessage by TdLibEngine.profilePhotoPrivacyMessageState
+    val profilePhotoAllow by TdLibEngine.profilePhotoAllowExceptionsState
+    val profilePhotoRestrict by TdLibEngine.profilePhotoRestrictExceptionsState
+    val publicPhotoLoading by TdLibEngine.publicProfilePhotoLoadingState
+    val publicPhotoMessage by TdLibEngine.publicProfilePhotoMessageState
+    var selectedPhotoPrivacy by remember(profilePhotoPrivacy) { mutableStateOf(profilePhotoPrivacy) }
+    var selectedPhotoAllow by remember(profilePhotoAllow) { mutableStateOf(profilePhotoAllow.toSet()) }
+    var selectedPhotoRestrict by remember(profilePhotoRestrict) { mutableStateOf(profilePhotoRestrict.toSet()) }
+    var showPhotoAllowPicker by remember { mutableStateOf(false) }
+    var showPhotoRestrictPicker by remember { mutableStateOf(false) }
+    var photoContactSearch by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) { if (lastSeenContacts.isEmpty()) TdLibEngine.loadContacts(); TdLibEngine.loadReadDatePrivacy(); TdLibEngine.loadProfilePhotoPrivacy() }
     Column(Modifier.fillMaxWidth().background(PanelColor, RoundedCornerShape(16.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(localizedText(appLanguage, "Last Seen & Online", "Last seen & online"), color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Text(localizedText(appLanguage, "Pilih siapa yang boleh melihat masa terakhir anda aktif dan status dalam talian.", "Choose who can see your last seen time and online status."), color = MutedText, fontSize = 13.sp)
@@ -9530,6 +9543,61 @@ private fun LastSeenSettings(appLanguage: String) {
         Text(localizedText(appLanguage, "Never Allow · ${selectedLastSeenRestrict.size} kenalan", "Never Allow · ${selectedLastSeenRestrict.size} contacts"), color = MutedText, fontSize = 12.sp)
         OutlinedButton(onClick = { lastSeenContactSearch = ""; showLastSeenRestrictPicker = true }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, "Pilih kenalan", "Choose contacts"), color = AccentColor) }
         Button(onClick = { TdLibEngine.updateLastSeenPrivacy(selectedPrivacy, selectedLastSeenAllow.toList(), selectedLastSeenRestrict.toList()) }, enabled = !privacyLoading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = AccentColor)) { Text(localizedText(appLanguage, "Simpan tetapan & pengecualian", "Save settings & exceptions"), color = ThemeText) }
+        Divider(color = MutedText.copy(alpha = 0.25f))
+        Text(localizedText(appLanguage, "Who can see my profile photo", "Who can see my profile photo"), color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(localizedText(appLanguage, "Pilih siapa yang boleh melihat gambar profil anda.", "Choose who can see your profile photo."), color = MutedText, fontSize = 13.sp)
+        listOf("Everyone" to localizedText(appLanguage, "Semua orang", "Everyone"), "Contacts" to localizedText(appLanguage, "Kenalan saya", "My contacts"), "Nobody" to localizedText(appLanguage, "Tiada siapa", "Nobody")).forEach { option ->
+            Row(Modifier.fillMaxWidth().background(if (selectedPhotoPrivacy == option.first) Color(0xFF173B55) else ThemePanelAlt, RoundedCornerShape(12.dp)).clickable { selectedPhotoPrivacy = option.first }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(option.second, color = ThemeText, modifier = Modifier.weight(1f))
+                if (selectedPhotoPrivacy == option.first) Icon(Icons.Default.Check, contentDescription = localizedText(appLanguage, "Dipilih", "Selected"), tint = AccentColor)
+            }
+        }
+        Text(localizedText(appLanguage, "Add exception", "Add exception"), color = ThemeText, fontWeight = FontWeight.SemiBold)
+        Text(localizedText(appLanguage, "Always Allow · ${selectedPhotoAllow.size} kenalan", "Always Allow · ${selectedPhotoAllow.size} contacts"), color = MutedText, fontSize = 12.sp)
+        OutlinedButton(onClick = { photoContactSearch = ""; showPhotoAllowPicker = true }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, "Pilih kenalan", "Choose contacts"), color = AccentColor) }
+        Text(localizedText(appLanguage, "Never Allow · ${selectedPhotoRestrict.size} kenalan", "Never Allow · ${selectedPhotoRestrict.size} contacts"), color = MutedText, fontSize = 12.sp)
+        OutlinedButton(onClick = { photoContactSearch = ""; showPhotoRestrictPicker = true }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(appLanguage, "Pilih kenalan", "Choose contacts"), color = AccentColor) }
+        Button(onClick = { TdLibEngine.updateProfilePhotoPrivacy(selectedPhotoPrivacy, selectedPhotoAllow.toList(), selectedPhotoRestrict.toList()) }, enabled = !profilePhotoLoading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = AccentColor)) { Text(localizedText(appLanguage, "Simpan tetapan gambar profil", "Save profile photo settings"), color = ThemeText) }
+        if (profilePhotoMessage.isNotBlank()) Text(profilePhotoMessage, color = if (profilePhotoMessage.startsWith("Gagal")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
+        Divider(color = MutedText.copy(alpha = 0.25f))
+        Text(localizedText(appLanguage, "Set public photo", "Set public photo"), color = ThemeText, fontWeight = FontWeight.SemiBold)
+        Text(localizedText(appLanguage, "Jadikan gambar profil semasa sebagai gambar awam yang masih boleh dilihat apabila gambar utama disembunyikan oleh tetapan privasi.", "Use your current profile photo as a public photo that remains visible when your main photo is hidden by privacy settings."), color = MutedText, fontSize = 12.sp)
+        Button(onClick = { TdLibEngine.setCurrentProfilePhotoAsPublic() }, enabled = !publicPhotoLoading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = AccentColor)) { Text(if (publicPhotoLoading) localizedText(appLanguage, "Memproses...", "Working...") else localizedText(appLanguage, "Set public photo", "Set public photo"), color = ThemeText) }
+        if (publicPhotoMessage.isNotBlank()) Text(publicPhotoMessage, color = if (publicPhotoMessage.startsWith("Gagal") || publicPhotoMessage.startsWith("Tiada")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
+    }
+    if (showPhotoAllowPicker || showPhotoRestrictPicker) {
+        val allowPhotoMode = showPhotoAllowPicker
+        val chosenPhoto = if (allowPhotoMode) selectedPhotoAllow else selectedPhotoRestrict
+        AlertDialog(
+            onDismissRequest = { showPhotoAllowPicker = false; showPhotoRestrictPicker = false },
+            title = { Text(if (allowPhotoMode) "Always Allow" else "Never Allow", color = ThemeText) },
+            text = {
+                Column(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
+                    OutlinedTextField(value = photoContactSearch, onValueChange = { photoContactSearch = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text(localizedText(appLanguage, "Cari kenalan", "Search contacts")) }, leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) })
+                    val filteredPhotoContacts = lastSeenContacts.filter { it.name.contains(photoContactSearch.trim(), ignoreCase = true) }.sortedBy { it.name.lowercase() }
+                    when {
+                        lastSeenContactsLoading && lastSeenContacts.isEmpty() -> Box(Modifier.fillMaxWidth().height(180.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AccentColor) }
+                        filteredPhotoContacts.isEmpty() -> Box(Modifier.fillMaxWidth().height(100.dp), contentAlignment = Alignment.Center) { Text(localizedText(appLanguage, "Kenalan tidak ditemui.", "No contacts found."), color = MutedText) }
+                        else -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = 300.dp)) {
+                            items(filteredPhotoContacts, key = { it.userId }) { person ->
+                                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable {
+                                    if (allowPhotoMode) selectedPhotoAllow = if (person.userId in selectedPhotoAllow) selectedPhotoAllow - person.userId else selectedPhotoAllow + person.userId
+                                    else selectedPhotoRestrict = if (person.userId in selectedPhotoRestrict) selectedPhotoRestrict - person.userId else selectedPhotoRestrict + person.userId
+                                }, verticalAlignment = Alignment.CenterVertically) {
+                                    Checkbox(checked = person.userId in chosenPhoto, onCheckedChange = { checked ->
+                                        if (allowPhotoMode) selectedPhotoAllow = if (checked) selectedPhotoAllow + person.userId else selectedPhotoAllow - person.userId
+                                        else selectedPhotoRestrict = if (checked) selectedPhotoRestrict + person.userId else selectedPhotoRestrict - person.userId
+                                    })
+                                    Text(person.name, color = ThemeText, modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showPhotoAllowPicker = false; showPhotoRestrictPicker = false; photoContactSearch = "" }) { Text(localizedText(appLanguage, "Selesai", "Done"), color = AccentColor) } },
+            containerColor = PanelColor
+        )
     }
     if (showLastSeenAllowPicker || showLastSeenRestrictPicker) {
         val allowMode = showLastSeenAllowPicker
