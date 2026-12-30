@@ -3020,6 +3020,8 @@ object TdLibEngine {
             }
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
     }
+    fun isChatMuted(chatId: Long): Boolean = chats[chatId]?.notificationSettings?.muteFor > 0
+
     fun setChatMute(chatId: Long, muteForSeconds: Int) {
         val chat = chats[chatId] ?: run {
             chatListActionState.value = "Gagal: chat tidak ditemui."
@@ -5432,6 +5434,10 @@ object TdLibEngine {
                 }
             } ?: run { voiceCallErrorState.value = "TDLib belum bersedia." }
         }
+    }
+
+    fun startContactCall(userId: Long, isVideo: Boolean = false) {
+        startVoiceCallToUser(userId, isVideo)
     }
 
     private fun startVoiceCallToUser(userId: Long, isVideo: Boolean = false) {
