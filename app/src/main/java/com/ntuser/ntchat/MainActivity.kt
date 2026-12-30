@@ -612,7 +612,7 @@ class MainActivity : ComponentActivity() {
         if (uri.scheme == "https" && !uri.host.isNullOrBlank() && chatId != 0L && botUserId != 0L) {
             TdLibEngine.pendingMiniAppShortcutState.value = MiniAppShortcutRequest(url, buttonText, chatId, botUserId)
         } else {
-            android.widget.Toast.makeText(this, "Pintasan Mini App tidak sah.", android.widget.android.widget.Toast.LENGTH_LONG).show()
+            android.widget.Toast.makeText(this, "Pintasan Mini App tidak sah.", android.widget.Toast.LENGTH_LONG).show()
         }
         source.action = null
     }
@@ -772,7 +772,7 @@ private fun NtChatApp(
                 storyDraftCaption = ""
                 storyDraftOverlay = ""
             }.onFailure {
-                android.widget.Toast.makeText(appContext, "Gagal menyediakan Story: ${it.message ?: "ralat"}", android.widget.android.widget.Toast.LENGTH_LONG).show()
+                android.widget.Toast.makeText(appContext, "Gagal menyediakan Story: ${it.message ?: "ralat"}", android.widget.Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -789,7 +789,7 @@ private fun NtChatApp(
                 } finally { retriever.release() }
                 if (durationMs <= 0L || durationMs > 60000L) throw IllegalArgumentException("Pilih muzik yang berdurasi tidak melebihi 60 saat.")
                 storyMusicPath = musicFile.absolutePath
-            }.onFailure { android.widget.Toast.makeText(appContext, "Gagal membaca muzik: " + (it.message ?: "ralat"), android.widget.android.widget.Toast.LENGTH_LONG).show() }
+            }.onFailure { android.widget.Toast.makeText(appContext, "Gagal membaca muzik: " + (it.message ?: "ralat"), android.widget.Toast.LENGTH_LONG).show() }
         }
     }
     val storyAudioPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
@@ -809,7 +809,7 @@ private fun NtChatApp(
                 } ?: throw IllegalStateException("Fail muzik tidak dapat dibaca.")
                 storyDraftAudioPath = audioFile.absolutePath
             }.onFailure {
-                android.widget.Toast.makeText(appContext, "Gagal membaca muzik: ${it.message ?: "ralat"}", android.widget.android.widget.Toast.LENGTH_LONG).show()
+                android.widget.Toast.makeText(appContext, "Gagal membaca muzik: ${it.message ?: "ralat"}", android.widget.Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -823,7 +823,7 @@ private fun NtChatApp(
                 storyDraftIsVideo = true
                 storyDraftCaption = ""
                 storyDraftOverlay = ""
-            }.onFailure { android.widget.Toast.makeText(appContext, "Gagal menyediakan video Story: " + (it.message ?: "ralat"), android.widget.android.widget.Toast.LENGTH_LONG).show() }
+            }.onFailure { android.widget.Toast.makeText(appContext, "Gagal menyediakan video Story: " + (it.message ?: "ralat"), android.widget.Toast.LENGTH_LONG).show() }
         }
     }
     LaunchedEffect(Unit) {
@@ -864,7 +864,7 @@ private fun NtChatApp(
             if (!username.isNullOrBlank() && username.matches(Regex("[A-Za-z][A-Za-z0-9_]{4,31}"))) {
                 TdLibEngine.openPublicChat(username, startParameter)
             } else {
-                android.widget.Toast.makeText(appContext, "Pautan Telegram ini belum disokong atau tidak sah.", android.widget.android.widget.Toast.LENGTH_LONG).show()
+                android.widget.Toast.makeText(appContext, "Pautan Telegram ini belum disokong atau tidak sah.", android.widget.Toast.LENGTH_LONG).show()
             }
             onTelegramLinkHandled()
         }
@@ -1155,7 +1155,7 @@ private fun NtChatApp(
                                                                 storySourcePhotoPath = null
                                                                 appContext.getSharedPreferences("ntchat_story_drafts", android.content.Context.MODE_PRIVATE).edit().clear().apply()
                                                             } else storyEditorError = message
-                                                            android.widget.Toast.makeText(appContext, message, android.widget.android.widget.Toast.LENGTH_LONG).show()
+                                                            android.widget.Toast.makeText(appContext, message, android.widget.Toast.LENGTH_LONG).show()
                                                         }
                                                     }
                                                     TdLibEngine.postVideoStory(path, storyDraftCaption, storyPrivacyMode, onResult = callback)
@@ -1351,7 +1351,7 @@ private fun NtChatApp(
                                         onClick = {
                                             val current = storyView
                                             if (current != null) TdLibEngine.forwardStory(current.chatId, current.storyId, chat.id) { _, message ->
-                                                android.os.Handler(android.os.Looper.getMainLooper()).post { android.widget.Toast.makeText(appContext, message, android.widget.android.widget.Toast.LENGTH_LONG).show() }
+                                                android.os.Handler(android.os.Looper.getMainLooper()).post { android.widget.Toast.makeText(appContext, message, android.widget.Toast.LENGTH_LONG).show() }
                                             }
                                             showStoryForwardDialog = false
                                         },
@@ -1384,7 +1384,7 @@ private fun NtChatApp(
                             TextButton(onClick = {
                                 val name = storyAlbumName.trim()
                                 if (name.isNotEmpty()) TdLibEngine.createStoryAlbum(name) { _, message ->
-                                    android.os.Handler(android.os.Looper.getMainLooper()).post { android.widget.Toast.makeText(appContext, message, android.widget.android.widget.Toast.LENGTH_LONG).show() }
+                                    android.os.Handler(android.os.Looper.getMainLooper()).post { android.widget.Toast.makeText(appContext, message, android.widget.Toast.LENGTH_LONG).show() }
                                 }
                                 storyAlbumName = ""
                                 showStoryToolsDialog = false
@@ -1425,7 +1425,7 @@ private fun NtChatApp(
                                 showStoryDeleteConfirm = false
                                 if (current != null) TdLibEngine.deleteStory(current.chatId, current.storyId) { _, message ->
                                     android.os.Handler(android.os.Looper.getMainLooper()).post {
-                                        android.widget.Toast.makeText(appContext, message, android.widget.android.widget.Toast.LENGTH_LONG).show()
+                                        android.widget.Toast.makeText(appContext, message, android.widget.Toast.LENGTH_LONG).show()
                                     }
                                 }
                             }) { Text("Padam", color = Color.Red) }
@@ -1602,7 +1602,7 @@ private fun NtChatApp(
                                     TextButton(onClick = {
                                         val mediaPath = currentStory.photoPath ?: currentStory.videoPath
                                         if (!mediaPath.isNullOrBlank()) TdLibEngine.saveStoryToGallery(mediaPath, currentStory.isVideo) { _, message ->
-                                            android.os.Handler(android.os.Looper.getMainLooper()).post { android.widget.Toast.makeText(appContext, message, android.widget.android.widget.Toast.LENGTH_LONG).show() }
+                                            android.os.Handler(android.os.Looper.getMainLooper()).post { android.widget.Toast.makeText(appContext, message, android.widget.Toast.LENGTH_LONG).show() }
                                         } else android.widget.Toast.makeText(appContext, "Fail media Story belum tersedia untuk disimpan.", android.widget.Toast.LENGTH_SHORT).show()
                                     }) { Text("⬇ Simpan", color = Color.White, fontSize = 11.sp) }
                                 }
@@ -2694,7 +2694,7 @@ private fun ColumnScope.ChatScreen(
             if (!username.isNullOrBlank() && username.matches(Regex("[A-Za-z][A-Za-z0-9_]{4,31}"))) {
                 TdLibEngine.openPublicChat(username, startParameter)
             } else {
-                android.widget.Toast.makeText(appContext, "Pautan Telegram ini belum disokong.", android.widget.android.widget.Toast.LENGTH_LONG).show()
+                android.widget.Toast.makeText(appContext, "Pautan Telegram ini belum disokong.", android.widget.Toast.LENGTH_LONG).show()
             }
             return
         }
@@ -2731,7 +2731,7 @@ private fun ColumnScope.ChatScreen(
         } else if (error.startsWith("BOT_NOTICE:")) {
             val notice = error.removePrefix("BOT_NOTICE:").trim()
             TdLibEngine.messageErrorState.value = ""
-            if (notice.isNotBlank()) android.widget.Toast.makeText(appContext, notice, android.widget.android.widget.Toast.LENGTH_LONG).show()
+            if (notice.isNotBlank()) android.widget.Toast.makeText(appContext, notice, android.widget.Toast.LENGTH_LONG).show()
         } else if (error.startsWith("BOT_URL:")) {
             val payload = error.removePrefix("BOT_URL:").trim()
             TdLibEngine.messageErrorState.value = ""
@@ -3129,7 +3129,7 @@ private fun ColumnScope.ChatScreen(
                 text = { Text("Pengguna ini tidak lagi boleh menghubungi anda melalui Telegram.", color = MutedText) },
                 confirmButton = { TextButton(onClick = {
                     showPrivateBlockConfirm = false
-                    TdLibEngine.blockPrivateUser(currentChat.id) { _, message -> android.widget.Toast.makeText(profileActionContext, message, android.widget.android.widget.Toast.LENGTH_LONG).show() }
+                    TdLibEngine.blockPrivateUser(currentChat.id) { _, message -> android.widget.Toast.makeText(profileActionContext, message, android.widget.Toast.LENGTH_LONG).show() }
                 }) { Text("Block", color = Color(0xFFFF7777)) } },
                 dismissButton = { TextButton(onClick = { showPrivateBlockConfirm = false }) { Text("Cancel", color = AccentColor) } },
                 containerColor = PanelColor)
@@ -3140,7 +3140,7 @@ private fun ColumnScope.ChatScreen(
                 text = { Text("Kenalan ini akan dibuang daripada senarai kenalan Telegram. Sejarah chat tidak dipadam.", color = MutedText) },
                 confirmButton = { TextButton(onClick = {
                     showPrivateDeleteContactConfirm = false
-                    TdLibEngine.removePrivateContact(currentChat.id) { _, message -> android.widget.Toast.makeText(profileActionContext, message, android.widget.android.widget.Toast.LENGTH_LONG).show() }
+                    TdLibEngine.removePrivateContact(currentChat.id) { _, message -> android.widget.Toast.makeText(profileActionContext, message, android.widget.Toast.LENGTH_LONG).show() }
                 }) { Text("Delete contact", color = Color(0xFFFF7777)) } },
                 dismissButton = { TextButton(onClick = { showPrivateDeleteContactConfirm = false }) { Text("Cancel", color = AccentColor) } },
                 containerColor = PanelColor)
@@ -3154,7 +3154,7 @@ private fun ColumnScope.ChatScreen(
                 } },
                 confirmButton = { TextButton(onClick = {
                     if (editContactName.isNotBlank()) {
-                        TdLibEngine.editPrivateContact(currentChat.id, editContactPhone, editContactName) { _, message -> android.widget.Toast.makeText(profileActionContext, message, android.widget.android.widget.Toast.LENGTH_LONG).show() }
+                        TdLibEngine.editPrivateContact(currentChat.id, editContactPhone, editContactName) { _, message -> android.widget.Toast.makeText(profileActionContext, message, android.widget.Toast.LENGTH_LONG).show() }
                         showEditContactDialog = false
                     }
                 }) { Text("Save", color = AccentColor) } },
@@ -3171,7 +3171,7 @@ private fun ColumnScope.ChatScreen(
                         items(availableGifts.filter { it.gift != null && it.gift.starCount > 0 }) { item ->
                             val gift = item.gift
                             Row(Modifier.fillMaxWidth().clickable {
-                                currentChat?.id?.let { chatId -> TdLibEngine.sendGiftToUser(chatId, gift.id) { _, message -> android.widget.Toast.makeText(profileActionContext, message, android.widget.android.widget.Toast.LENGTH_LONG).show() } }
+                                currentChat?.id?.let { chatId -> TdLibEngine.sendGiftToUser(chatId, gift.id) { _, message -> android.widget.Toast.makeText(profileActionContext, message, android.widget.Toast.LENGTH_LONG).show() } }
                                 showGiftDialog = false
                             }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Default.CardGiftcard, contentDescription = null, tint = AccentColor)
@@ -3272,7 +3272,7 @@ private fun ColumnScope.ChatScreen(
                     ?: throw IllegalStateException("Fail gambar tidak dapat dibaca.")
                 wallpaperPrefs.edit().putString("wallpaper_path_${activeChatId}", target.absolutePath).apply()
                 android.widget.Toast.makeText(context, "Wallpaper chat berjaya ditukar.", android.widget.Toast.LENGTH_SHORT).show()
-            }.onFailure { android.widget.Toast.makeText(context, "Gagal menukar wallpaper: ${it.message ?: "ralat"}", android.widget.android.widget.Toast.LENGTH_LONG).show() }
+            }.onFailure { android.widget.Toast.makeText(context, "Gagal menukar wallpaper: ${it.message ?: "ralat"}", android.widget.Toast.LENGTH_LONG).show() }
         }
     }
     val chatTextSize = when (wallpaperPrefs.getString("chat_text_size", "medium")) { "small" -> 13.sp; "large" -> 17.sp; else -> 15.sp }
@@ -3968,20 +3968,20 @@ private fun ColumnScope.ChatScreen(
                                         showPrivateProfileMenu = false; showGiftDialog = true; giftLoading = true
                                         TdLibEngine.loadAvailableGifts { gifts, error ->
                                             availableGifts = gifts; giftLoading = false
-                                            if (error.isNotBlank()) android.widget.Toast.makeText(context, error, android.widget.android.widget.Toast.LENGTH_LONG).show()
+                                            if (error.isNotBlank()) android.widget.Toast.makeText(context, error, android.widget.Toast.LENGTH_LONG).show()
                                         }
                                     })
                                     DropdownMenuItem(text = { Text("Start secret chat", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.Lock, null, tint = AccentColor) }, onClick = {
                                         showPrivateProfileMenu = false
                                         TdLibEngine.startSecretChatWithUser(currentChat.id) { ok, secretChatId, message ->
-                                            android.widget.Toast.makeText(context, message, android.widget.android.widget.Toast.LENGTH_LONG).show()
+                                            android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
                                             if (ok) TdLibEngine.openChat(secretChatId)
                                         }
                                     })
                                     DropdownMenuItem(text = { Text("Disable sharing", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.Security, null, tint = AccentColor) }, onClick = {
                                         showPrivateProfileMenu = false
                                         TdLibEngine.disableChatSharing(currentChat.id) { _, message ->
-                                            android.widget.Toast.makeText(context, message, android.widget.android.widget.Toast.LENGTH_LONG).show()
+                                            android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
                                         }
                                     })
                                     DropdownMenuItem(text = { Text("Add to home screen", color = ThemeText) }, leadingIcon = { Icon(Icons.Default.Home, null, tint = AccentColor) }, onClick = {
@@ -4084,7 +4084,7 @@ private fun ColumnScope.ChatScreen(
                                     context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link), "Share bot"))
                                 }
                                 BotAction(Icons.Default.Stop, "Stop") {
-                                    TdLibEngine.stopBot(currentChat.id) { _, message -> android.widget.Toast.makeText(context, message, android.widget.android.widget.Toast.LENGTH_LONG).show() }
+                                    TdLibEngine.stopBot(currentChat.id) { _, message -> android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show() }
                                 }
                             }
                             if (!privateProfile?.username.isNullOrBlank()) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -4128,11 +4128,11 @@ private fun ColumnScope.ChatScreen(
                                         if (ok) {
                                             forumTopicsEnabledForChat = true
                                             TdLibEngine.loadForumTopics(currentChat.id)
-                                        } else android.widget.Toast.makeText(context, message, android.widget.android.widget.Toast.LENGTH_LONG).show()
+                                        } else android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
                                     }
                                 }
                                 GroupAction(if (currentChat.isMuted) Icons.Default.NotificationsOff else Icons.Default.Notifications, if (currentChat.isMuted) "Unmute" else "Mute") { if (currentChat.isMuted) TdLibEngine.setChatMute(currentChat.id, 0) else showMuteOptionsDialog = true }
-                                GroupAction(Icons.Default.Videocam, "Video chat") { TdLibEngine.createGroupVideoChat(currentChat.id) { _, message -> android.widget.Toast.makeText(context, message, android.widget.android.widget.Toast.LENGTH_LONG).show() } }
+                                GroupAction(Icons.Default.Videocam, "Video chat") { TdLibEngine.createGroupVideoChat(currentChat.id) { _, message -> android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show() } }
                                 GroupAction(Icons.Default.ExitToApp, "Leave", Color(0xFFFF7777)) { showLeaveGroupConfirm = true }
                             }
                             if (!info?.username.isNullOrBlank()) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -4546,7 +4546,7 @@ private fun ColumnScope.ChatScreen(
                                     forumTopicActionBusy = false
                                     forumTopicActionMessage = message
                                     if (ok) newForumTopicName = ""
-                                    else android.widget.Toast.makeText(context, message, android.widget.android.widget.Toast.LENGTH_LONG).show()
+                                    else android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
                                 }
                             }) { Icon(Icons.Default.Add, contentDescription = "Create topic", tint = AccentColor) }
                         }
@@ -4598,7 +4598,7 @@ private fun ColumnScope.ChatScreen(
                             groupEditSaving = true
                             TdLibEngine.updateGroupDetails(currentChat.id, newName, newDescription) { success, message ->
                                 groupEditSaving = false
-                                android.widget.Toast.makeText(context, message, android.widget.android.widget.Toast.LENGTH_LONG).show()
+                                android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
                                 if (success) {
                                     showEditGroupPage = false
                                     showChatMediaGallery = true
@@ -4608,11 +4608,11 @@ private fun ColumnScope.ChatScreen(
                         }
                     },
                     onSetPhoto = {
-                        android.widget.Toast.makeText(context, "Pilihan foto group akan disambungkan dalam kemas kini seterusnya.", android.widget.android.widget.Toast.LENGTH_LONG).show()
+                        android.widget.Toast.makeText(context, "Pilihan foto group akan disambungkan dalam kemas kini seterusnya.", android.widget.Toast.LENGTH_LONG).show()
                     },
                     onTopicsChange = { enabled ->
                         TdLibEngine.setGroupTopicsEnabled(currentChat.id, enabled) { success, message ->
-                            android.widget.Toast.makeText(context, message, android.widget.android.widget.Toast.LENGTH_LONG).show()
+                            android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
                             if (success) {
                                 groupTopicsEnabled = enabled
                                 if (enabled) {
@@ -4802,7 +4802,7 @@ private fun ColumnScope.ChatScreen(
                                 val botId = activeChatId
                                 showBotAddGroupDialog = false
                                 if (botId != null) TdLibEngine.addBotToGroup(botId, target.id) { _, message ->
-                                    android.widget.Toast.makeText(context, message, android.widget.android.widget.Toast.LENGTH_LONG).show()
+                                    android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
                                 }
                             }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Default.Groups, contentDescription = null, tint = AccentColor)
@@ -4880,9 +4880,9 @@ private fun ColumnScope.ChatScreen(
                                 boostError = if (success) "" else message
                                 if (success) {
                                     showBoostDialog = false
-                                    android.widget.Toast.makeText(context, message, android.widget.android.widget.Toast.LENGTH_LONG).show()
+                                    android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
                                 } else {
-                                    android.widget.Toast.makeText(context, message, android.widget.android.widget.Toast.LENGTH_LONG).show()
+                                    android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
                                 }
                             }
                         }
@@ -4894,7 +4894,7 @@ private fun ColumnScope.ChatScreen(
         }
         if (showLeaveGroupConfirm && currentChat != null) {
             AlertDialog(onDismissRequest = { showLeaveGroupConfirm = false }, title = { Text("Leave group?", color = ThemeText) }, text = { Text("Anda pasti mahu keluar daripada ${currentChat.title}?", color = MutedText) },
-                confirmButton = { TextButton(onClick = { showLeaveGroupConfirm = false; showChatMediaGallery = false; TdLibEngine.leaveGroup(currentChat.id) { success, message -> android.widget.Toast.makeText(context, message, android.widget.android.widget.Toast.LENGTH_LONG).show(); if (success) onBack() } }) { Text("Leave group", color = Color(0xFFFF7777)) } },
+                confirmButton = { TextButton(onClick = { showLeaveGroupConfirm = false; showChatMediaGallery = false; TdLibEngine.leaveGroup(currentChat.id) { success, message -> android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show(); if (success) onBack() } }) { Text("Leave group", color = Color(0xFFFF7777)) } },
                 dismissButton = { TextButton(onClick = { showLeaveGroupConfirm = false }) { Text("Cancel", color = AccentColor) } }, containerColor = PanelColor)
         }
         if (inviteLinkToRevoke != null && currentChat != null) {
@@ -6626,7 +6626,7 @@ private fun ColumnScope.ChatScreen(
                                                 }
                                             } catch (e: Exception) {
                                                 savedUri?.let { runCatching { context.contentResolver.delete(it, null, null) } }
-                                                android.widget.Toast.makeText(context, localizedText(appLanguage, "Media tidak dapat disimpan.", "Unable to save media."), android.widget.android.widget.Toast.LENGTH_LONG).show()
+                                                android.widget.Toast.makeText(context, localizedText(appLanguage, "Media tidak dapat disimpan.", "Unable to save media."), android.widget.Toast.LENGTH_LONG).show()
                                             }
                                         }
                                     }
@@ -6731,7 +6731,7 @@ private fun ColumnScope.ChatScreen(
                                     clipboard.setPrimaryClip(ClipData.newPlainText("NT-Chat error", error))
                                     android.widget.Toast.makeText(appContext, "Ralat penuh disalin.", android.widget.Toast.LENGTH_SHORT).show()
                                 } catch (e: Exception) {
-                                    android.widget.Toast.makeText(appContext, "Gagal menyalin: ${e.message ?: "ralat"}", android.widget.android.widget.Toast.LENGTH_LONG).show()
+                                    android.widget.Toast.makeText(appContext, "Gagal menyalin: ${e.message ?: "ralat"}", android.widget.Toast.LENGTH_LONG).show()
                                 }
                             },
                             modifier = Modifier.fillMaxWidth()
@@ -8977,7 +8977,7 @@ private fun ColumnScope.ContactsScreen(appLanguage: String, onContactClick: (Tel
                         deletingContacts = false
                         showDeleteContactsConfirm = false
                         if (success) selectedContactIds = emptySet()
-                        android.widget.Toast.makeText(contactContext, message, android.widget.android.widget.Toast.LENGTH_LONG).show()
+                        android.widget.Toast.makeText(contactContext, message, android.widget.Toast.LENGTH_LONG).show()
                     }
                 }) { Text(if (deletingContacts) localizedText(appLanguage, "Memadam...", "Deleting...") else localizedText(appLanguage, "Padam", "Delete"), color = Color(0xFFFF7777)) }
             },
@@ -10528,7 +10528,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                 } ?: throw IllegalStateException("Fail gambar tidak dapat dibaca.")
                 draftWallpaperPath = file.absolutePath
             } catch (error: Exception) {
-                android.widget.Toast.makeText(context, "Gagal menetapkan wallpaper: ${error.message ?: "ralat"}", android.widget.android.widget.Toast.LENGTH_LONG).show()
+                android.widget.Toast.makeText(context, "Gagal menetapkan wallpaper: ${error.message ?: "ralat"}", android.widget.Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -10856,7 +10856,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                                     draftWallpaperPath = null
                                     android.widget.Toast.makeText(context, localizedText(appLanguage, "Wallpaper berjaya ditetapkan.", "Wallpaper applied successfully."), android.widget.Toast.LENGTH_SHORT).show()
                                 } catch (error: Exception) {
-                                    android.widget.Toast.makeText(context, "Gagal menyimpan wallpaper: ${error.message ?: "ralat"}", android.widget.android.widget.Toast.LENGTH_LONG).show()
+                                    android.widget.Toast.makeText(context, "Gagal menyimpan wallpaper: ${error.message ?: "ralat"}", android.widget.Toast.LENGTH_LONG).show()
                                 }
                             },
                             modifier = Modifier.fillMaxWidth(),
@@ -11633,7 +11633,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                                         refreshStorage()
                                         android.widget.Toast.makeText(context, localizedText(appLanguage, "Cache berjaya dikosongkan.", "Cache cleared successfully."), android.widget.Toast.LENGTH_SHORT).show()
                                     } catch (error: Exception) {
-                                        android.widget.Toast.makeText(context, "Gagal kosongkan cache: ${error.message ?: "ralat"}", android.widget.android.widget.Toast.LENGTH_LONG).show()
+                                        android.widget.Toast.makeText(context, "Gagal kosongkan cache: ${error.message ?: "ralat"}", android.widget.Toast.LENGTH_LONG).show()
                                     }
                                 }) { Text(localizedText(appLanguage, "Kosongkan", "Clear"), color = Color(0xFFFF8A80)) }
                             },
@@ -11658,7 +11658,7 @@ private fun ColumnScope.SettingsScreen(appLanguage: String, onLanguageChange: (S
                                     android.widget.Toast.makeText(context,
                                         if (allSucceeded) localizedText(appLanguage, "Cache pilihan berjaya dikosongkan.", "Selected cache cleared.")
                                         else localizedText(appLanguage, "Sebahagian cache gagal dikosongkan.", "Some cache items could not be cleared."),
-                                        android.widget.android.widget.Toast.LENGTH_LONG).show()
+                                        android.widget.Toast.LENGTH_LONG).show()
                                     return
                                 }
                                 TdLibEngine.clearStorageCategory(types[index]) { success -> clearNext(index + 1, allSucceeded && success) }
@@ -13046,7 +13046,7 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                                                 telegramShareText = null
                                                 android.widget.Toast.makeText(context, "Berjaya dikongsi ke ${chat.title}", android.widget.Toast.LENGTH_SHORT).show()
                                             } else {
-                                                android.widget.Toast.makeText(context, "Gagal berkongsi: ${error ?: "Ralat"}", android.widget.android.widget.Toast.LENGTH_LONG).show()
+                                                android.widget.Toast.makeText(context, "Gagal berkongsi: ${error ?: "Ralat"}", android.widget.Toast.LENGTH_LONG).show()
                                             }
                                         }
                                     }
@@ -13308,15 +13308,15 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                                     .build()
                                 val manager = context.getSystemService(android.content.pm.ShortcutManager::class.java)
                                 if (manager?.isRequestPinShortcutSupported == true && manager.requestPinShortcut(shortcut, null)) {
-                                    android.widget.Toast.makeText(context, "Permintaan pintasan dihantar ke skrin utama.", android.widget.android.widget.Toast.LENGTH_LONG).show()
+                                    android.widget.Toast.makeText(context, "Permintaan pintasan dihantar ke skrin utama.", android.widget.Toast.LENGTH_LONG).show()
                                 } else {
-                                    android.widget.Toast.makeText(context, "Pelancar tidak menyokong pintasan skrin utama.", android.widget.android.widget.Toast.LENGTH_LONG).show()
+                                    android.widget.Toast.makeText(context, "Pelancar tidak menyokong pintasan skrin utama.", android.widget.Toast.LENGTH_LONG).show()
                                 }
                             }.onFailure {
-                                android.widget.Toast.makeText(context, "Gagal menyediakan pintasan Mini App.", android.widget.android.widget.Toast.LENGTH_LONG).show()
+                                android.widget.Toast.makeText(context, "Gagal menyediakan pintasan Mini App.", android.widget.Toast.LENGTH_LONG).show()
                             }
                         } else {
-                            android.widget.Toast.makeText(context, "Pintasan skrin utama memerlukan Android 8.0 ke atas.", android.widget.android.widget.Toast.LENGTH_LONG).show()
+                            android.widget.Toast.makeText(context, "Pintasan skrin utama memerlukan Android 8.0 ke atas.", android.widget.Toast.LENGTH_LONG).show()
                         }
                     }) {
                         Icon(Icons.Default.Add, contentDescription = "Tambah Mini App ke skrin utama", tint = ThemeText)
@@ -14073,7 +14073,7 @@ private fun BotMiniAppDialog(launch: BotMiniAppLaunch, onDismiss: () -> Unit) {
                                     context.getSystemService(android.app.DownloadManager::class.java).enqueue(request)
                                     android.widget.Toast.makeText(context, "Muat turun bermula: $fileName", android.widget.Toast.LENGTH_SHORT).show()
                                 }.onFailure { error ->
-                                    android.widget.Toast.makeText(context, error.message ?: "Muat turun gagal", android.widget.android.widget.Toast.LENGTH_LONG).show()
+                                    android.widget.Toast.makeText(context, error.message ?: "Muat turun gagal", android.widget.Toast.LENGTH_LONG).show()
                                 }
                             }
                             loadUrl(url)
