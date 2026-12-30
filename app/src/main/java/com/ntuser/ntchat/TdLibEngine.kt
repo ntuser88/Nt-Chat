@@ -2220,6 +2220,7 @@ object TdLibEngine {
         client?.send(TdApi.CreateForumTopic(chatId, cleanName, false, TdApi.ForumTopicIcon(0, 0L))) { result ->
             if (result is TdApi.ForumTopicInfo) {
                 loadForumTopics(chatId)
+                openForumTopic(chatId, result.forumTopicId, result.name)
                 callback(true, "Topik berjaya diwujudkan.")
             } else {
                 val error = result as? TdApi.Error
@@ -2307,12 +2308,18 @@ object TdLibEngine {
 
     fun loadOlderMessages() {
         val chatId = activeChatIdState.value ?: return
+        val topicId = activeForumTopicIdState.value
         if (!hasOlderMessagesState.value || olderMessagesLoadingState.value || messagesLoadingState.value) return
         val previousOldestId = synchronized(messages) { messages.values.minOfOrNull { it.id } } ?: run { hasOlderMessagesState.value = false; return }
         olderMessagesLoadingState.value = true
-        android.util.Log.i("NTCHAT_HISTORY", "Request older chat=$chatId from=$previousOldestId")
-        client?.send(TdApi.GetChatHistory(chatId, previousOldestId, 0, 100, false)) { result ->
-            if (chatId != activeChatIdState.value) return@send
+        android.util.Log.i("NTCHAT_HISTORY", "Request older chat=$chatId topic=$topicId from=$previousOldestId")
+        val request: TdApi.Function<TdApi.Messages> = if (topicId != null) {
+            TdApi.GetForumTopicHistory(chatId, topicId, previousOldestId, 0, 100)
+        } else {
+            TdApi.GetChatHistory(chatId, previousOldestId, 0, 100, false)
+        }
+        client?.send(request) { result ->
+            if (chatId != activeChatIdState.value || topicId != activeForumTopicIdState.value) return@send
             if (result is TdApi.Messages) {
                 synchronized(messages) {
                     val before = messages.size
@@ -2321,11 +2328,11 @@ object TdLibEngine {
                     val nextOldestId = received.lastOrNull()?.id
                     publishMessages()
                     hasOlderMessagesState.value = received.isNotEmpty() && nextOldestId != null && nextOldestId != previousOldestId && messages.size > before
-                    android.util.Log.i("NTCHAT_HISTORY", "Older history chat=$chatId received=${received.size} added=${messages.size-before} total=${result.totalCount} oldestBefore=$previousOldestId oldestAfter=$nextOldestId hasMore=${hasOlderMessagesState.value}")
+                    android.util.Log.i("NTCHAT_HISTORY", "Older history chat=$chatId topic=$topicId received=${received.size} added=${messages.size-before} total=${result.totalCount} oldestBefore=$previousOldestId oldestAfter=$nextOldestId hasMore=${hasOlderMessagesState.value}")
                 }
             } else if (result is TdApi.Error) {
                 messageErrorState.value = "Gagal memuatkan mesej lama (${result.code}): ${result.message}"
-                android.util.Log.e("NTCHAT_HISTORY", "Older history error chat=$chatId code=${result.code} message=${result.message}")
+                android.util.Log.e("NTCHAT_HISTORY", "Older history error chat=$chatId topic=$topicId code=${result.code} message=${result.message}")
             }
             olderMessagesLoadingState.value = false
         } ?: run { olderMessagesLoadingState.value = false; android.util.Log.e("NTCHAT_HISTORY", "TDLib client unavailable") }
