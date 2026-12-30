@@ -1097,10 +1097,21 @@ object TdLibEngine {
     fun setGroupTopicsEnabled(chatId: Long, enabled: Boolean, onResult: (Boolean, String) -> Unit) {
         val chat = chats[chatId]
         val type = chat?.type as? TdApi.ChatTypeSupergroup
-        if (type == null || type.isChannel) { onResult(false, "Topics hanya disokong untuk supergroup."); return }
+        if (type == null || type.isChannel) {
+            onResult(false, "Topics hanya disokong untuk supergroup biasa.")
+            return
+        }
         client?.send(TdApi.ToggleSupergroupIsForum(type.supergroupId, enabled, false, false)) { result ->
-            if (result is TdApi.Ok) onResult(true, if (enabled) "Topics berjaya diaktifkan." else "Topics berjaya dinyahaktifkan.")
-            else {
+            if (result is TdApi.Ok) {
+                client?.send(TdApi.GetSupergroup(type.supergroupId)) { refreshed ->
+                    val actual = (refreshed as? TdApi.Supergroup)?.isForum
+                    if (actual == enabled) {
+                        onResult(true, if (enabled) "Topics berjaya diaktifkan." else "Topics berjaya dinyahaktifkan.")
+                    } else {
+                        onResult(false, "Telegram belum mengesahkan perubahan Topics. Cuba semula sebagai pemilik group.")
+                    }
+                } ?: onResult(false, "Topics dihantar tetapi status terkini tidak dapat disahkan. Buka semula Edit Group.")
+            } else {
                 val error = result as? TdApi.Error
                 onResult(false, error?.let { "Gagal mengubah Topics (${it.code}): ${it.message}" } ?: "Tetapan Topics tidak dapat diubah.")
             }
