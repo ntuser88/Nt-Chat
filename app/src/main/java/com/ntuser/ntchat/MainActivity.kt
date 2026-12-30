@@ -2808,6 +2808,12 @@ private fun ColumnScope.ChatScreen(
     var scheduledMessages by remember { mutableStateOf<List<TdApi.Message>>(emptyList()) }
     LaunchedEffect(activeChatId) {
         scheduledMessages = emptyList()
+        showScheduledMessages = false
+        activeChatId?.let { chatId ->
+            TdLibEngine.loadScheduledMessages(chatId) { loaded ->
+                if (activeChatId == chatId) scheduledMessages = loaded
+            }
+        }
     }
     var showPollVotersDialog by remember { mutableStateOf(false) }
     var selectedPollOptionName by remember { mutableStateOf("") }
@@ -7803,24 +7809,30 @@ private fun ColumnScope.ChatScreen(
                             Icon(Icons.Default.Send, contentDescription = "Hantar (tekan lama untuk jadual)", tint = Color.White)
                         }
                     }
-                    AnimatedPressIconButton(
-                        onClick = {
-                            val chatId = activeChatId
-                            if (chatId != null) {
-                                TdLibEngine.loadScheduledMessages(chatId) { loaded ->
-                                    scheduledMessages = loaded
-                                    showScheduledMessages = true
-                                }
-                            }
-                        },
-                        modifier = Modifier.size(48.dp)
+                    AnimatedVisibility(
+                        visible = scheduledMessages.isNotEmpty(),
+                        enter = fadeIn() + expandHorizontally(),
+                        exit = fadeOut() + shrinkHorizontally()
                     ) {
-                        Icon(
-                            Icons.Default.Schedule,
-                            contentDescription = localizedText(appLanguage, "Mesej berjadual", "Scheduled messages"),
-                            tint = AccentColor,
-                            modifier = Modifier.size(24.dp)
-                        )
+                        AnimatedPressIconButton(
+                            onClick = {
+                                val chatId = activeChatId
+                                if (chatId != null) {
+                                    TdLibEngine.loadScheduledMessages(chatId) { loaded ->
+                                        scheduledMessages = loaded
+                                        showScheduledMessages = true
+                                    }
+                                }
+                            },
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Schedule,
+                                contentDescription = localizedText(appLanguage, "Mesej berjadual", "Scheduled messages"),
+                                tint = AccentColor,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
                     }
                 }
             }
