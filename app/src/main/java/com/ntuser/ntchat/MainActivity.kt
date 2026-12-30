@@ -4262,7 +4262,6 @@ private fun ColumnScope.ChatScreen(
                                 is TdApi.UserStatusLastMonth -> "Terakhir dilihat bulan ini"
                                 else -> "Tidak diketahui"
                             }, color = MutedText, fontSize = 12.sp)
-                            if (user.isVerified) Text("Akaun disahkan", color = AccentColor, fontSize = 12.sp)
                         }
                     }
                 },
