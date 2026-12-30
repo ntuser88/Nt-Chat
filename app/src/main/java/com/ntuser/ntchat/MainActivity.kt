@@ -2871,6 +2871,13 @@ private fun ColumnScope.ChatScreen(
     var addMembersBusy by remember { mutableStateOf(false) }
     var addMembersMessage by remember { mutableStateOf("") }
     var showGroupInfo by remember { mutableStateOf(false) }
+    var showForumTopicsDialog by remember { mutableStateOf(false) }
+    var newForumTopicName by remember { mutableStateOf("") }
+    var forumTopicActionMessage by remember { mutableStateOf("") }
+    var forumTopicActionBusy by remember { mutableStateOf(false) }
+    val forumTopics by TdLibEngine.forumTopicsState
+    val forumTopicsLoading by TdLibEngine.forumTopicsLoadingState
+    val forumTopicsError by TdLibEngine.forumTopicsErrorState
     var renameDraft by remember { mutableStateOf("") }
     var renameBusy by remember { mutableStateOf(false) }
     var renameMessage by remember { mutableStateOf("") }
@@ -4013,6 +4020,18 @@ private fun ColumnScope.ChatScreen(
                                     }
                                 }
                                 GroupAction(Icons.Default.Chat, "Message") { showChatMediaGallery = false; TdLibEngine.searchMessages("") }
+                                GroupAction(Icons.Default.Forum, "Topics") {
+                                    forumTopicActionMessage = ""
+                                    forumTopicActionBusy = true
+                                    TdLibEngine.enableForumTopics(currentChat.id) { ok, message ->
+                                        forumTopicActionBusy = false
+                                        forumTopicActionMessage = message
+                                        if (ok) {
+                                            TdLibEngine.loadForumTopics(currentChat.id)
+                                            showForumTopicsDialog = true
+                                        } else android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+                                    }
+                                }
                                 GroupAction(if (currentChat.isMuted) Icons.Default.NotificationsOff else Icons.Default.Notifications, if (currentChat.isMuted) "Unmute" else "Mute") { if (currentChat.isMuted) TdLibEngine.setChatMute(currentChat.id, 0) else showMuteOptionsDialog = true }
                                 GroupAction(Icons.Default.Videocam, "Video chat") { TdLibEngine.createGroupVideoChat(currentChat.id) { _, message -> android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show() } }
                                 GroupAction(Icons.Default.ExitToApp, "Leave", Color(0xFFFF7777)) { showLeaveGroupConfirm = true }
@@ -4403,6 +4422,61 @@ private fun ColumnScope.ChatScreen(
                     }
                 },
                 confirmButton = { TextButton(onClick = { showContactMuteDialog = false }) { Text("Tutup", color = AccentColor) } },
+                containerColor = PanelColor
+            )
+        }
+        if (showForumTopicsDialog && currentChat != null) {
+            AlertDialog(
+                onDismissRequest = { showForumTopicsDialog = false },
+                title = { Text("Forum Topics", color = ThemeText) },
+                text = {
+                    Column(Modifier.heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Topik kumpulan Telegram", color = MutedText, fontSize = 12.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = newForumTopicName,
+                                onValueChange = { newForumTopicName = it.take(128) },
+                                modifier = Modifier.weight(1f),
+                                singleLine = true,
+                                label = { Text("Nama topik") },
+                                colors = OutlinedTextFieldDefaults.colors(focusedTextColor = ThemeText, unfocusedTextColor = ThemeText, focusedBorderColor = AccentColor, unfocusedBorderColor = ThemeOutline)
+                            )
+                            IconButton(enabled = newForumTopicName.isNotBlank() && !forumTopicActionBusy, onClick = {
+                                forumTopicActionBusy = true
+                                TdLibEngine.createForumTopic(currentChat.id, newForumTopicName) { ok, message ->
+                                    forumTopicActionBusy = false
+                                    forumTopicActionMessage = message
+                                    if (ok) newForumTopicName = ""
+                                    else android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+                                }
+                            }) { Icon(Icons.Default.AddCircle, contentDescription = "Create topic", tint = AccentColor) }
+                        }
+                        if (forumTopicActionBusy || forumTopicsLoading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = AccentColor)
+                        if (forumTopicActionMessage.isNotBlank()) Text(forumTopicActionMessage, color = AccentColor, fontSize = 11.sp)
+                        if (forumTopicsError.isNotBlank()) Text(forumTopicsError, color = Color(0xFFFF7777), fontSize = 11.sp)
+                        if (forumTopics.isEmpty() && !forumTopicsLoading) Text("Belum ada topik atau anda tiada kebenaran untuk melihatnya.", color = MutedText, fontSize = 12.sp)
+                        forumTopics.forEach { topic ->
+                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable {
+                                showForumTopicsDialog = false
+                                showChatMediaGallery = false
+                                TdLibEngine.openForumTopic(currentChat.id, topic.id, topic.name)
+                            }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(38.dp).clip(CircleShape).background(ThemePanelAlt), contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Default.Forum, contentDescription = null, tint = AccentColor)
+                                }
+                                Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                                    Text(topic.name, color = ThemeText, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                    Text(if (topic.isClosed) "Ditutup" else if (topic.lastMessage.isNotBlank()) topic.lastMessage.take(55) else "Buka perbualan topik", color = MutedText, fontSize = 11.sp, maxLines = 1)
+                                }
+                                if (topic.unreadCount > 0) Text(topic.unreadCount.toString(), color = AccentColor, fontSize = 11.sp)
+                                if (topic.isPinned) Icon(Icons.Default.PushPin, contentDescription = "Pinned", tint = AccentColor, modifier = Modifier.size(15.dp))
+                                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MutedText)
+                            }
+                            HorizontalDivider(color = ThemeOutline.copy(alpha = 0.25f))
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showForumTopicsDialog = false }) { Text("Tutup", color = AccentColor) } },
                 containerColor = PanelColor
             )
         }
