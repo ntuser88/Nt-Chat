@@ -2163,6 +2163,29 @@ object TdLibEngine {
         }
     }
 
+    fun enableForumTopics(chatId: Long, callback: (Boolean, String) -> Unit) {
+        val chat = chats[chatId] ?: run { callback(false, "Kumpulan tidak ditemui."); return }
+        val supergroupId = (chat.type as? TdApi.ChatTypeSupergroup)?.takeIf { !it.isChannel }?.supergroupId
+            ?: run { callback(false, "Topics hanya disokong untuk supergroup, bukan group asas atau channel."); return }
+        client?.send(TdApi.GetSupergroup(supergroupId)) { result ->
+            val supergroup = result as? TdApi.Supergroup
+            if (supergroup == null) {
+                val error = result as? TdApi.Error
+                callback(false, error?.let { "Gagal menyemak kumpulan: ${it.message}" } ?: "Maklumat kumpulan tidak tersedia.")
+            } else if (supergroup.isForum) {
+                callback(true, "Topics telah diaktifkan.")
+            } else {
+                client?.send(TdApi.ToggleSupergroupIsForum(supergroupId, true, false, false)) { toggleResult ->
+                    if (toggleResult is TdApi.Ok) callback(true, "Topics berjaya diaktifkan.")
+                    else {
+                        val error = toggleResult as? TdApi.Error
+                        callback(false, error?.let { "Tidak dapat mengaktifkan Topics (${it.code}): ${it.message}" } ?: "Tidak dapat mengaktifkan Topics. Pemilik kumpulan diperlukan.")
+                    }
+                } ?: callback(false, "TDLib belum bersedia.")
+            }
+        } ?: callback(false, "TDLib belum bersedia.")
+    }
+
     fun loadForumTopics(chatId: Long) {
         forumTopicsLoadingState.value = true
         forumTopicsErrorState.value = ""
