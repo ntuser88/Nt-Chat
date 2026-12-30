@@ -2477,6 +2477,18 @@ private fun MediaAlbumGrid(
 }
 
 @Composable
+@Composable
+private fun ForumTopicLayout(
+    showSidebar: Boolean,
+    sidebarContent: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
+    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit
+) {
+    Row(Modifier.fillMaxSize()) {
+        if (showSidebar) sidebarContent()
+        content()
+    }
+}
+
 private fun ForumTopicSidebar(
     topics: List<TelegramForumTopicRow>,
     activeTopicId: Int?,
@@ -5433,20 +5445,24 @@ private fun ColumnScope.ChatScreen(
                         contentScale = ContentScale.Crop
                     )
                 }
-                Row(Modifier.fillMaxSize()) {
-                    if (isGroupChat && currentChat != null && forumTopicsEnabledForChat) {
-                        ForumTopicSidebar(
-                            topics = forumTopics,
-                            activeTopicId = activeForumTopicId,
-                            onOpenGeneral = { TdLibEngine.openChat(currentChat.id) },
-                            onOpenTopic = { topic -> TdLibEngine.openForumTopic(currentChat.id, topic.id, topic.name) },
-                            onCreateTopic = {
-                                newForumTopicName = ""
-                                forumTopicActionMessage = ""
-                                showForumTopicsDialog = true
-                            }
-                        )
+                ForumTopicLayout(
+                    showSidebar = isGroupChat && currentChat != null && forumTopicsEnabledForChat,
+                    sidebarContent = {
+                        if (currentChat != null) {
+                            ForumTopicSidebar(
+                                topics = forumTopics,
+                                activeTopicId = activeForumTopicId,
+                                onOpenGeneral = { TdLibEngine.openChat(currentChat.id) },
+                                onOpenTopic = { topic -> TdLibEngine.openForumTopic(currentChat.id, topic.id, topic.name) },
+                                onCreateTopic = {
+                                    newForumTopicName = ""
+                                    forumTopicActionMessage = ""
+                                    showForumTopicsDialog = true
+                                }
+                            )
+                        }
                     }
+                ) {
                     LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxHeight().padding(horizontal = 12.dp)
                         .clickable(enabled = showAttachmentMenu) { showAttachmentMenu = false },
