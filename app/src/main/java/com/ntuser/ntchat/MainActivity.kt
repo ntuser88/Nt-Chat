@@ -2948,6 +2948,10 @@ private fun ColumnScope.ChatScreen(
     var addMembersBusy by remember { mutableStateOf(false) }
     var addMembersMessage by remember { mutableStateOf("") }
     var showGroupInfo by remember { mutableStateOf(false) }
+    var showEditGroupPage by remember { mutableStateOf(false) }
+    var groupEditIsOwner by remember { mutableStateOf(false) }
+    var groupTopicsEnabled by remember { mutableStateOf(false) }
+    var groupEditSaving by remember { mutableStateOf(false) }
     var showForumTopicsDialog by remember { mutableStateOf(false) }
     var newForumTopicName by remember { mutableStateOf("") }
     var forumTopicActionMessage by remember { mutableStateOf("") }
@@ -3661,7 +3665,12 @@ private fun ColumnScope.ChatScreen(
                     showChatMediaGallery = true
                     mediaGalleryTab = 0
                     if (currentChat?.isPrivate == true) activeChatId?.let { TdLibEngine.loadPrivateChatProfile(it) }
-                    else if (isGroupChat) activeChatId?.let { TdLibEngine.loadGroupInfo(it) }
+                    else if (isGroupChat) activeChatId?.let { chatId ->
+                        TdLibEngine.loadGroupInfo(chatId)
+                        TdLibEngine.checkGroupOwner(chatId) { owner -> if (activeChatId == chatId) groupEditIsOwner = owner }
+                        TdLibEngine.loadGroupTopicsEnabled(chatId) { enabled -> if (activeChatId == chatId) groupTopicsEnabled = enabled }
+                        TdLibEngine.loadGroupInviteLinks(chatId)
+                    }
                 },
                 onLongClick = {
                     if (isGroupChat && activeChatId != null) {
@@ -3878,6 +3887,17 @@ private fun ColumnScope.ChatScreen(
                         }
                         if (searchLoading) CircularProgressIndicator(Modifier.size(20.dp), color = AccentColor, strokeWidth = 2.dp)
                         if (isGroupChat && currentChat != null) {
+                            if (currentChat.isGroup && groupEditIsOwner) {
+                                AnimatedPressIconButton(onClick = {
+                                    showEditGroupPage = true
+                                    showChatMediaGallery = false
+                                    renameDraft = currentChat.title
+                                    renameMessage = ""
+                                    TdLibEngine.loadGroupInfo(currentChat.id)
+                                    TdLibEngine.loadGroupInviteLinks(currentChat.id)
+                                    TdLibEngine.loadGroupTopicsEnabled(currentChat.id) { enabled -> if (activeChatId == currentChat.id) groupTopicsEnabled = enabled }
+                                }) { Icon(Icons.Default.Edit, contentDescription = "Edit group", tint = AccentColor) }
+                            }
                             Box {
                                 AnimatedPressIconButton(onClick = { showGroupProfileMenu = true }) { Icon(Icons.Default.MoreVert, contentDescription = "Menu group", tint = AccentColor) }
                                 DropdownMenu(expanded = showGroupProfileMenu, onDismissRequest = { showGroupProfileMenu = false }) {
@@ -4558,6 +4578,80 @@ private fun ColumnScope.ChatScreen(
                 confirmButton = { TextButton(onClick = { showForumTopicsDialog = false }) { Text("Tutup", color = AccentColor) } },
                 containerColor = PanelColor
             )
+        }
+        if (showEditGroupPage && currentChat != null && currentChat.isGroup) {
+            Dialog(
+                onDismissRequest = { if (!groupEditSaving) { showEditGroupPage = false; showChatMediaGallery = true } },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                GroupEditPage(
+                    groupName = groupInfo?.takeIf { it.chatId == currentChat.id }?.title ?: currentChat.title,
+                    description = groupInfo?.takeIf { it.chatId == currentChat.id }?.description.orEmpty(),
+                    isPublic = !groupInfo?.takeIf { it.chatId == currentChat.id }?.username.isNullOrBlank(),
+                    topicsEnabled = groupTopicsEnabled,
+                    memberCount = groupInfo?.takeIf { it.chatId == currentChat.id }?.memberCount ?: 0,
+                    adminCount = groupInfo?.takeIf { it.chatId == currentChat.id }?.members?.count { it.isAdmin || it.isOwner } ?: 1,
+                    inviteLinkCount = groupInviteLinks.size,
+                    onBack = { if (!groupEditSaving) { showEditGroupPage = false; showChatMediaGallery = true } },
+                    onSave = { newName, newDescription ->
+                        if (!groupEditSaving) {
+                            groupEditSaving = true
+                            TdLibEngine.updateGroupDetails(currentChat.id, newName, newDescription) { success, message ->
+                                groupEditSaving = false
+                                android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+                                if (success) {
+                                    showEditGroupPage = false
+                                    showChatMediaGallery = true
+                                    TdLibEngine.loadGroupInfo(currentChat.id)
+                                }
+                            }
+                        }
+                    },
+                    onSetPhoto = {
+                        android.widget.Toast.makeText(context, "Pilihan foto group akan disambungkan dalam kemas kini seterusnya.", android.widget.Toast.LENGTH_LONG).show()
+                    },
+                    onTopicsChange = { enabled ->
+                        TdLibEngine.setGroupTopicsEnabled(currentChat.id, enabled) { success, message ->
+                            android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+                            if (success) {
+                                groupTopicsEnabled = enabled
+                                if (enabled) {
+                                    forumTopicsEnabledForChat = true
+                                    TdLibEngine.loadForumTopics(currentChat.id)
+                                } else {
+                                    forumTopicsEnabledForChat = false
+                                }
+                            }
+                        }
+                    },
+                    onAppearance = { android.widget.Toast.makeText(context, "Tetapan Appearance belum disambungkan.", android.widget.Toast.LENGTH_SHORT).show() },
+                    onReactions = { android.widget.Toast.makeText(context, "Tetapan Reactions belum disambungkan.", android.widget.Toast.LENGTH_SHORT).show() },
+                    onPermissions = { android.widget.Toast.makeText(context, "Tetapan Permissions belum disambungkan.", android.widget.Toast.LENGTH_SHORT).show() },
+                    onInviteLinks = {
+                        showEditGroupPage = false
+                        showGroupInfo = true
+                        TdLibEngine.loadGroupInfo(currentChat.id)
+                        TdLibEngine.loadGroupInviteLinks(currentChat.id)
+                    },
+                    onAdministrators = {
+                        showEditGroupPage = false
+                        showChatMediaGallery = true
+                        mediaGalleryTab = 0
+                    },
+                    onMembers = {
+                        showEditGroupPage = false
+                        showChatMediaGallery = true
+                        mediaGalleryTab = 0
+                    },
+                    onStatistics = { android.widget.Toast.makeText(context, "Statistics memerlukan akses statistik Telegram.", Toast.LENGTH_LONG).show() },
+                    onRecentActions = { android.widget.Toast.makeText(context, "Recent Actions memerlukan akses log pentadbir Telegram.", Toast.LENGTH_LONG).show() },
+                    onAddCommunity = { android.widget.Toast.makeText(context, "Ciri Community belum disokong untuk group ini.", Toast.LENGTH_LONG).show() },
+                    onDeleteAndLeave = {
+                        showEditGroupPage = false
+                        showLeaveGroupConfirm = true
+                    }
+                )
+            }
         }
         if (showGroupInfo && currentChat != null) {
             AlertDialog(
