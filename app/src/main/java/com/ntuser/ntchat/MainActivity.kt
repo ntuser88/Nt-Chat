@@ -1814,7 +1814,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, chatListLines: Int, onC
         mutableStateOf(folderPrefs.getString("last_selected_folder", "") ?: "")
     }
 
-    BackHandler(enabled = showingArchived) {
+    BackHandler(enabled = showingArchived || selectedChatIds.isNotEmpty()) {
         if (selectedChatIds.isNotEmpty()) {
             clearChatSelection()
         } else {
