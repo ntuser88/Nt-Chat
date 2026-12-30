@@ -39,6 +39,7 @@ internal fun GroupEditPage(
     description: String,
     isPublic: Boolean,
     topicsEnabled: Boolean,
+    topicsBusy: Boolean = false,
     memberCount: Int,
     adminCount: Int,
     inviteLinkCount: Int,
@@ -168,9 +169,9 @@ internal fun GroupEditPage(
                             Text("NEW", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold,
                                 modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(softBlue.copy(alpha = .85f)).padding(horizontal = 5.dp, vertical = 2.dp))
                         }
-                        Text("The group chat will be divided into topics created by admins or users.", color = Color(0xFF92929A), fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 4.dp))
+                        Text(if (topicsBusy) "Sedang mengemas kini tetapan Topics..." else "The group chat will be divided into topics created by admins or users.", color = Color(0xFF92929A), fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 4.dp))
                     }
-                    Switch(checked = topicsEnabled, onCheckedChange = onTopicsChange, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = softPurple))
+                    Switch(checked = topicsEnabled, onCheckedChange = onTopicsChange, enabled = !topicsBusy, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = softPurple, disabledCheckedTrackColor = softPurple.copy(alpha = .45f)))
                 }
             }
 
