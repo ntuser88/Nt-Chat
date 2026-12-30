@@ -2499,7 +2499,7 @@ private fun ForumTopicSidebar(
                 .padding(horizontal = 8.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Default.Forum, contentDescription = null,
+            Icon(Icons.Default.Groups, contentDescription = null,
                 tint = if (activeTopicId == null) AccentColor else MutedText,
                 modifier = Modifier.size(17.dp))
             Text("General", color = if (activeTopicId == null) AccentColor else ThemeText,
@@ -2515,7 +2515,7 @@ private fun ForumTopicSidebar(
                     .padding(horizontal = 8.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Default.ChatBubbleOutline, contentDescription = null,
+                Icon(Icons.Default.Chat, contentDescription = null,
                     tint = if (activeTopicId == topic.id) AccentColor else MutedText,
                     modifier = Modifier.size(16.dp))
                 Text(topic.name, color = if (activeTopicId == topic.id) AccentColor else ThemeText,
