@@ -3020,7 +3020,7 @@ object TdLibEngine {
             }
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
     }
-    fun isChatMuted(chatId: Long): Boolean = chats[chatId]?.notificationSettings?.muteFor > 0
+    fun isChatMuted(chatId: Long): Boolean = (chats[chatId]?.notificationSettings?.muteFor ?: 0) > 0
 
     fun setChatMute(chatId: Long, muteForSeconds: Int) {
         val chat = chats[chatId] ?: run {
