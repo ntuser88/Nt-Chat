@@ -2951,6 +2951,7 @@ private fun ColumnScope.ChatScreen(
     var showEditGroupPage by remember { mutableStateOf(false) }
     var groupEditIsOwner by remember { mutableStateOf(false) }
     var groupTopicsEnabled by remember { mutableStateOf(false) }
+    var groupTopicsBusy by remember { mutableStateOf(false) }
     var groupEditSaving by remember { mutableStateOf(false) }
     var showForumTopicsDialog by remember { mutableStateOf(false) }
     var newForumTopicName by remember { mutableStateOf("") }
@@ -4577,6 +4578,7 @@ private fun ColumnScope.ChatScreen(
                     description = groupInfo?.takeIf { it.chatId == currentChat.id }?.description.orEmpty(),
                     isPublic = !groupInfo?.takeIf { it.chatId == currentChat.id }?.username.isNullOrBlank(),
                     topicsEnabled = groupTopicsEnabled,
+                    topicsBusy = groupTopicsBusy,
                     memberCount = groupInfo?.takeIf { it.chatId == currentChat.id }?.memberCount ?: 0,
                     adminCount = groupInfo?.takeIf { it.chatId == currentChat.id }?.members?.count { it.isAdmin || it.isOwner } ?: 1,
                     inviteLinkCount = groupInviteLinks.size,
@@ -4599,15 +4601,23 @@ private fun ColumnScope.ChatScreen(
                         android.widget.Toast.makeText(context, "Pilihan foto group akan disambungkan dalam kemas kini seterusnya.", android.widget.Toast.LENGTH_LONG).show()
                     },
                     onTopicsChange = { enabled ->
-                        TdLibEngine.setGroupTopicsEnabled(currentChat.id, enabled) { success, message ->
-                            android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
-                            if (success) {
-                                groupTopicsEnabled = enabled
-                                if (enabled) {
-                                    forumTopicsEnabledForChat = true
-                                    TdLibEngine.loadForumTopics(currentChat.id)
+                        if (!groupTopicsBusy) {
+                            groupTopicsBusy = true
+                            TdLibEngine.setGroupTopicsEnabled(currentChat.id, enabled) { success, message ->
+                                groupTopicsBusy = false
+                                android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+                                if (success) {
+                                    groupTopicsEnabled = enabled
+                                    if (enabled) {
+                                        forumTopicsEnabledForChat = true
+                                        TdLibEngine.loadForumTopics(currentChat.id)
+                                    } else {
+                                        forumTopicsEnabledForChat = false
+                                    }
                                 } else {
-                                    forumTopicsEnabledForChat = false
+                                    TdLibEngine.loadGroupTopicsEnabled(currentChat.id) { actual ->
+                                        if (activeChatId == currentChat.id) groupTopicsEnabled = actual
+                                    }
                                 }
                             }
                         }
