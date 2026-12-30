@@ -1714,6 +1714,44 @@ object TdLibEngine {
         } ?: onResult(null)
     }
 
+    fun loadGroupsInCommonForUser(userId: Long) {
+        commonGroupsState.value = emptyList()
+        commonGroupsLoadingState.value = true
+        client?.send(TdApi.GetGroupsInCommon(userId, 0L, 100)) { result ->
+            if (result is TdApi.Chats) {
+                val ids = result.chatIds
+                if (ids.isEmpty()) {
+                    commonGroupsState.value = emptyList()
+                    commonGroupsLoadingState.value = false
+                } else {
+                    val rows = ConcurrentHashMap<Long, TelegramCommonGroupRow>()
+                    val remaining = java.util.concurrent.atomic.AtomicInteger(ids.size)
+                    ids.forEach { groupId ->
+                        client?.send(TdApi.GetChat(groupId)) { chatResult ->
+                            if (chatResult is TdApi.Chat) {
+                                val photo = chatResult.photo?.small
+                                val path = photo?.local?.takeIf { it.isDownloadingCompleted && it.path.isNotBlank() }?.path
+                                rows[groupId] = TelegramCommonGroupRow(groupId, chatResult.title, path)
+                            }
+                            if (remaining.decrementAndGet() == 0) {
+                                commonGroupsState.value = rows.values.sortedBy { it.title.lowercase() }
+                                commonGroupsLoadingState.value = false
+                            }
+                        } ?: run {
+                            if (remaining.decrementAndGet() == 0) {
+                                commonGroupsState.value = rows.values.sortedBy { it.title.lowercase() }
+                                commonGroupsLoadingState.value = false
+                            }
+                        }
+                    }
+                }
+            } else {
+                commonGroupsState.value = emptyList()
+                commonGroupsLoadingState.value = false
+            }
+        } ?: run { commonGroupsLoadingState.value = false }
+    }
+
     fun loadPrivateChatProfile(chatId: Long) {
         chatProfileState.value = null
         commonGroupsState.value = emptyList()
