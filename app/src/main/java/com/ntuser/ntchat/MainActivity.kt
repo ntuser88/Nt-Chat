@@ -2921,6 +2921,8 @@ private fun ColumnScope.ChatScreen(
     var mediaFullscreen by remember { mutableStateOf(false) }
     var showChatMediaGallery by remember { mutableStateOf(false) }
     var mediaGalleryTab by remember { mutableIntStateOf(0) }
+    var selectedGalleryMember by remember { mutableStateOf<TdApi.User?>(null) }
+    var galleryMemberLoading by remember { mutableStateOf(false) }
     var showGroupProfileMenu by remember { mutableStateOf(false) }
     var showBotProfileMenu by remember { mutableStateOf(false) }
     var showPrivateProfileMenu by remember { mutableStateOf(false) }
@@ -4060,9 +4062,17 @@ private fun ColumnScope.ChatScreen(
                         val profileMembers = groupInfo?.takeIf { it.chatId == currentChat.id }?.members.orEmpty()
                         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
                             items(profileMembers, key = { it.userId }) { member ->
-                                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Row(Modifier.fillMaxWidth().clickable {
+                                    galleryMemberLoading = true
+                                    selectedGalleryMember = null
+                                    TdLibEngine.loadUserDetails(member.userId) { user ->
+                                        selectedGalleryMember = user
+                                        galleryMemberLoading = false
+                                    }
+                                }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Box(Modifier.size(38.dp).clip(CircleShape).background(ThemePanelAlt), contentAlignment = Alignment.Center) { Text(member.name.take(1).uppercase(), color = AccentColor, fontWeight = FontWeight.Bold) }
                                     Column(Modifier.weight(1f).padding(start = 10.dp)) { Text(member.name, color = ThemeText, fontSize = 13.sp); Text(if (member.isOwner) "Pemilik" else if (member.isAdmin) "Admin" else "Ahli", color = MutedText, fontSize = 10.sp) }
+                                    Icon(Icons.Default.ChevronRight, contentDescription = "Maklumat kontak", tint = MutedText)
                                 }
                                 HorizontalDivider(color = ThemeOutline.copy(alpha = 0.25f))
                             }
@@ -4186,8 +4196,26 @@ private fun ColumnScope.ChatScreen(
                                     }.padding(vertical = 10.dp, horizontal = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(10.dp)).background(ThemePanelAlt), contentAlignment = Alignment.Center) {
-                                        Text(listOf("", "", "📄", "🔗", "👥", "♫", "🎙")[mediaGalleryTab], fontSize = 20.sp)
+                                    Box(Modifier.size(46.dp).clip(RoundedCornerShape(10.dp)).background(ThemePanelAlt), contentAlignment = Alignment.Center) {
+                                        val thumbnailPath = item.mediaThumbnailPath ?: item.mediaPath?.takeIf { item.mediaType == "photo" || item.mediaType == "video" }
+                                        val thumbnail by produceState<android.graphics.Bitmap?>(initialValue = null, thumbnailPath) {
+                                            value = withContext(Dispatchers.IO) { thumbnailPath?.let { BitmapFactory.decodeFile(it) } }
+                                        }
+                                        if (thumbnail != null) {
+                                            Image(bitmap = thumbnail!!.asImageBitmap(), contentDescription = "Thumbnail fail", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                        } else {
+                                            Icon(
+                                                when (item.mediaType) {
+                                                    "photo" -> Icons.Default.Image
+                                                    "video" -> Icons.Default.Videocam
+                                                    "audio", "voice" -> Icons.Default.MusicNote
+                                                    else -> Icons.Default.InsertDriveFile
+                                                },
+                                                contentDescription = "Jenis fail",
+                                                tint = AccentColor,
+                                                modifier = Modifier.size(23.dp)
+                                            )
+                                        }
                                     }
                                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
                                         Text(
@@ -4211,6 +4239,36 @@ private fun ColumnScope.ChatScreen(
                     }
                 }
             }
+        }
+        if (galleryMemberLoading || selectedGalleryMember != null) {
+            AlertDialog(
+                onDismissRequest = { galleryMemberLoading = false; selectedGalleryMember = null },
+                title = { Text("Maklumat Kontak", color = ThemeText) },
+                text = {
+                    val user = selectedGalleryMember
+                    if (galleryMemberLoading) {
+                        Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AccentColor) }
+                    } else if (user != null) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(listOf(user.firstName, user.lastName).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "Pengguna Telegram" }, color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            if (user.phoneNumber.isNotBlank()) Text("Telefon: ${user.phoneNumber}", color = ThemeText, fontSize = 13.sp)
+                            val username = user.usernames?.activeUsernames?.firstOrNull().orEmpty()
+                            if (username.isNotBlank()) Text("Username: @${username}", color = ThemeText, fontSize = 13.sp)
+                            Text("Status: " + when (user.status) {
+                                is TdApi.UserStatusOnline -> "Dalam talian"
+                                is TdApi.UserStatusOffline -> "Luar talian"
+                                is TdApi.UserStatusRecently -> "Terakhir dilihat baru-baru ini"
+                                is TdApi.UserStatusLastWeek -> "Terakhir dilihat minggu ini"
+                                is TdApi.UserStatusLastMonth -> "Terakhir dilihat bulan ini"
+                                else -> "Tidak diketahui"
+                            }, color = MutedText, fontSize = 12.sp)
+                            if (user.isVerified) Text("Akaun disahkan", color = AccentColor, fontSize = 12.sp)
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { galleryMemberLoading = false; selectedGalleryMember = null }) { Text("Tutup", color = AccentColor) } },
+                containerColor = PanelColor
+            )
         }
         if (showGroupInfo && currentChat != null) {
             AlertDialog(
