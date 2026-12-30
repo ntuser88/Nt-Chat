@@ -4119,18 +4119,6 @@ private fun ColumnScope.ChatScreen(
                                     }
                                 }
                                 GroupAction(Icons.Default.Chat, "Message") { showChatMediaGallery = false; TdLibEngine.searchMessages("") }
-                                GroupAction(Icons.Default.Groups, "Topics") {
-                                    forumTopicActionMessage = ""
-                                    forumTopicActionBusy = true
-                                    TdLibEngine.enableForumTopics(currentChat.id) { ok, message ->
-                                        forumTopicActionBusy = false
-                                        forumTopicActionMessage = message
-                                        if (ok) {
-                                            forumTopicsEnabledForChat = true
-                                            TdLibEngine.loadForumTopics(currentChat.id)
-                                        } else android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
-                                    }
-                                }
                                 GroupAction(if (currentChat.isMuted) Icons.Default.NotificationsOff else Icons.Default.Notifications, if (currentChat.isMuted) "Unmute" else "Mute") { if (currentChat.isMuted) TdLibEngine.setChatMute(currentChat.id, 0) else showMuteOptionsDialog = true }
                                 GroupAction(Icons.Default.Videocam, "Video chat") { TdLibEngine.createGroupVideoChat(currentChat.id) { _, message -> android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show() } }
                                 GroupAction(Icons.Default.ExitToApp, "Leave", Color(0xFFFF7777)) { showLeaveGroupConfirm = true }
