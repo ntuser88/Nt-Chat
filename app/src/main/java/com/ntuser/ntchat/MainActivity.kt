@@ -4602,21 +4602,30 @@ private fun ColumnScope.ChatScreen(
                     },
                     onTopicsChange = { enabled ->
                         if (!groupTopicsBusy) {
+                            val targetChatId = currentChat.id
+                            val previousValue = groupTopicsEnabled
                             groupTopicsBusy = true
-                            TdLibEngine.setGroupTopicsEnabled(currentChat.id, enabled) { success, message ->
+                            // Paparkan pilihan pengguna serta-merta; status hanya dipulihkan jika Telegram menolak.
+                            groupTopicsEnabled = enabled
+                            if (enabled) {
+                                forumTopicsEnabledForChat = true
+                            }
+                            TdLibEngine.setGroupTopicsEnabled(targetChatId, enabled) { success, message ->
                                 groupTopicsBusy = false
                                 android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
                                 if (success) {
                                     groupTopicsEnabled = enabled
-                                    if (enabled) {
-                                        forumTopicsEnabledForChat = true
-                                        TdLibEngine.loadForumTopics(currentChat.id)
-                                    } else {
-                                        forumTopicsEnabledForChat = false
-                                    }
+                                    forumTopicsEnabledForChat = enabled
+                                    if (enabled) TdLibEngine.loadForumTopics(targetChatId)
                                 } else {
-                                    TdLibEngine.loadGroupTopicsEnabled(currentChat.id) { actual ->
-                                        if (activeChatId == currentChat.id) groupTopicsEnabled = actual
+                                    groupTopicsEnabled = previousValue
+                                    forumTopicsEnabledForChat = previousValue
+                                    TdLibEngine.loadGroupTopicsEnabled(targetChatId) { actual ->
+                                        if (activeChatId == targetChatId) {
+                                            groupTopicsEnabled = actual
+                                            forumTopicsEnabledForChat = actual
+                                            if (actual) TdLibEngine.loadForumTopics(targetChatId)
+                                        }
                                     }
                                 }
                             }
