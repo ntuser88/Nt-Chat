@@ -4097,14 +4097,7 @@ private fun ColumnScope.ChatScreen(
                                 }
                             }
                         }
-                    } else if (isGroupChat) {
-                        if (searchLoading && galleryItems.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AccentColor) }
-                        else if (galleryItems.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Tiada media.", color = MutedText) }
-                        else LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp)) { items(galleryItems, key = { it.id }) { item ->
-                            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) { Icon(if (item.mediaType == "url") Icons.Default.Share else Icons.Default.AttachFile, contentDescription = null, tint = AccentColor); Text(item.text.ifBlank { item.mediaFileName ?: "Media" }, color = ThemeText, maxLines = 2, modifier = Modifier.padding(start = 10.dp)) }
-                            HorizontalDivider(color = ThemeOutline.copy(alpha = 0.25f))
-                        } }
-                    } else if (mediaGalleryTab == 4) {
+                    } else if (!isGroupChat && mediaGalleryTab == 4) {
                         when {
                             commonGroupsLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AccentColor) }
                             commonGroups.isEmpty() -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
@@ -4220,8 +4213,18 @@ private fun ColumnScope.ChatScreen(
                                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
                                         Text(
                                             item.mediaFileName?.takeIf { it.isNotBlank() }
-                                                ?: item.text.takeIf { it.isNotBlank() }?.take(70)
-                                                ?: galleryTabs[mediaGalleryTab].dropLast(1),
+                                                ?: item.text.takeIf { it.isNotBlank() && it != "Media" }?.take(70)
+                                                ?: when (item.mediaType) {
+                                                    "photo" -> "Foto"
+                                                    "video" -> "Video"
+                                                    "animation" -> "GIF"
+                                                    "audio" -> "Audio"
+                                                    "voice" -> "Mesej suara"
+                                                    "video_note" -> "Video bulat"
+                                                    "document" -> "Dokumen"
+                                                    "url" -> "Pautan"
+                                                    else -> "Media"
+                                                },
                                             color = ThemeText, fontSize = 13.sp, maxLines = 2
                                         )
                                         Text(Date(item.date * 1000L).let { SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()).format(it) }, color = MutedText, fontSize = 10.sp)
