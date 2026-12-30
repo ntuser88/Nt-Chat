@@ -4245,9 +4245,9 @@ object TdLibEngine {
     private fun messageBody(message: TdApi.Message): String {
         return when (val content = message.content) {
             is TdApi.MessageText -> content.text.text
-            is TdApi.MessagePhoto -> content.caption.text
-            is TdApi.MessageVideo -> content.caption.text
-            is TdApi.MessageDocument -> content.caption.text.ifBlank { "📎 Fail" }
+            is TdApi.MessagePhoto -> content.caption.text.ifBlank { "Foto" }
+            is TdApi.MessageVideo -> content.caption.text.ifBlank { "Video" }
+            is TdApi.MessageDocument -> content.caption.text.ifBlank { content.document.fileName.ifBlank { "📎 Fail" } }
             is TdApi.MessageSticker -> "Pelekat"
             is TdApi.MessageAnimation -> content.caption.text.ifBlank { "GIF" }
             is TdApi.MessageAudio -> content.caption.text.ifBlank { "Audio" }
