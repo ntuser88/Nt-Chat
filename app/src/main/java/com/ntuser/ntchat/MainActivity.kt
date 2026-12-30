@@ -2922,6 +2922,8 @@ private fun ColumnScope.ChatScreen(
     var showChatMediaGallery by remember { mutableStateOf(false) }
     var mediaGalleryTab by remember { mutableIntStateOf(0) }
     var selectedGalleryMember by remember { mutableStateOf<TdApi.User?>(null) }
+    var showContactMuteDialog by remember { mutableStateOf(false) }
+    var contactMuteChatId by remember { mutableStateOf<Long?>(null) }
     var galleryMemberLoading by remember { mutableStateOf(false) }
     var showGroupProfileMenu by remember { mutableStateOf(false) }
     var showBotProfileMenu by remember { mutableStateOf(false) }
@@ -4286,16 +4288,25 @@ private fun ColumnScope.ChatScreen(
                                     }
                                 }
                                 ContactAction(Icons.Default.Chat, "Message") {
-                                    val id = contactChatId
-                                    if (id != null) { galleryMemberLoading = false; selectedGalleryMember = null; showChatMediaGallery = false; TdLibEngine.openChat(id) }
-                                    else android.widget.Toast.makeText(context, "Chat peribadi belum tersedia untuk kontak ini.", android.widget.Toast.LENGTH_SHORT).show()
+                                    TdLibEngine.openPrivateChat(user.id) { id ->
+                                        galleryMemberLoading = false
+                                        selectedGalleryMember = null
+                                        showChatMediaGallery = false
+                                        TdLibEngine.openChat(id)
+                                    }
                                 }
-                                ContactAction(Icons.Default.Notifications, "Mute") {
-                                    if (contactChatId != null) android.widget.Toast.makeText(context, "Buka chat kontak untuk mengurus mute.", android.widget.Toast.LENGTH_SHORT).show()
-                                    else android.widget.Toast.makeText(context, "Chat peribadi belum tersedia.", android.widget.Toast.LENGTH_SHORT).show()
+                                ContactAction(if (contactChatId?.let { TdLibEngine.isChatMuted(it) } == true) Icons.Default.NotificationsOff else Icons.Default.Notifications, "Mute") {
+                                    TdLibEngine.openPrivateChat(user.id) { id ->
+                                        contactMuteChatId = id
+                                        showContactMuteDialog = true
+                                    }
                                 }
-                                ContactAction(Icons.Default.Call, "Call") { android.widget.Toast.makeText(context, "Buka chat kontak untuk memulakan panggilan.", android.widget.Toast.LENGTH_SHORT).show() }
-                                ContactAction(Icons.Default.Videocam, "Video") { android.widget.Toast.makeText(context, "Buka chat kontak untuk memulakan panggilan video.", android.widget.Toast.LENGTH_SHORT).show() }
+                                ContactAction(Icons.Default.Call, "Call") {
+                                    TdLibEngine.startContactCall(user.id, false)
+                                }
+                                ContactAction(Icons.Default.Videocam, "Video") {
+                                    TdLibEngine.startContactCall(user.id, true)
+                                }
                             }
                             Spacer(Modifier.height(30.dp))
                             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(ThemePanelAlt).padding(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -4317,6 +4328,28 @@ private fun ColumnScope.ChatScreen(
                     }
                 }
             }
+        }
+        if (showContactMuteDialog && contactMuteChatId != null) {
+            AlertDialog(
+                onDismissRequest = { showContactMuteDialog = false },
+                title = { Text("Mute notifications", color = ThemeText) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf("1 jam" to 3600, "8 jam" to 28800, "2 hari" to 172800, "Selamanya" to 31536000).forEach { (label, seconds) ->
+                            TextButton(onClick = {
+                                contactMuteChatId?.let { TdLibEngine.setChatMute(it, seconds) }
+                                showContactMuteDialog = false
+                            }, modifier = Modifier.fillMaxWidth()) { Text(label, color = ThemeText) }
+                        }
+                        TextButton(onClick = {
+                            contactMuteChatId?.let { TdLibEngine.setChatMute(it, 0) }
+                            showContactMuteDialog = false
+                        }, modifier = Modifier.fillMaxWidth()) { Text("Unmute", color = AccentColor) }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showContactMuteDialog = false }) { Text("Tutup", color = AccentColor) } },
+                containerColor = PanelColor
+            )
         }
         if (showGroupInfo && currentChat != null) {
             AlertDialog(
