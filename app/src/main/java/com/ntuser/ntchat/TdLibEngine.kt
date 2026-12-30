@@ -1004,6 +1004,76 @@ object TdLibEngine {
         } ?: onResult(false, "TDLib belum bersedia.")
     }
 
+    fun checkGroupOwner(chatId: Long, onResult: (Boolean) -> Unit) {
+        client?.send(TdApi.GetMe()) { me ->
+            val user = me as? TdApi.User
+            if (user == null) {
+                onResult(false)
+            } else {
+                client?.send(TdApi.GetChatMember(chatId, TdApi.MessageSenderUser(user.id))) { member ->
+                    onResult((member as? TdApi.ChatMember)?.status is TdApi.ChatMemberStatusCreator)
+                } ?: onResult(false)
+            }
+        } ?: onResult(false)
+    }
+
+    fun loadGroupTopicsEnabled(chatId: Long, onResult: (Boolean) -> Unit) {
+        val chat = chats[chatId]
+        val type = chat?.type as? TdApi.ChatTypeSupergroup
+        if (type == null || type.isChannel) { onResult(false); return }
+        client?.send(TdApi.GetSupergroup(type.supergroupId)) { result ->
+            onResult((result as? TdApi.Supergroup)?.isForum == true)
+        } ?: onResult(false)
+    }
+
+    fun setGroupTopicsEnabled(chatId: Long, enabled: Boolean, onResult: (Boolean, String) -> Unit) {
+        val chat = chats[chatId]
+        val type = chat?.type as? TdApi.ChatTypeSupergroup
+        if (type == null || type.isChannel) { onResult(false, "Topics hanya disokong untuk supergroup."); return }
+        client?.send(TdApi.ToggleSupergroupIsForum(type.supergroupId, enabled, false, false)) { result ->
+            if (result is TdApi.Ok) onResult(true, if (enabled) "Topics berjaya diaktifkan." else "Topics berjaya dinyahaktifkan.")
+            else {
+                val error = result as? TdApi.Error
+                onResult(false, error?.let { "Gagal mengubah Topics (${it.code}): ${it.message}" } ?: "Tetapan Topics tidak dapat diubah.")
+            }
+        } ?: onResult(false, "TDLib belum bersedia.")
+    }
+
+    fun updateGroupDetails(chatId: Long, newTitle: String, newDescription: String, onResult: (Boolean, String) -> Unit) {
+        val cleanTitle = newTitle.trim()
+        val cleanDescription = newDescription.trim()
+        if (cleanTitle.isBlank() || cleanTitle.length > 128) {
+            onResult(false, "Nama group mesti 1 hingga 128 aksara.")
+            return
+        }
+        fun saveDescription() {
+            client?.send(TdApi.SetChatDescription(chatId, cleanDescription)) { result ->
+                if (result is TdApi.Ok) {
+                    client?.send(TdApi.GetChat(chatId)) { updated ->
+                        if (updated is TdApi.Chat) { chats[chatId] = updated; publishChats() }
+                        groupInfoState.value = groupInfoState.value?.takeIf { it.chatId == chatId }?.copy(title = cleanTitle, description = cleanDescription)
+                        onResult(true, "Maklumat group berjaya disimpan.")
+                    } ?: onResult(true, "Maklumat group berjaya disimpan.")
+                } else {
+                    val error = result as? TdApi.Error
+                    onResult(false, error?.let { "Gagal menyimpan penerangan (${it.code}): ${it.message}" } ?: "Gagal menyimpan penerangan group.")
+                }
+            } ?: onResult(false, "TDLib belum bersedia.")
+        }
+        val currentTitle = chats[chatId]?.title.orEmpty()
+        if (cleanTitle == currentTitle) {
+            saveDescription()
+        } else {
+            client?.send(TdApi.SetChatTitle(chatId, cleanTitle)) { result ->
+                if (result is TdApi.Ok) saveDescription()
+                else {
+                    val error = result as? TdApi.Error
+                    onResult(false, error?.let { "Gagal menukar nama (${it.code}): ${it.message}" } ?: "Gagal menukar nama group.")
+                }
+            } ?: onResult(false, "TDLib belum bersedia.")
+        }
+    }
+
     fun renameGroup(chatId: Long, newTitle: String, onResult: (Boolean, String) -> Unit) {
         val clean = newTitle.trim()
         if (clean.isBlank() || clean.length > 128) { onResult(false, "Nama group mesti 1 hingga 128 aksara."); return }
