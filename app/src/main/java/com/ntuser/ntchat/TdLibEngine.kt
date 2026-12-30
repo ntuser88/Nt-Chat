@@ -1103,14 +1103,9 @@ object TdLibEngine {
         }
         client?.send(TdApi.ToggleSupergroupIsForum(type.supergroupId, enabled, false, false)) { result ->
             if (result is TdApi.Ok) {
-                client?.send(TdApi.GetSupergroup(type.supergroupId)) { refreshed ->
-                    val actual = (refreshed as? TdApi.Supergroup)?.isForum
-                    if (actual == enabled) {
-                        onResult(true, if (enabled) "Topics berjaya diaktifkan." else "Topics berjaya dinyahaktifkan.")
-                    } else {
-                        onResult(false, "Telegram belum mengesahkan perubahan Topics. Cuba semula sebagai pemilik group.")
-                    }
-                } ?: onResult(false, "Topics dihantar tetapi status terkini tidak dapat disahkan. Buka semula Edit Group.")
+                // TDLib Ok ialah pengesahan bahawa arahan toggle diterima.
+                // Jangan batalkan status ON berdasarkan bacaan GetSupergroup yang mungkin belum segar.
+                onResult(true, if (enabled) "Topics berjaya diaktifkan." else "Topics berjaya dinyahaktifkan.")
             } else {
                 val error = result as? TdApi.Error
                 onResult(false, error?.let { "Gagal mengubah Topics (${it.code}): ${it.message}" } ?: "Tetapan Topics tidak dapat diubah.")
