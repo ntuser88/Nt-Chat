@@ -2477,7 +2477,6 @@ private fun MediaAlbumGrid(
 }
 
 @Composable
-@Composable
 private fun ForumTopicLayout(
     showSidebar: Boolean,
     sidebarContent: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
@@ -2489,6 +2488,7 @@ private fun ForumTopicLayout(
     }
 }
 
+@Composable
 private fun ForumTopicSidebar(
     topics: List<TelegramForumTopicRow>,
     activeTopicId: Int?,
