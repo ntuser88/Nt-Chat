@@ -3272,6 +3272,12 @@ object TdLibEngine {
         if (local != null && local.isDownloadingCompleted && local.path.isNotBlank()) {
             mediaPaths[file.id] = local.path
             publishMessages()
+            val currentSearchRows = searchResultsState.value
+            if (currentSearchRows.any { it.id == messageId }) {
+                searchResultsState.value = currentSearchRows.map { row ->
+                    if (row.id == messageId) row.copy(mediaPath = local.path) else row
+                }
+            }
             return
         }
         messageErrorState.value = "Memuat turun media..."
@@ -3281,6 +3287,12 @@ object TdLibEngine {
             } else if (result is TdApi.File && result.local != null && result.local.isDownloadingCompleted) {
                 mediaPaths[result.id] = result.local.path
                 publishMessages()
+                val currentSearchRows = searchResultsState.value
+                if (currentSearchRows.any { it.id == messageId }) {
+                    searchResultsState.value = currentSearchRows.map { row ->
+                        if (row.id == messageId) row.copy(mediaPath = result.local.path) else row
+                    }
+                }
                 messageErrorState.value = ""
             }
         } ?: run { messageErrorState.value = "TDLib belum bersedia." }
