@@ -1004,6 +1004,74 @@ object TdLibEngine {
         } ?: onResult(false, "TDLib belum bersedia.")
     }
 
+    fun loadGroupTypeSettings(chatId: Long, onResult: (Boolean, String, Boolean, Boolean) -> Unit) {
+        val chat = chats[chatId]
+        val type = chat?.type as? TdApi.ChatTypeSupergroup
+        if (type == null || type.isChannel) {
+            onResult(false, "", false, chat?.hasProtectedContent == true)
+            return
+        }
+        client?.send(TdApi.GetSupergroup(type.supergroupId)) { result ->
+            val supergroup = result as? TdApi.Supergroup
+            if (supergroup != null) {
+                val username = supergroup.usernames?.activeUsernames?.firstOrNull().orEmpty()
+                onResult(username.isNotBlank(), username, supergroup.joinByRequest, chats[chatId]?.hasProtectedContent == true)
+            } else {
+                onResult(false, "", false, chats[chatId]?.hasProtectedContent == true)
+            }
+        } ?: onResult(false, "", false, chat.hasProtectedContent)
+    }
+
+    fun setGroupPublicUsername(chatId: Long, isPublic: Boolean, username: String, onResult: (Boolean, String) -> Unit) {
+        val type = chats[chatId]?.type as? TdApi.ChatTypeSupergroup
+        if (type == null || type.isChannel) {
+            onResult(false, "Tetapan Private/Public hanya tersedia untuk supergroup.")
+            return
+        }
+        val cleanUsername = username.trim().removePrefix("@")
+        if (isPublic && !cleanUsername.matches(Regex("[A-Za-z][A-Za-z0-9_]{4,31}"))) {
+            onResult(false, "Username awam mesti 5–32 aksara, bermula dengan huruf dan hanya mengandungi huruf, nombor atau garis bawah.")
+            return
+        }
+        client?.send(TdApi.SetSupergroupUsername(type.supergroupId, if (isPublic) cleanUsername else "")) { result ->
+            if (result is TdApi.Ok) {
+                client?.send(TdApi.GetChat(chatId)) { updated ->
+                    if (updated is TdApi.Chat) { chats[chatId] = updated; publishChats() }
+                }
+                onResult(true, if (isPublic) "Group kini Public: t.me/$cleanUsername" else "Group kini Private.")
+            } else {
+                val error = result as? TdApi.Error
+                onResult(false, error?.let { "Gagal menukar jenis group (${it.code}): ${it.message}" } ?: "Jenis group tidak dapat diubah.")
+            }
+        } ?: onResult(false, "TDLib belum bersedia.")
+    }
+
+    fun setGroupJoinApproval(chatId: Long, enabled: Boolean, onResult: (Boolean, String) -> Unit) {
+        val type = chats[chatId]?.type as? TdApi.ChatTypeSupergroup
+        if (type == null || type.isChannel) { onResult(false, "Tetapan ini hanya tersedia untuk supergroup."); return }
+        client?.send(TdApi.ToggleSupergroupJoinByRequest(type.supergroupId, enabled, 0, true)) { result ->
+            if (result is TdApi.Ok) onResult(true, if (enabled) "Kelulusan ahli baharu diaktifkan." else "Kelulusan ahli baharu dimatikan.")
+            else {
+                val error = result as? TdApi.Error
+                onResult(false, error?.let { "Gagal mengubah kelulusan ahli (${it.code}): ${it.message}" } ?: "Tetapan kelulusan ahli tidak dapat diubah.")
+            }
+        } ?: onResult(false, "TDLib belum bersedia.")
+    }
+
+    fun setGroupContentProtection(chatId: Long, enabled: Boolean, onResult: (Boolean, String) -> Unit) {
+        client?.send(TdApi.ToggleChatHasProtectedContent(chatId, enabled)) { result ->
+            if (result is TdApi.Ok) {
+                client?.send(TdApi.GetChat(chatId)) { updated ->
+                    if (updated is TdApi.Chat) { chats[chatId] = updated; publishChats() }
+                }
+                onResult(true, if (enabled) "Perlindungan kandungan diaktifkan." else "Perlindungan kandungan dimatikan.")
+            } else {
+                val error = result as? TdApi.Error
+                onResult(false, error?.let { "Gagal mengubah perlindungan kandungan (${it.code}): ${it.message}" } ?: "Perlindungan kandungan tidak dapat diubah.")
+            }
+        } ?: onResult(false, "TDLib belum bersedia.")
+    }
+
     fun checkGroupOwner(chatId: Long, onResult: (Boolean) -> Unit) {
         client?.send(TdApi.GetMe()) { me ->
             val user = me as? TdApi.User
