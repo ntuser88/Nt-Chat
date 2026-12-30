@@ -96,6 +96,7 @@ data class TelegramContactRow(
 
 data class TelegramChatProfile(val userId: Long, val phoneNumber: String = "", val username: String = "", val status: String = "", val isOnline: Boolean = false)
 data class TelegramCommonGroupRow(val chatId: Long, val title: String, val photoPath: String? = null)
+data class TelegramForumTopicRow(val id: Int, val name: String, val iconColor: Int, val unreadCount: Int, val isClosed: Boolean, val isPinned: Boolean, val lastMessage: String = "")
 data class TelegramGroupInfo(val chatId: Long, val title: String, val description: String, val memberCount: Int, val members: List<TelegramContactRow>, val loading: Boolean = false, val error: String = "", val username: String = "")
 data class TelegramInviteLinkRow(val inviteLink: String, val name: String, val memberCount: Int, val memberLimit: Int, val isPrimary: Boolean)
 
@@ -202,6 +203,10 @@ object TdLibEngine {
     val chatProfileState = mutableStateOf<TelegramChatProfile?>(null)
     val commonGroupsState = mutableStateOf<List<TelegramCommonGroupRow>>(emptyList())
     val commonGroupsLoadingState = mutableStateOf(false)
+    val forumTopicsState = mutableStateOf<List<TelegramForumTopicRow>>(emptyList())
+    val forumTopicsLoadingState = mutableStateOf(false)
+    val forumTopicsErrorState = mutableStateOf("")
+    val activeForumTopicIdState = mutableStateOf<Int?>(null)
     val groupInviteLinksState = mutableStateOf<List<TelegramInviteLinkRow>>(emptyList())
     val groupInviteLinksErrorState = mutableStateOf("")
     val activeChatIdState = mutableStateOf<Long?>(null)
@@ -2158,7 +2163,81 @@ object TdLibEngine {
         }
     }
 
+    fun loadForumTopics(chatId: Long) {
+        forumTopicsLoadingState.value = true
+        forumTopicsErrorState.value = ""
+        client?.send(TdApi.GetForumTopics(chatId, "", 0L, false, false, 0, 0L, 0, 100)) { result ->
+            forumTopicsLoadingState.value = false
+            if (result is TdApi.ForumTopics) {
+                forumTopicsState.value = result.topics.orEmpty().map { topic ->
+                    TelegramForumTopicRow(
+                        topic.info.forumTopicId,
+                        topic.info.name,
+                        topic.info.icon?.color ?: 0,
+                        topic.unreadCount,
+                        topic.info.isClosed,
+                        topic.isPinned,
+                        topic.lastMessage?.let { messageBody(it) }.orEmpty()
+                    )
+                }
+            } else {
+                val error = result as? TdApi.Error
+                forumTopicsErrorState.value = error?.let { "Gagal memuatkan Topics (${it.code}): ${it.message}" } ?: "Senarai Topics tidak tersedia."
+                forumTopicsState.value = emptyList()
+            }
+        } ?: run {
+            forumTopicsLoadingState.value = false
+            forumTopicsErrorState.value = "TDLib belum bersedia."
+        }
+    }
+
+    fun createForumTopic(chatId: Long, name: String, callback: (Boolean, String) -> Unit) {
+        val cleanName = name.trim()
+        if (cleanName.isBlank()) { callback(false, "Nama topik diperlukan."); return }
+        client?.send(TdApi.CreateForumTopic(chatId, cleanName, false, TdApi.ForumTopicIcon(0, 0L))) { result ->
+            if (result is TdApi.ForumTopicInfo) {
+                loadForumTopics(chatId)
+                callback(true, "Topik berjaya diwujudkan.")
+            } else {
+                val error = result as? TdApi.Error
+                callback(false, error?.let { "Gagal mencipta topik (${it.code}): ${it.message}" } ?: "Gagal mencipta topik.")
+            }
+        } ?: callback(false, "TDLib belum bersedia.")
+    }
+
+    fun openForumTopic(chatId: Long, topicId: Int, topicName: String) {
+        activeForumTopicIdState.value = topicId
+        activeChatIdState.value = chatId
+        activeChatTitleState.value = topicName
+        messages.clear()
+        messagesState.value = emptyList()
+        messagesLoadingState.value = true
+        olderMessagesLoadingState.value = false
+        hasOlderMessagesState.value = false
+        client?.send(TdApi.GetForumTopicHistory(chatId, topicId, 0L, 0, 100)) { result ->
+            if (activeChatIdState.value != chatId || activeForumTopicIdState.value != topicId) return@send
+            if (result is TdApi.Messages) {
+                synchronized(messages) {
+                    result.messages.filterNotNull().forEach { messages[it.id] = it }
+                    publishMessages()
+                    hasOlderMessagesState.value = result.messages.isNotEmpty()
+                }
+                messagesLoadingState.value = false
+            } else {
+                messagesLoadingState.value = false
+                val error = result as? TdApi.Error
+                messageErrorState.value = error?.let { "Gagal membuka topik (${it.code}): ${it.message}" } ?: "Gagal membuka topik."
+            }
+        } ?: run { messagesLoadingState.value = false; messageErrorState.value = "TDLib belum bersedia." }
+    }
+
+    fun leaveForumTopic() {
+        activeForumTopicIdState.value = null
+        activeChatIdState.value?.let { openChat(it) }
+    }
+
     fun openChat(chatId: Long) {
+        activeForumTopicIdState.value = null
         val previousChatId = activeChatIdState.value
         if (previousChatId != null && previousChatId != chatId) client?.send(TdApi.CloseChat(previousChatId)) { }
         client?.send(TdApi.OpenChat(chatId)) { result ->
@@ -2663,7 +2742,7 @@ object TdLibEngine {
                 schedulingState = TdApi.MessageSchedulingStateSendAtDate(date, 0)
             }
         }
-        val request = TdApi.SendMessage(chatId, null, replyTo, sendOptions, null, content)
+        val request = TdApi.SendMessage(chatId, activeForumTopicIdState.value?.let { TdApi.MessageTopicForum(it) }, replyTo, sendOptions, null, content)
         client?.send(request) { result ->
             if (result is TdApi.Error) {
                 messageErrorState.value = if (scheduledDate != null) {
