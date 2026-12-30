@@ -2476,59 +2476,70 @@ private fun MediaAlbumGrid(
 }
 
 @Composable
-private fun ForumTopicTabs(
-    chatId: Long,
+private fun ForumTopicSidebar(
     topics: List<TelegramForumTopicRow>,
     activeTopicId: Int?,
     onOpenGeneral: () -> Unit,
     onOpenTopic: (TelegramForumTopicRow) -> Unit,
     onCreateTopic: () -> Unit
 ) {
-    Row(
-        Modifier.fillMaxWidth().background(PanelColor),
-        verticalAlignment = Alignment.CenterVertically
+    Column(
+        Modifier.width(116.dp).fillMaxHeight()
+            .background(PanelColor)
+            .padding(horizontal = 5.dp, vertical = 7.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        val selectedTab = if (activeTopicId == null) 0
-            else (topics.indexOfFirst { it.id == activeTopicId } + 1).coerceAtLeast(0)
-        ScrollableTabRow(
-            selectedTabIndex = selectedTab,
-            modifier = Modifier.weight(1f),
-            containerColor = PanelColor,
-            contentColor = AccentColor,
-            edgePadding = 6.dp
+        Text("TOPIK", color = MutedText, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp))
+        Row(
+            Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(9.dp))
+                .background(if (activeTopicId == null) AccentColor.copy(alpha = 0.18f) else Color.Transparent)
+                .clickable(onClick = onOpenGeneral)
+                .padding(horizontal = 8.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Tab(
-                selected = activeTopicId == null,
-                onClick = onOpenGeneral,
-                text = { Text("General", maxLines = 1, fontSize = 13.sp) }
-            )
-            topics.forEach { topic ->
-                Tab(
-                    selected = activeTopicId == topic.id,
-                    onClick = { onOpenTopic(topic) },
-                    text = {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text(topic.name, maxLines = 1, fontSize = 13.sp)
-                            if (topic.unreadCount > 0) {
-                                Text(
-                                    topic.unreadCount.coerceAtMost(99).toString(),
-                                    color = AccentColor,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                    }
-                )
+            Icon(Icons.Default.Forum, contentDescription = null,
+                tint = if (activeTopicId == null) AccentColor else MutedText,
+                modifier = Modifier.size(17.dp))
+            Text("General", color = if (activeTopicId == null) AccentColor else ThemeText,
+                fontSize = 12.sp, fontWeight = if (activeTopicId == null) FontWeight.SemiBold else FontWeight.Normal,
+                maxLines = 1, modifier = Modifier.padding(start = 7.dp).weight(1f))
+        }
+        topics.forEach { topic ->
+            Row(
+                Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(if (activeTopicId == topic.id) AccentColor.copy(alpha = 0.18f) else Color.Transparent)
+                    .clickable { onOpenTopic(topic) }
+                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Default.ChatBubbleOutline, contentDescription = null,
+                    tint = if (activeTopicId == topic.id) AccentColor else MutedText,
+                    modifier = Modifier.size(16.dp))
+                Text(topic.name, color = if (activeTopicId == topic.id) AccentColor else ThemeText,
+                    fontSize = 11.sp, fontWeight = if (activeTopicId == topic.id) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 2, modifier = Modifier.padding(start = 7.dp).weight(1f))
+                if (topic.unreadCount > 0) {
+                    Text(topic.unreadCount.coerceAtMost(99).toString(), color = AccentColor,
+                        fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                }
             }
         }
-        IconButton(onClick = onCreateTopic) {
-            Icon(Icons.Default.Add, contentDescription = "Cipta topik", tint = AccentColor)
+        Spacer(Modifier.weight(1f))
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
+                .clickable(onClick = onCreateTopic).padding(horizontal = 8.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Default.Add, contentDescription = "Cipta topik", tint = AccentColor, modifier = Modifier.size(17.dp))
+            Text("Topik baharu", color = AccentColor, fontSize = 10.sp,
+                modifier = Modifier.padding(start = 6.dp), maxLines = 1)
         }
     }
 }
 
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun ColumnScope.ChatScreen(
     appLanguage: String,
@@ -3799,20 +3810,6 @@ private fun ColumnScope.ChatScreen(
                 }
             }
             }
-        }
-        if (isGroupChat && currentChat != null && forumTopicsEnabledForChat) {
-            ForumTopicTabs(
-                chatId = currentChat.id,
-                topics = forumTopics,
-                activeTopicId = activeForumTopicId,
-                onOpenGeneral = { TdLibEngine.openChat(currentChat.id) },
-                onOpenTopic = { topic -> TdLibEngine.openForumTopic(currentChat.id, topic.id, topic.name) },
-                onCreateTopic = {
-                    newForumTopicName = ""
-                    forumTopicActionMessage = ""
-                    showForumTopicsDialog = true
-                }
-            )
         }
         if (activeVoicePath != null) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp)
@@ -5435,8 +5432,22 @@ private fun ColumnScope.ChatScreen(
                         contentScale = ContentScale.Crop
                     )
                 }
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp)
+                Row(Modifier.fillMaxSize()) {
+                    if (isGroupChat && currentChat != null && forumTopicsEnabledForChat) {
+                        ForumTopicSidebar(
+                            topics = forumTopics,
+                            activeTopicId = activeForumTopicId,
+                            onOpenGeneral = { TdLibEngine.openChat(currentChat.id) },
+                            onOpenTopic = { topic -> TdLibEngine.openForumTopic(currentChat.id, topic.id, topic.name) },
+                            onCreateTopic = {
+                                newForumTopicName = ""
+                                forumTopicActionMessage = ""
+                                showForumTopicsDialog = true
+                            }
+                        )
+                    }
+                    LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxHeight().padding(horizontal = 12.dp)
                         .clickable(enabled = showAttachmentMenu) { showAttachmentMenu = false },
                     state = listState,
                     verticalArrangement = Arrangement.spacedBy(0.dp, Alignment.Bottom),
@@ -6347,6 +6358,7 @@ private fun ColumnScope.ChatScreen(
                         }
                     }
                         }
+                    }
                     }
                 }
                 androidx.compose.animation.AnimatedVisibility(
