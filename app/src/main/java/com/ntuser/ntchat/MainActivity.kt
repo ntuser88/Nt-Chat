@@ -7811,8 +7811,8 @@ private fun ColumnScope.ChatScreen(
                     }
                     AnimatedVisibility(
                         visible = scheduledMessages.isNotEmpty(),
-                        enter = fadeIn() + expandHorizontally(),
-                        exit = fadeOut() + shrinkHorizontally()
+                        enter = fadeIn(),
+                        exit = fadeOut()
                     ) {
                         AnimatedPressIconButton(
                             onClick = {
