@@ -2277,6 +2277,7 @@ object TdLibEngine {
                     result.messages.filterNotNull().forEach { messages[it.id] = it }
                     publishMessages()
                     searchResultsState.value = result.messages.filterNotNull().map { message ->
+                        requestMediaThumbnail(message)
                         val mediaFile = mediaFileFor(message)
                         TelegramMessageRow(
                             id = message.id,
@@ -3569,6 +3570,7 @@ object TdLibEngine {
                 ?.filter { it.width > 0 && it.height > 0 }
                 ?.minByOrNull { it.width.toLong() * it.height.toLong() }?.photo
             is TdApi.MessageVideo -> content.video?.thumbnail?.file
+            is TdApi.MessageDocument -> content.document?.thumbnail?.file
             else -> null
         }
     }
@@ -3591,6 +3593,12 @@ object TdLibEngine {
                 pendingThumbnailDownloads.remove(result.id)
                 publishChats()
                 if (messages[message.id] != null) publishMessages()
+                val current = searchResultsState.value
+                if (current.any { it.id == message.id }) {
+                    searchResultsState.value = current.map { row ->
+                        if (row.id == message.id) row.copy(mediaThumbnailPath = result.local.path) else row
+                    }
+                }
             }
         }
     }
