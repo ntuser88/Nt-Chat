@@ -2475,6 +2475,59 @@ private fun MediaAlbumGrid(
     }
 }
 
+@Composable
+private fun ForumTopicTabs(
+    chatId: Long,
+    topics: List<TelegramForumTopicRow>,
+    activeTopicId: Int?,
+    onOpenGeneral: () -> Unit,
+    onOpenTopic: (TelegramForumTopicRow) -> Unit,
+    onCreateTopic: () -> Unit
+) {
+    Row(
+        Modifier.fillMaxWidth().background(PanelColor),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        val selectedTab = if (activeTopicId == null) 0
+            else (topics.indexOfFirst { it.id == activeTopicId } + 1).coerceAtLeast(0)
+        ScrollableTabRow(
+            selectedTabIndex = selectedTab,
+            modifier = Modifier.weight(1f),
+            containerColor = PanelColor,
+            contentColor = AccentColor,
+            edgePadding = 6.dp
+        ) {
+            Tab(
+                selected = activeTopicId == null,
+                onClick = onOpenGeneral,
+                text = { Text("General", maxLines = 1, fontSize = 13.sp) }
+            )
+            topics.forEach { topic ->
+                Tab(
+                    selected = activeTopicId == topic.id,
+                    onClick = { onOpenTopic(topic) },
+                    text = {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text(topic.name, maxLines = 1, fontSize = 13.sp)
+                            if (topic.unreadCount > 0) {
+                                Text(
+                                    topic.unreadCount.coerceAtMost(99).toString(),
+                                    color = AccentColor,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                )
+            }
+        }
+        IconButton(onClick = onCreateTopic) {
+            Icon(Icons.Default.Add, contentDescription = "Cipta topik", tint = AccentColor)
+        }
+    }
+}
+
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun ColumnScope.ChatScreen(
@@ -3748,54 +3801,18 @@ private fun ColumnScope.ChatScreen(
             }
         }
         if (isGroupChat && currentChat != null && forumTopicsEnabledForChat) {
-            Row(
-                Modifier.fillMaxWidth().background(PanelColor),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                val selectedForumTab = if (activeForumTopicId == null) 0
-                    else (forumTopics.indexOfFirst { it.id == activeForumTopicId } + 1).coerceAtLeast(0)
-                ScrollableTabRow(
-                    selectedTabIndex = selectedForumTab,
-                    modifier = Modifier.weight(1f),
-                    containerColor = PanelColor,
-                    contentColor = AccentColor,
-                    edgePadding = 6.dp
-                ) {
-                    Tab(
-                        selected = activeForumTopicId == null,
-                        onClick = { TdLibEngine.openChat(currentChat.id) },
-                        text = { Text("General", maxLines = 1, fontSize = 13.sp) }
-                    )
-                    forumTopics.forEach { topic ->
-                        Tab(
-                            selected = activeForumTopicId == topic.id,
-                            onClick = { TdLibEngine.openForumTopic(currentChat.id, topic.id, topic.name) },
-                            text = {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    Text(topic.name, maxLines = 1, fontSize = 13.sp)
-                                    if (topic.unreadCount > 0) {
-                                        Text(
-                                            topic.unreadCount.coerceAtMost(99).toString(),
-                                            color = AccentColor,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
-                            }
-                        )
-                    }
+            ForumTopicTabs(
+                chatId = currentChat.id,
+                topics = forumTopics,
+                activeTopicId = activeForumTopicId,
+                onOpenGeneral = { TdLibEngine.openChat(currentChat.id) },
+                onOpenTopic = { topic -> TdLibEngine.openForumTopic(currentChat.id, topic.id, topic.name) },
+                onCreateTopic = {
+                    newForumTopicName = ""
+                    forumTopicActionMessage = ""
+                    showForumTopicsDialog = true
                 }
-                IconButton(
-                    onClick = {
-                        newForumTopicName = ""
-                        forumTopicActionMessage = ""
-                        showForumTopicsDialog = true
-                    }
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = "Cipta topik", tint = AccentColor)
-                }
-            }
+            )
         }
         if (activeVoicePath != null) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp)
