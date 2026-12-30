@@ -4020,7 +4020,7 @@ private fun ColumnScope.ChatScreen(
                                     }
                                 }
                                 GroupAction(Icons.Default.Chat, "Message") { showChatMediaGallery = false; TdLibEngine.searchMessages("") }
-                                GroupAction(Icons.Default.Forum, "Topics") {
+                                GroupAction(Icons.Default.Groups, "Topics") {
                                     forumTopicActionMessage = ""
                                     forumTopicActionBusy = true
                                     TdLibEngine.enableForumTopics(currentChat.id) { ok, message ->
@@ -4449,7 +4449,7 @@ private fun ColumnScope.ChatScreen(
                                     if (ok) newForumTopicName = ""
                                     else android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
                                 }
-                            }) { Icon(Icons.Default.AddCircle, contentDescription = "Create topic", tint = AccentColor) }
+                            }) { Icon(Icons.Default.Add, contentDescription = "Create topic", tint = AccentColor) }
                         }
                         if (forumTopicActionBusy || forumTopicsLoading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = AccentColor)
                         if (forumTopicActionMessage.isNotBlank()) Text(forumTopicActionMessage, color = AccentColor, fontSize = 11.sp)
@@ -4462,7 +4462,7 @@ private fun ColumnScope.ChatScreen(
                                 TdLibEngine.openForumTopic(currentChat.id, topic.id, topic.name)
                             }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.size(38.dp).clip(CircleShape).background(ThemePanelAlt), contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Default.Forum, contentDescription = null, tint = AccentColor)
+                                    Icon(Icons.Default.Groups, contentDescription = null, tint = AccentColor)
                                 }
                                 Column(Modifier.weight(1f).padding(start = 10.dp)) {
                                     Text(topic.name, color = ThemeText, fontWeight = FontWeight.SemiBold, maxLines = 1)
