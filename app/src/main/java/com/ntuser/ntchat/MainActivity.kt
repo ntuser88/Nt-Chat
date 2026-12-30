@@ -4262,6 +4262,7 @@ private fun ColumnScope.ChatScreen(
                 onDismissRequest = { galleryMemberLoading = false; selectedGalleryMember = null },
                 properties = DialogProperties(usePlatformDefaultWidth = false)
             ) {
+                var contactInfoTab by remember(user?.id) { mutableIntStateOf(0) }
                 Column(Modifier.fillMaxSize().background(Color.Black).padding(top = 8.dp, bottom = 8.dp)) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = { galleryMemberLoading = false; selectedGalleryMember = null }) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Color.White) }
@@ -4321,8 +4322,62 @@ private fun ColumnScope.ChatScreen(
                             }
                             Spacer(Modifier.height(28.dp))
                             Row(Modifier.clip(RoundedCornerShape(28.dp)).background(ThemePanelAlt).padding(4.dp), horizontalArrangement = Arrangement.Center) {
-                                Text("Files", color = AccentColor, fontWeight = FontWeight.SemiBold, modifier = Modifier.clip(RoundedCornerShape(22.dp)).background(AccentColor.copy(alpha = 0.18f)).padding(horizontal = 22.dp, vertical = 9.dp))
-                                Text("Groups", color = MutedText, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 22.dp, vertical = 9.dp))
+                                listOf("Files", "Groups").forEachIndexed { index, label ->
+                                    Text(label, color = if (contactInfoTab == index) AccentColor else MutedText,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.clip(RoundedCornerShape(22.dp))
+                                            .background(if (contactInfoTab == index) AccentColor.copy(alpha = 0.18f) else Color.Transparent)
+                                            .clickable {
+                                                contactInfoTab = index
+                                                if (index == 1) TdLibEngine.loadGroupsInCommonForUser(user.id)
+                                            }
+                                            .padding(horizontal = 22.dp, vertical = 9.dp))
+                                }
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            if (contactInfoTab == 0) {
+                                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(ThemePanelAlt).clickable {
+                                    TdLibEngine.openPrivateChat(user.id) { id ->
+                                        TdLibEngine.openChat(id)
+                                        galleryMemberLoading = false
+                                        selectedGalleryMember = null
+                                        showChatMediaGallery = true
+                                        mediaGalleryTab = 3
+                                        TdLibEngine.searchMessages("", TdApi.SearchMessagesFilterDocument())
+                                    }
+                                }.padding(16.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Default.InsertDriveFile, contentDescription = null, tint = AccentColor)
+                                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                                            Text("Shared files", color = ThemeText, fontWeight = FontWeight.SemiBold)
+                                            Text("Tekan untuk melihat dan membuka semua fail dalam chat ini", color = MutedText, fontSize = 11.sp)
+                                        }
+                                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MutedText)
+                                    }
+                                }
+                            } else {
+                                val contactGroups = TdLibEngine.commonGroupsState.value
+                                when {
+                                    TdLibEngine.commonGroupsLoadingState.value -> CircularProgressIndicator(color = AccentColor)
+                                    contactGroups.isEmpty() -> Text("Tiada kumpulan bersama.", color = MutedText, fontSize = 12.sp)
+                                    else -> contactGroups.forEach { group ->
+                                        Row(Modifier.fillMaxWidth().clickable {
+                                            galleryMemberLoading = false
+                                            selectedGalleryMember = null
+                                            showChatMediaGallery = false
+                                            TdLibEngine.openChat(group.chatId)
+                                        }.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Box(Modifier.size(42.dp).clip(CircleShape).background(ThemePanelAlt), contentAlignment = Alignment.Center) {
+                                                val groupBitmap = remember(group.photoPath) { group.photoPath?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } }
+                                                if (groupBitmap != null) Image(bitmap = groupBitmap, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                                else Icon(Icons.Default.Groups, contentDescription = null, tint = AccentColor)
+                                            }
+                                            Text(group.title, color = ThemeText, fontSize = 13.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
+                                            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MutedText)
+                                        }
+                                        HorizontalDivider(color = ThemeOutline.copy(alpha = 0.3f))
+                                    }
+                                }
                             }
                         }
                     }
