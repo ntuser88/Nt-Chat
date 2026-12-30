@@ -1708,6 +1708,12 @@ object TdLibEngine {
         }?.id
     }
 
+    fun loadUserDetails(userId: Long, onResult: (TdApi.User?) -> Unit) {
+        client?.send(TdApi.GetUser(userId)) { result ->
+            onResult(result as? TdApi.User)
+        } ?: onResult(null)
+    }
+
     fun loadPrivateChatProfile(chatId: Long) {
         chatProfileState.value = null
         commonGroupsState.value = emptyList()
@@ -2292,6 +2298,9 @@ object TdLibEngine {
                             mediaFileId = mediaFile?.id,
                             mediaPath = mediaFile?.let { file ->
                                 mediaPaths[file.id] ?: file.local?.takeIf { it.isDownloadingCompleted }?.path?.takeIf { it.isNotBlank() }
+                            },
+                            mediaThumbnailPath = mediaThumbnailFileFor(message)?.let { file ->
+                                mediaThumbnailPaths[file.id] ?: file.local?.takeIf { it.isDownloadingCompleted }?.path?.takeIf { it.isNotBlank() }
                             },
                             mediaFileName = (message.content as? TdApi.MessageDocument)?.document?.fileName
                                 ?: (message.content as? TdApi.MessageAudio)?.audio?.fileName
