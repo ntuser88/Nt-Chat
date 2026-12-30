@@ -4241,33 +4241,79 @@ private fun ColumnScope.ChatScreen(
             }
         }
         if (galleryMemberLoading || selectedGalleryMember != null) {
-            AlertDialog(
+            val user = selectedGalleryMember
+            val contactName = user?.let { listOf(it.firstName, it.lastName).filter { part -> part.isNotBlank() }.joinToString(" ") }.orEmpty().ifBlank { "Pengguna Telegram" }
+            val contactUsername = user?.usernames?.activeUsernames?.firstOrNull().orEmpty()
+            val contactChatId = user?.let { TdLibEngine.findPrivateChatIdForUser(it.id) }
+            val contactStatus = user?.let { u -> when (u.status) {
+                is TdApi.UserStatusOnline -> "online"
+                is TdApi.UserStatusOffline -> "last seen recently"
+                is TdApi.UserStatusRecently -> "last seen recently"
+                is TdApi.UserStatusLastWeek -> "last seen within a week"
+                is TdApi.UserStatusLastMonth -> "last seen within a month"
+                else -> "status unavailable"
+            } }.orEmpty()
+            Dialog(
                 onDismissRequest = { galleryMemberLoading = false; selectedGalleryMember = null },
-                title = { Text("Maklumat Kontak", color = ThemeText) },
-                text = {
-                    val user = selectedGalleryMember
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                Column(Modifier.fillMaxSize().background(Color.Black).padding(top = 8.dp, bottom = 8.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { galleryMemberLoading = false; selectedGalleryMember = null }) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Color.White) }
+                        Spacer(Modifier.weight(1f))
+                        IconButton(onClick = { }) { Icon(Icons.Default.MoreVert, contentDescription = "Menu", tint = Color.White) }
+                    }
                     if (galleryMemberLoading) {
-                        Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AccentColor) }
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AccentColor) }
                     } else if (user != null) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(listOf(user.firstName, user.lastName).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "Pengguna Telegram" }, color = ThemeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                            if (user.phoneNumber.isNotBlank()) Text("Telefon: ${user.phoneNumber}", color = ThemeText, fontSize = 13.sp)
-                            val username = user.usernames?.activeUsernames?.firstOrNull().orEmpty()
-                            if (username.isNotBlank()) Text("Username: @${username}", color = ThemeText, fontSize = 13.sp)
-                            Text("Status: " + when (user.status) {
-                                is TdApi.UserStatusOnline -> "Dalam talian"
-                                is TdApi.UserStatusOffline -> "Luar talian"
-                                is TdApi.UserStatusRecently -> "Terakhir dilihat baru-baru ini"
-                                is TdApi.UserStatusLastWeek -> "Terakhir dilihat minggu ini"
-                                is TdApi.UserStatusLastMonth -> "Terakhir dilihat bulan ini"
-                                else -> "Tidak diketahui"
-                            }, color = MutedText, fontSize = 12.sp)
+                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Spacer(Modifier.height(12.dp))
+                            Box(Modifier.size(148.dp).clip(CircleShape).background(ThemePanelAlt), contentAlignment = Alignment.Center) {
+                                Text(contactName.take(1).uppercase(), color = AccentColor, fontSize = 54.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Spacer(Modifier.height(24.dp))
+                            Text(contactName, color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
+                            Text(contactStatus, color = MutedText, fontSize = 16.sp, modifier = Modifier.padding(top = 3.dp))
+                            Spacer(Modifier.height(42.dp))
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                @Composable fun ContactAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, action: () -> Unit) {
+                                    Column(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(ThemePanelAlt).clickable(onClick = action).padding(vertical = 13.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(25.dp))
+                                        Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 5.dp))
+                                    }
+                                }
+                                ContactAction(Icons.Default.Chat, "Message") {
+                                    val id = contactChatId
+                                    if (id != null) { galleryMemberLoading = false; selectedGalleryMember = null; showChatMediaGallery = false; TdLibEngine.openChat(id) }
+                                    else android.widget.Toast.makeText(context, "Chat peribadi belum tersedia untuk kontak ini.", android.widget.Toast.LENGTH_SHORT).show()
+                                }
+                                ContactAction(Icons.Default.Notifications, "Mute") {
+                                    if (contactChatId != null) android.widget.Toast.makeText(context, "Buka chat kontak untuk mengurus mute.", android.widget.Toast.LENGTH_SHORT).show()
+                                    else android.widget.Toast.makeText(context, "Chat peribadi belum tersedia.", android.widget.Toast.LENGTH_SHORT).show()
+                                }
+                                ContactAction(Icons.Default.Call, "Call") { android.widget.Toast.makeText(context, "Buka chat kontak untuk memulakan panggilan.", android.widget.Toast.LENGTH_SHORT).show() }
+                                ContactAction(Icons.Default.Videocam, "Video") { android.widget.Toast.makeText(context, "Buka chat kontak untuk memulakan panggilan video.", android.widget.Toast.LENGTH_SHORT).show() }
+                            }
+                            Spacer(Modifier.height(30.dp))
+                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(ThemePanelAlt).padding(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                                if (user.phoneNumber.isNotBlank()) Column {
+                                    Text(user.phoneNumber, color = Color.White, fontSize = 18.sp)
+                                    Text("Mobile", color = MutedText, fontSize = 14.sp)
+                                }
+                                if (contactUsername.isNotBlank()) Column {
+                                    Text("@${contactUsername}", color = Color.White, fontSize = 18.sp)
+                                    Text("Username", color = MutedText, fontSize = 14.sp)
+                                }
+                            }
+                            Spacer(Modifier.height(28.dp))
+                            Row(Modifier.clip(RoundedCornerShape(28.dp)).background(ThemePanelAlt).padding(4.dp), horizontalArrangement = Arrangement.Center) {
+                                Text("Files", color = AccentColor, fontWeight = FontWeight.SemiBold, modifier = Modifier.clip(RoundedCornerShape(22.dp)).background(AccentColor.copy(alpha = 0.18f)).padding(horizontal = 22.dp, vertical = 9.dp))
+                                Text("Groups", color = MutedText, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 22.dp, vertical = 9.dp))
+                            }
                         }
                     }
-                },
-                confirmButton = { TextButton(onClick = { galleryMemberLoading = false; selectedGalleryMember = null }) { Text("Tutup", color = AccentColor) } },
-                containerColor = PanelColor
-            )
+                }
+            }
         }
         if (showGroupInfo && currentChat != null) {
             AlertDialog(
