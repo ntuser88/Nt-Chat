@@ -2875,9 +2875,11 @@ private fun ColumnScope.ChatScreen(
     var newForumTopicName by remember { mutableStateOf("") }
     var forumTopicActionMessage by remember { mutableStateOf("") }
     var forumTopicActionBusy by remember { mutableStateOf(false) }
+    var forumTopicsEnabledForChat by remember(activeChatId) { mutableStateOf(false) }
     val forumTopics by TdLibEngine.forumTopicsState
     val forumTopicsLoading by TdLibEngine.forumTopicsLoadingState
     val forumTopicsError by TdLibEngine.forumTopicsErrorState
+    val activeForumTopicId by TdLibEngine.activeForumTopicIdState
     var renameDraft by remember { mutableStateOf("") }
     var renameBusy by remember { mutableStateOf(false) }
     var renameMessage by remember { mutableStateOf("") }
@@ -3745,6 +3747,56 @@ private fun ColumnScope.ChatScreen(
             }
             }
         }
+        if (isGroupChat && currentChat != null && forumTopicsEnabledForChat) {
+            Row(
+                Modifier.fillMaxWidth().background(PanelColor),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val selectedForumTab = if (activeForumTopicId == null) 0
+                    else (forumTopics.indexOfFirst { it.id == activeForumTopicId } + 1).coerceAtLeast(0)
+                ScrollableTabRow(
+                    selectedTabIndex = selectedForumTab,
+                    modifier = Modifier.weight(1f),
+                    containerColor = PanelColor,
+                    contentColor = AccentColor,
+                    edgePadding = 6.dp
+                ) {
+                    Tab(
+                        selected = activeForumTopicId == null,
+                        onClick = { TdLibEngine.openChat(currentChat.id) },
+                        text = { Text("General", maxLines = 1, fontSize = 13.sp) }
+                    )
+                    forumTopics.forEach { topic ->
+                        Tab(
+                            selected = activeForumTopicId == topic.id,
+                            onClick = { TdLibEngine.openForumTopic(currentChat.id, topic.id, topic.name) },
+                            text = {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Text(topic.name, maxLines = 1, fontSize = 13.sp)
+                                    if (topic.unreadCount > 0) {
+                                        Text(
+                                            topic.unreadCount.coerceAtMost(99).toString(),
+                                            color = AccentColor,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        )
+                    }
+                }
+                IconButton(
+                    onClick = {
+                        newForumTopicName = ""
+                        forumTopicActionMessage = ""
+                        showForumTopicsDialog = true
+                    }
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = "Cipta topik", tint = AccentColor)
+                }
+            }
+        }
         if (activeVoicePath != null) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp)
                 .clip(RoundedCornerShape(12.dp)).background(ThemePanelAlt).padding(horizontal = 10.dp, vertical = 7.dp),
@@ -4027,8 +4079,8 @@ private fun ColumnScope.ChatScreen(
                                         forumTopicActionBusy = false
                                         forumTopicActionMessage = message
                                         if (ok) {
+                                            forumTopicsEnabledForChat = true
                                             TdLibEngine.loadForumTopics(currentChat.id)
-                                            showForumTopicsDialog = true
                                         } else android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
                                     }
                                 }
