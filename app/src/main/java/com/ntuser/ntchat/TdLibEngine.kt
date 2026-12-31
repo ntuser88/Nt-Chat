@@ -1140,6 +1140,66 @@ object TdLibEngine {
         } ?: onResult(false, "TDLib belum bersedia.")
     }
 
+    fun loadChatAvailableReactions(chatId: Long, onResult: (String, List<String>) -> Unit) {
+        fun publish(chat: TdApi.Chat?) {
+            val available = chat?.availableReactions
+            when (available) {
+                is TdApi.ChatAvailableReactionsAll -> onResult("All reactions", emptyList())
+                is TdApi.ChatAvailableReactionsSome -> {
+                    val emojis = available.reactions.orEmpty().mapNotNull { (it as? TdApi.ReactionTypeEmoji)?.emoji }
+                    onResult(if (emojis.isEmpty()) "No reactions" else "Some reactions", emojis)
+                }
+                else -> onResult("All reactions", emptyList())
+            }
+        }
+        val cached = chats[chatId]
+        if (cached != null) {
+            publish(cached)
+        } else {
+            client?.send(TdApi.GetChat(chatId)) { result ->
+                val chat = result as? TdApi.Chat
+                if (chat != null) chats[chatId] = chat
+                publish(chat)
+            } ?: onResult("All reactions", emptyList())
+        }
+    }
+
+    fun setChatAvailableReactions(
+        chatId: Long,
+        mode: String,
+        emojis: List<String>,
+        onResult: (Boolean, String) -> Unit
+    ) {
+        val available: TdApi.ChatAvailableReactions = when (mode) {
+            "All reactions" -> TdApi.ChatAvailableReactionsAll(11)
+            "No reactions" -> TdApi.ChatAvailableReactionsSome(emptyArray<TdApi.ReactionType>(), 1)
+            "Some reactions" -> {
+                val clean = emojis.distinct().filter { it.isNotBlank() }
+                if (clean.isEmpty()) {
+                    onResult(false, "Pilih sekurang-kurangnya satu emoji untuk Some reactions.")
+                    return
+                }
+                val reactions = clean.map { TdApi.ReactionTypeEmoji(it) as TdApi.ReactionType }.toTypedArray()
+                TdApi.ChatAvailableReactionsSome(reactions, 11)
+            }
+            else -> {
+                onResult(false, "Pilihan reactions tidak sah.")
+                return
+            }
+        }
+        client?.send(TdApi.SetChatAvailableReactions(chatId, available)) { result ->
+            if (result is TdApi.Ok) {
+                client?.send(TdApi.GetChat(chatId)) { updated ->
+                    (updated as? TdApi.Chat)?.let { chats[chatId] = it; publishChats() }
+                    onResult(true, "Tetapan reactions berjaya dikemas kini.")
+                } ?: onResult(true, "Tetapan reactions berjaya dikemas kini.")
+            } else {
+                val error = result as? TdApi.Error
+                onResult(false, error?.let { "Gagal mengubah reactions (${it.code}): ${it.message}" } ?: "Tetapan reactions gagal dikemas kini.")
+            }
+        } ?: onResult(false, "TDLib belum bersedia.")
+    }
+
     fun updateGroupDetails(chatId: Long, newTitle: String, newDescription: String, onResult: (Boolean, String) -> Unit) {
         val cleanTitle = newTitle.trim()
         val cleanDescription = newDescription.trim()
