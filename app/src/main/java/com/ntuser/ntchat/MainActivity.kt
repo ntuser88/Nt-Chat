@@ -4610,7 +4610,6 @@ ChatScreenSection {
                         TdLibEngine.loadGroupInviteLinks(targetChatId)
                     },
                     onAppearance = { android.widget.Toast.makeText(context, "Tetapan Appearance belum disambungkan.", android.widget.Toast.LENGTH_SHORT).show() },
-                    onPermissions = { android.widget.Toast.makeText(context, "Tetapan Permissions belum disambungkan.", android.widget.Toast.LENGTH_SHORT).show() },
                     onInviteLinks = {
                         showEditGroupPage = false
                         showGroupInfo = true
