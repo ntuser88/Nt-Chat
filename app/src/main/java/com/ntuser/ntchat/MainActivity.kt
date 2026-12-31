@@ -778,7 +778,6 @@ private fun NtChatApp(
     val chatListPrefs = remember { appContext.getSharedPreferences("ntchat_chat_settings", android.content.Context.MODE_PRIVATE) }
     var chatListLines by remember { mutableIntStateOf(chatListPrefs.getInt("chat_list_lines", 2).coerceIn(2, 3)) }
     var openChatId by remember { mutableStateOf<Long?>(null) }
-    var showStoryList by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) {
         TdLibEngine.loadActiveStories()
     }
@@ -1090,7 +1089,6 @@ private fun NtChatApp(
                                     }
                                 }
                             }
-                    }
     
                 }
                 if (storyEditorOpen || storyDraftPath != null) {
