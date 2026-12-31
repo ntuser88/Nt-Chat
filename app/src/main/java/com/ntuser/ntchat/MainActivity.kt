@@ -1034,6 +1034,34 @@ private fun NtChatApp(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+                                Column(
+                                    Modifier.width(54.dp).clickable { showStoryCreateMenu = true },
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                                        Box(
+                                            Modifier.fillMaxSize().border(2.dp, AccentColor, CircleShape)
+                                                .padding(3.dp).clip(CircleShape).background(ThemePanelAlt),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            if (headerPhoto != null) {
+                                                Image(headerPhoto, contentDescription = "Story anda", modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
+                                            } else {
+                                                val initials = headerAccount?.name.orEmpty().trim().split(Regex("\\s+"))
+                                                    .filter { it.isNotBlank() }.take(2)
+                                                    .mapNotNull { it.firstOrNull()?.uppercaseChar() }.joinToString("")
+                                                Text(initials.ifBlank { "N" }, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                        Box(
+                                            Modifier.size(17.dp).align(Alignment.BottomEnd).clip(CircleShape)
+                                                .background(AccentColor).border(1.dp, AppBackground, CircleShape),
+                                            contentAlignment = Alignment.Center
+                                        ) { Icon(Icons.Default.Add, contentDescription = "Tambah Story", tint = Color.White, modifier = Modifier.size(12.dp)) }
+                                    }
+                                    Text("Story anda", color = ThemeText, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
                                 if (storyChatsLoading && storyChats.isEmpty()) {
                                     CircularProgressIndicator(Modifier.size(20.dp), color = AccentColor, strokeWidth = 2.dp)
                                 } else if (storyChats.isEmpty()) {
