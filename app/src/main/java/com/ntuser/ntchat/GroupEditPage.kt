@@ -47,6 +47,7 @@ internal fun GroupEditPage(
     onSave: (String, String) -> Unit,
     onSetPhoto: () -> Unit,
     onTopicsChange: (Boolean) -> Unit,
+    onGroupType: () -> Unit,
     onAppearance: () -> Unit,
     onReactions: () -> Unit,
     onPermissions: () -> Unit,
@@ -156,7 +157,7 @@ internal fun GroupEditPage(
             }
 
             SectionCard {
-                SettingRow(Icons.Default.Groups, "Group Type", if (isPublic) "Public" else "Private") { onPermissions() }
+                SettingRow(Icons.Default.Groups, "Group Type", if (isPublic) "Public" else "Private") { onGroupType() }
                 HorizontalDivider(color = Color.White.copy(alpha = .07f))
                 SettingRow(Icons.Default.Palette, "Appearance", iconTint = softBlue, badge = "NEW", value = "●") { onAppearance() }
                 HorizontalDivider(color = Color.White.copy(alpha = .07f))
