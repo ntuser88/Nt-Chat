@@ -110,12 +110,12 @@ internal fun GroupBoostStatisticsPage(
 
             Text("Overview", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatCard(level.toString(), "Level")
-                StatCard("~${stats?.premiumMemberCount ?: 0} ${"%.0f".format(stats?.premiumMemberPercentage ?: 0.0)}%", "Premium members")
+                StatCard(level.toString(), "Level", Modifier.weight(1f))
+                StatCard("~${stats?.premiumMemberCount ?: 0} ${"%.0f".format(stats?.premiumMemberPercentage ?: 0.0)}%", "Premium members", Modifier.weight(1f))
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatCard(boostCount.toString(), "Active Boosts")
-                StatCard(if (next > 0) next.toString() else "0", "Boosts to level up")
+                StatCard(boostCount.toString(), "Active Boosts", Modifier.weight(1f))
+                StatCard(if (next > 0) next.toString() else "0", "Boosts to level up", Modifier.weight(1f))
             }
 
             Column(
