@@ -63,6 +63,7 @@ dependencies {
     implementation("com.airbnb.android:lottie-compose:6.6.7")
     implementation("androidx.annotation:annotation:1.9.1")
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+    implementation("com.google.zxing:core:3.5.3")
     implementation("io.github.pytgcalls:ntgcalls:3.0.0")
     implementation(platform("com.google.firebase:firebase-bom:35.3.0"))
     implementation("com.google.firebase:firebase-messaging")
