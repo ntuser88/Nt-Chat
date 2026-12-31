@@ -26,10 +26,15 @@ internal fun GroupMembersDialogHost(
     var searchResults by remember(chatId) { mutableStateOf<List<RemovedGroupUser>>(emptyList()) }
     var searchMessage by remember(chatId) { mutableStateOf("") }
     var actionBusy by remember(chatId) { mutableStateOf(false) }
+    var showAddMembers by remember(chatId) { mutableStateOf(false) }
+    val contacts = TdLibEngine.contactsState.value
+    val contactsLoading = TdLibEngine.contactsLoadingState.value
+    val contactsError = TdLibEngine.contactsErrorState.value
 
     LaunchedEffect(visible, chatId) {
         if (visible) {
             TdLibEngine.loadGroupInfo(chatId)
+            if (TdLibEngine.contactsState.value.isEmpty() && !TdLibEngine.contactsLoadingState.value) TdLibEngine.loadContacts()
             hideLoading = true
             TdLibEngine.loadGroupHiddenMembers(chatId) { enabled, canChange, supported, error ->
                 hideMembers = enabled
@@ -54,45 +59,64 @@ internal fun GroupMembersDialogHost(
 
     Dialog(onDismissRequest = { if (!actionBusy) onDismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        GroupMembersPage(
-            members = groupInfo?.members.orEmpty(),
-            memberCount = groupInfo?.memberCount ?: 0,
-            hideMembers = hideMembers,
-            canHideMembers = canHideMembers,
-            loading = groupInfo?.loading == true || hideLoading,
-            error = pageError.ifBlank { groupInfo?.error.orEmpty() },
-            searchResults = searchResults,
-            searchMessage = searchMessage,
-            actionBusy = actionBusy,
-            onBack = onDismiss,
-            onHideMembersChange = { enabled ->
-                if (!actionBusy) {
-                    actionBusy = true
-                    val previous = hideMembers
-                    hideMembers = enabled
-                    TdLibEngine.setGroupHiddenMembers(chatId, enabled) { success, message ->
-                        actionBusy = false
-                        if (!success) hideMembers = previous
-                        else TdLibEngine.loadGroupHiddenMembers(chatId) { value, canChange, supported, _ ->
-                            hideMembers = value
-                            canHideMembers = canChange && supported
+        if (showAddMembers) {
+            GroupAddMembersPage(
+                contacts = contacts,
+                existingMemberIds = groupInfo?.members.orEmpty().map { it.userId }.toSet(),
+                loading = contactsLoading,
+                error = contactsError,
+                actionBusy = actionBusy,
+                onBack = { showAddMembers = false },
+                onInviteViaLink = onOpenInviteLinks,
+                onAddMembers = { ids ->
+                    if (!actionBusy) {
+                        actionBusy = true
+                        TdLibEngine.addGroupMembers(chatId, ids) { success, message ->
+                            actionBusy = false
+                            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                            if (success) {
+                                TdLibEngine.loadGroupInfo(chatId)
+                                showAddMembers = false
+                            }
                         }
-                        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                     }
                 }
-            },
-            onSearch = ::searchMembers,
-            onAddMembers = { ids ->
-                if (!actionBusy) {
-                    actionBusy = true
-                    TdLibEngine.addGroupMembers(chatId, ids) { success, message ->
-                        actionBusy = false
-                        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
-                        if (success) TdLibEngine.loadGroupInfo(chatId)
+            )
+        } else {
+            GroupMembersPage(
+                members = groupInfo?.members.orEmpty(),
+                memberCount = groupInfo?.memberCount ?: 0,
+                hideMembers = hideMembers,
+                canHideMembers = canHideMembers,
+                loading = groupInfo?.loading == true || hideLoading,
+                error = pageError.ifBlank { groupInfo?.error.orEmpty() },
+                searchResults = searchResults,
+                searchMessage = searchMessage,
+                actionBusy = actionBusy,
+                onBack = onDismiss,
+                onHideMembersChange = { enabled ->
+                    if (!actionBusy) {
+                        actionBusy = true
+                        val previous = hideMembers
+                        hideMembers = enabled
+                        TdLibEngine.setGroupHiddenMembers(chatId, enabled) { success, message ->
+                            actionBusy = false
+                            if (!success) hideMembers = previous
+                            else TdLibEngine.loadGroupHiddenMembers(chatId) { value, canChange, supported, _ ->
+                                hideMembers = value
+                                canHideMembers = canChange && supported
+                            }
+                            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                        }
                     }
-                }
-            },
-            onOpenInviteLinks = onOpenInviteLinks
-        )
+                },
+                onSearch = ::searchMembers,
+                onOpenAddMembers = {
+                    showAddMembers = true
+                    if (TdLibEngine.contactsState.value.isEmpty() && !TdLibEngine.contactsLoadingState.value) TdLibEngine.loadContacts()
+                },
+                onOpenInviteLinks = onOpenInviteLinks
+            )
+        }
     }
 }
