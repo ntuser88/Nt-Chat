@@ -987,12 +987,12 @@ private fun NtChatApp(
                 }
                 if (openChatId == null) {
                     Row(
-                        Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = if (homeSearchActive && selectedTab == 0) 2.dp else 8.dp),
+                        Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = if (homeSearchActive && selectedTab == 0) 0.dp else 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (homeSearchActive && selectedTab == 0) {
                             OutlinedTextField(value = homeSearchQuery, onValueChange = { homeSearchQuery = it; TdLibEngine.searchGlobal(it) },
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp), singleLine = true,
+                                modifier = Modifier.weight(1f).height(48.dp), singleLine = true,
                                 placeholder = { Text("Search", color = MutedText) },
                                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search", tint = AccentColor) },
                                 trailingIcon = { IconButton(onClick = { homeSearchActive = false; homeSearchQuery = ""; TdLibEngine.searchGlobal("") }) { Icon(Icons.Default.Close, contentDescription = "Close search", tint = MutedText) } },
@@ -2087,7 +2087,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, chatListLines: Int, hom
             }
         }
         if (globalSearchMode && !showingArchived) {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 0.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 listOf("Chats", "Channels", "Apps", "Posts", "Media", "Downloads", "Links", "Files", "Music", "Voice").forEach { tab ->
                     val active = selectedSearchTab == tab
                     Surface(
@@ -2095,7 +2095,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, chatListLines: Int, hom
                         shape = RoundedCornerShape(18.dp),
                         modifier = Modifier.clickable { selectedSearchTab = tab; showFullGlobalSearch = false }
                     ) {
-                        Text(tab, Modifier.padding(horizontal = 13.dp, vertical = 6.dp), color = if (active) AccentColor else MutedText, fontSize = 12.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
+                        Text(tab, Modifier.padding(horizontal = 13.dp, vertical = 4.dp), color = if (active) AccentColor else MutedText, fontSize = 12.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
                     }
                 }
             }
