@@ -4646,6 +4646,7 @@ ChatScreenSection {
             onDismiss = { showReactionsPage = false; showEditGroupPage = true },
             onSelect = { groupReactionsMode = it }
         )
+        // Group Type UI and TDLib actions are isolated in GroupTypeDialogHost.
         GroupTypeDialogHost(
             visible = showGroupTypePage && currentChat != null && currentChat.isGroup,
             chatId = currentChat?.id ?: 0L,
