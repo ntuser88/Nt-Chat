@@ -2952,6 +2952,8 @@ private fun ColumnScope.ChatScreen(
     var addMembersMessage by remember { mutableStateOf("") }
     var showGroupInfo by remember { mutableStateOf(false) }
     var showEditGroupPage by remember { mutableStateOf(false) }
+    var showReactionsPage by remember { mutableStateOf(false) }
+    var groupReactionsMode by remember { mutableStateOf("All reactions") }
     var groupEditIsOwner by remember { mutableStateOf(false) }
     var groupTopicsEnabled by remember { mutableStateOf(false) }
     var groupTopicsBusy by remember { mutableStateOf(false) }
@@ -4609,7 +4611,7 @@ ChatScreenSection {
                         TdLibEngine.loadGroupInviteLinks(targetChatId)
                     },
                     onAppearance = { android.widget.Toast.makeText(context, "Tetapan Appearance belum disambungkan.", android.widget.Toast.LENGTH_SHORT).show() },
-                    onReactions = { android.widget.Toast.makeText(context, "Tetapan Reactions belum disambungkan.", android.widget.Toast.LENGTH_SHORT).show() },
+                    onReactions = { showEditGroupPage = false; showReactionsPage = true },
                     onPermissions = { android.widget.Toast.makeText(context, "Tetapan Permissions belum disambungkan.", android.widget.Toast.LENGTH_SHORT).show() },
                     onInviteLinks = {
                         showEditGroupPage = false
@@ -4634,6 +4636,18 @@ ChatScreenSection {
                         showEditGroupPage = false
                         showLeaveGroupConfirm = true
                     }
+                )
+            }
+        }
+        if (showReactionsPage && currentChat != null && currentChat.isGroup) {
+            Dialog(
+                onDismissRequest = { showReactionsPage = false; showEditGroupPage = true },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                ReactionsPage(
+                    selected = groupReactionsMode,
+                    onBack = { showReactionsPage = false; showEditGroupPage = true },
+                    onSelect = { groupReactionsMode = it }
                 )
             }
         }
