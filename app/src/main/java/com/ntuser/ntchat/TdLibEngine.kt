@@ -1148,7 +1148,7 @@ object TdLibEngine {
             val type = chat.type as? TdApi.ChatTypeSupergroup
             if (type == null) {
                 onResult(
-                    GroupPermissionSettings.from(p, 0, 0, false),
+                    GroupPermissionSettings.from(p, 0, 0, false, false),
                     null
                 )
                 return
@@ -1159,7 +1159,7 @@ object TdLibEngine {
             val remaining = java.util.concurrent.atomic.AtomicInteger(2)
             fun finish() {
                 if (remaining.decrementAndGet() == 0) {
-                    onResult(GroupPermissionSettings.from(p, delay, paid, paidAllowed), null)
+                    onResult(GroupPermissionSettings.from(p, delay, paid, paidAllowed, true), null)
                 }
             }
             client?.send(TdApi.GetSupergroupFullInfo(type.supergroupId)) { result ->
