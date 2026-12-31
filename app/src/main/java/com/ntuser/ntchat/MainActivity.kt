@@ -4677,6 +4677,7 @@ ChatScreenSection {
                 onRevoke = { inviteLinkToRevoke = it }
             )
         }
+        // Group Info dialog content is isolated in GroupInfoDialogHost.
         GroupInfoDialogHost(
             visible = showGroupInfo && currentChat != null,
             chatId = currentChat?.id ?: 0L,
