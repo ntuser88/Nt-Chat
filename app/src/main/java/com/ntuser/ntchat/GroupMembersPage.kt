@@ -39,7 +39,8 @@ internal fun GroupMembersPage(
     onHideMembersChange: (Boolean) -> Unit,
     onSearch: (String) -> Unit,
     onAddMembers: (LongArray) -> Unit,
-    onInviteLink: () -> Unit
+    onInviteLink: () -> Unit,
+    onCopyInviteLink: () -> Unit
 ) {
     var searchOpen by remember { mutableStateOf(false) }
     var searchText by remember { mutableStateOf("") }
@@ -159,7 +160,7 @@ internal fun GroupMembersPage(
         text = { Text(if (inviteLink.isBlank()) "Menjana pautan jemputan..." else inviteLink, color = Color.White) },
         confirmButton = {
             Row {
-                if (inviteLink.isNotBlank()) TextButton(onClick = { android.content.ClipboardManager::class.java }) { Text("Copy") }
+                if (inviteLink.isNotBlank()) TextButton(onClick = onCopyInviteLink) { Text("Copy") }
                 TextButton(onClick = { showInvite = false }) { Text("Close") }
             }
         },
