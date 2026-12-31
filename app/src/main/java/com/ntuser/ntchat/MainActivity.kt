@@ -781,6 +781,13 @@ private fun NtChatApp(
     LaunchedEffect(Unit) {
         TdLibEngine.loadActiveStories()
     }
+    var showStoryRow by remember { mutableStateOf(false) }
+    val homeChatListState = rememberLazyListState()
+    LaunchedEffect(homeChatListState) {
+        snapshotFlow { homeChatListState.isScrollInProgress }.distinctUntilChanged().collect { scrolling ->
+            if (scrolling) showStoryRow = false
+        }
+    }
     val storyChats by TdLibEngine.storyChatsState
     val storyChatsLoading by TdLibEngine.storyChatsLoadingState
     val storyView by TdLibEngine.storyViewState
@@ -980,24 +987,34 @@ private fun NtChatApp(
                         Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        if (!showStoryRow) {
+                            Box(
+                                Modifier.size(42.dp).clip(CircleShape).background(AccentColor.copy(alpha = 0.82f))
+                                    .clickable { showStoryRow = true },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (headerPhoto != null) {
+                                    Image(headerPhoto, contentDescription = "Gambar profil akaun", modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
+                                } else {
+                                    val initials = headerAccount?.name.orEmpty().trim().split(Regex("\\s+"))
+                                        .filter { it.isNotBlank() }.take(2).mapNotNull { it.firstOrNull()?.uppercaseChar() }.joinToString("")
+                                    Text(initials.ifBlank { "N" }, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            Spacer(Modifier.width(10.dp))
+                        }
                         Column(verticalArrangement = Arrangement.Center) {
-                            Text(
-                                "Telegram",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1
-                            )
+                            Text("Telegram", fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                             Text(
                                 headerAccount?.name?.takeIf { it.isNotBlank() }
                                     ?: headerAccount?.username?.takeIf { it.isNotBlank() }?.let { "@$it" }
                                     ?: headerAccount?.phoneNumber?.takeIf { it.isNotBlank() }
                                     ?: localizedText(appLanguage, "Akaun disambungkan", "Connected account"),
-                                fontSize = 11.sp,
-                                color = MutedText,
-                                maxLines = 1
+                                fontSize = 11.sp, color = MutedText, maxLines = 1
                             )
                         }
                     }
+                    if (showStoryRow) {
                     Row(
                                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1086,6 +1103,7 @@ private fun NtChatApp(
                                     }
                                 }
                             }
+                    }
     
                 }
                 if (storyEditorOpen || storyDraftPath != null) {
@@ -2084,7 +2102,8 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, chatListLines: Int, onC
             }
         } else {
             LazyColumn(
-                Modifier.fillMaxWidth().weight(1f).then(
+                state = homeChatListState,
+                modifier = Modifier.fillMaxWidth().weight(1f).then(
                     if (!showingArchived) Modifier.pointerInput(selectedCategory) {
                         var dragDistance = 0f
                         detectHorizontalDragGestures(
