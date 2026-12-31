@@ -1031,6 +1031,37 @@ object TdLibEngine {
         } ?: onResult(false, "TDLib belum bersedia.")
     }
 
+    fun loadGroupAggressiveAntiSpam(chatId: Long, onResult: (Boolean, Boolean, Boolean, String?) -> Unit) {
+        val type = chats[chatId]?.type as? TdApi.ChatTypeSupergroup
+        if (type == null || type.isChannel) {
+            onResult(false, false, false, "Aggressive Anti-Spam hanya tersedia untuk supergroup.")
+            return
+        }
+        client?.send(TdApi.GetSupergroupFullInfo(type.supergroupId)) { result ->
+            if (result is TdApi.SupergroupFullInfo) {
+                onResult(result.hasAggressiveAntiSpamEnabled, result.canToggleAggressiveAntiSpam, true, null)
+            } else {
+                val error = result as? TdApi.Error
+                onResult(false, false, false, error?.message ?: "Tetapan Anti-Spam tidak dapat dimuatkan.")
+            }
+        } ?: onResult(false, false, false, "TDLib belum bersedia.")
+    }
+
+    fun setGroupAggressiveAntiSpam(chatId: Long, enabled: Boolean, onResult: (Boolean, String) -> Unit) {
+        val type = chats[chatId]?.type as? TdApi.ChatTypeSupergroup
+        if (type == null || type.isChannel) {
+            onResult(false, "Aggressive Anti-Spam hanya tersedia untuk supergroup.")
+            return
+        }
+        client?.send(TdApi.ToggleSupergroupHasAggressiveAntiSpamEnabled(type.supergroupId, enabled)) { result ->
+            if (result is TdApi.Ok) onResult(true, if (enabled) "Aggressive Anti-Spam diaktifkan." else "Aggressive Anti-Spam dimatikan.")
+            else {
+                val error = result as? TdApi.Error
+                onResult(false, error?.let { "Gagal mengubah Aggressive Anti-Spam (${it.code}): ${it.message}" } ?: "Tetapan Anti-Spam tidak dapat diubah.")
+            }
+        } ?: onResult(false, "TDLib belum bersedia.")
+    }
+
     fun loadGroupTypeSettings(chatId: Long, onResult: (Boolean, String, Boolean, Boolean) -> Unit) {
         val chat = chats[chatId]
         val type = chat?.type as? TdApi.ChatTypeSupergroup
