@@ -67,8 +67,8 @@ internal fun ManageInviteLinksPage(
             Text("Invite Links", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         }
         LazyColumn(
-            modifier = Modifier.fillMaxSize().navigationBarsPadding(),
-            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 24.dp),
+            modifier = Modifier.weight(1f).fillMaxWidth().navigationBarsPadding(),
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 40.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
