@@ -996,7 +996,8 @@ private fun NtChatApp(
                                 color = MutedText,
                                 maxLines = 1
                             )
-                        }                    }
+                        }
+                    }
                     Row(
                                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
