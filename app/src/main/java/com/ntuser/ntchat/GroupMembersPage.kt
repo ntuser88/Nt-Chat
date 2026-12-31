@@ -33,20 +33,17 @@ internal fun GroupMembersPage(
     error: String,
     searchResults: List<RemovedGroupUser>,
     searchMessage: String,
-    inviteLink: String,
     actionBusy: Boolean,
     onBack: () -> Unit,
     onHideMembersChange: (Boolean) -> Unit,
     onSearch: (String) -> Unit,
     onAddMembers: (LongArray) -> Unit,
-    onInviteLink: () -> Unit,
-    onCopyInviteLink: () -> Unit
+    onOpenInviteLinks: () -> Unit
 ) {
     var searchOpen by remember { mutableStateOf(false) }
     var searchText by remember { mutableStateOf("") }
     var showAdd by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf(setOf<Long>()) }
-    var showInvite by remember { mutableStateOf(false) }
     val bg = Color(0xFF101013)
     val card = Color(0xFF1B1B20)
     val purple = Color(0xFFC3A4FF)
@@ -101,7 +98,7 @@ internal fun GroupMembersPage(
                         Spacer(Modifier.width(5.dp))
                         Text("Add Members", fontSize = 12.sp)
                     }
-                    OutlinedButton(onClick = { showInvite = true; onInviteLink() },
+                    OutlinedButton(onClick = onOpenInviteLinks,
                         enabled = !actionBusy, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) {
                         Icon(Icons.Default.Link, null, modifier = Modifier.size(17.dp))
                         Spacer(Modifier.width(5.dp))
@@ -151,19 +148,6 @@ internal fun GroupMembersPage(
         },
         confirmButton = { TextButton(onClick = { onAddMembers(selected.toLongArray()); showAdd = false }, enabled = selected.isNotEmpty() && !actionBusy) { Text("Add") } },
         dismissButton = { TextButton(onClick = { showAdd = false }) { Text("Cancel") } },
-        containerColor = card
-    )
-
-    if (showInvite) AlertDialog(
-        onDismissRequest = { showInvite = false },
-        title = { Text("Invite via Link", color = Color.White) },
-        text = { Text(if (inviteLink.isBlank()) "Menjana pautan jemputan..." else inviteLink, color = Color.White) },
-        confirmButton = {
-            Row {
-                if (inviteLink.isNotBlank()) TextButton(onClick = onCopyInviteLink) { Text("Copy") }
-                TextButton(onClick = { showInvite = false }) { Text("Close") }
-            }
-        },
         containerColor = card
     )
 }
