@@ -4762,42 +4762,34 @@ ChatScreenSection {
                 )
             }
         }
-        if (showGroupReactionsPage && currentChat != null && currentChat.isGroup) {
-            Dialog(
-                onDismissRequest = {
-                    if (!groupReactionsBusy) {
-                        showGroupReactionsPage = false
-                        showEditGroupPage = true
-                    }
-                },
-                properties = DialogProperties(usePlatformDefaultWidth = false)
-            ) {
-                GroupReactionsPage(
-                    selectedMode = groupReactionsMode,
-                    selectedEmojis = groupReactionEmojis,
-                    busy = groupReactionsBusy,
-                    onBack = {
-                        if (!groupReactionsBusy) {
-                            showGroupReactionsPage = false
-                            showEditGroupPage = true
-                        }
-                    },
-                    onApply = { mode, emojis ->
-                        if (!groupReactionsBusy) {
-                            groupReactionsBusy = true
-                            TdLibEngine.setChatAvailableReactions(currentChat.id, mode, emojis) { success, message ->
-                                groupReactionsBusy = false
-                                android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
-                                if (success) {
-                                    groupReactionsMode = mode
-                                    groupReactionEmojis = emojis
-                                }
-                            }
-                        }
-                    }
-                )
+        GroupReactionsDialogHost(
+            visible = showGroupReactionsPage && currentChat?.isGroup == true,
+            chatId = currentChat?.id ?: 0L,
+            selectedMode = groupReactionsMode,
+            selectedEmojis = groupReactionEmojis,
+            busy = groupReactionsBusy,
+            onDismiss = {
+                if (!groupReactionsBusy) {
+                    showGroupReactionsPage = false
+                    showEditGroupPage = true
+                }
+            },
+            onBack = {
+                if (!groupReactionsBusy) {
+                    showGroupReactionsPage = false
+                    showEditGroupPage = true
+                }
+            },
+            onModeChanged = { groupReactionsMode = it },
+            onBusyChanged = { groupReactionsBusy = it },
+            onSaved = { mode, emojis ->
+                groupReactionsMode = mode
+                groupReactionEmojis = emojis
+            },
+            onMessage = { message ->
+                android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
             }
-        }
+        )
         if (showManageInviteLinksPage && currentChat != null && currentChat.isGroup) {
             ManageInviteLinksDialog(
                 chatId = currentChat.id,
