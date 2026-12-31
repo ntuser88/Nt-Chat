@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 internal fun GroupEditPage(
+    chatId: Long,
     groupName: String,
     description: String,
     isPublic: Boolean,
@@ -49,7 +50,6 @@ internal fun GroupEditPage(
     onTopicsChange: (Boolean) -> Unit,
     onGroupType: () -> Unit,
     onAppearance: () -> Unit,
-    onReactions: () -> Unit,
     onPermissions: () -> Unit,
     onInviteLinks: () -> Unit,
     onAdministrators: () -> Unit,
@@ -61,6 +61,7 @@ internal fun GroupEditPage(
 ) {
     var name by remember(groupName) { mutableStateOf(groupName) }
     var about by remember(description) { mutableStateOf(description) }
+    var showReactions by remember(chatId) { mutableStateOf(false) }
     val cardColor = Color(0xFF19191D)
     val softPurple = Color(0xFFC3A4FF)
     val softBlue = Color(0xFF75BFFF)
@@ -177,7 +178,7 @@ internal fun GroupEditPage(
             }
 
             SectionCard {
-                SettingRow(Icons.Default.FavoriteBorder, "Reactions", "All") { onReactions() }
+                SettingRow(Icons.Default.FavoriteBorder, "Reactions", "All") { showReactions = true }
                 HorizontalDivider(color = Color.White.copy(alpha = .07f))
                 SettingRow(Icons.Default.Lock, "Permissions", "12/16") { onPermissions() }
                 HorizontalDivider(color = Color.White.copy(alpha = .07f))
@@ -207,4 +208,10 @@ internal fun GroupEditPage(
             Spacer(Modifier.height(20.dp))
         }
     }
+
+    GroupReactionsDialogHost(
+        visible = showReactions,
+        chatId = chatId,
+        onDismiss = { showReactions = false }
+    )
 }
