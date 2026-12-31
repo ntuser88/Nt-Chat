@@ -1281,6 +1281,25 @@ object TdLibEngine {
         } ?: onResult(false)
     }
 
+    fun checkCanAddGroupMembers(chatId: Long, onResult: (Boolean) -> Unit) {
+        client?.send(TdApi.GetMe()) { me ->
+            val user = me as? TdApi.User
+            if (user == null) {
+                onResult(false)
+            } else {
+                client?.send(TdApi.GetChatMember(chatId, TdApi.MessageSenderUser(user.id))) { result ->
+                    val status = (result as? TdApi.ChatMember)?.status
+                    val allowed = when (status) {
+                        is TdApi.ChatMemberStatusCreator -> true
+                        is TdApi.ChatMemberStatusAdministrator -> status.rights.canInviteUsers
+                        else -> false
+                    }
+                    onResult(allowed)
+                } ?: onResult(false)
+            }
+        } ?: onResult(false)
+    }
+
     fun loadGroupTopicsEnabled(chatId: Long, onResult: (Boolean) -> Unit) {
         val chat = chats[chatId]
         val type = chat?.type as? TdApi.ChatTypeSupergroup
