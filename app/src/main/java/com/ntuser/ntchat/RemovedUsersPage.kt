@@ -23,7 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-internal data class RemovedGroupUser(val userId: Long, val name: String, val username: String = "")
+data class RemovedGroupUser(val userId: Long, val name: String, val username: String = "")
 
 @Composable
 internal fun RemovedUsersPage(
