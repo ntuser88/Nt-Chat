@@ -1027,6 +1027,7 @@ private fun NtChatApp(
                         }
                         }
                         if (selectedTab == 0 && !homeSearchActive) {
+                            Spacer(Modifier.weight(1f))
                             IconButton(onClick = { homeSearchActive = true; showStoryRow = false }) { Icon(Icons.Default.Search, contentDescription = "Search", tint = ThemeText) }
                             Box {
                                 IconButton(onClick = { showHomeMainMenu = true }) { Icon(Icons.Default.MoreVert, contentDescription = "Menu utama", tint = ThemeText) }
@@ -2016,7 +2017,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, chatListLines: Int, hom
                 }
             }
         }
-        if (!showingArchived) {
+        if (!showingArchived && !globalSearchMode) {
             Row(
                 Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
