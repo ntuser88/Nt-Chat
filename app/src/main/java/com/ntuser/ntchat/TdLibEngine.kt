@@ -98,7 +98,7 @@ data class TelegramChatProfile(val userId: Long, val phoneNumber: String = "", v
 data class TelegramCommonGroupRow(val chatId: Long, val title: String, val photoPath: String? = null)
 data class TelegramForumTopicRow(val id: Int, val name: String, val iconColor: Int, val unreadCount: Int, val isClosed: Boolean, val isPinned: Boolean, val lastMessage: String = "")
 data class TelegramGroupInfo(val chatId: Long, val title: String, val description: String, val memberCount: Int, val members: List<TelegramContactRow>, val loading: Boolean = false, val error: String = "", val username: String = "")
-data class TelegramInviteLinkRow(val inviteLink: String, val name: String, val memberCount: Int, val memberLimit: Int, val isPrimary: Boolean)
+data class TelegramInviteLinkRow(val inviteLink: String, val name: String, val memberCount: Int, val memberLimit: Int, val isPrimary: Boolean, val createsJoinRequest: Boolean = false)
 
 data class TelegramBotButton(val text: String, val type: String, val payload: String = "")
 data class TelegramBotCommand(val command: String, val description: String)
@@ -897,8 +897,8 @@ object TdLibEngine {
             groupInfoState.value = current.copy(loading = false, error = "TDLib belum bersedia.")
         }
     }
-    fun exportGroupInviteLink(chatId: Long, onResult: (Boolean, String) -> Unit) {
-        client?.send(TdApi.CreateChatInviteLink(chatId, "", 0, 0, false)) { result ->
+    fun exportGroupInviteLink(chatId: Long, createsJoinRequest: Boolean = false, onResult: (Boolean, String) -> Unit) {
+        client?.send(TdApi.CreateChatInviteLink(chatId, "", 0, 0, createsJoinRequest)) { result ->
             if (result is TdApi.ChatInviteLink) onResult(true, result.inviteLink)
             else if (result is TdApi.Error) onResult(false, "Gagal jana pautan jemputan (" + result.code + "): " + result.message)
             else onResult(false, "Respons Telegram tidak dijangka.")
@@ -912,7 +912,7 @@ object TdLibEngine {
                 client?.send(TdApi.GetChatInviteLinks(chatId, me.id, false, 0, "", 100)) { result ->
                     if (result is TdApi.ChatInviteLinks) {
                         groupInviteLinksState.value = result.inviteLinks.orEmpty().filter { !it.isRevoked }
-                            .map { TelegramInviteLinkRow(it.inviteLink, it.name, it.memberCount, it.memberLimit, it.isPrimary) }
+                            .map { TelegramInviteLinkRow(it.inviteLink, it.name, it.memberCount, it.memberLimit, it.isPrimary, it.createsJoinRequest) }
                     } else if (result is TdApi.Error) groupInviteLinksErrorState.value = "Gagal memuatkan pautan (${result.code}): ${result.message}"
                 } ?: run { groupInviteLinksErrorState.value = "TDLib belum bersedia." }
             } else if (me is TdApi.Error) groupInviteLinksErrorState.value = "Gagal mendapatkan akaun (${me.code}): ${me.message}"
