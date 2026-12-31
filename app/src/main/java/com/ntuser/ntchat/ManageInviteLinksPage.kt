@@ -28,6 +28,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
@@ -202,3 +205,72 @@ private fun createManageInviteQr(value: String, size: Int = 760): Bitmap? = runC
         }
     }
 }.getOrNull()
+
+@Composable
+internal fun ManageInviteLinksDialog(
+    chatId: Long,
+    links: List<TelegramInviteLinkRow>,
+    error: String,
+    creating: Boolean,
+    onDismiss: () -> Unit,
+    onBack: () -> Unit,
+    onCreateBusyChange: (Boolean) -> Unit,
+    onRevoke: (TelegramInviteLinkRow) -> Unit
+) {
+    val context = LocalContext.current
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        ManageInviteLinksPage(
+            links = links,
+            error = error,
+            creating = creating,
+            onBack = onBack,
+            onCopy = { link ->
+                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Invite link", link))
+                android.widget.Toast.makeText(context, "Invite link copied.", android.widget.Toast.LENGTH_SHORT).show()
+            },
+            onShare = { link ->
+                val share = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(android.content.Intent.EXTRA_TEXT, link)
+                }
+                context.startActivity(android.content.Intent.createChooser(share, "Share invite link"))
+            },
+            onCreateNewLink = {
+                if (!creating) {
+                    onCreateBusyChange(true)
+                    TdLibEngine.exportGroupInviteLink(chatId, createsJoinRequest = true) { success, value ->
+                        onCreateBusyChange(false)
+                        if (success) {
+                            TdLibEngine.loadGroupInviteLinks(chatId)
+                            android.widget.Toast.makeText(context, "Invite link created.", android.widget.Toast.LENGTH_SHORT).show()
+                        } else {
+                            android.widget.Toast.makeText(context, value, android.widget.Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            },
+            onRevoke = onRevoke,
+            onShareQrCode = { bitmap ->
+                runCatching {
+                    val qrFile = java.io.File.createTempFile("ntchat_group_invite_qr_", ".png", context.cacheDir)
+                    java.io.FileOutputStream(qrFile).use { output ->
+                        bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output)
+                    }
+                    val qrUri = androidx.core.content.FileProvider.getUriForFile(
+                        context, context.packageName + ".fileprovider", qrFile
+                    )
+                    val share = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "image/png"
+                        putExtra(android.content.Intent.EXTRA_STREAM, qrUri)
+                        clipData = android.content.ClipData.newUri(context.contentResolver, "Group invite QR code", qrUri)
+                        addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    context.startActivity(android.content.Intent.createChooser(share, "Share QR Code"))
+                }.onFailure { failure ->
+                    android.widget.Toast.makeText(context, "Gagal berkongsi QR Code: " + (failure.message ?: "ralat"), android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+        )
+    }
+}
