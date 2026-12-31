@@ -1014,7 +1014,11 @@ private fun NtChatApp(
                             )
                         }
                     }
-                    if (showStoryRow) {
+                    AnimatedVisibility(
+                        visible = showStoryRow,
+                        enter = fadeIn(tween(240)) + expandVertically(tween(240), expandFrom = Alignment.Top) + slideInVertically(tween(240)) { -it / 5 },
+                        exit = fadeOut(tween(170)) + shrinkVertically(tween(190), shrinkTowards = Alignment.Top) + slideOutVertically(tween(190)) { -it / 6 }
+                    ) {
                     Row(
                                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
