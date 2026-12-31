@@ -2133,9 +2133,8 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, chatListLines: Int, hom
                             Text("Mencari di seluruh Telegram...", Modifier.padding(start = 10.dp), color = MutedText, fontSize = 12.sp)
                         } }
                     }
-                    if (selectedSearchTab in listOf("Chats", "Channels", "Apps") && !showFullGlobalSearch) item { Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) { Text("Global search", color = ThemeText, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)); Text("Show more", color = AccentColor, fontSize = 12.sp, modifier = Modifier.clickable { showFullGlobalSearch = true }) } }
+                    if (selectedSearchTab in listOf("Chats", "Channels", "Apps")) item { Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) { Text("Global search", color = ThemeText, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)); Text(if (showFullGlobalSearch) "Show less" else "Show more", color = AccentColor, fontSize = 12.sp, modifier = Modifier.clickable { showFullGlobalSearch = !showFullGlobalSearch }) } }
                     if (globalSearchChats.isNotEmpty() && selectedSearchTab in listOf("Chats", "Channels", "Apps")) {
-                        item { Text("Chat awam & channel", Modifier.fillMaxWidth().padding(start = 20.dp, top = 12.dp, bottom = 4.dp), color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
                         items(globalSearchChats.filter { chat -> when (selectedSearchTab) { "Channels", "Posts" -> chat.isChannel; "Apps" -> chat.isBot; else -> true } }.let { results -> if (showFullGlobalSearch) results else results.take(3) }, key = { "global-chat-${it.id}" }) { chat ->
                             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clip(RoundedCornerShape(14.dp))
                                 .combinedClickable(onClick = { onChatClick(chat) }, onLongClick = { selectedChatForMute = chat }).padding(10.dp),
@@ -2162,7 +2161,6 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, chatListLines: Int, hom
                                 }
                             }
                         } }
-                        item { Text("Mesej dari semua chat", Modifier.fillMaxWidth().padding(start = 20.dp, top = 12.dp, bottom = 4.dp), color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
                         items(globalSearchMessages.filter { result ->
                             val chat = chats.firstOrNull { it.id == result.chatId }
                             val body = result.text.lowercase()
