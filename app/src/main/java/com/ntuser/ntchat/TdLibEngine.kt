@@ -1140,6 +1140,184 @@ object TdLibEngine {
         } ?: onResult(false, "TDLib belum bersedia.")
     }
 
+
+    fun loadGroupPermissions(chatId: Long, onResult: (GroupPermissionSettings?, String?) -> Unit) {
+        fun read(chat: TdApi.Chat?) {
+            if (chat == null) { onResult(null, "Maklumat group tidak dapat dimuatkan."); return }
+            val p = chat.permissions
+            val type = chat.type as? TdApi.ChatTypeSupergroup
+            if (type == null) {
+                onResult(
+                    GroupPermissionSettings.from(p, 0, 0, false),
+                    null
+                )
+                return
+            }
+            var delay = 0
+            var paid = 0L
+            var paidAllowed = false
+            val remaining = java.util.concurrent.atomic.AtomicInteger(2)
+            fun finish() {
+                if (remaining.decrementAndGet() == 0) {
+                    onResult(GroupPermissionSettings.from(p, delay, paid, paidAllowed), null)
+                }
+            }
+            client?.send(TdApi.GetSupergroupFullInfo(type.supergroupId)) { result ->
+                if (result is TdApi.SupergroupFullInfo) {
+                    delay = result.slowModeDelay
+                    paidAllowed = result.canEnablePaidMessages
+                }
+                finish()
+            } ?: finish()
+            client?.send(TdApi.GetSupergroup(type.supergroupId)) { result ->
+                if (result is TdApi.Supergroup) paid = result.paidMessageStarCount
+                finish()
+            } ?: finish()
+        }
+        val cached = chats[chatId]
+        if (cached != null) read(cached)
+        else client?.send(TdApi.GetChat(chatId)) { result ->
+            val chat = result as? TdApi.Chat
+            if (chat != null) chats[chatId] = chat
+            read(chat)
+        } ?: onResult(null, "TDLib belum bersedia.")
+    }
+
+    fun saveGroupPermissions(chatId: Long, settings: GroupPermissionSettings, onResult: (Boolean, String) -> Unit) {
+        val chat = chats[chatId]
+        val type = chat?.type as? TdApi.ChatTypeSupergroup
+        val permissions = TdApi.ChatPermissions(
+            settings.canSendText,
+            settings.canSendAudios,
+            settings.canSendDocuments,
+            settings.canSendPhotos,
+            settings.canSendVideos,
+            settings.canSendVideoNotes,
+            settings.canSendVoiceNotes,
+            settings.canSendPolls,
+            settings.canSendOtherMessages,
+            settings.canAddLinkPreviews,
+            chat?.permissions?.canReactToMessages ?: true,
+            settings.canEditTag,
+            settings.canChangeInfo,
+            settings.canInviteUsers,
+            settings.canPinMessages,
+            chat?.permissions?.canCreateTopics ?: true
+        )
+        client?.send(TdApi.SetChatPermissions(chatId, permissions)) { result ->
+            if (result !is TdApi.Ok) {
+                val error = result as? TdApi.Error
+                onResult(false, error?.let { "Gagal menyimpan Permissions (${it.code}): ${it.message}" } ?: "Permissions gagal disimpan.")
+                return@send
+            }
+            fun savePaid() {
+                if (type == null) {
+                    onResult(true, "Permissions berjaya disimpan.")
+                    return
+                }
+                client?.send(TdApi.SetChatPaidMessageStarCount(chatId, settings.paidMessageStars)) { paidResult ->
+                    if (paidResult is TdApi.Ok) onResult(true, "Permissions berjaya disimpan.")
+                    else {
+                        val error = paidResult as? TdApi.Error
+                        onResult(false, error?.let { "Permissions disimpan tetapi tetapan Stars gagal (${it.code}): ${it.message}" } ?: "Permissions disimpan tetapi tetapan Stars gagal.")
+                    }
+                } ?: onResult(false, "TDLib belum bersedia untuk menyimpan Stars.")
+            }
+            if (type == null) {
+                onResult(true, "Permissions berjaya disimpan.")
+            } else {
+                client?.send(TdApi.SetChatSlowModeDelay(chatId, settings.slowModeSeconds)) { slowResult ->
+                    if (slowResult is TdApi.Ok) savePaid()
+                    else {
+                        val error = slowResult as? TdApi.Error
+                        onResult(false, error?.let { "Permissions disimpan tetapi Slow Mode gagal (${it.code}): ${it.message}" } ?: "Permissions disimpan tetapi Slow Mode gagal.")
+                    }
+                } ?: onResult(false, "TDLib belum bersedia untuk menyimpan Slow Mode.")
+            }
+        } ?: onResult(false, "TDLib belum bersedia.")
+    }
+
+    fun loadRemovedGroupUsers(chatId: Long, onResult: (List<RemovedGroupUser>, String?) -> Unit) {
+        val type = chats[chatId]?.type as? TdApi.ChatTypeSupergroup
+        if (type == null) {
+            onResult(emptyList(), "Senarai Removed Users hanya disokong untuk supergroup.")
+            return
+        }
+        client?.send(TdApi.GetSupergroupMembers(type.supergroupId, TdApi.SupergroupMembersFilterBanned(""), 0, 200)) { result ->
+            if (result is TdApi.ChatMembers) {
+                val ids = result.members.mapNotNull { (it.memberId as? TdApi.MessageSenderUser)?.userId }.distinct()
+                if (ids.isEmpty()) { onResult(emptyList(), null); return@send }
+                val rows = ConcurrentHashMap<Long, RemovedGroupUser>()
+                val remaining = java.util.concurrent.atomic.AtomicInteger(ids.size)
+                ids.forEach { userId ->
+                    client?.send(TdApi.GetUser(userId)) { user ->
+                        if (user is TdApi.User) {
+                            rows[userId] = RemovedGroupUser(
+                                userId,
+                                listOf(user.firstName, user.lastName).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "Pengguna Telegram" },
+                                user.usernames?.activeUsernames?.firstOrNull().orEmpty()
+                            )
+                        }
+                        if (remaining.decrementAndGet() == 0) onResult(rows.values.sortedBy { it.name.lowercase() }, null)
+                    } ?: run {
+                        if (remaining.decrementAndGet() == 0) onResult(rows.values.sortedBy { it.name.lowercase() }, null)
+                    }
+                }
+            } else {
+                val error = result as? TdApi.Error
+                onResult(emptyList(), error?.let { "Gagal memuatkan Removed Users (${it.code}): ${it.message}" } ?: "Senarai Removed Users tidak dapat dimuatkan.")
+            }
+        } ?: onResult(emptyList(), "TDLib belum bersedia.")
+    }
+
+    fun searchGroupMembersForRemoval(chatId: Long, query: String, onResult: (List<RemovedGroupUser>, String?) -> Unit) {
+        client?.send(TdApi.SearchChatMembers(chatId, query, 50, null)) { result ->
+            if (result is TdApi.ChatMembers) {
+                val ids = result.members.filter {
+                    it.status is TdApi.ChatMemberStatusMember || it.status is TdApi.ChatMemberStatusRestricted
+                }.mapNotNull { (it.memberId as? TdApi.MessageSenderUser)?.userId }.distinct()
+                if (ids.isEmpty()) { onResult(emptyList(), null); return@send }
+                val rows = ConcurrentHashMap<Long, RemovedGroupUser>()
+                val remaining = java.util.concurrent.atomic.AtomicInteger(ids.size)
+                ids.forEach { userId ->
+                    client?.send(TdApi.GetUser(userId)) { user ->
+                        if (user is TdApi.User) rows[userId] = RemovedGroupUser(
+                            userId,
+                            listOf(user.firstName, user.lastName).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "Pengguna Telegram" },
+                            user.usernames?.activeUsernames?.firstOrNull().orEmpty()
+                        )
+                        if (remaining.decrementAndGet() == 0) onResult(rows.values.sortedBy { it.name.lowercase() }, null)
+                    } ?: run {
+                        if (remaining.decrementAndGet() == 0) onResult(rows.values.sortedBy { it.name.lowercase() }, null)
+                    }
+                }
+            } else {
+                val error = result as? TdApi.Error
+                onResult(emptyList(), error?.let { "Carian ahli gagal (${it.code}): ${it.message}" } ?: "Ahli group tidak dapat dicari.")
+            }
+        } ?: onResult(emptyList(), "TDLib belum bersedia.")
+    }
+
+    fun removeGroupUser(chatId: Long, userId: Long, onResult: (Boolean, String) -> Unit) {
+        client?.send(TdApi.SetChatMemberStatus(chatId, TdApi.MessageSenderUser(userId), TdApi.ChatMemberStatusBanned(0))) { result ->
+            if (result is TdApi.Ok) onResult(true, "Ahli berjaya dikeluarkan dan disekat daripada group.")
+            else {
+                val error = result as? TdApi.Error
+                onResult(false, error?.let { "Gagal membuang ahli (${it.code}): ${it.message}" } ?: "Ahli tidak dapat dibuang.")
+            }
+        } ?: onResult(false, "TDLib belum bersedia.")
+    }
+
+    fun restoreRemovedGroupUser(chatId: Long, userId: Long, onResult: (Boolean, String) -> Unit) {
+        client?.send(TdApi.SetChatMemberStatus(chatId, TdApi.MessageSenderUser(userId), TdApi.ChatMemberStatusMember())) { result ->
+            if (result is TdApi.Ok) onResult(true, "Sekatan ahli berjaya dibatalkan.")
+            else {
+                val error = result as? TdApi.Error
+                onResult(false, error?.let { "Gagal membenarkan ahli masuk semula (${it.code}): ${it.message}" } ?: "Sekatan tidak dapat dibatalkan.")
+            }
+        } ?: onResult(false, "TDLib belum bersedia.")
+    }
+
     fun loadChatAvailableReactions(chatId: Long, onResult: (String, List<String>) -> Unit) {
         fun publish(chat: TdApi.Chat?) {
             val available = chat?.availableReactions
