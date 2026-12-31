@@ -4823,42 +4823,16 @@ ChatScreenSection {
             }
         }
         if (showManageInviteLinksPage && currentChat != null && currentChat.isGroup) {
-            Dialog(onDismissRequest = { showManageInviteLinksPage = false; showGroupTypePage = true },
-                properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                ManageInviteLinksPage(
-                    links = groupInviteLinks, error = groupInviteLinksError, creating = createInviteLinkBusy,
-                    onBack = { showManageInviteLinksPage = false; showGroupTypePage = true },
-                    onCopy = { link ->
-                        val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Invite link", link))
-                        android.widget.Toast.makeText(context, "Invite link copied.", android.widget.Toast.LENGTH_SHORT).show()
-                    },
-                    onShare = { link ->
-                        val share = android.content.Intent(android.content.Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(android.content.Intent.EXTRA_TEXT, link) }
-                        context.startActivity(android.content.Intent.createChooser(share, "Share invite link"))
-                    },
-                    onCreateNewLink = {
-                        if (!createInviteLinkBusy) {
-                            createInviteLinkBusy = true
-                            TdLibEngine.exportGroupInviteLink(currentChat.id, createsJoinRequest = true) { success, value ->
-                                createInviteLinkBusy = false
-                                if (success) { TdLibEngine.loadGroupInviteLinks(currentChat.id); android.widget.Toast.makeText(context, "Invite link created.", android.widget.Toast.LENGTH_SHORT).show() }
-                                else android.widget.Toast.makeText(context, value, android.widget.Toast.LENGTH_LONG).show()
-                            }
-                        }
-                    },
-                    onRevoke = { inviteLinkToRevoke = it },
-                    onShareQrCode = { bitmap ->
-                        runCatching {
-                            val qrFile = java.io.File.createTempFile("ntchat_group_invite_qr_", ".png", context.cacheDir)
-                            java.io.FileOutputStream(qrFile).use { output -> bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output) }
-                            val qrUri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".fileprovider", qrFile)
-                            val share = android.content.Intent(android.content.Intent.ACTION_SEND).apply { type = "image/png"; putExtra(android.content.Intent.EXTRA_STREAM, qrUri); clipData = android.content.ClipData.newUri(context.contentResolver, "Group invite QR code", qrUri); addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-                            context.startActivity(android.content.Intent.createChooser(share, "Share QR Code"))
-                        }.onFailure { error -> android.widget.Toast.makeText(context, "Gagal berkongsi QR Code: " + (error.message ?: "ralat"), android.widget.Toast.LENGTH_LONG).show() }
-                    }
-                )
-            }
+            ManageInviteLinksDialog(
+                chatId = currentChat.id,
+                links = groupInviteLinks,
+                error = groupInviteLinksError,
+                creating = createInviteLinkBusy,
+                onDismiss = { showManageInviteLinksPage = false; showGroupTypePage = true },
+                onBack = { showManageInviteLinksPage = false; showGroupTypePage = true },
+                onCreateBusyChange = { createInviteLinkBusy = it },
+                onRevoke = { inviteLinkToRevoke = it }
+            )
         }
         if (showGroupInfo && currentChat != null) {
             AlertDialog(
