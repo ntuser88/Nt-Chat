@@ -2154,7 +2154,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, chatListLines: Int, hom
                         item { Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text("Messages", color = ThemeText, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                             Box {
-                                Text("$"+"{selectedMessageChatFilter}  ▾", color = AccentColor, fontSize = 11.sp, modifier = Modifier.clickable { showMessageChatFilterMenu = true })
+                                Text("${selectedMessageChatFilter}  ▾", color = AccentColor, fontSize = 11.sp, modifier = Modifier.clickable { showMessageChatFilterMenu = true })
                                 DropdownMenu(expanded = showMessageChatFilterMenu, onDismissRequest = { showMessageChatFilterMenu = false }) {
                                     listOf("All Chats", "Private Chats", "Group Chats", "Channel").forEach { option ->
                                         DropdownMenuItem(text = { Text(option, color = if (selectedMessageChatFilter == option) AccentColor else ThemeText) }, onClick = { selectedMessageChatFilter = option; showMessageChatFilterMenu = false })
