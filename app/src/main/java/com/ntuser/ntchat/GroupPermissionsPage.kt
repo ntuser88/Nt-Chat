@@ -43,7 +43,8 @@ internal data class GroupPermissionSettings(
     val canPinMessages: Boolean = false,
     val slowModeSeconds: Int = 0,
     val paidMessageStars: Long = 0L,
-    val paidMessagesAvailable: Boolean = false
+    val paidMessagesAvailable: Boolean = false,
+    val slowModeAvailable: Boolean = true
 ) {
     val mediaPermissions: List<Boolean>
         get() = listOf(canSendPhotos, canSendVideos, canSendAudios, canSendVoiceNotes,
@@ -51,7 +52,7 @@ internal data class GroupPermissionSettings(
             canAddLinkPreviews, canReactToMessages)
 
     companion object {
-        fun from(p: org.drinkless.tdlib.TdApi.ChatPermissions?, slow: Int, paid: Long, paidAllowed: Boolean) =
+        fun from(p: org.drinkless.tdlib.TdApi.ChatPermissions?, slow: Int, paid: Long, paidAllowed: Boolean, slowAvailable: Boolean = true) =
             GroupPermissionSettings(
                 canSendText = p?.canSendBasicMessages ?: true,
                 canSendAudios = p?.canSendAudios ?: true,
@@ -70,7 +71,8 @@ internal data class GroupPermissionSettings(
                 canPinMessages = p?.canPinMessages ?: false,
                 slowModeSeconds = slow,
                 paidMessageStars = paid,
-                paidMessagesAvailable = paidAllowed
+                paidMessagesAvailable = paidAllowed,
+                slowModeAvailable = slowAvailable
             )
     }
 }
@@ -231,7 +233,7 @@ internal fun GroupPermissionsPage(
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(0 to "Off", 5 to "5s", 10 to "10s", 30 to "30s", 60 to "1m", 300 to "5m", 900 to "15m", 3600 to "1h").forEach { (seconds, label) ->
                     FilterChip(selected = settings.slowModeSeconds == seconds, onClick = { onSettingsChange(settings.copy(slowModeSeconds = seconds)) },
-                        label = { Text(label) }, enabled = !busy && settings.paidMessagesAvailable || !busy,
+                        label = { Text(label) }, enabled = !busy && settings.slowModeAvailable,
                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFF3A304D), selectedLabelColor = accent))
                 }
             }
