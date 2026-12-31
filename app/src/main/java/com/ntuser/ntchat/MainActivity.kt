@@ -1878,6 +1878,10 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, chatListLines: Int, hom
     val globalSearchMessages by TdLibEngine.globalSearchMessagesState
     val globalSearchChats by TdLibEngine.globalSearchChatsState
     val globalSearchLoading by TdLibEngine.globalSearchLoadingState
+    var selectedSearchTab by remember { mutableStateOf("Chats") }
+    var selectedMessageChatFilter by remember { mutableStateOf("From all chats") }
+    var showMessageChatFilterMenu by remember { mutableStateOf(false) }
+    var showFullGlobalSearch by remember { mutableStateOf(false) }
     var selectedChatForMute by remember { mutableStateOf<TelegramChatRow?>(null) }
     var selectedChatIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var showSelectionActions by remember { mutableStateOf(false) }
@@ -2071,9 +2075,14 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, chatListLines: Int, hom
         }
         if (globalSearchMode && !showingArchived) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                listOf("Chats", "Channels", "Apps", "Posts", "Media", "Downloads", "Links", "Files", "Music", "Voice").forEachIndexed { index, tab ->
-                    Surface(color = if (index == 0) AccentColor.copy(alpha = 0.24f) else ThemePanelAlt, shape = RoundedCornerShape(18.dp)) {
-                        Text(tab, Modifier.padding(horizontal = 13.dp, vertical = 7.dp), color = if (index == 0) AccentColor else MutedText, fontSize = 12.sp, fontWeight = if (index == 0) FontWeight.SemiBold else FontWeight.Normal)
+                listOf("Chats", "Channels", "Apps", "Posts", "Media", "Downloads", "Links", "Files", "Music", "Voice").forEach { tab ->
+                    val active = selectedSearchTab == tab
+                    Surface(
+                        color = if (active) AccentColor.copy(alpha = 0.24f) else ThemePanelAlt,
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier.clickable { selectedSearchTab = tab; showFullGlobalSearch = false }
+                    ) {
+                        Text(tab, Modifier.padding(horizontal = 13.dp, vertical = 7.dp), color = if (active) AccentColor else MutedText, fontSize = 12.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
                     }
                 }
             }
@@ -2124,10 +2133,10 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, chatListLines: Int, hom
                             Text("Mencari di seluruh Telegram...", Modifier.padding(start = 10.dp), color = MutedText, fontSize = 12.sp)
                         } }
                     }
-                    item { Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) { Text("Global search", color = ThemeText, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)); Text("Show more", color = AccentColor, fontSize = 12.sp) } }
-                    if (globalSearchChats.isNotEmpty()) {
+                    if (selectedSearchTab in listOf("Chats", "Channels", "Apps") && !showFullGlobalSearch) item { Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) { Text("Global search", color = ThemeText, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)); Text("Show more", color = AccentColor, fontSize = 12.sp, modifier = Modifier.clickable { showFullGlobalSearch = true }) } }
+                    if (globalSearchChats.isNotEmpty() && selectedSearchTab in listOf("Chats", "Channels", "Apps")) {
                         item { Text("Chat awam & channel", Modifier.fillMaxWidth().padding(start = 20.dp, top = 12.dp, bottom = 4.dp), color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
-                        items(globalSearchChats, key = { "global-chat-${it.id}" }) { chat ->
+                        items(globalSearchChats.filter { chat -> when (selectedSearchTab) { "Channels", "Posts" -> chat.isChannel; "Apps" -> chat.isBot; else -> true } }, key = { "global-chat-${it.id}" }) { chat ->
                             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clip(RoundedCornerShape(14.dp))
                                 .combinedClickable(onClick = { onChatClick(chat) }, onLongClick = { selectedChatForMute = chat }).padding(10.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
@@ -2141,10 +2150,20 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, chatListLines: Int, hom
                             }
                         }
                     }
-                    if (globalSearchMessages.isNotEmpty()) {
-                        item { Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) { Text("Messages", color = ThemeText, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)); Text("From all chats  ⇅", color = AccentColor, fontSize = 11.sp) } }
+                    if (globalSearchMessages.isNotEmpty() && selectedSearchTab !in listOf("Channels", "Apps")) {
+                        item { Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Messages", color = ThemeText, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            Box {
+                                Text("$"+"{selectedMessageChatFilter}  ⇅", color = AccentColor, fontSize = 11.sp, modifier = Modifier.clickable { showMessageChatFilterMenu = true })
+                                DropdownMenu(expanded = showMessageChatFilterMenu, onDismissRequest = { showMessageChatFilterMenu = false }) {
+                                    listOf("From all chats", "Private chats", "Group chats", "Channel").forEach { option ->
+                                        DropdownMenuItem(text = { Text(option, color = if (selectedMessageChatFilter == option) AccentColor else ThemeText) }, onClick = { selectedMessageChatFilter = option; showMessageChatFilterMenu = false })
+                                    }
+                                }
+                            }
+                        } }
                         item { Text("Mesej dari semua chat", Modifier.fillMaxWidth().padding(start = 20.dp, top = 12.dp, bottom = 4.dp), color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
-                        items(globalSearchMessages, key = { "global-message-${it.chatId}-${it.date}-${it.text.hashCode()}" }) { result ->
+                        items(globalSearchMessages.filter { result -> when (selectedMessageChatFilter) { "Private chats" -> chats.firstOrNull { it.id == result.chatId }?.isPrivate == true; "Group chats" -> chats.firstOrNull { it.id == result.chatId }?.isGroup == true; "Channel" -> chats.firstOrNull { it.id == result.chatId }?.isChannel == true; else -> true } }, key = { "global-message-${it.chatId}-${it.date}-${it.text.hashCode()}" }) { result ->
                             val target = TelegramChatRow(result.chatId, result.chatTitle, result.text, 0, photoPath = result.photoPath)
                             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp).clip(RoundedCornerShape(12.dp))
                                 .combinedClickable(onClick = { onChatClick(target) }, onLongClick = {}).padding(horizontal = 12.dp, vertical = 9.dp),
