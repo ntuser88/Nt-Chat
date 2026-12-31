@@ -4611,9 +4611,7 @@ ChatScreenSection {
                     },
                     onAppearance = { android.widget.Toast.makeText(context, "Tetapan Appearance belum disambungkan.", android.widget.Toast.LENGTH_SHORT).show() },
                     onInviteLinks = {
-                        showEditGroupPage = false
-                        showGroupInfo = true
-                        TdLibEngine.loadGroupInfo(currentChat.id)
+                        showManageInviteLinksPage = true
                         TdLibEngine.loadGroupInviteLinks(currentChat.id)
                     },
                     onAdministrators = {
@@ -4753,8 +4751,14 @@ ChatScreenSection {
                 links = groupInviteLinks,
                 error = groupInviteLinksError,
                 creating = createInviteLinkBusy,
-                onDismiss = { showManageInviteLinksPage = false; showGroupTypePage = true },
-                onBack = { showManageInviteLinksPage = false; showGroupTypePage = true },
+                onDismiss = {
+                    showManageInviteLinksPage = false
+                    if (!showEditGroupPage) showGroupTypePage = true
+                },
+                onBack = {
+                    showManageInviteLinksPage = false
+                    if (!showEditGroupPage) showGroupTypePage = true
+                },
                 onCreateBusyChange = { createInviteLinkBusy = it },
                 onRevoke = { inviteLinkToRevoke = it }
             )
