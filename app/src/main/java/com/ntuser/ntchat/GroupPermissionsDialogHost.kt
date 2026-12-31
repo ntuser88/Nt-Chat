@@ -2,6 +2,7 @@ package com.ntuser.ntchat
 
 import android.widget.Toast
 import androidx.compose.runtime.*
+import androidx.compose.foundation.background
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
