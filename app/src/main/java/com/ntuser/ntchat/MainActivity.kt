@@ -980,38 +980,7 @@ private fun NtChatApp(
                         Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
-                            Box(
-                                Modifier.fillMaxSize().clip(CircleShape)
-                                    .background(AccentColor.copy(alpha = 0.82f))
-                                    .clickable {
-                                        TdLibEngine.loadActiveStories()
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (headerPhoto != null) {
-                                    Image(
-                                        bitmap = headerPhoto,
-                                        contentDescription = "Gambar profil akaun",
-                                        modifier = Modifier.fillMaxSize().clip(CircleShape),
-                                        contentScale = ContentScale.Crop
-                                    )
-                                } else {
-                                    val initials = headerAccount?.name.orEmpty().trim().split(Regex("\\s+"))
-                                        .filter { it.isNotBlank() }.take(2).mapNotNull { it.firstOrNull()?.uppercaseChar() }.joinToString("")
-                                    Text(initials.ifBlank { "N" }, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                            Box(
-                                Modifier.size(19.dp).align(Alignment.BottomEnd).clip(CircleShape)
-                                    .background(AccentColor).border(1.5.dp, AppBackground, CircleShape)
-                                    .clickable { showStoryCreateMenu = true },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Default.Add, contentDescription = "Buat Story", tint = Color.White, modifier = Modifier.size(14.dp))
-                            }
-                        }
-                        Column(Modifier.padding(start = 10.dp), verticalArrangement = Arrangement.Center) {
+                        Column(verticalArrangement = Arrangement.Center) {
                             Text(
                                 "Telegram",
                                 fontSize = 16.sp,
@@ -1027,8 +996,7 @@ private fun NtChatApp(
                                 color = MutedText,
                                 maxLines = 1
                             )
-                        }
-                    }
+                        }                    }
                     Row(
                                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
