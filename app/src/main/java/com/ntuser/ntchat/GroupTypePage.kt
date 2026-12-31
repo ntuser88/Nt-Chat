@@ -12,8 +12,17 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.QrCode2
+import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.asImageBitmap
+import android.graphics.Bitmap
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,10 +46,14 @@ internal fun GroupTypePage(
     onProtectionChange: (Boolean) -> Unit,
     onCopyInviteLink: () -> Unit,
     onShareInviteLink: () -> Unit,
-    onInviteLinkMenu: () -> Unit
+    onRevokeInviteLink: () -> Unit,
+    onShareQrCode: (Bitmap) -> Unit
 ) {
     var selectedPublic by remember(isPublic) { mutableStateOf(isPublic) }
     var publicUsername by remember(username) { mutableStateOf(username) }
+    var inviteMenuExpanded by remember { mutableStateOf(false) }
+    var showQrSheet by remember { mutableStateOf(false) }
+    val qrBitmap = remember(inviteLink) { if (inviteLink.isNotBlank()) createInviteQrBitmap(inviteLink) else null }
     val background = Color(0xFF0F0F11)
     val card = Color(0xFF19191D)
     val purple = Color(0xFFC3A4FF)
@@ -119,8 +132,23 @@ internal fun GroupTypePage(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(inviteLink.ifBlank { "Invite link is not available" }, color = Color.White, fontSize = 13.sp,
                             modifier = Modifier.weight(1f), maxLines = 1)
-                        IconButton(onClick = onInviteLinkMenu, enabled = inviteLink.isNotBlank() && !busy) {
-                            Icon(Icons.Default.MoreVert, contentDescription = "Invite link options", tint = muted)
+                        Box {
+                            IconButton(onClick = { inviteMenuExpanded = true }, enabled = inviteLink.isNotBlank() && !busy) {
+                                Icon(Icons.Default.MoreVert, contentDescription = "Invite link options", tint = muted)
+                            }
+                            DropdownMenu(expanded = inviteMenuExpanded, onDismissRequest = { inviteMenuExpanded = false },
+                                modifier = Modifier.background(card)) {
+                                DropdownMenuItem(
+                                    text = { Text("Get QR Code", color = Color.White) },
+                                    leadingIcon = { Icon(Icons.Default.QrCode2, null, tint = purple) },
+                                    onClick = { inviteMenuExpanded = false; showQrSheet = true }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Revoke link", color = Color(0xFFFF8585)) },
+                                    leadingIcon = { Icon(Icons.Default.LinkOff, null, tint = Color(0xFFFF8585)) },
+                                    onClick = { inviteMenuExpanded = false; onRevokeInviteLink() }
+                                )
+                            }
                         }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -181,6 +209,66 @@ internal fun GroupTypePage(
                     CircularProgressIndicator(color = purple, modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
                 }
             }
+
+        }
+    }
+
+    if (showQrSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showQrSheet = false },
+            containerColor = Color(0xFF19191D),
+            scrimColor = Color.Black.copy(alpha = 0.68f),
+            dragHandle = { BottomSheetDefaults.DragHandle(color = muted) }
+        ) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 28.dp),
+                horizontalAlignment = Alignment.Start,
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Text("Invite by QR Code", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    if (qrBitmap != null) {
+                        Box(Modifier.size(244.dp).clip(RoundedCornerShape(22.dp)).background(Color.White).padding(12.dp),
+                            contentAlignment = Alignment.Center) {
+                            Image(bitmap = qrBitmap.asImageBitmap(), contentDescription = "Group invite QR code",
+                                modifier = Modifier.fillMaxSize())
+                            Box(Modifier.size(54.dp).clip(RoundedCornerShape(15.dp)).background(Color.White).padding(7.dp),
+                                contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.Send, contentDescription = "Telegram", tint = Color(0xFF229ED9),
+                                    modifier = Modifier.fillMaxSize())
+                            }
+                        }
+                    } else {
+                        CircularProgressIndicator(color = purple)
+                    }
+                }
+                Text("Everyone on Telegram can scan this code to join your group.",
+                    color = muted, fontSize = 13.sp, lineHeight = 19.sp)
+                Button(
+                    onClick = { qrBitmap?.let(onShareQrCode) },
+                    enabled = qrBitmap != null,
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = purple, contentColor = Color(0xFF17131F))
+                ) {
+                    Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(9.dp))
+                    Text("Share QR Code", fontWeight = FontWeight.SemiBold)
+                }
+            }
         }
     }
 }
+
+private fun createInviteQrBitmap(value: String, size: Int = 760): Bitmap? = runCatching {
+    val hints = mapOf(
+        EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.H,
+        EncodeHintType.MARGIN to 2
+    )
+    val matrix = QRCodeWriter().encode(value, BarcodeFormat.QR_CODE, size, size, hints)
+    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    for (y in 0 until size) for (x in 0 until size) {
+        bitmap.setPixel(x, y, if (matrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
+    }
+    bitmap
+}.getOrNull()
