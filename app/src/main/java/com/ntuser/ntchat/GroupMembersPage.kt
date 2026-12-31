@@ -37,13 +37,11 @@ internal fun GroupMembersPage(
     onBack: () -> Unit,
     onHideMembersChange: (Boolean) -> Unit,
     onSearch: (String) -> Unit,
-    onAddMembers: (LongArray) -> Unit,
+    onOpenAddMembers: () -> Unit,
     onOpenInviteLinks: () -> Unit
 ) {
     var searchOpen by remember { mutableStateOf(false) }
     var searchText by remember { mutableStateOf("") }
-    var showAdd by remember { mutableStateOf(false) }
-    var selected by remember { mutableStateOf(setOf<Long>()) }
     val bg = Color(0xFF101013)
     val card = Color(0xFF1B1B20)
     val purple = Color(0xFFC3A4FF)
@@ -92,7 +90,7 @@ internal fun GroupMembersPage(
                     Text(memberCount.toString(), color = muted, fontSize = 12.sp)
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { showAdd = true; selected = emptySet(); onSearch("") },
+                    OutlinedButton(onClick = onOpenAddMembers,
                         enabled = !actionBusy, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) {
                         Icon(Icons.Default.PersonAdd, null, modifier = Modifier.size(17.dp))
                         Spacer(Modifier.width(5.dp))
@@ -124,30 +122,4 @@ internal fun GroupMembersPage(
         }
     }
 
-    if (showAdd) AlertDialog(
-        onDismissRequest = { showAdd = false },
-        title = { Text("Add Members", color = Color.White) },
-        text = {
-            Column(Modifier.fillMaxWidth()) {
-                OutlinedTextField(value = searchText, onValueChange = { searchText = it; onSearch(it) },
-                    modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Search name or username") })
-                if (searchMessage.isNotBlank()) Text(searchMessage, color = muted, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
-                Column(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState())) {
-                    searchResults.forEach { user ->
-                        Row(Modifier.fillMaxWidth().clickable {
-                            selected = if (user.userId in selected) selected - user.userId else selected + user.userId
-                        }.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = user.userId in selected, onCheckedChange = {
-                                selected = if (it) selected + user.userId else selected - user.userId
-                            })
-                            Text(user.name, color = Color.White, fontSize = 13.sp)
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = { onAddMembers(selected.toLongArray()); showAdd = false }, enabled = selected.isNotEmpty() && !actionBusy) { Text("Add") } },
-        dismissButton = { TextButton(onClick = { showAdd = false }) { Text("Cancel") } },
-        containerColor = card
-    )
 }
