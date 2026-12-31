@@ -8409,70 +8409,14 @@ ChatScreenSection {
             }
         }
     }
-    if (showScheduledMessages) {
-        AlertDialog(
-            onDismissRequest = { showScheduledMessages = false },
-            title = { Text(localizedText(appLanguage, "Mesej Berjadual", "Scheduled Messages"), color = ThemeText) },
-            text = {
-                if (scheduledMessages.isEmpty()) {
-                    Text(localizedText(appLanguage, "Tiada mesej berjadual dalam chat ini.", "No scheduled messages in this chat."), color = MutedText)
-                } else {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        scheduledMessages.forEach { scheduled ->
-                            val body = (scheduled.content as? TdApi.MessageText)?.text?.text
-                                ?: localizedText(appLanguage, "Mesej berjadual", "Scheduled message")
-                            val sendDate = (scheduled.schedulingState as? TdApi.MessageSchedulingStateSendAtDate)?.sendDate
-                            Column(
-                                modifier = Modifier.fillMaxWidth().background(ThemePanelAlt, RoundedCornerShape(12.dp)).padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(7.dp)
-                            ) {
-                                Text(body, color = ThemeText, fontSize = 14.sp)
-                                Text(
-                                    if (sendDate != null) SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()).format(Date(sendDate.toLong() * 1000L))
-                                    else localizedText(appLanguage, "Apabila penerima online", "When recipient is online"),
-                                    color = MutedText,
-                                    fontSize = 11.sp
-                                )
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    TextButton(onClick = {
-                                        val chatId = activeChatId
-                                        if (chatId != null) {
-                                            TdLibEngine.sendScheduledMessageNow(chatId, scheduled.id) {
-                                                TdLibEngine.loadScheduledMessages(chatId) { scheduledMessages = it }
-                                            }
-                                        }
-                                    }) {
-                                        Text(localizedText(appLanguage, "Hantar sekarang", "Send now"), color = AccentColor, fontSize = 12.sp)
-                                    }
-                                    TextButton(onClick = {
-                                        val chatId = activeChatId
-                                        if (chatId != null) {
-                                            TdLibEngine.deleteScheduledMessage(chatId, scheduled.id) {
-                                                TdLibEngine.loadScheduledMessages(chatId) { scheduledMessages = it }
-                                            }
-                                        }
-                                    }) {
-                                        Text(localizedText(appLanguage, "Padam", "Delete"), color = Color(0xFFFF6B6B), fontSize = 12.sp)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showScheduledMessages = false }) {
-                    Text(localizedText(appLanguage, "Tutup", "Close"), color = AccentColor)
-                }
-            },
-            containerColor = PanelColor,
-            titleContentColor = ThemeText,
-            textContentColor = ThemeText
-        )
-    }
+    ScheduledMessagesDialog(
+        visible = showScheduledMessages,
+        appLanguage = appLanguage,
+        scheduledMessages = scheduledMessages,
+        chatId = activeChatId,
+        onDismiss = { showScheduledMessages = false },
+        onMessagesChanged = { scheduledMessages = it }
+    )
     if (voiceCall != null) {
         val active = voiceCall!!
         var cameraEnabled by remember(active.id) { mutableStateOf(true) }
@@ -8914,6 +8858,79 @@ private fun ChatBasicActionDialogs(
         dismissButton = { TextButton(onClick = { setEditContact(false) }) { Text("Cancel", color = MutedText) } }, containerColor = PanelColor)
 }
 
+
+
+@Composable
+private fun ScheduledMessagesDialog(
+    visible: Boolean,
+    appLanguage: String,
+    scheduledMessages: List<TdApi.Message>,
+    chatId: Long?,
+    onDismiss: () -> Unit,
+    onMessagesChanged: (List<TdApi.Message>) -> Unit
+) {
+    if (!visible) return
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(localizedText(appLanguage, "Mesej Berjadual", "Scheduled Messages"), color = ThemeText) },
+        text = {
+            if (scheduledMessages.isEmpty()) {
+                Text(localizedText(appLanguage, "Tiada mesej berjadual dalam chat ini.", "No scheduled messages in this chat."), color = MutedText)
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    scheduledMessages.forEach { scheduled ->
+                        val body = (scheduled.content as? TdApi.MessageText)?.text?.text
+                            ?: localizedText(appLanguage, "Mesej berjadual", "Scheduled message")
+                        val sendDate = (scheduled.schedulingState as? TdApi.MessageSchedulingStateSendAtDate)?.sendDate
+                        Column(
+                            modifier = Modifier.fillMaxWidth().background(ThemePanelAlt, RoundedCornerShape(12.dp)).padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            Text(body, color = ThemeText, fontSize = 14.sp)
+                            Text(
+                                if (sendDate != null) SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()).format(Date(sendDate.toLong() * 1000L))
+                                else localizedText(appLanguage, "Apabila penerima online", "When recipient is online"),
+                                color = MutedText,
+                                fontSize = 11.sp
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(onClick = {
+                                    chatId?.let { id ->
+                                        TdLibEngine.sendScheduledMessageNow(id, scheduled.id) {
+                                            TdLibEngine.loadScheduledMessages(id) { onMessagesChanged(it) }
+                                        }
+                                    }
+                                }) {
+                                    Text(localizedText(appLanguage, "Hantar sekarang", "Send now"), color = AccentColor, fontSize = 12.sp)
+                                }
+                                TextButton(onClick = {
+                                    chatId?.let { id ->
+                                        TdLibEngine.deleteScheduledMessage(id, scheduled.id) {
+                                            TdLibEngine.loadScheduledMessages(id) { onMessagesChanged(it) }
+                                        }
+                                    }
+                                }) {
+                                    Text(localizedText(appLanguage, "Padam", "Delete"), color = Color(0xFFFF6B6B), fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(localizedText(appLanguage, "Tutup", "Close"), color = AccentColor)
+            }
+        },
+        containerColor = PanelColor,
+        titleContentColor = ThemeText,
+        textContentColor = ThemeText
+    )
+}
 
 @Composable
 private fun NotificationAutoAnswer(
