@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 package com.ntuser.ntchat
 
 import androidx.compose.animation.animateContentSize
