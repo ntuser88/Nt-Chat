@@ -4661,6 +4661,7 @@ private fun ColumnScope.ChatScreen(
                     },
                     onGroupType = {
                         val targetChatId = currentChat.id
+                        showEditGroupPage = false
                         showGroupTypePage = true
                         groupTypeBusy = true
                         TdLibEngine.loadGroupTypeSettings(targetChatId) { isPublic, username, approve, protect ->
