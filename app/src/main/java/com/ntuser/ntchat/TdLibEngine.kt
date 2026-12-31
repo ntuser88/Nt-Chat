@@ -22,6 +22,16 @@ data class TelegramNetworkUsage(
 data class TelegramNetworkUsageByType(val type: String, val sentBytes: Long, val receivedBytes: Long)
 data class TelegramNetworkUsageByMedia(val type: String, val sentBytes: Long, val receivedBytes: Long)
 
+data class TelegramGroupBoostStatistics(
+    val level: Int,
+    val boostCount: Int,
+    val currentLevelBoostCount: Int,
+    val nextLevelBoostCount: Int,
+    val premiumMemberCount: Int,
+    val premiumMemberPercentage: Double,
+    val boostUrl: String
+)
+
 data class TelegramStorageCategory(val type: String, val sizeBytes: Long, val fileCount: Int)
 data class TelegramStorageUsage(
     val filesSizeBytes: Long,
@@ -826,6 +836,28 @@ object TdLibEngine {
                 onResult(false, error?.let { "Boost gagal (${it.code}): ${it.message}" } ?: "Boost tidak berjaya.")
             }
         } ?: onResult(false, "TDLib belum bersedia.")
+    }
+
+    fun loadGroupBoostStatistics(chatId: Long, onResult: (TelegramGroupBoostStatistics?, String?) -> Unit) {
+        client?.send(TdApi.GetChatBoostStatus(chatId)) { result ->
+            if (result is TdApi.ChatBoostStatus) {
+                onResult(
+                    TelegramGroupBoostStatistics(
+                        level = result.level,
+                        boostCount = result.boostCount,
+                        currentLevelBoostCount = result.currentLevelBoostCount,
+                        nextLevelBoostCount = result.nextLevelBoostCount,
+                        premiumMemberCount = result.premiumMemberCount,
+                        premiumMemberPercentage = result.premiumMemberPercentage,
+                        boostUrl = result.boostUrl
+                    ),
+                    null
+                )
+            } else {
+                val error = result as? TdApi.Error
+                onResult(null, error?.let { "Gagal memuatkan statistik Boost (${it.code}): ${it.message}" } ?: "Statistik Boost tidak dapat dimuatkan.")
+            }
+        } ?: onResult(null, "TDLib belum bersedia.")
     }
 
     fun leaveGroup(chatId: Long, onResult: (Boolean, String) -> Unit) {
