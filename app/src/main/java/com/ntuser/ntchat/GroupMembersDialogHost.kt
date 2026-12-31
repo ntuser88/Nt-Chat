@@ -13,7 +13,8 @@ import androidx.compose.ui.window.DialogProperties
 internal fun GroupMembersDialogHost(
     visible: Boolean,
     chatId: Long,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onOpenInviteLinks: () -> Unit
 ) {
     if (!visible || chatId == 0L) return
     val context = LocalContext.current
@@ -24,7 +25,6 @@ internal fun GroupMembersDialogHost(
     var pageError by remember(chatId) { mutableStateOf("") }
     var searchResults by remember(chatId) { mutableStateOf<List<RemovedGroupUser>>(emptyList()) }
     var searchMessage by remember(chatId) { mutableStateOf("") }
-    var inviteLink by remember(chatId) { mutableStateOf("") }
     var actionBusy by remember(chatId) { mutableStateOf(false) }
 
     LaunchedEffect(visible, chatId) {
@@ -52,14 +52,6 @@ internal fun GroupMembersDialogHost(
         }
     }
 
-    fun copyInvite() {
-        if (inviteLink.isNotBlank()) {
-            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            clipboard.setPrimaryClip(ClipData.newPlainText("Group invite link", inviteLink))
-            Toast.makeText(context, "Pautan jemputan disalin.", Toast.LENGTH_SHORT).show()
-        }
-    }
-
     Dialog(onDismissRequest = { if (!actionBusy) onDismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false)) {
         GroupMembersPage(
@@ -71,7 +63,6 @@ internal fun GroupMembersDialogHost(
             error = pageError.ifBlank { groupInfo?.error.orEmpty() },
             searchResults = searchResults,
             searchMessage = searchMessage,
-            inviteLink = inviteLink,
             actionBusy = actionBusy,
             onBack = onDismiss,
             onHideMembersChange = { enabled ->
@@ -101,17 +92,7 @@ internal fun GroupMembersDialogHost(
                     }
                 }
             },
-            onInviteLink = {
-                inviteLink = ""
-                TdLibEngine.exportGroupInviteLink(chatId) { success, value ->
-                    if (success) inviteLink = value
-                    else {
-                        inviteLink = ""
-                        Toast.makeText(context, value, Toast.LENGTH_LONG).show()
-                    }
-                }
-            },
-            onCopyInviteLink = ::copyInvite
+            onOpenInviteLinks = { onDismiss(); onOpenInviteLinks() }
         )
     }
 }
