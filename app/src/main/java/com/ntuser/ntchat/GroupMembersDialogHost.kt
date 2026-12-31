@@ -21,6 +21,7 @@ internal fun GroupMembersDialogHost(
     val groupInfo = TdLibEngine.groupInfoState.value?.takeIf { it.chatId == chatId }
     var hideMembers by remember(chatId) { mutableStateOf(false) }
     var canHideMembers by remember(chatId) { mutableStateOf(false) }
+    var canAddMembers by remember(chatId) { mutableStateOf(false) }
     var hideLoading by remember(chatId) { mutableStateOf(true) }
     var pageError by remember(chatId) { mutableStateOf("") }
     var searchResults by remember(chatId) { mutableStateOf<List<RemovedGroupUser>>(emptyList()) }
@@ -34,6 +35,8 @@ internal fun GroupMembersDialogHost(
     LaunchedEffect(visible, chatId) {
         if (visible) {
             TdLibEngine.loadGroupInfo(chatId)
+            canAddMembers = false
+            TdLibEngine.checkCanAddGroupMembers(chatId) { allowed -> canAddMembers = allowed }
             if (TdLibEngine.contactsState.value.isEmpty() && !TdLibEngine.contactsLoadingState.value) TdLibEngine.loadContacts()
             hideLoading = true
             TdLibEngine.loadGroupHiddenMembers(chatId) { enabled, canChange, supported, error ->
@@ -88,6 +91,7 @@ internal fun GroupMembersDialogHost(
                 memberCount = groupInfo?.memberCount ?: 0,
                 hideMembers = hideMembers,
                 canHideMembers = canHideMembers,
+                canAddMembers = canAddMembers,
                 loading = groupInfo?.loading == true || hideLoading,
                 error = pageError.ifBlank { groupInfo?.error.orEmpty() },
                 searchResults = searchResults,
