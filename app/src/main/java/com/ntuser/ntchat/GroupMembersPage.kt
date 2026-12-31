@@ -29,6 +29,7 @@ internal fun GroupMembersPage(
     memberCount: Int,
     hideMembers: Boolean,
     canHideMembers: Boolean,
+    canAddMembers: Boolean,
     loading: Boolean,
     error: String,
     searchResults: List<RemovedGroupUser>,
@@ -90,11 +91,13 @@ internal fun GroupMembersPage(
                     Text(memberCount.toString(), color = muted, fontSize = 12.sp)
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = onOpenAddMembers,
-                        enabled = !actionBusy, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) {
-                        Icon(Icons.Default.PersonAdd, null, modifier = Modifier.size(17.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text("Add Members", fontSize = 12.sp)
+                    if (canAddMembers) {
+                        OutlinedButton(onClick = onOpenAddMembers,
+                            enabled = !actionBusy, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) {
+                            Icon(Icons.Default.PersonAdd, null, modifier = Modifier.size(17.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text("Add Members", fontSize = 12.sp)
+                        }
                     }
                     OutlinedButton(onClick = onOpenInviteLinks,
                         enabled = !actionBusy, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) {
