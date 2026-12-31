@@ -4677,142 +4677,83 @@ ChatScreenSection {
                 onRevoke = { inviteLinkToRevoke = it }
             )
         }
-        if (showGroupInfo && currentChat != null) {
-            AlertDialog(
-                onDismissRequest = { if (!renameBusy) showGroupInfo = false },
-                title = { Text("Group Info", color = ThemeText) },
-                text = {
-                    Column(Modifier.heightIn(max = 480.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(groupInfo?.title ?: currentChat.title, color = ThemeText, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                        if (groupInfo?.description?.isNotBlank() == true) Text(groupInfo!!.description, color = MutedText, fontSize = 13.sp)
-                        if (groupInfo?.loading == true) CircularProgressIndicator(color = AccentColor)
-                        else {
-                            Text("Ahli: ${groupInfo?.memberCount ?: 0}", color = AccentColor, fontWeight = FontWeight.SemiBold)
-                            if (groupInfo?.members?.isNotEmpty() == true) {
-                                Text("Senarai ahli", color = ThemeText, fontWeight = FontWeight.SemiBold)
-                                val memberAnimationDuration = when (AnimationMode) {
-                                    "off" -> 0
-                                    "subtle" -> 160
-                                    "dynamic" -> 320
-                                    else -> 220
-                                }
-                                LazyColumn(Modifier.heightIn(max = 190.dp)) {
-                                    items(groupInfo!!.members, key = { it.userId }) { member ->
-                                        androidx.compose.animation.AnimatedVisibility(
-                                            visible = true,
-                                            enter = androidx.compose.animation.fadeIn(animationSpec = tween(memberAnimationDuration)) +
-                                                androidx.compose.animation.slideInVertically(
-                                                    initialOffsetY = { it / 5 },
-                                                    animationSpec = tween(memberAnimationDuration)
-                                                ) +
-                                                androidx.compose.animation.expandVertically(animationSpec = tween(memberAnimationDuration)),
-                                            exit = androidx.compose.animation.fadeOut(animationSpec = tween(memberAnimationDuration)) +
-                                                androidx.compose.animation.shrinkVertically(animationSpec = tween(memberAnimationDuration))
-                                        ) {
-                                            Row(
-                                                Modifier.fillMaxWidth()
-                                                    .animateItemPlacement(animationSpec = tween(memberAnimationDuration))
-                                                    .animateContentSize(animationSpec = tween(memberAnimationDuration))
-                                                    .padding(vertical = 3.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Column(Modifier.weight(1f)) {
-                                                    Text(member.name, color = Color(0xFFE3EAF4), fontSize = 13.sp)
-                                                    if (member.isOwner) Text("Pemilik", color = AccentColor, fontSize = 10.sp)
-                                                    else if (member.isAdmin) Text("Admin", color = AccentColor, fontSize = 10.sp)
-                                                }
-                                                if (!member.isOwner && (!member.isAdmin || member.canBeEdited)) {
-                                                    TextButton(onClick = { adminMemberTarget = member; adminActionMessage = "" }) {
-                                                        Text(if (member.isAdmin) "Tarik admin" else "Jadikan admin", color = if (member.isAdmin) Color(0xFFFFC36B) else AccentColor, fontSize = 11.sp)
-                                                    }
-                                                }
-                                                if (!member.isOwner) TextButton(onClick = { memberToRemove = member; removeMemberMessage = "" }) { Text("Buang", color = Color(0xFFFF8A80), fontSize = 12.sp) }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            if (groupInfo != null && groupInfo!!.members.size < groupInfo!!.memberCount && TdLibEngine.canLoadMoreGroupMembers(currentChat.id) && groupInfo!!.error.isBlank()) {
-                                TextButton(
-                                    enabled = !groupInfo!!.loading,
-                                    onClick = { TdLibEngine.loadMoreGroupMembers(currentChat.id) }
-                                ) {
-                                    Text(if (groupInfo!!.loading) "Memuatkan..." else "Muat lagi ahli (" + groupInfo!!.members.size + "/" + groupInfo!!.memberCount + ")", color = AccentColor)
-                                }
-                            }
-                            if (!groupInfo?.error.isNullOrBlank()) Text(groupInfo!!.error, color = MutedText, fontSize = 11.sp)
-                        }
-                        HorizontalDivider(color = PanelColor)
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Senarai ahli", color = AccentColor, fontWeight = FontWeight.SemiBold)
-                            Spacer(Modifier.weight(1f))
-                            TextButton(onClick = {
-                                selectedMemberIds.clear()
-                                addMembersQuery = ""
-                                addMembersMessage = ""
-                                showAddMembers = true
-                                if (availableContacts.isEmpty()) TdLibEngine.loadContacts()
-                            }) { Text("+ Tambah ahli", color = AccentColor) }
-                        }
-                        HorizontalDivider(color = PanelColor)
-                        Text("Pautan Jemputan", color = AccentColor, fontWeight = FontWeight.SemiBold)
-                        if (groupInviteLink.isNotBlank()) {
-                            Text(groupInviteLink, color = Color(0xFFB8DFFF), fontSize = 11.sp)
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                TextButton(onClick = {
-                                    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    clipboard.setPrimaryClip(ClipData.newPlainText("Pautan jemputan group", groupInviteLink))
-                                    inviteLinkMessage = "Pautan berjaya disalin."
-                                }) { Text("Salin", color = AccentColor) }
-                                TextButton(onClick = {
-                                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                        type = "text/plain"
-                                        putExtra(Intent.EXTRA_TEXT, groupInviteLink)
-                                    }
-                                    context.startActivity(Intent.createChooser(shareIntent, "Kongsi pautan group"))
-                                }) { Text("Kongsi", color = AccentColor) }
-                            }
-                        }
-                        if (inviteLinkMessage.isNotBlank()) Text(inviteLinkMessage, color = if (inviteLinkMessage.contains("berjaya", true)) Color(0xFF75D69A) else Color(0xFFFF8A80), fontSize = 11.sp)
-                        TextButton(enabled = !inviteLinkBusy, onClick = {
-                            inviteLinkBusy = true
-                            inviteLinkMessage = ""
-                            TdLibEngine.exportGroupInviteLink(currentChat.id) { success, value ->
-                                inviteLinkBusy = false
-                                if (success) { groupInviteLink = value; inviteLinkMessage = "Pautan jemputan berjaya dijana."; TdLibEngine.loadGroupInviteLinks(currentChat.id) }
-                                else inviteLinkMessage = value
-                            }
-                        }) { Text(if (inviteLinkBusy) "Menjana pautan..." else if (groupInviteLink.isBlank()) "＋ Jana pautan jemputan" else "↻ Jana pautan baharu", color = AccentColor) }
-                        Text("Senarai pautan aktif", color = AccentColor, fontWeight = FontWeight.SemiBold)
-                        if (groupInviteLinksError.isNotBlank()) Text(groupInviteLinksError, color = Color(0xFFFF8A80), fontSize = 11.sp)
-                        if (groupInviteLinks.isEmpty() && groupInviteLinksError.isBlank()) Text("Belum ada pautan aktif atau pautan tidak dapat dipaparkan.", color = MutedText, fontSize = 12.sp)
-                        groupInviteLinks.forEach { invite ->
-                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(ThemePanelAlt).padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(if (invite.name.isNotBlank()) invite.name else if (invite.isPrimary) "Pautan utama" else "Pautan jemputan", color = ThemeText, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                                Text(invite.inviteLink, color = Color(0xFFB8DFFF), fontSize = 11.sp)
-                                Text("Ahli melalui pautan: ${invite.memberCount}" + if (invite.memberLimit > 0) " • Had: ${invite.memberLimit}" else " • Tiada had", color = MutedText, fontSize = 10.sp)
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    TextButton(onClick = {
-                                        val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                        clipboard.setPrimaryClip(ClipData.newPlainText("Pautan jemputan group", invite.inviteLink))
-                                        inviteLinkMessage = "Pautan berjaya disalin."
-                                    }) { Text("Salin", color = AccentColor) }
-                                    TextButton(onClick = { inviteLinkToRevoke = invite }) { Text("Batalkan", color = Color(0xFFFF8A80)) }
-                                }
-                            }
-                        }
-                        if (revokeInviteMessage.isNotBlank()) Text(revokeInviteMessage, color = if (revokeInviteMessage.contains("berjaya", true)) Color(0xFF75D69A) else Color(0xFFFF8A80), fontSize = 11.sp)
-                        TextButton(onClick = { TdLibEngine.loadGroupInviteLinks(currentChat.id) }) { Text("Muat semula senarai pautan", color = AccentColor) }
-                        Text("Tukar nama group", color = AccentColor, fontWeight = FontWeight.SemiBold)
-                        OutlinedTextField(value = renameDraft, onValueChange = { renameDraft = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Nama baharu", color = MutedText) }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor, focusedBorderColor = AccentColor, unfocusedBorderColor = ThemeOutline, focusedContainerColor = ThemePanelAlt, unfocusedContainerColor = ThemePanelAlt))
-                        if (renameMessage.isNotBlank()) Text(renameMessage, color = if (renameMessage.startsWith("Nama group berjaya")) Color(0xFF75D69A) else Color(0xFFFF8A80), fontSize = 12.sp)
+        GroupInfoDialogHost(
+            visible = showGroupInfo && currentChat != null,
+            chatId = currentChat?.id ?: 0L,
+            chatTitle = currentChat?.title.orEmpty(),
+            groupInfo = groupInfo,
+            animationMode = AnimationMode,
+            groupInviteLink = groupInviteLink,
+            groupInviteLinks = groupInviteLinks,
+            groupInviteLinksError = groupInviteLinksError,
+            inviteLinkMessage = inviteLinkMessage,
+            inviteLinkBusy = inviteLinkBusy,
+            revokeInviteMessage = revokeInviteMessage,
+            renameDraft = renameDraft,
+            renameMessage = renameMessage,
+            renameBusy = renameBusy,
+            onDismiss = { showGroupInfo = false },
+            onLoadMoreMembers = { if (currentChat != null) TdLibEngine.loadMoreGroupMembers(currentChat.id) },
+            onAddMembers = {
+                selectedMemberIds.clear()
+                addMembersQuery = ""
+                addMembersMessage = ""
+                showAddMembers = true
+                if (availableContacts.isEmpty()) TdLibEngine.loadContacts()
+            },
+            onAdminMember = { member -> adminMemberTarget = member; adminActionMessage = "" },
+            onRemoveMember = { member -> memberToRemove = member; removeMemberMessage = "" },
+            onCopyInviteLink = {
+                val link = groupInviteLink
+                if (link.isNotBlank()) {
+                    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText("Pautan jemputan group", link))
+                    inviteLinkMessage = "Pautan berjaya disalin."
+                }
+            },
+            onShareInviteLink = {
+                val link = groupInviteLink
+                if (link.isNotBlank()) {
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, link)
                     }
-                },
-                confirmButton = { TextButton(enabled = !renameBusy && renameDraft.isNotBlank() && renameDraft.trim() != (groupInfo?.title ?: currentChat.title), onClick = { renameBusy = true; TdLibEngine.renameGroup(currentChat.id, renameDraft) { _, msg -> renameBusy = false; renameMessage = msg; renameDraft = renameDraft.trim() } }) { Text(if (renameBusy) "Menyimpan..." else "Simpan nama", color = AccentColor) } },
-                dismissButton = { TextButton(onClick = { showGroupInfo = false }) { Text("Tutup", color = MutedText) } },
-                containerColor = PanelColor
-            )
-        }
+                    context.startActivity(Intent.createChooser(shareIntent, "Kongsi pautan group"))
+                }
+            },
+            onCreateInviteLink = {
+                if (currentChat != null) {
+                    inviteLinkBusy = true
+                    inviteLinkMessage = ""
+                    TdLibEngine.exportGroupInviteLink(currentChat.id) { success, value ->
+                        inviteLinkBusy = false
+                        if (success) {
+                            groupInviteLink = value
+                            inviteLinkMessage = "Pautan jemputan berjaya dijana."
+                            TdLibEngine.loadGroupInviteLinks(currentChat.id)
+                        } else inviteLinkMessage = value
+                    }
+                }
+            },
+            onCopySpecificInviteLink = { link ->
+                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("Pautan jemputan group", link))
+                inviteLinkMessage = "Pautan berjaya disalin."
+            },
+            onRevokeInviteLink = { invite -> inviteLinkToRevoke = invite },
+            onRefreshInviteLinks = { if (currentChat != null) TdLibEngine.loadGroupInviteLinks(currentChat.id) },
+            onRenameDraftChange = { renameDraft = it },
+            onRename = {
+                if (currentChat != null) {
+                    renameBusy = true
+                    TdLibEngine.renameGroup(currentChat.id, renameDraft) { _, msg ->
+                        renameBusy = false
+                        renameMessage = msg
+                        renameDraft = renameDraft.trim()
+                    }
+                }
+            }
+        )
         if (showBotAddGroupDialog) {
             val botTargets = chatList.filter { it.isGroup || it.isChannel }
             AlertDialog(
