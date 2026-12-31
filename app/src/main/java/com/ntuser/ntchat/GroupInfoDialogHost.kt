@@ -25,6 +25,8 @@ internal fun GroupInfoDialogHost(
     chatTitle: String,
     groupInfo: TelegramGroupInfo?,
     animationMode: String,
+    themePanelAlt: Color,
+    themeOutline: Color,
     groupInviteLink: String,
     groupInviteLinks: List<TelegramInviteLinkRow>,
     groupInviteLinksError: String,
@@ -131,7 +133,7 @@ internal fun GroupInfoDialogHost(
                 if (groupInviteLinksError.isNotBlank()) Text(groupInviteLinksError, color = Color(0xFFFF8A80), fontSize = 11.sp)
                 if (groupInviteLinks.isEmpty() && groupInviteLinksError.isBlank()) Text("Belum ada pautan aktif atau pautan tidak dapat dipaparkan.", color = MutedText, fontSize = 12.sp)
                 groupInviteLinks.forEach { invite ->
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(ThemePanelAlt).padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(themePanelAlt).padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(if (invite.name.isNotBlank()) invite.name else if (invite.isPrimary) "Pautan utama" else "Pautan jemputan", color = ThemeText, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                         Text(invite.inviteLink, color = Color(0xFFB8DFFF), fontSize = 11.sp)
                         Text("Ahli melalui pautan: ${invite.memberCount}" + if (invite.memberLimit > 0) " • Had: ${invite.memberLimit}" else " • Tiada had", color = MutedText, fontSize = 10.sp)
@@ -149,7 +151,7 @@ internal fun GroupInfoDialogHost(
                     singleLine = true, placeholder = { Text("Nama baharu", color = MutedText) },
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor,
-                        focusedBorderColor = AccentColor, unfocusedBorderColor = ThemeOutline,
+                        focusedBorderColor = AccentColor, unfocusedBorderColor = themeOutline,
                         focusedContainerColor = ThemePanelAlt, unfocusedContainerColor = ThemePanelAlt
                     )
                 )
