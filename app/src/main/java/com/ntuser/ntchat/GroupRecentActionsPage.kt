@@ -8,7 +8,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Clipboard
+import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
@@ -80,7 +80,7 @@ internal fun GroupRecentActionsPage(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Box(Modifier.size(54.dp).clip(CircleShape).background(Color(0xFF3A3546)), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Clipboard, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
+                            Icon(Icons.Default.Assignment, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
                         }
                         Text("No actions here yet", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center, modifier = Modifier.padding(top = 17.dp))
