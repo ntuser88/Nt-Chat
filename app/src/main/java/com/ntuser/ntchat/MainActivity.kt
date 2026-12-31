@@ -784,6 +784,7 @@ private fun NtChatApp(
     var showStoryRow by remember { mutableStateOf(false) }
     var homeSearchActive by remember { mutableStateOf(false) }
     var homeSearchQuery by remember { mutableStateOf("") }
+    var showHomeMainMenu by remember { mutableStateOf(false) }
     val homeChatListState = rememberLazyListState()
     LaunchedEffect(homeChatListState) {
         snapshotFlow { homeChatListState.isScrollInProgress }.distinctUntilChanged().collect { scrolling ->
@@ -1027,6 +1028,15 @@ private fun NtChatApp(
                         }
                         if (selectedTab == 0 && !homeSearchActive) {
                             IconButton(onClick = { homeSearchActive = true; showStoryRow = false }) { Icon(Icons.Default.Search, contentDescription = "Search", tint = ThemeText) }
+                            Box {
+                                IconButton(onClick = { showHomeMainMenu = true }) { Icon(Icons.Default.MoreVert, contentDescription = "Menu utama", tint = ThemeText) }
+                                DropdownMenu(expanded = showHomeMainMenu, onDismissRequest = { showHomeMainMenu = false }) {
+                                    DropdownMenuItem(text = { Text("Day mode") }, leadingIcon = { Icon(Icons.Default.LightMode, contentDescription = null) }, onClick = { showHomeMainMenu = false; val preset = NtChatThemePresets.firstOrNull { it.id == (themePrefs.getString("theme_preset", "ocean") ?: "ocean") } ?: NtChatThemePresets.first(); themePrefs.edit().putString("appearance_mode", "light").apply(); applyNtChatTheme(preset, true) })
+                                    DropdownMenuItem(text = { Text("Night mode") }, leadingIcon = { Icon(Icons.Default.DarkMode, contentDescription = null) }, onClick = { showHomeMainMenu = false; val preset = NtChatThemePresets.firstOrNull { it.id == (themePrefs.getString("theme_preset", "ocean") ?: "ocean") } ?: NtChatThemePresets.first(); themePrefs.edit().putString("appearance_mode", "dark").apply(); applyNtChatTheme(preset, false) })
+                                    DropdownMenuItem(text = { Text("New Group") }, leadingIcon = { Icon(Icons.Default.GroupAdd, contentDescription = null) }, onClick = { showHomeMainMenu = false; selectedTab = 4 })
+                                    DropdownMenuItem(text = { Text("Save messages") }, leadingIcon = { Icon(Icons.Default.Bookmark, contentDescription = null) }, onClick = { showHomeMainMenu = false; TdLibEngine.openSavedMessages(onReady = { savedChatId -> openChatId = savedChatId; TdLibEngine.openChat(savedChatId) }) })
+                                }
+                            }
                         }
                     }
                     AnimatedVisibility(
@@ -1862,6 +1872,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, chatListLines: Int, hom
     val chats by TdLibEngine.chatsState
     var searchQuery by remember { mutableStateOf("") }
     val globalSearchMode = homeSearchActive
+    LaunchedEffect(homeSearchQuery) { searchQuery = homeSearchQuery }
     val globalSearchQuery = homeSearchQuery
     val globalSearchMessages by TdLibEngine.globalSearchMessagesState
     val globalSearchChats by TdLibEngine.globalSearchChatsState
