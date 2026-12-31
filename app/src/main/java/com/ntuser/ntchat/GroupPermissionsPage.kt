@@ -152,7 +152,7 @@ internal fun GroupPermissionsPage(
         }
 
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp),
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text("What can members of this group do?", color = accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
