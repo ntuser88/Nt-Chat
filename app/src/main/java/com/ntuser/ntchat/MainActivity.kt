@@ -3793,7 +3793,7 @@ ChatScreenSection {
                 val galleryTabs = if (isBotChat) {
                     if (appLanguage == "en") listOf("Media", "Links", "Group") else listOf("Media", "Pautan", "Kumpulan")
                 } else if (isGroupChat) {
-                    if (appLanguage == "en") listOf("Members", "Photos", "Videos", "Files", "Links", "Music", "Voice") else listOf("Ahli", "Foto", "Video", "Fail", "Pautan", "Muzik", "Suara")
+                    if (appLanguage == "en") listOf("Members", "Media", "Files", "Links", "Polls", "Voice") else listOf("Ahli", "Media", "Fail", "Pautan", "Undian", "Suara")
                 } else if (appLanguage == "en") listOf("Photos", "Videos", "Files", "Links", "Groups", "Music", "Voice") else listOf("Foto", "Video", "Fail", "Pautan", "Kumpulan", "Muzik", "Suara")
                 val galleryItems = searchResults
                 val privateProfile = TdLibEngine.chatProfileState.value
@@ -4038,30 +4038,33 @@ ChatScreenSection {
                         if (isGroupChat && currentChat != null) {
                             val groupAvatar = remember(currentChat.photoPath) { currentChat.photoPath?.takeIf { it.isNotBlank() }?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } }
                             val info = groupInfo?.takeIf { it.chatId == currentChat.id }
-                            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Box(Modifier.size(78.dp).clip(CircleShape).background(ThemePanelAlt), contentAlignment = Alignment.Center) {
+                            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Box(Modifier.size(82.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFF35C987)), contentAlignment = Alignment.Center) {
                                     if (groupAvatar != null) Image(bitmap = groupAvatar, contentDescription = "Gambar group", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                                    else Icon(Icons.Default.Groups, contentDescription = null, tint = AccentColor, modifier = Modifier.size(38.dp))
+                                    else Text(currentChat.title.split(" ").take(2).mapNotNull { it.firstOrNull()?.uppercaseChar() }.joinToString("").ifBlank { "TE" }, color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                                    Box(Modifier.align(Alignment.BottomEnd).size(23.dp).clip(CircleShape).background(PanelColor).padding(2.dp).clip(CircleShape).background(AccentColor), contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Pilihan kumpulan", tint = Color.White, modifier = Modifier.size(16.dp))
+                                    }
                                 }
-                                Text(info?.title ?: currentChat.title, color = ThemeText, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 2, textAlign = TextAlign.Center)
-                                Text(if ((info?.memberCount ?: 0) > 0) "${info!!.memberCount} ahli" else if (info?.loading == true) "Memuatkan jumlah ahli..." else "Jumlah ahli tidak tersedia", color = MutedText, fontSize = 12.sp)
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                                Text(info?.title ?: currentChat.title, color = ThemeText, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, textAlign = TextAlign.Center)
+                                Text(if ((info?.memberCount ?: 0) > 0) "${info!!.memberCount} members" else if (info?.loading == true) "Loading members..." else "Members unavailable", color = MutedText, fontSize = 12.sp)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                     @Composable fun GroupAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, tint: Color = AccentColor, onClick: () -> Unit) {
-                                        Column(Modifier.width(72.dp).clickable(onClick = onClick).padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                            Icon(icon, contentDescription = label, tint = tint)
-                                            Text(label, color = ThemeText, fontSize = 10.sp, maxLines = 1)
+                                        Column(Modifier.weight(1f).clickable(onClick = onClick).padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Box(Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background(ThemePanelAlt), contentAlignment = Alignment.Center) {
+                                                Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(19.dp))
+                                            }
+                                            Text(label, color = ThemeText, fontSize = 9.sp, maxLines = 1)
                                         }
                                     }
                                     GroupAction(Icons.Default.Chat, "Message") { showChatMediaGallery = false; TdLibEngine.searchMessages("") }
                                     GroupAction(if (currentChat.isMuted) Icons.Default.NotificationsOff else Icons.Default.Notifications, if (currentChat.isMuted) "Unmute" else "Mute") { if (currentChat.isMuted) TdLibEngine.setChatMute(currentChat.id, 0) else showMuteOptionsDialog = true }
-                                    GroupAction(Icons.Default.Videocam, "Video chat") { TdLibEngine.createGroupVideoChat(currentChat.id) { _, message -> android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show() } }
+                                    GroupAction(Icons.Default.Videocam, "Video Chat") { TdLibEngine.createGroupVideoChat(currentChat.id) { _, message -> android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show() } }
+                                    GroupAction(Icons.Default.Add, "Add Story") { showStoryCreateMenu = true }
                                     GroupAction(Icons.Default.ExitToApp, "Leave", Color(0xFFFF7777)) { showLeaveGroupConfirm = true }
                                 }
-                                if (!info?.username.isNullOrBlank()) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.Person, contentDescription = null, tint = MutedText, modifier = Modifier.size(17.dp))
-                                    Text("@${info!!.username}", color = ThemeText, fontSize = 12.sp, modifier = Modifier.padding(start = 10.dp))
-                                }
-                                if (info?.description?.isNotBlank() == true) Text(info.description, color = MutedText, fontSize = 12.sp, modifier = Modifier.fillMaxWidth())
+                                if (!info?.username.isNullOrBlank()) Text("@${info!!.username}", color = MutedText, fontSize = 12.sp)
+                                if (info?.description?.isNotBlank() == true) Text(info.description, color = MutedText, fontSize = 12.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                             }
                             HorizontalDivider(color = ThemeOutline.copy(alpha = 0.35f))
                         }
@@ -4069,13 +4072,18 @@ ChatScreenSection {
                             selectedTabIndex = mediaGalleryTab,
                             containerColor = PanelColor,
                             contentColor = AccentColor,
-                            edgePadding = 8.dp
+                            edgePadding = 8.dp,
+                            indicator = {}
                         ) {
                             galleryTabs.forEachIndexed { index, label ->
                                 Tab(
                                     selected = mediaGalleryTab == index,
                                     onClick = { mediaGalleryTab = index },
-                                    text = { Text(label, maxLines = 1, fontSize = 12.sp) }
+                                    text = {
+                                        Box(Modifier.clip(RoundedCornerShape(50)).background(if (mediaGalleryTab == index) AccentColor.copy(alpha = 0.22f) else Color.Transparent).padding(horizontal = 13.dp, vertical = 8.dp)) {
+                                            Text(label, maxLines = 1, fontSize = 12.sp, color = if (mediaGalleryTab == index) AccentColor else MutedText, fontWeight = if (mediaGalleryTab == index) FontWeight.SemiBold else FontWeight.Normal)
+                                        }
+                                    }
                                 )
                             }
                         }
@@ -4103,6 +4111,15 @@ ChatScreenSection {
                         if (isGroupChat && currentChat != null && mediaGalleryTab == 0) {
                             val profileMembers = groupInfo?.takeIf { it.chatId == currentChat.id }?.members.orEmpty()
                             LazyColumn(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
+                                item {
+                                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { showAddMembers = true }.padding(vertical = 12.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Box(Modifier.size(38.dp).clip(CircleShape).background(AccentColor.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+                                            Icon(Icons.Default.GroupAdd, contentDescription = null, tint = AccentColor)
+                                        }
+                                        Text("Add Members", color = AccentColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 12.dp))
+                                    }
+                                    HorizontalDivider(color = ThemeOutline.copy(alpha = 0.3f))
+                                }
                                 items(profileMembers, key = { it.userId }) { member ->
                                     Row(Modifier.fillMaxWidth().clickable {
                                         galleryMemberLoading = true
@@ -4112,8 +4129,19 @@ ChatScreenSection {
                                             galleryMemberLoading = false
                                         }
                                     }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Box(Modifier.size(38.dp).clip(CircleShape).background(ThemePanelAlt), contentAlignment = Alignment.Center) { Text(member.name.take(1).uppercase(), color = AccentColor, fontWeight = FontWeight.Bold) }
-                                        Column(Modifier.weight(1f).padding(start = 10.dp)) { Text(member.name, color = ThemeText, fontSize = 13.sp); Text(if (member.isOwner) "Pemilik" else if (member.isAdmin) "Admin" else "Ahli", color = MutedText, fontSize = 10.sp) }
+                                        Box(Modifier.size(42.dp).clip(CircleShape).background(if (member.isOwner) Color(0xFF8C6CE8) else if (member.isAdmin) Color(0xFFDA963E) else ThemePanelAlt), contentAlignment = Alignment.Center) { Text(member.name.take(1).uppercase(), color = Color.White, fontWeight = FontWeight.Bold) }
+                                        Column(Modifier.weight(1f).padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                                Text(member.name, color = ThemeText, fontSize = 13.sp, maxLines = 1)
+                                                if (member.isOwner) Text("Owner", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0xFF7952D8)).padding(horizontal = 8.dp, vertical = 3.dp))
+                                                else if (member.isAdmin) Text("Admin", color = Color(0xFFFFC16C), fontSize = 10.sp)
+                                            }
+                                            val seen = if (member.lastSeenTime > 0L) {
+                                                val age = (System.currentTimeMillis() / 1000L - member.lastSeenTime).coerceAtLeast(0L)
+                                                when { age < 60 -> "online"; age < 3600 -> "last seen ${age / 60} minutes ago"; age < 86400 -> "last seen today"; age < 604800 -> "last seen within a week"; else -> "last seen recently" }
+                                            } else if (member.isOwner || member.isAdmin) "online" else "last seen recently"
+                                            Text(seen, color = if (seen == "online") Color(0xFF43C98A) else MutedText, fontSize = 10.sp)
+                                        }
                                         Icon(Icons.Default.ChevronRight, contentDescription = "Maklumat kontak", tint = MutedText)
                                     }
                                     HorizontalDivider(color = ThemeOutline.copy(alpha = 0.25f))
@@ -4181,12 +4209,12 @@ ChatScreenSection {
                                     Text("Media yang dikongsi dalam chat ini akan dipaparkan di sini.", color = MutedText, fontSize = 12.sp, textAlign = TextAlign.Center)
                                 }
                             }
-                        } else if (mediaGalleryTab == 0 || mediaGalleryTab == 1) {
+                        } else if ((isGroupChat && mediaGalleryTab == 1) || (!isGroupChat && (mediaGalleryTab == 0 || mediaGalleryTab == 1))) {
                             LazyColumn(
                                 Modifier.fillMaxSize().padding(horizontal = 8.dp),
                                 verticalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
-                                items(galleryItems.chunked(2), key = { chunk -> chunk.firstOrNull()?.id ?: 0L }) { chunk ->
+                                items(galleryItems.chunked(if (isGroupChat) 3 else 2), key = { chunk -> chunk.firstOrNull()?.id ?: 0L }) { chunk ->
                                     MediaAlbumGrid(chunk, onImageClick = { item ->
                                         val playable = galleryItems.filter {
                                             (it.mediaType == "photo" || it.mediaType == "video") && !it.mediaPath.isNullOrBlank()
