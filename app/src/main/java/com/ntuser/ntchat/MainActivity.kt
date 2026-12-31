@@ -481,6 +481,70 @@ private fun isEmojiOnlyMessageText(text: String): Boolean {
     }
 }
 
+private fun openBotExternalUrl(appContext: android.content.Context, rawUrl: String) {
+        val trimmedUrl = rawUrl.trim()
+        val normalizedUrl = when {
+            trimmedUrl.startsWith("//") -> "https:$trimmedUrl"
+            trimmedUrl.matches(Regex("^[A-Za-z][A-Za-z0-9+.-]*:.*")) -> trimmedUrl
+            else -> "https://$trimmedUrl"
+        }
+        val uri = runCatching { Uri.parse(normalizedUrl) }.getOrNull()
+        if (uri == null) {
+            android.widget.Toast.makeText(appContext, "Pautan bot tidak sah.", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        val host = uri.host?.lowercase(Locale.ROOT).orEmpty()
+        val isTelegramLink = uri.scheme.equals("tg", true) || host == "t.me" || host == "www.t.me" || host == "m.t.me" || host == "telegram.me" || host == "www.telegram.me"
+        if (isTelegramLink) {
+            val path = uri.path.orEmpty().trim('/')
+            val inviteHash = when {
+                uri.scheme.equals("tg", true) && host == "join" -> uri.getQueryParameter("invite")
+                uri.scheme.equals("tg", true) && host == "resolve" -> null
+                path.startsWith("+") -> path.removePrefix("+").substringBefore('/')
+                path.startsWith("joinchat/") -> path.substringAfter("joinchat/").substringBefore('/')
+                else -> null
+            }
+            if (!inviteHash.isNullOrBlank()) {
+                TdLibEngine.joinChatByInviteLink("https://t.me/+" + inviteHash)
+                return
+            }
+            if (path == "share/url" || (uri.scheme.equals("tg", true) && host == "msg_url")) {
+                val sharedUrl = uri.getQueryParameter("url").orEmpty()
+                val sharedText = uri.getQueryParameter("text").orEmpty()
+                val content = listOf(sharedText, sharedUrl).filter { it.isNotBlank() }.joinToString("\n")
+                if (content.isNotBlank()) {
+                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, content)
+                    }
+                    runCatching { appContext.startActivity(Intent.createChooser(sendIntent, "Kongsi pautan")) }
+                        .onFailure { android.widget.Toast.makeText(appContext, "Tidak dapat membuka perkongsian.", android.widget.Toast.LENGTH_SHORT).show() }
+                } else {
+                    android.widget.Toast.makeText(appContext, "Pautan perkongsian kosong.", android.widget.Toast.LENGTH_SHORT).show()
+                }
+                return
+            }
+            val username = if (uri.scheme.equals("tg", true) && host == "resolve") uri.getQueryParameter("domain")
+                else uri.pathSegments.firstOrNull { it.isNotBlank() && it != "s" && it != "share" }
+            val startParameter = uri.getQueryParameter("start")
+                ?: uri.getQueryParameter("startapp")
+            if (!username.isNullOrBlank() && username.matches(Regex("[A-Za-z][A-Za-z0-9_]{4,31}"))) {
+                TdLibEngine.openPublicChat(username, startParameter)
+            } else {
+                android.widget.Toast.makeText(appContext, "Pautan Telegram ini belum disokong.", android.widget.Toast.LENGTH_LONG).show()
+            }
+            return
+        }
+        if (uri.scheme != "https" && uri.scheme != "http") {
+            android.widget.Toast.makeText(appContext, "Jenis pautan tidak disokong.", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        runCatching { appContext.startActivity(Intent(Intent.ACTION_VIEW, uri)) }.onFailure {
+            android.widget.Toast.makeText(appContext, "Pautan bot tidak dapat dibuka.", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    
+}
+
 @Composable
 private fun AnimatedWebmStickerPreview(path: String) {
     val context = LocalContext.current
@@ -2644,68 +2708,7 @@ private fun ColumnScope.ChatScreen(
     val chatAutoDeleteTime by TdLibEngine.chatAutoDeleteTimeState
     val loading by TdLibEngine.messagesLoadingState
     val error by TdLibEngine.messageErrorState
-    fun openBotExternalUrl(rawUrl: String) {
-        val trimmedUrl = rawUrl.trim()
-        val normalizedUrl = when {
-            trimmedUrl.startsWith("//") -> "https:$trimmedUrl"
-            trimmedUrl.matches(Regex("^[A-Za-z][A-Za-z0-9+.-]*:.*")) -> trimmedUrl
-            else -> "https://$trimmedUrl"
-        }
-        val uri = runCatching { Uri.parse(normalizedUrl) }.getOrNull()
-        if (uri == null) {
-            android.widget.Toast.makeText(appContext, "Pautan bot tidak sah.", android.widget.Toast.LENGTH_SHORT).show()
-            return
-        }
-        val host = uri.host?.lowercase(Locale.ROOT).orEmpty()
-        val isTelegramLink = uri.scheme.equals("tg", true) || host == "t.me" || host == "www.t.me" || host == "m.t.me" || host == "telegram.me" || host == "www.telegram.me"
-        if (isTelegramLink) {
-            val path = uri.path.orEmpty().trim('/')
-            val inviteHash = when {
-                uri.scheme.equals("tg", true) && host == "join" -> uri.getQueryParameter("invite")
-                uri.scheme.equals("tg", true) && host == "resolve" -> null
-                path.startsWith("+") -> path.removePrefix("+").substringBefore('/')
-                path.startsWith("joinchat/") -> path.substringAfter("joinchat/").substringBefore('/')
-                else -> null
-            }
-            if (!inviteHash.isNullOrBlank()) {
-                TdLibEngine.joinChatByInviteLink("https://t.me/+" + inviteHash)
-                return
-            }
-            if (path == "share/url" || (uri.scheme.equals("tg", true) && host == "msg_url")) {
-                val sharedUrl = uri.getQueryParameter("url").orEmpty()
-                val sharedText = uri.getQueryParameter("text").orEmpty()
-                val content = listOf(sharedText, sharedUrl).filter { it.isNotBlank() }.joinToString("\n")
-                if (content.isNotBlank()) {
-                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(Intent.EXTRA_TEXT, content)
-                    }
-                    runCatching { appContext.startActivity(Intent.createChooser(sendIntent, "Kongsi pautan")) }
-                        .onFailure { android.widget.Toast.makeText(appContext, "Tidak dapat membuka perkongsian.", android.widget.Toast.LENGTH_SHORT).show() }
-                } else {
-                    android.widget.Toast.makeText(appContext, "Pautan perkongsian kosong.", android.widget.Toast.LENGTH_SHORT).show()
-                }
-                return
-            }
-            val username = if (uri.scheme.equals("tg", true) && host == "resolve") uri.getQueryParameter("domain")
-                else uri.pathSegments.firstOrNull { it.isNotBlank() && it != "s" && it != "share" }
-            val startParameter = uri.getQueryParameter("start")
-                ?: uri.getQueryParameter("startapp")
-            if (!username.isNullOrBlank() && username.matches(Regex("[A-Za-z][A-Za-z0-9_]{4,31}"))) {
-                TdLibEngine.openPublicChat(username, startParameter)
-            } else {
-                android.widget.Toast.makeText(appContext, "Pautan Telegram ini belum disokong.", android.widget.Toast.LENGTH_LONG).show()
-            }
-            return
-        }
-        if (uri.scheme != "https" && uri.scheme != "http") {
-            android.widget.Toast.makeText(appContext, "Jenis pautan tidak disokong.", android.widget.Toast.LENGTH_SHORT).show()
-            return
-        }
-        runCatching { appContext.startActivity(Intent(Intent.ACTION_VIEW, uri)) }.onFailure {
-            android.widget.Toast.makeText(appContext, "Pautan bot tidak dapat dibuka.", android.widget.Toast.LENGTH_SHORT).show()
-        }
-    }
+
     var botAlertText by remember { mutableStateOf("") }
     var botMiniAppLaunch by remember { mutableStateOf<BotMiniAppLaunch?>(null) }
     val pendingMiniAppShortcut = TdLibEngine.pendingMiniAppShortcutState.value
@@ -2724,7 +2727,7 @@ private fun ColumnScope.ChatScreen(
         if (error.startsWith("BOT_EXTERNAL_URL:")) {
             val target = error.removePrefix("BOT_EXTERNAL_URL:").trim()
             TdLibEngine.messageErrorState.value = ""
-            openBotExternalUrl(target)
+            openBotExternalUrl(appContext, target)
         } else if (error.startsWith("BOT_ALERT:")) {
             botAlertText = error.removePrefix("BOT_ALERT:").trim()
             TdLibEngine.messageErrorState.value = ""
@@ -6408,7 +6411,7 @@ private fun ColumnScope.ChatScreen(
                                         if (username != null) {
                                             TdLibEngine.openPublicChat(username.item)
                                         } else if (link != null) {
-                                            openBotExternalUrl(link.item)
+                                            openBotExternalUrl(appContext, link.item)
                                         } else {
                                             val lines = message.text.lines().toMutableList()
                                             val safeOffset = offset.coerceIn(0, annotatedMessage.length)
@@ -6500,7 +6503,7 @@ private fun ColumnScope.ChatScreen(
                                                                 val query = botButton.payload.substringAfter("|", botButton.payload)
                                                                 TdLibEngine.prepareBotInlineQuery(query)
                                                             }
-                                                            "url" -> openBotExternalUrl(botButton.payload)
+                                                            "url" -> openBotExternalUrl(appContext, botButton.payload)
                                                         }
                                                     },
                                                     modifier = Modifier.weight(1f),
