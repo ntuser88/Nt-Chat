@@ -85,3 +85,24 @@ internal fun ReactionsPage(
         }
     }
 }
+
+
+@Composable
+internal fun GroupReactionsDialog(
+    visible: Boolean,
+    selected: String,
+    onDismiss: () -> Unit,
+    onSelect: (String) -> Unit
+) {
+    if (!visible) return
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        ReactionsPage(
+            selected = selected,
+            onBack = onDismiss,
+            onSelect = onSelect
+        )
+    }
+}
