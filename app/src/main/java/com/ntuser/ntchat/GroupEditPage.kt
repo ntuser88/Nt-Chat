@@ -231,7 +231,6 @@ internal fun GroupEditPage(
         chatId = chatId,
         onDismiss = { showMembers = false },
         onOpenInviteLinks = {
-            showMembers = false
             onInviteLinks()
         }
     )
