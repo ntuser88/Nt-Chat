@@ -4535,6 +4535,7 @@ ChatScreenSection {
                 properties = DialogProperties(usePlatformDefaultWidth = false)
             ) {
                 GroupEditPage(
+                    chatId = currentChat.id,
                     groupName = groupInfo?.takeIf { it.chatId == currentChat.id }?.title ?: currentChat.title,
                     description = groupInfo?.takeIf { it.chatId == currentChat.id }?.description.orEmpty(),
                     isPublic = !groupInfo?.takeIf { it.chatId == currentChat.id }?.username.isNullOrBlank(),
@@ -4609,7 +4610,6 @@ ChatScreenSection {
                         TdLibEngine.loadGroupInviteLinks(targetChatId)
                     },
                     onAppearance = { android.widget.Toast.makeText(context, "Tetapan Appearance belum disambungkan.", android.widget.Toast.LENGTH_SHORT).show() },
-                    onReactions = { android.widget.Toast.makeText(context, "Tetapan Reactions belum disambungkan.", android.widget.Toast.LENGTH_SHORT).show() },
                     onPermissions = { android.widget.Toast.makeText(context, "Tetapan Permissions belum disambungkan.", android.widget.Toast.LENGTH_SHORT).show() },
                     onInviteLinks = {
                         showEditGroupPage = false
