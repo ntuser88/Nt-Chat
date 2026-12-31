@@ -4639,6 +4639,7 @@ ChatScreenSection {
                 )
             }
         }
+        // Reactions screen is hosted in a separate composable to keep ChatScreen bytecode small.
         GroupReactionsDialog(
             visible = showReactionsPage && currentChat != null && currentChat.isGroup,
             selected = groupReactionsMode,
