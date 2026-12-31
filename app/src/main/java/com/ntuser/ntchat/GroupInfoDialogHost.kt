@@ -152,7 +152,7 @@ internal fun GroupInfoDialogHost(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = AccentColor,
                         focusedBorderColor = AccentColor, unfocusedBorderColor = themeOutline,
-                        focusedContainerColor = ThemePanelAlt, unfocusedContainerColor = ThemePanelAlt
+                        focusedContainerColor = themePanelAlt, unfocusedContainerColor = themePanelAlt
                     )
                 )
                 if (renameMessage.isNotBlank()) Text(renameMessage, color = if (renameMessage.startsWith("Nama group berjaya")) Color(0xFF75D69A) else Color(0xFFFF8A80), fontSize = 12.sp)
