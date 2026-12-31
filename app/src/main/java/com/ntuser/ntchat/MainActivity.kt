@@ -4684,6 +4684,8 @@ ChatScreenSection {
             chatTitle = currentChat?.title.orEmpty(),
             groupInfo = groupInfo,
             animationMode = AnimationMode,
+            themePanelAlt = ThemePanelAlt,
+            themeOutline = ThemeOutline,
             groupInviteLink = groupInviteLink,
             groupInviteLinks = groupInviteLinks,
             groupInviteLinksError = groupInviteLinksError,
