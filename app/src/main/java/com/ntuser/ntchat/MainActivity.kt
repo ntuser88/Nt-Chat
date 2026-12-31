@@ -4639,18 +4639,12 @@ ChatScreenSection {
                 )
             }
         }
-        if (showReactionsPage && currentChat != null && currentChat.isGroup) {
-            Dialog(
-                onDismissRequest = { showReactionsPage = false; showEditGroupPage = true },
-                properties = DialogProperties(usePlatformDefaultWidth = false)
-            ) {
-                ReactionsPage(
-                    selected = groupReactionsMode,
-                    onBack = { showReactionsPage = false; showEditGroupPage = true },
-                    onSelect = { groupReactionsMode = it }
-                )
-            }
-        }
+        GroupReactionsDialog(
+            visible = showReactionsPage && currentChat != null && currentChat.isGroup,
+            selected = groupReactionsMode,
+            onDismiss = { showReactionsPage = false; showEditGroupPage = true },
+            onSelect = { groupReactionsMode = it }
+        )
         if (showGroupTypePage && currentChat != null && currentChat.isGroup) {
             Dialog(
                 onDismissRequest = { if (!groupTypeBusy) { showGroupTypePage = false; showEditGroupPage = true } },
