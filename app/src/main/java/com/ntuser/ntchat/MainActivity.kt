@@ -2956,7 +2956,6 @@ private fun ColumnScope.ChatScreen(
     var groupTopicsEnabled by remember { mutableStateOf(false) }
     var groupTopicsBusy by remember { mutableStateOf(false) }
     var showGroupTypePage by remember { mutableStateOf(false) }
-    var showGroupReactionsPage by remember { mutableStateOf(false) }
     var showManageInviteLinksPage by remember { mutableStateOf(false) }
     var createInviteLinkBusy by remember { mutableStateOf(false) }
     var groupTypeIsPublic by remember { mutableStateOf(false) }
@@ -4610,10 +4609,7 @@ ChatScreenSection {
                         TdLibEngine.loadGroupInviteLinks(targetChatId)
                     },
                     onAppearance = { android.widget.Toast.makeText(context, "Tetapan Appearance belum disambungkan.", android.widget.Toast.LENGTH_SHORT).show() },
-                    onReactions = {
-                        showEditGroupPage = false
-                        showGroupReactionsPage = true
-                    },
+                    onReactions = { android.widget.Toast.makeText(context, "Tetapan Reactions belum disambungkan.", android.widget.Toast.LENGTH_SHORT).show() },
                     onPermissions = { android.widget.Toast.makeText(context, "Tetapan Permissions belum disambungkan.", android.widget.Toast.LENGTH_SHORT).show() },
                     onInviteLinks = {
                         showEditGroupPage = false
@@ -4752,14 +4748,6 @@ ChatScreenSection {
                 )
             }
         }
-        GroupReactionsDialogHost(
-            visible = showGroupReactionsPage && currentChat?.isGroup == true,
-            chatId = currentChat?.id ?: 0L,
-            onDismiss = {
-                showGroupReactionsPage = false
-                showEditGroupPage = true
-            }
-        )
         if (showManageInviteLinksPage && currentChat != null && currentChat.isGroup) {
             ManageInviteLinksDialog(
                 chatId = currentChat.id,
