@@ -4754,7 +4754,7 @@ ChatScreenSection {
                 creating = createInviteLinkBusy,
                 onDismiss = {
                     showManageInviteLinksPage = false
-                    if (inviteLinksReturnToGroupInfo) inviteLinksReturnToGroupInfo = false
+                    if (inviteLinksReturnToGroupInfo) { inviteLinksReturnToGroupInfo = false; showGroupInfo = true }
                     else if (!showEditGroupPage) showGroupTypePage = true
                 },
                 onBack = {
@@ -5088,7 +5088,8 @@ ChatScreenSection {
                 val targetChatId = currentChat?.id
                 showAddMembers = false
                 if (targetChatId != null) {
-                    inviteLinksReturnToGroupInfo = true
+                    inviteLinksReturnToGroupInfo = showGroupInfo
+                    showGroupInfo = false
                     showManageInviteLinksPage = true
                     TdLibEngine.loadGroupInviteLinks(targetChatId)
                 }
