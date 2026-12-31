@@ -3081,120 +3081,19 @@ private fun ColumnScope.ChatScreen(
     var pendingPinnedScroll by remember { mutableStateOf<Long?>(null) }
     val searchResults by TdLibEngine.searchResultsState
     val searchLoading by TdLibEngine.searchLoadingState
-        if (showMuteOptionsDialog && currentChat != null) {
-                AlertDialog(
-                    onDismissRequest = { showMuteOptionsDialog = false },
-                    title = { Text(if (currentChat.isMuted) "Tetapan notifikasi" else "Senyapkan notifikasi", color = ThemeText) },
-                    text = {
-                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(currentChat.title, color = MutedText, fontSize = 13.sp)
-                            listOf("1 jam" to 3600, "8 jam" to 28800, "2 hari" to 172800, "Selamanya" to 31536000).forEach { (label, seconds) ->
-                                TextButton(onClick = {
-                                    TdLibEngine.setChatMute(currentChat.id, seconds)
-                                    showMuteOptionsDialog = false
-                                }, modifier = Modifier.fillMaxWidth()) { Text(label, color = ThemeText) }
-                            }
-                            if (currentChat.isMuted) {
-                                HorizontalDivider(color = PanelColor)
-                                TextButton(onClick = {
-                                    TdLibEngine.setChatMute(currentChat.id, 0)
-                                    showMuteOptionsDialog = false
-                                }, modifier = Modifier.fillMaxWidth()) { Text("Bunyikan notifikasi", color = AccentColor) }
-                            }
-                        }
-                    },
-                    confirmButton = { TextButton(onClick = { showMuteOptionsDialog = false }) { Text("Tutup", color = AccentColor) } }
-                )
-            }
-            if (showBotClearHistoryConfirm) {
-            AlertDialog(
-                onDismissRequest = { showBotClearHistoryConfirm = false },
-                title = { Text("Clear history?", color = ThemeText) },
-                text = { Text("Semua mesej dalam perbualan bot ini akan dipadam.", color = MutedText) },
-                confirmButton = {
-                    TextButton(onClick = {
-                        showBotClearHistoryConfirm = false
-                        activeChatId?.let { TdLibEngine.clearBotChatHistory(it) }
-                    }) { Text("Clear", color = Color(0xFFFF7777)) }
-                },
-                dismissButton = { TextButton(onClick = { showBotClearHistoryConfirm = false }) { Text("Cancel", color = AccentColor) } },
-                containerColor = PanelColor
-            )
-        }
-        if (showClearChatConfirm && currentChat != null) {
-            AlertDialog(
-                onDismissRequest = { showClearChatConfirm = false },
-                title = { Text("Clear history?", color = ThemeText) },
-                text = { Text("Semua mesej dalam perbualan ini akan dikosongkan.", color = MutedText) },
-                confirmButton = { TextButton(onClick = { showClearChatConfirm = false; activeChatId?.let { TdLibEngine.clearBotChatHistory(it) } }) { Text("Clear", color = Color(0xFFFF7777)) } },
-                dismissButton = { TextButton(onClick = { showClearChatConfirm = false }) { Text("Cancel", color = AccentColor) } },
-                containerColor = PanelColor
-            )
-        }
-        if (showDeleteChatConfirm && currentChat != null) {
-            AlertDialog(
-                onDismissRequest = { showDeleteChatConfirm = false },
-                title = { Text("Delete chat?", color = ThemeText) },
-                text = { Text("Chat ${currentChat.title} dan sejarah perbualannya akan dipadam daripada senarai chat.", color = MutedText) },
-                confirmButton = { TextButton(onClick = { showDeleteChatConfirm = false; TdLibEngine.deleteChatFromList(currentChat.id); onBack() }) { Text("Delete", color = Color(0xFFFF7777)) } },
-                dismissButton = { TextButton(onClick = { showDeleteChatConfirm = false }) { Text("Cancel", color = AccentColor) } },
-                containerColor = PanelColor
-            )
-        }
-        if (showBotDeleteBlockConfirm) {
-            AlertDialog(
-                onDismissRequest = { showBotDeleteBlockConfirm = false },
-                title = { Text("Delete and block bot?", color = ThemeText) },
-                text = { Text("Bot ini akan disekat dan sejarah perbualan dipadam. Tindakan ini tidak boleh dibuat asal secara automatik.", color = MutedText) },
-                confirmButton = {
-                    TextButton(onClick = {
-                        showBotDeleteBlockConfirm = false
-                        activeChatId?.let { TdLibEngine.deleteAndBlockBot(it) }
-                    }) { Text("Delete and block", color = Color(0xFFFF7777)) }
-                },
-                dismissButton = { TextButton(onClick = { showBotDeleteBlockConfirm = false }) { Text("Cancel", color = AccentColor) } },
-                containerColor = PanelColor
-            )
-        }
-
-        if (showPrivateBlockConfirm && currentChat != null) {
-            AlertDialog(onDismissRequest = { showPrivateBlockConfirm = false },
-                title = { Text("Block user?", color = ThemeText) },
-                text = { Text("Pengguna ini tidak lagi boleh menghubungi anda melalui Telegram.", color = MutedText) },
-                confirmButton = { TextButton(onClick = {
-                    showPrivateBlockConfirm = false
-                    TdLibEngine.blockPrivateUser(currentChat.id) { _, message -> android.widget.Toast.makeText(profileActionContext, message, android.widget.Toast.LENGTH_LONG).show() }
-                }) { Text("Block", color = Color(0xFFFF7777)) } },
-                dismissButton = { TextButton(onClick = { showPrivateBlockConfirm = false }) { Text("Cancel", color = AccentColor) } },
-                containerColor = PanelColor)
-        }
-        if (showPrivateDeleteContactConfirm && currentChat != null) {
-            AlertDialog(onDismissRequest = { showPrivateDeleteContactConfirm = false },
-                title = { Text("Delete contact?", color = ThemeText) },
-                text = { Text("Kenalan ini akan dibuang daripada senarai kenalan Telegram. Sejarah chat tidak dipadam.", color = MutedText) },
-                confirmButton = { TextButton(onClick = {
-                    showPrivateDeleteContactConfirm = false
-                    TdLibEngine.removePrivateContact(currentChat.id) { _, message -> android.widget.Toast.makeText(profileActionContext, message, android.widget.Toast.LENGTH_LONG).show() }
-                }) { Text("Delete contact", color = Color(0xFFFF7777)) } },
-                dismissButton = { TextButton(onClick = { showPrivateDeleteContactConfirm = false }) { Text("Cancel", color = AccentColor) } },
-                containerColor = PanelColor)
-        }
-        if (showEditContactDialog && currentChat != null) {
-            AlertDialog(onDismissRequest = { showEditContactDialog = false },
-                title = { Text("Edit Contact", color = ThemeText) },
-                text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(value = editContactName, onValueChange = { editContactName = it }, label = { Text("Name") }, singleLine = true)
-                    OutlinedTextField(value = editContactPhone, onValueChange = { editContactPhone = it }, label = { Text("Phone number") }, singleLine = true)
-                } },
-                confirmButton = { TextButton(onClick = {
-                    if (editContactName.isNotBlank()) {
-                        TdLibEngine.editPrivateContact(currentChat.id, editContactPhone, editContactName) { _, message -> android.widget.Toast.makeText(profileActionContext, message, android.widget.Toast.LENGTH_LONG).show() }
-                        showEditContactDialog = false
-                    }
-                }) { Text("Save", color = AccentColor) } },
-                dismissButton = { TextButton(onClick = { showEditContactDialog = false }) { Text("Cancel", color = MutedText) } },
-                containerColor = PanelColor)
-        }
+        ChatBasicActionDialogs(
+            currentChat, activeChatId, profileActionContext, onBack,
+            showMuteOptionsDialog, { showMuteOptionsDialog = it },
+            showBotClearHistoryConfirm, { showBotClearHistoryConfirm = it },
+            showClearChatConfirm, { showClearChatConfirm = it },
+            showDeleteChatConfirm, { showDeleteChatConfirm = it },
+            showBotDeleteBlockConfirm, { showBotDeleteBlockConfirm = it },
+            showPrivateBlockConfirm, { showPrivateBlockConfirm = it },
+            showPrivateDeleteContactConfirm, { showPrivateDeleteContactConfirm = it },
+            showEditContactDialog, { showEditContactDialog = it },
+            editContactName, { editContactName = it },
+            editContactPhone, { editContactPhone = it }
+        )
         if (showGiftDialog) {
             AlertDialog(onDismissRequest = { showGiftDialog = false },
                 title = { Text("Send a gift", color = ThemeText) },
@@ -9086,7 +8985,66 @@ private fun ColumnScope.ContactsScreen(appLanguage: String, onContactClick: (Tel
             loading && contacts.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = AccentColor)
             }
-            error.isNotBlank() && contacts.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            
+@Composable
+private fun ChatBasicActionDialogs(
+    chat: TelegramChatRow?, chatId: Long?, context: android.content.Context, onBack: () -> Unit,
+    mute: Boolean, setMute: (Boolean) -> Unit,
+    botClear: Boolean, setBotClear: (Boolean) -> Unit,
+    clear: Boolean, setClear: (Boolean) -> Unit,
+    delete: Boolean, setDelete: (Boolean) -> Unit,
+    botDeleteBlock: Boolean, setBotDeleteBlock: (Boolean) -> Unit,
+    block: Boolean, setBlock: (Boolean) -> Unit,
+    removeContact: Boolean, setRemoveContact: (Boolean) -> Unit,
+    editContact: Boolean, setEditContact: (Boolean) -> Unit,
+    contactName: String, setContactName: (String) -> Unit,
+    contactPhone: String, setContactPhone: (String) -> Unit
+) {
+    if (mute && chat != null) AlertDialog(
+        onDismissRequest = { setMute(false) },
+        title = { Text(if (chat.isMuted) "Tetapan notifikasi" else "Senyapkan notifikasi", color = ThemeText) },
+        text = { Column(Modifier.fillMaxWidth()) {
+            Text(chat.title, color = MutedText, fontSize = 13.sp)
+            listOf("1 jam" to 3600, "8 jam" to 28800, "2 hari" to 172800, "Selamanya" to 31536000).forEach { (label, seconds) ->
+                TextButton(onClick = { TdLibEngine.setChatMute(chat.id, seconds); setMute(false) }, modifier = Modifier.fillMaxWidth()) { Text(label, color = ThemeText) }
+            }
+            if (chat.isMuted) TextButton(onClick = { TdLibEngine.setChatMute(chat.id, 0); setMute(false) }) { Text("Bunyikan notifikasi", color = AccentColor) }
+        } }, confirmButton = { TextButton(onClick = { setMute(false) }) { Text("Tutup", color = AccentColor) } }
+    )
+    if (botClear) AlertDialog(onDismissRequest = { setBotClear(false) }, title = { Text("Clear history?", color = ThemeText) },
+        text = { Text("Semua mesej dalam perbualan bot ini akan dipadam.", color = MutedText) },
+        confirmButton = { TextButton(onClick = { setBotClear(false); chatId?.let { TdLibEngine.clearBotChatHistory(it) } }) { Text("Clear", color = Color(0xFFFF7777)) } },
+        dismissButton = { TextButton(onClick = { setBotClear(false) }) { Text("Cancel", color = AccentColor) } }, containerColor = PanelColor)
+    if (clear && chat != null) AlertDialog(onDismissRequest = { setClear(false) }, title = { Text("Clear history?", color = ThemeText) },
+        text = { Text("Semua mesej dalam perbualan ini akan dikosongkan.", color = MutedText) },
+        confirmButton = { TextButton(onClick = { setClear(false); chatId?.let { TdLibEngine.clearBotChatHistory(it) } }) { Text("Clear", color = Color(0xFFFF7777)) } },
+        dismissButton = { TextButton(onClick = { setClear(false) }) { Text("Cancel", color = AccentColor) } }, containerColor = PanelColor)
+    if (delete && chat != null) AlertDialog(onDismissRequest = { setDelete(false) }, title = { Text("Delete chat?", color = ThemeText) },
+        text = { Text("Chat ${chat.title} dan sejarah perbualannya akan dipadam daripada senarai chat.", color = MutedText) },
+        confirmButton = { TextButton(onClick = { setDelete(false); TdLibEngine.deleteChatFromList(chat.id); onBack() }) { Text("Delete", color = Color(0xFFFF7777)) } },
+        dismissButton = { TextButton(onClick = { setDelete(false) }) { Text("Cancel", color = AccentColor) } }, containerColor = PanelColor)
+    if (botDeleteBlock) AlertDialog(onDismissRequest = { setBotDeleteBlock(false) }, title = { Text("Delete and block bot?", color = ThemeText) },
+        text = { Text("Bot ini akan disekat dan sejarah perbualan dipadam. Tindakan ini tidak boleh dibuat asal secara automatik.", color = MutedText) },
+        confirmButton = { TextButton(onClick = { setBotDeleteBlock(false); chatId?.let { TdLibEngine.deleteAndBlockBot(it) } }) { Text("Delete and block", color = Color(0xFFFF7777)) } },
+        dismissButton = { TextButton(onClick = { setBotDeleteBlock(false) }) { Text("Cancel", color = AccentColor) } }, containerColor = PanelColor)
+    if (block && chat != null) AlertDialog(onDismissRequest = { setBlock(false) }, title = { Text("Block user?", color = ThemeText) },
+        text = { Text("Pengguna ini tidak lagi boleh menghubungi anda melalui Telegram.", color = MutedText) },
+        confirmButton = { TextButton(onClick = { setBlock(false); TdLibEngine.blockPrivateUser(chat.id) { _, msg -> android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show() } }) { Text("Block", color = Color(0xFFFF7777)) } },
+        dismissButton = { TextButton(onClick = { setBlock(false) }) { Text("Cancel", color = AccentColor) } }, containerColor = PanelColor)
+    if (removeContact && chat != null) AlertDialog(onDismissRequest = { setRemoveContact(false) }, title = { Text("Delete contact?", color = ThemeText) },
+        text = { Text("Kenalan ini akan dibuang daripada senarai kenalan Telegram. Sejarah chat tidak dipadam.", color = MutedText) },
+        confirmButton = { TextButton(onClick = { setRemoveContact(false); TdLibEngine.removePrivateContact(chat.id) { _, msg -> android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show() } }) { Text("Delete contact", color = Color(0xFFFF7777)) } },
+        dismissButton = { TextButton(onClick = { setRemoveContact(false) }) { Text("Cancel", color = AccentColor) } }, containerColor = PanelColor)
+    if (editContact && chat != null) AlertDialog(onDismissRequest = { setEditContact(false) }, title = { Text("Edit Contact", color = ThemeText) },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedTextField(value = contactName, onValueChange = setContactName, label = { Text("Name") }, singleLine = true)
+            OutlinedTextField(value = contactPhone, onValueChange = setContactPhone, label = { Text("Phone number") }, singleLine = true)
+        } },
+        confirmButton = { TextButton(onClick = { if (contactName.isNotBlank()) { TdLibEngine.editPrivateContact(chat.id, contactPhone, contactName) { _, msg -> android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show() }; setEditContact(false) } }) { Text("Save", color = AccentColor) } },
+        dismissButton = { TextButton(onClick = { setEditContact(false) }) { Text("Cancel", color = MutedText) } }, containerColor = PanelColor)
+}
+
+error.isNotBlank() && contacts.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 Text(error, color = Color(0xFFFF8A80), modifier = Modifier.padding(20.dp))
             }
             contacts.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
