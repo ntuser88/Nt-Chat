@@ -90,7 +90,7 @@ internal fun GroupTypePage(
             }
         }
 
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState())
+        Column(Modifier.weight(1f).fillMaxWidth().navigationBarsPadding().verticalScroll(androidx.compose.foundation.rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
 
             Column {
