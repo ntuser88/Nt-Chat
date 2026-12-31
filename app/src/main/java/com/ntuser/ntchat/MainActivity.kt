@@ -993,7 +993,8 @@ private fun NtChatApp(
                         if (homeSearchActive && selectedTab == 0) {
                             OutlinedTextField(value = homeSearchQuery, onValueChange = { homeSearchQuery = it; TdLibEngine.searchGlobal(it) },
                                 modifier = Modifier.weight(1f).height(48.dp), singleLine = true,
-                                placeholder = { Text("Search", color = MutedText) },
+                                textStyle = LocalTextStyle.current.copy(fontSize = 13.sp),
+                                placeholder = { Text("Search", color = MutedText, fontSize = 13.sp, maxLines = 1) },
                                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search", tint = AccentColor) },
                                 trailingIcon = { IconButton(onClick = { homeSearchActive = false; homeSearchQuery = ""; TdLibEngine.searchGlobal("") }) { Icon(Icons.Default.Close, contentDescription = "Close search", tint = MutedText) } },
                                 shape = RoundedCornerShape(24.dp),
