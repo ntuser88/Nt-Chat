@@ -43,7 +43,8 @@ internal fun GroupAddMembersPage(
         contacts.filter { query.isBlank() || it.name.contains(query, true) || it.username.contains(query, true) }
     }
 
-    Column(Modifier.fillMaxSize().background(bg)) {
+    Box(Modifier.fillMaxSize().background(bg)) {
+        Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -95,7 +96,7 @@ internal fun GroupAddMembersPage(
                 Text(error, color = Color(0xFFFF858C), fontSize = 13.sp)
             }
         } else {
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 12.dp)) {
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 88.dp)) {
                 items(visibleContacts, key = { it.userId }) { contact ->
                     val alreadyAdded = contact.userId in existingMemberIds
                     val isSelected = contact.userId in selected
@@ -144,17 +145,29 @@ internal fun GroupAddMembersPage(
             }
         }
 
+        }
         if (selected.isNotEmpty()) {
-            Button(
+            FloatingActionButton(
                 onClick = { onAddMembers(selected.toLongArray()) },
-                enabled = !actionBusy,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).height(48.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = purple, contentColor = Color(0xFF17131F)),
-                shape = RoundedCornerShape(13.dp)
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 20.dp),
+                shape = CircleShape,
+                containerColor = Color(0xFF25C76A),
+                contentColor = Color.White
             ) {
-                if (actionBusy) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                else Text("Add ${selected.size} member${if (selected.size == 1) "" else "s"}",
-                    fontWeight = FontWeight.SemiBold)
+                if (actionBusy) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(24.dp),
+                        color = Color.White,
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Icon(
+                        Icons.Default.Check,
+                        contentDescription = "Add ${selected.size} members",
+                        modifier = Modifier.size(27.dp),
+                        tint = Color.White
+                    )
+                }
             }
         }
     }
