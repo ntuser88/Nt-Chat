@@ -92,7 +92,7 @@ internal fun GroupMembersDialogHost(
                     }
                 }
             },
-            onOpenInviteLinks = { onDismiss(); onOpenInviteLinks() }
+            onOpenInviteLinks = onOpenInviteLinks
         )
     }
 }
