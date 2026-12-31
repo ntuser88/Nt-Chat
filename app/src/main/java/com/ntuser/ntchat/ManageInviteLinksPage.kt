@@ -66,9 +66,11 @@ internal fun ManageInviteLinksPage(
     }
 
     Column(Modifier.fillMaxSize().background(bg)) {
-        Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back", tint = Color.White) }
-            Text("Invite Links", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        if (editingLink == null && selectedLink == null) {
+            Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back", tint = Color.White) }
+                Text("Invite Links", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            }
         }
         if (editingLink != null) {
             EditInviteLinkPage(
@@ -341,14 +343,17 @@ private fun EditInviteLinkPage(
                 }
                 HorizontalDivider(color = Color.White.copy(alpha = .08f), modifier = Modifier.padding(vertical = 10.dp))
                 Text("Set custom duration", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                OutlinedTextField(value = customHours, onValueChange = { value -> customHours = value.filter(Char::isDigit).take(5); customMode = true },
+                OutlinedTextField(value = customHours, onValueChange = { value ->
+                    customHours = value.filter(Char::isDigit).take(5)
+                    customMode = true
+                    duration = customHours.toLongOrNull()?.coerceIn(1, 876000)?.times(3600L) ?: 0L
+                },
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true, label = { Text("Duration in hours") },
                     placeholder = { Text("Enter hours") }, colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = purple, unfocusedBorderColor = muted.copy(alpha = .5f),
                         focusedLabelColor = purple, cursorColor = purple, focusedTextColor = Color.White, unfocusedTextColor = Color.White))
                 if (customMode) {
                     Text("Custom duration selected", color = purple, fontSize = 11.sp, modifier = Modifier.padding(top = 5.dp))
-                    if (customHours.isNotBlank()) duration = customHours.toLongOrNull()?.coerceIn(1, 876000)?.times(3600L) ?: duration
                 }
             }
             Text("You can make the link expire after a certain time.", color = muted, fontSize = 11.sp, lineHeight = 16.sp)
