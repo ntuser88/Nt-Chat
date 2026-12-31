@@ -4646,117 +4646,24 @@ ChatScreenSection {
             onDismiss = { showReactionsPage = false; showEditGroupPage = true },
             onSelect = { groupReactionsMode = it }
         )
-        if (showGroupTypePage && currentChat != null && currentChat.isGroup) {
-            Dialog(
-                onDismissRequest = { if (!groupTypeBusy) { showGroupTypePage = false; showEditGroupPage = true } },
-                properties = DialogProperties(usePlatformDefaultWidth = false)
-            ) {
-                GroupTypePage(
-                    isPublic = groupTypeIsPublic,
-                    username = groupTypeUsername,
-                    inviteLink = groupInviteLinksForType.firstOrNull { it.isPrimary }?.inviteLink
-                        ?: groupInviteLinksForType.firstOrNull()?.inviteLink.orEmpty(),
-                    approveNewMembers = groupTypeApproveNewMembers,
-                    restrictSavingContent = groupTypeProtectContent,
-                    busy = groupTypeBusy,
-                    onBack = { if (!groupTypeBusy) { showGroupTypePage = false; showEditGroupPage = true } },
-                    onSaveType = { makePublic, publicName ->
-                        if (!groupTypeBusy) {
-                            groupTypeBusy = true
-                            TdLibEngine.setGroupPublicUsername(currentChat.id, makePublic, publicName) { success, message ->
-                                groupTypeBusy = false
-                                android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
-                                if (success) {
-                                    groupTypeIsPublic = makePublic
-                                    groupTypeUsername = if (makePublic) publicName.removePrefix("@") else ""
-                                    showGroupTypePage = false
-                                    showEditGroupPage = true
-                                    TdLibEngine.loadGroupInfo(currentChat.id)
-                                    TdLibEngine.loadGroupInviteLinks(currentChat.id)
-                                }
-                            }
-                        }
-                    },
-                    onManageInviteLinks = {
-                        if (!groupTypeBusy) {
-                            showGroupTypePage = false
-                            showManageInviteLinksPage = true
-                            TdLibEngine.loadGroupInviteLinks(currentChat.id)
-                        }
-                    },
-                    onApproveChange = { enabled ->
-                        if (!groupTypeBusy) {
-                            val previous = groupTypeApproveNewMembers
-                            groupTypeApproveNewMembers = enabled
-                            groupTypeBusy = true
-                            TdLibEngine.setGroupJoinApproval(currentChat.id, enabled) { success, message ->
-                                groupTypeBusy = false
-                                if (!success) groupTypeApproveNewMembers = previous
-                                android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
-                            }
-                        }
-                    },
-                    onProtectionChange = { enabled ->
-                        if (!groupTypeBusy) {
-                            val previous = groupTypeProtectContent
-                            groupTypeProtectContent = enabled
-                            groupTypeBusy = true
-                            TdLibEngine.setGroupContentProtection(currentChat.id, enabled) { success, message ->
-                                groupTypeBusy = false
-                                if (!success) groupTypeProtectContent = previous
-                                android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
-                            }
-                        }
-                    },
-                    onCopyInviteLink = {
-                        val link = groupInviteLinksForType.firstOrNull { it.isPrimary }?.inviteLink
-                            ?: groupInviteLinksForType.firstOrNull()?.inviteLink.orEmpty()
-                        if (link.isNotBlank()) {
-                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Invite link", link))
-                            android.widget.Toast.makeText(context, "Invite link copied.", android.widget.Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                    onShareInviteLink = {
-                        val link = groupInviteLinksForType.firstOrNull { it.isPrimary }?.inviteLink
-                            ?: groupInviteLinksForType.firstOrNull()?.inviteLink.orEmpty()
-                        if (link.isNotBlank()) {
-                            val share = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(android.content.Intent.EXTRA_TEXT, link)
-                            }
-                            context.startActivity(android.content.Intent.createChooser(share, "Share invite link"))
-                        }
-                    },
-                    onRevokeInviteLink = {
-                        if (!groupTypeBusy) {
-                            inviteLinkToRevoke = groupInviteLinksForType.firstOrNull { it.isPrimary }
-                                ?: groupInviteLinksForType.firstOrNull()
-                        }
-                    },
-                    onShareQrCode = { bitmap ->
-                        runCatching {
-                            val qrFile = java.io.File.createTempFile("ntchat_group_invite_qr_", ".png", context.cacheDir)
-                            java.io.FileOutputStream(qrFile).use { output ->
-                                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output)
-                            }
-                            val qrUri = androidx.core.content.FileProvider.getUriForFile(
-                                context, context.packageName + ".fileprovider", qrFile
-                            )
-                            val share = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                                type = "image/png"
-                                putExtra(android.content.Intent.EXTRA_STREAM, qrUri)
-                                clipData = android.content.ClipData.newUri(context.contentResolver, "Group invite QR code", qrUri)
-                                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            }
-                            context.startActivity(android.content.Intent.createChooser(share, "Share QR Code"))
-                        }.onFailure { error ->
-                            android.widget.Toast.makeText(context, "Gagal berkongsi QR Code: " + (error.message ?: "ralat"), android.widget.Toast.LENGTH_LONG).show()
-                        }
-                    }
-                )
-            }
-        }
+        GroupTypeDialogHost(
+            visible = showGroupTypePage && currentChat != null && currentChat.isGroup,
+            chatId = currentChat?.id ?: 0L,
+            isPublic = groupTypeIsPublic,
+            username = groupTypeUsername,
+            inviteLinks = groupInviteLinksForType,
+            approveNewMembers = groupTypeApproveNewMembers,
+            protectContent = groupTypeProtectContent,
+            busy = groupTypeBusy,
+            onBusyChange = { groupTypeBusy = it },
+            onPublicChange = { groupTypeIsPublic = it },
+            onUsernameChange = { groupTypeUsername = it },
+            onApproveChange = { groupTypeApproveNewMembers = it },
+            onProtectChange = { groupTypeProtectContent = it },
+            onClose = { showGroupTypePage = false; showEditGroupPage = true },
+            onOpenInviteLinks = { showGroupTypePage = false; showManageInviteLinksPage = true },
+            onRevokeInviteLink = { inviteLinkToRevoke = it }
+        )
         if (showManageInviteLinksPage && currentChat != null && currentChat.isGroup) {
             ManageInviteLinksDialog(
                 chatId = currentChat.id,
