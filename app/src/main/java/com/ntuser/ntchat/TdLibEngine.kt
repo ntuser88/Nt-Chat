@@ -771,7 +771,12 @@ object TdLibEngine {
                         val name = listOf(user.firstName, user.lastName).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "Pengguna Telegram" }
                         val status = memberById[userId]?.status
                         val admin = status as? TdApi.ChatMemberStatusAdministrator
-                        rows[userId] = TelegramContactRow(userId, name, "", isAdmin = admin != null, isOwner = status is TdApi.ChatMemberStatusCreator, canBeEdited = admin?.canBeEdited == true)
+                        val onlineTime = when (val userStatus = user.status) {
+                            is TdApi.UserStatusOnline -> userStatus.expires.toLong()
+                            is TdApi.UserStatusOffline -> userStatus.wasOnline.toLong()
+                            else -> 0L
+                        }
+                        rows[userId] = TelegramContactRow(userId, name, "", isAdmin = admin != null, isOwner = status is TdApi.ChatMemberStatusCreator, canBeEdited = admin?.canBeEdited == true, lastSeenTime = onlineTime)
                     }
                     if (remaining.decrementAndGet() == 0) groupInfoState.value = TelegramGroupInfo(chatId, chat.title, description, count, rows.values.sortedBy { it.name.lowercase() })
                 } ?: run { if (remaining.decrementAndGet() == 0) groupInfoState.value = TelegramGroupInfo(chatId, chat.title, description, count, rows.values.toList()) }
@@ -1058,6 +1063,37 @@ object TdLibEngine {
             else {
                 val error = result as? TdApi.Error
                 onResult(false, error?.let { "Gagal mengubah Aggressive Anti-Spam (${it.code}): ${it.message}" } ?: "Tetapan Anti-Spam tidak dapat diubah.")
+            }
+        } ?: onResult(false, "TDLib belum bersedia.")
+    }
+
+    fun loadGroupHiddenMembers(chatId: Long, onResult: (Boolean, Boolean, Boolean, String?) -> Unit) {
+        val type = chats[chatId]?.type as? TdApi.ChatTypeSupergroup
+        if (type == null || type.isChannel) {
+            onResult(false, false, false, "Hide Members hanya tersedia untuk supergroup.")
+            return
+        }
+        client?.send(TdApi.GetSupergroupFullInfo(type.supergroupId)) { result ->
+            if (result is TdApi.SupergroupFullInfo) {
+                onResult(result.hasHiddenMembers, result.canHideMembers, true, null)
+            } else {
+                val error = result as? TdApi.Error
+                onResult(false, false, false, error?.message ?: "Tetapan Hide Members tidak dapat dimuatkan.")
+            }
+        } ?: onResult(false, false, false, "TDLib belum bersedia.")
+    }
+
+    fun setGroupHiddenMembers(chatId: Long, enabled: Boolean, onResult: (Boolean, String) -> Unit) {
+        val type = chats[chatId]?.type as? TdApi.ChatTypeSupergroup
+        if (type == null || type.isChannel) {
+            onResult(false, "Hide Members hanya tersedia untuk supergroup.")
+            return
+        }
+        client?.send(TdApi.ToggleSupergroupHasHiddenMembers(type.supergroupId, enabled)) { result ->
+            if (result is TdApi.Ok) onResult(true, if (enabled) "Senarai ahli disembunyikan daripada bukan admin." else "Senarai ahli dipaparkan semula.")
+            else {
+                val error = result as? TdApi.Error
+                onResult(false, error?.let { "Gagal mengubah Hide Members (${it.code}): ${it.message}" } ?: "Tetapan Hide Members tidak dapat diubah.")
             }
         } ?: onResult(false, "TDLib belum bersedia.")
     }
