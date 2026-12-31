@@ -229,6 +229,10 @@ internal fun GroupEditPage(
     GroupMembersDialogHost(
         visible = showMembers,
         chatId = chatId,
-        onDismiss = { showMembers = false }
+        onDismiss = { showMembers = false },
+        onOpenInviteLinks = {
+            showMembers = false
+            onInviteLinks()
+        }
     )
 }
