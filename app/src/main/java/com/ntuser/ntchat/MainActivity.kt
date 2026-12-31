@@ -2007,7 +2007,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, chatListLines: Int, hom
                         DropdownMenuItem(text = { Text("Kosongkan sejarah") }, leadingIcon = { Icon(Icons.Default.DeleteSweep, contentDescription = null) }, onClick = { showSelectionActions = false; showClearSelectionConfirm = true })
                     }
                 }
-            } else {
+            } else if (!globalSearchMode) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (showingArchived) localizedText(appLanguage, "Arkib", "Archived Chats") else localizedText(appLanguage, "Mesej", "Messages"), color = ThemeText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
                     Text("${visibleChats.size}", Modifier.padding(start = 7.dp), color = MutedText, fontSize = 12.sp)
