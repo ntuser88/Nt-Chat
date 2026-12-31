@@ -8417,6 +8417,32 @@ ChatScreenSection {
         onDismiss = { showScheduledMessages = false },
         onMessagesChanged = { scheduledMessages = it }
     )
+    VoiceCallOverlay(
+        appLanguage = appLanguage,
+        title = title,
+        voiceMuted = voiceMuted,
+        onVoiceMutedChange = { voiceMuted = it },
+        onAcceptPermissionAction = { callPermissionAction = "accept" },
+        onRequestVideoPermission = { callVideoPermission.launch(arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA)) },
+        onRequestMicrophonePermission = { callMicrophonePermission.launch(Manifest.permission.RECORD_AUDIO) }
+    )
+}
+
+
+
+@Composable
+private fun VoiceCallOverlay(
+    appLanguage: String,
+    title: String,
+    voiceMuted: Boolean,
+    onVoiceMutedChange: (Boolean) -> Unit,
+    onAcceptPermissionAction: () -> Unit,
+    onRequestVideoPermission: () -> Unit,
+    onRequestMicrophonePermission: () -> Unit
+) {
+    val context = LocalContext.current
+    val voiceCall by TdLibEngine.voiceCallState
+    val voiceCallError by TdLibEngine.voiceCallErrorState
     if (voiceCall != null) {
         val active = voiceCall!!
         var cameraEnabled by remember(active.id) { mutableStateOf(true) }
@@ -8530,7 +8556,7 @@ ChatScreenSection {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     AnimatedPressIconButton(
                                         onClick = {
-                                            voiceMuted = !voiceMuted
+                                            onVoiceMutedChange(!voiceMuted)
                                             TdLibEngine.setVoiceCallMuted(voiceMuted)
                                         },
                                         modifier = Modifier.size(50.dp).clip(CircleShape)
@@ -8576,7 +8602,7 @@ ChatScreenSection {
                                     AnimatedPressIconButton(
                                         onClick = {
                                             TdLibEngine.endVoiceCall()
-                                            voiceMuted = false
+                                            onVoiceMutedChange(false)
                                         },
                                         modifier = Modifier.size(50.dp).clip(CircleShape).background(Color(0xFFD94343))
                                     ) {
@@ -8675,7 +8701,7 @@ ChatScreenSection {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 AnimatedPressIconButton(
                                     onClick = {
-                                        voiceMuted = !voiceMuted
+                                        onVoiceMutedChange(!voiceMuted)
                                         TdLibEngine.setVoiceCallMuted(voiceMuted)
                                     },
                                     modifier = Modifier.size(58.dp).clip(CircleShape)
@@ -8724,7 +8750,7 @@ ChatScreenSection {
                                 AnimatedPressIconButton(
                                     onClick = {
                                         TdLibEngine.endVoiceCall()
-                                        voiceMuted = false
+                                        onVoiceMutedChange(false)
                                     },
                                     modifier = Modifier.size(58.dp).clip(CircleShape)
                                         .background(Color(0xFFD94343))
@@ -8752,16 +8778,16 @@ ChatScreenSection {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 AnimatedPressIconButton(
                                     onClick = {
-                                        callPermissionAction = "accept"
+                                        onAcceptPermissionAction()
                                         if (active.isVideo) {
                                             val audioGranted = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
                                             val cameraGranted = context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
                                             if (audioGranted && cameraGranted) TdLibEngine.acceptVoiceCall()
-                                            else callVideoPermission.launch(arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA))
+                                            else onRequestVideoPermission()
                                         } else if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                                             TdLibEngine.acceptVoiceCall()
                                         } else {
-                                            callMicrophonePermission.launch(Manifest.permission.RECORD_AUDIO)
+                                            onRequestMicrophonePermission()
                                         }
                                     },
                                     modifier = Modifier.size(64.dp).clip(CircleShape).background(Color(0xFF20A464))
@@ -8792,8 +8818,6 @@ ChatScreenSection {
         }
     }
 }
-
-
 
 @Composable
 private fun ColumnScope.ChatScreenSection(content: @Composable ColumnScope.() -> Unit) {
