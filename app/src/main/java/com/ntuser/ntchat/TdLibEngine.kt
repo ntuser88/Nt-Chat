@@ -2336,7 +2336,7 @@ object TdLibEngine {
         client?.send(TdApi.GetForumTopics(chatId, "", 0L, false, false, 0, 0L, 0, 100)) { result ->
             forumTopicsLoadingState.value = false
             if (result is TdApi.ForumTopics) {
-                forumTopicsState.value = result.topics.orEmpty().map { topic ->
+                forumTopicsState.value = result.topics.orEmpty().filterNot { topic -> topic.info.isGeneral }.map { topic ->
                     TelegramForumTopicRow(
                         topic.info.forumTopicId,
                         topic.info.name,
