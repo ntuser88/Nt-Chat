@@ -4793,12 +4793,30 @@ ChatScreenSection {
                             context.startActivity(android.content.Intent.createChooser(share, "Share invite link"))
                         }
                     },
-                    onInviteLinkMenu = {
+                    onRevokeInviteLink = {
                         if (!groupTypeBusy) {
-                            showGroupTypePage = false
-                            showGroupInfo = true
-                            TdLibEngine.loadGroupInfo(currentChat.id)
-                            TdLibEngine.loadGroupInviteLinks(currentChat.id)
+                            inviteLinkToRevoke = groupInviteLinksForType.firstOrNull { it.isPrimary }
+                                ?: groupInviteLinksForType.firstOrNull()
+                        }
+                    },
+                    onShareQrCode = { bitmap ->
+                        runCatching {
+                            val qrFile = java.io.File.createTempFile("ntchat_group_invite_qr_", ".png", context.cacheDir)
+                            java.io.FileOutputStream(qrFile).use { output ->
+                                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output)
+                            }
+                            val qrUri = androidx.core.content.FileProvider.getUriForFile(
+                                context, context.packageName + ".fileprovider", qrFile
+                            )
+                            val share = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                type = "image/png"
+                                putExtra(android.content.Intent.EXTRA_STREAM, qrUri)
+                                clipData = android.content.ClipData.newUri(context.contentResolver, "Group invite QR code", qrUri)
+                                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            context.startActivity(android.content.Intent.createChooser(share, "Share QR Code"))
+                        }.onFailure { error ->
+                            android.widget.Toast.makeText(context, "Gagal berkongsi QR Code: " + (error.message ?: "ralat"), android.widget.Toast.LENGTH_LONG).show()
                         }
                     }
                 )
