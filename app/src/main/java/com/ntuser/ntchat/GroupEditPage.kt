@@ -50,7 +50,6 @@ internal fun GroupEditPage(
     onTopicsChange: (Boolean) -> Unit,
     onGroupType: () -> Unit,
     onAppearance: () -> Unit,
-    onPermissions: () -> Unit,
     onInviteLinks: () -> Unit,
     onAdministrators: () -> Unit,
     onMembers: () -> Unit,
@@ -62,6 +61,7 @@ internal fun GroupEditPage(
     var name by remember(groupName) { mutableStateOf(groupName) }
     var about by remember(description) { mutableStateOf(description) }
     var showReactions by remember(chatId) { mutableStateOf(false) }
+    var showPermissions by remember(chatId) { mutableStateOf(false) }
     val cardColor = Color(0xFF19191D)
     val softPurple = Color(0xFFC3A4FF)
     val softBlue = Color(0xFF75BFFF)
@@ -180,7 +180,7 @@ internal fun GroupEditPage(
             SectionCard {
                 SettingRow(Icons.Default.FavoriteBorder, "Reactions", "All") { showReactions = true }
                 HorizontalDivider(color = Color.White.copy(alpha = .07f))
-                SettingRow(Icons.Default.Lock, "Permissions", "12/16") { onPermissions() }
+                SettingRow(Icons.Default.Lock, "Permissions", "12/16") { showPermissions = true }
                 HorizontalDivider(color = Color.White.copy(alpha = .07f))
                 SettingRow(Icons.Default.Link, "Invite Links", inviteLinkCount.toString()) { onInviteLinks() }
                 HorizontalDivider(color = Color.White.copy(alpha = .07f))
@@ -213,5 +213,10 @@ internal fun GroupEditPage(
         visible = showReactions,
         chatId = chatId,
         onDismiss = { showReactions = false }
+    )
+    GroupPermissionsDialogHost(
+        visible = showPermissions,
+        chatId = chatId,
+        onDismiss = { showPermissions = false }
     )
 }
