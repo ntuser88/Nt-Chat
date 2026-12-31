@@ -847,7 +847,7 @@ object TdLibEngine {
 
     fun loadGroupRecentActions(chatId: Long, onResult: (List<TelegramGroupActionRow>, String?) -> Unit) {
         val filters = TdApi.ChatEventLogFilters(
-            true, true, true, true, true, true, true,
+            true, true, true, true, true, true, true, true,
             true, true, true, true, true, true, true
         )
         client?.send(TdApi.GetChatEventLog(chatId, "", 0L, 100, filters, longArrayOf())) { result ->
