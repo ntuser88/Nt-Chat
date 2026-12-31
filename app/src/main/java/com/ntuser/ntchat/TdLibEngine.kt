@@ -22,6 +22,13 @@ data class TelegramNetworkUsage(
 data class TelegramNetworkUsageByType(val type: String, val sentBytes: Long, val receivedBytes: Long)
 data class TelegramNetworkUsageByMedia(val type: String, val sentBytes: Long, val receivedBytes: Long)
 
+data class TelegramGroupActionRow(
+    val id: Long,
+    val date: Int,
+    val actorName: String,
+    val action: String
+)
+
 data class TelegramGroupBoostStatistics(
     val level: Int,
     val boostCount: Int,
@@ -836,6 +843,69 @@ object TdLibEngine {
                 onResult(false, error?.let { "Boost gagal (${it.code}): ${it.message}" } ?: "Boost tidak berjaya.")
             }
         } ?: onResult(false, "TDLib belum bersedia.")
+    }
+
+    fun loadGroupRecentActions(chatId: Long, onResult: (List<TelegramGroupActionRow>, String?) -> Unit) {
+        val filters = TdApi.ChatEventLogFilters(
+            true, true, true, true, true, true, true,
+            true, true, true, true, true, true, true
+        )
+        client?.send(TdApi.GetChatEventLog(chatId, "", 0L, 100, filters, longArrayOf())) { result ->
+            if (result is TdApi.ChatEvents) {
+                val events = result.events
+                if (events.isEmpty()) {
+                    onResult(emptyList(), null)
+                } else {
+                    val rows = java.util.Collections.synchronizedList(mutableListOf<TelegramGroupActionRow>())
+                    val remaining = java.util.concurrent.atomic.AtomicInteger(events.size)
+                    events.forEach { event ->
+                        val actionName = when (val action = event.action) {
+                            is TdApi.ChatEventMemberJoined -> "Member joined"
+                            is TdApi.ChatEventMemberJoinedByInviteLink -> "Member joined via invite link"
+                            is TdApi.ChatEventMemberJoinedByRequest -> "Join request approved"
+                            is TdApi.ChatEventMemberInvited -> "Member invited"
+                            is TdApi.ChatEventMemberLeft -> "Member left"
+                            is TdApi.ChatEventMemberPromoted -> "Admin permissions changed"
+                            is TdApi.ChatEventMemberRestricted -> "Member permissions changed"
+                            is TdApi.ChatEventMessageEdited -> "Message edited"
+                            is TdApi.ChatEventMessageDeleted -> "Message deleted"
+                            is TdApi.ChatEventMessagePinned -> "Message pinned"
+                            is TdApi.ChatEventMessageUnpinned -> "Message unpinned"
+                            is TdApi.ChatEventTitleChanged -> "Group name changed"
+                            is TdApi.ChatEventDescriptionChanged -> "Group description changed"
+                            is TdApi.ChatEventPhotoChanged -> "Group photo changed"
+                            is TdApi.ChatEventPermissionsChanged -> "Group permissions changed"
+                            is TdApi.ChatEventInviteLinkEdited -> "Invite link edited"
+                            is TdApi.ChatEventInviteLinkRevoked -> "Invite link revoked"
+                            is TdApi.ChatEventInviteLinkDeleted -> "Invite link deleted"
+                            is TdApi.ChatEventSlowModeDelayChanged -> "Slow mode changed"
+                            is TdApi.ChatEventAvailableReactionsChanged -> "Reactions changed"
+                            is TdApi.ChatEventIsForumToggled -> "Topics setting changed"
+                            else -> action?.javaClass?.simpleName?.removePrefix("ChatEvent") ?: "Group action"
+                        }
+                        val sender = event.memberId
+                        if (sender is TdApi.MessageSenderUser) {
+                            client?.send(TdApi.GetUser(sender.userId)) { userResult ->
+                                val user = userResult as? TdApi.User
+                                val actor = user?.let { listOf(it.firstName, it.lastName).filter(String::isNotBlank).joinToString(" ") }
+                                    ?.ifBlank { "Admin" } ?: "Admin"
+                                rows.add(TelegramGroupActionRow(event.id, event.date, actor, actionName))
+                                if (remaining.decrementAndGet() == 0) onResult(rows.sortedByDescending { it.date }, null)
+                            } ?: run {
+                                rows.add(TelegramGroupActionRow(event.id, event.date, "Admin", actionName))
+                                if (remaining.decrementAndGet() == 0) onResult(rows.sortedByDescending { it.date }, null)
+                            }
+                        } else {
+                            rows.add(TelegramGroupActionRow(event.id, event.date, "Admin", actionName))
+                            if (remaining.decrementAndGet() == 0) onResult(rows.sortedByDescending { it.date }, null)
+                        }
+                    }
+                }
+            } else {
+                val error = result as? TdApi.Error
+                onResult(emptyList(), error?.let { "Log tindakan tidak dapat dimuatkan (${it.code}): ${it.message}" } ?: "Log tindakan tidak dapat dimuatkan.")
+            }
+        } ?: onResult(emptyList(), "TDLib belum bersedia.")
     }
 
     fun loadGroupBoostStatistics(chatId: Long, onResult: (TelegramGroupBoostStatistics?, String?) -> Unit) {
