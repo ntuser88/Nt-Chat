@@ -1790,7 +1790,7 @@ private fun NtChatApp(
                                 }
                             }
                         )
-                        else -> ChatsScreen(appLanguage = appLanguage, chatListLines = chatListLines, homeChatListState = homeChatListState, homeSearchActive = homeSearchActive, homeSearchQuery = homeSearchQuery, onChatClick = { chat ->
+                        else -> ChatsScreen(appLanguage = appLanguage, chatListLines = chatListLines, homeChatListState = homeChatListState, homeSearchActive = homeSearchActive, homeSearchQuery = homeSearchQuery, onSearchQueryChange = { query -> homeSearchQuery = query }, onChatClick = { chat ->
                             openChatId = chat.id
                             TdLibEngine.openChat(chat.id)
                         }, onOpenCreateMenu = { selectedTab = 4 }, onSetAppearance = { light ->
