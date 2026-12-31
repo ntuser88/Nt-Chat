@@ -987,7 +987,7 @@ private fun NtChatApp(
                 }
                 if (openChatId == null) {
                     Row(
-                        Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
+                        Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = if (homeSearchActive && selectedTab == 0) 2.dp else 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (homeSearchActive && selectedTab == 0) {
@@ -2087,7 +2087,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, chatListLines: Int, hom
             }
         }
         if (globalSearchMode && !showingArchived) {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 1.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 0.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 listOf("Chats", "Channels", "Apps", "Posts", "Media", "Downloads", "Links", "Files", "Music", "Voice").forEach { tab ->
                     val active = selectedSearchTab == tab
                     Surface(
@@ -2095,7 +2095,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, chatListLines: Int, hom
                         shape = RoundedCornerShape(18.dp),
                         modifier = Modifier.clickable { selectedSearchTab = tab; showFullGlobalSearch = false }
                     ) {
-                        Text(tab, Modifier.padding(horizontal = 13.dp, vertical = 7.dp), color = if (active) AccentColor else MutedText, fontSize = 12.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
+                        Text(tab, Modifier.padding(horizontal = 13.dp, vertical = 6.dp), color = if (active) AccentColor else MutedText, fontSize = 12.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
                     }
                 }
             }
