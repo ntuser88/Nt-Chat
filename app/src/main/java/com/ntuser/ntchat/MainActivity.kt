@@ -2962,6 +2962,27 @@ private fun ColumnScope.ChatScreen(
     val forumTopicsLoading by TdLibEngine.forumTopicsLoadingState
     val forumTopicsError by TdLibEngine.forumTopicsErrorState
     val activeForumTopicId by TdLibEngine.activeForumTopicIdState
+    // Muat status Forum dan senarai topik setiap kali chat bertukar.
+    // Elakkan sidebar memaparkan senarai kosong atau topik daripada group sebelumnya.
+    LaunchedEffect(activeChatId, isGroupChat) {
+        val topicChatId = activeChatId
+        forumTopicsEnabledForChat = false
+        if (!isGroupChat || topicChatId == null) {
+            TdLibEngine.forumTopicsState.value = emptyList()
+        } else {
+            TdLibEngine.loadGroupTopicsEnabled(topicChatId) { enabled ->
+                if (activeChatId == topicChatId) {
+                    groupTopicsEnabled = enabled
+                    forumTopicsEnabledForChat = enabled
+                    if (enabled) {
+                        TdLibEngine.loadForumTopics(topicChatId)
+                    } else {
+                        TdLibEngine.forumTopicsState.value = emptyList()
+                    }
+                }
+            }
+        }
+    }
     var renameDraft by remember { mutableStateOf("") }
     var renameBusy by remember { mutableStateOf(false) }
     var renameMessage by remember { mutableStateOf("") }
