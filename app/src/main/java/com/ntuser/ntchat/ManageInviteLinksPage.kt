@@ -148,7 +148,6 @@ internal fun ManageInviteLinksPage(
                                     val approval = if (link.createsJoinRequest) "approval required" else "anyone can join"
                                     Text("$joined • $approval", color = muted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
                                 }
-                                IconButton(onClick = { menuLink = link }) { Icon(Icons.Default.MoreVert, null, tint = muted) }
                             }
                             if (index < extraLinks.lastIndex) HorizontalDivider(color = Color.White.copy(alpha = .06f))
                         }
