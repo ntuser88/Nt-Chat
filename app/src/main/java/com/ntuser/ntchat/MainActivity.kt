@@ -5498,6 +5498,7 @@ ChatScreenSection {
                 }
             }
         } else {
+        ChatScreenSection {
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 if (wallpaperBitmap != null) {
                     Image(
@@ -6464,9 +6465,11 @@ ChatScreenSection {
                 }
             }
         }
+        }
         if (expandedMedia.isNotEmpty()) {
             val currentMedia = expandedMedia.getOrNull(expandedMediaIndex)
             val mediaPath = currentMedia?.mediaPath.orEmpty()
+        ChatScreenSection {
             Dialog(onDismissRequest = { expandedMedia = emptyList(); mediaFullscreen = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 AnimatedVisibility(
                     visible = true,
@@ -6641,6 +6644,7 @@ ChatScreenSection {
                 }
                 }
             }
+        }
         }
         if (showMediaInfo) {
             val infoItem = expandedMedia.getOrNull(expandedMediaIndex)
@@ -7564,6 +7568,7 @@ ChatScreenSection {
                 textContentColor = ThemeText
             )
         }
+        ChatScreenSection {
         Column(Modifier.fillMaxWidth().background(PanelColor)) {
             AnimatedVisibility(visible = showEmojiPicker, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                 val emojiCategories = listOf(
@@ -8295,6 +8300,7 @@ ChatScreenSection {
                     }
                 }
             }
+        }
         }
     }
     ScheduledMessagesDialog(
