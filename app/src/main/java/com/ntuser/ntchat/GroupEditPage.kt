@@ -66,6 +66,7 @@ internal fun GroupEditPage(
     var showMembers by remember(chatId) { mutableStateOf(false) }
     var showStatistics by remember(chatId) { mutableStateOf(false) }
     var showRecentActions by remember(chatId) { mutableStateOf(false) }
+    var showCommunity by remember(chatId) { mutableStateOf(false) }
     val cardColor = Color(0xFF19191D)
     val softPurple = Color(0xFFC3A4FF)
     val softBlue = Color(0xFF75BFFF)
@@ -198,7 +199,7 @@ internal fun GroupEditPage(
             }
 
             SectionCard {
-                Row(Modifier.fillMaxWidth().clickable(onClick = onAddCommunity).padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().clickable { showCommunity = true }.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Group, contentDescription = null, tint = softPurple, modifier = Modifier.size(22.dp))
                     Column(Modifier.weight(1f).padding(start = 13.dp)) {
                         Text("Add Group to a Community", color = softPurple, fontSize = 14.sp, fontWeight = FontWeight.Medium)
@@ -246,4 +247,11 @@ internal fun GroupEditPage(
             onInviteLinks()
         }
     )
+    if (showCommunity) {
+        GroupCommunityPage(
+            chatId = chatId,
+            onBack = { showCommunity = false },
+            onCreateCommunity = onAddCommunity
+        )
+    }
 }
