@@ -2953,6 +2953,7 @@ private fun ColumnScope.ChatScreen(
     var showGroupInfo by remember { mutableStateOf(false) }
     var showEditGroupPage by remember { mutableStateOf(false) }
     var groupEditIsOwner by remember { mutableStateOf(false) }
+    var canAddGroupMembers by remember(activeChatId) { mutableStateOf(false) }
     var groupTopicsEnabled by remember { mutableStateOf(false) }
     var groupTopicsBusy by remember { mutableStateOf(false) }
     var showGroupTypePage by remember { mutableStateOf(false) }
@@ -2975,6 +2976,16 @@ private fun ColumnScope.ChatScreen(
     val forumTopicsLoading by TdLibEngine.forumTopicsLoadingState
     val forumTopicsError by TdLibEngine.forumTopicsErrorState
     val activeForumTopicId by TdLibEngine.activeForumTopicIdState
+    LaunchedEffect(activeChatId, isGroupChat) {
+        val permissionChatId = activeChatId
+        canAddGroupMembers = false
+        if (permissionChatId != null && isGroupChat) {
+            TdLibEngine.checkCanAddGroupMembers(permissionChatId) { allowed ->
+                if (activeChatId == permissionChatId) canAddGroupMembers = allowed
+            }
+        }
+    }
+
     // Muat status Forum dan senarai topik setiap kali chat bertukar.
     // Elakkan sidebar memaparkan senarai kosong atau topik daripada group sebelumnya.
     LaunchedEffect(activeChatId, isGroupChat) {
@@ -4835,13 +4846,15 @@ ChatScreenSection {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text("Senarai ahli", color = AccentColor, fontWeight = FontWeight.SemiBold)
                             Spacer(Modifier.weight(1f))
-                            TextButton(onClick = {
-                                selectedMemberIds.clear()
-                                addMembersQuery = ""
-                                addMembersMessage = ""
-                                showAddMembers = true
-                                if (availableContacts.isEmpty()) TdLibEngine.loadContacts()
-                            }) { Text("+ Tambah ahli", color = AccentColor) }
+                            if (canAddGroupMembers) {
+                                TextButton(onClick = {
+                                    selectedMemberIds.clear()
+                                    addMembersQuery = ""
+                                    addMembersMessage = ""
+                                    showAddMembers = true
+                                    if (availableContacts.isEmpty()) TdLibEngine.loadContacts()
+                                }) { Text("+ Tambah ahli", color = AccentColor) }
+                            }
                         }
                         HorizontalDivider(color = PanelColor)
                         Text("Pautan Jemputan", color = AccentColor, fontWeight = FontWeight.SemiBold)
