@@ -2956,6 +2956,10 @@ private fun ColumnScope.ChatScreen(
     var groupTopicsEnabled by remember { mutableStateOf(false) }
     var groupTopicsBusy by remember { mutableStateOf(false) }
     var showGroupTypePage by remember { mutableStateOf(false) }
+    var showGroupReactionsPage by remember { mutableStateOf(false) }
+    var groupReactionsMode by remember { mutableStateOf("All reactions") }
+    var groupReactionEmojis by remember { mutableStateOf<List<String>>(emptyList()) }
+    var groupReactionsBusy by remember { mutableStateOf(false) }
     var showManageInviteLinksPage by remember { mutableStateOf(false) }
     var createInviteLinkBusy by remember { mutableStateOf(false) }
     var groupTypeIsPublic by remember { mutableStateOf(false) }
@@ -4609,7 +4613,17 @@ ChatScreenSection {
                         TdLibEngine.loadGroupInviteLinks(targetChatId)
                     },
                     onAppearance = { android.widget.Toast.makeText(context, "Tetapan Appearance belum disambungkan.", android.widget.Toast.LENGTH_SHORT).show() },
-                    onReactions = { android.widget.Toast.makeText(context, "Tetapan Reactions belum disambungkan.", android.widget.Toast.LENGTH_SHORT).show() },
+                    onReactions = {
+                        val targetChatId = currentChat.id
+                        showEditGroupPage = false
+                        showGroupReactionsPage = true
+                        groupReactionsBusy = true
+                        TdLibEngine.loadChatAvailableReactions(targetChatId) { mode, emojis ->
+                            groupReactionsMode = mode
+                            groupReactionEmojis = emojis
+                            groupReactionsBusy = false
+                        }
+                    },
                     onPermissions = { android.widget.Toast.makeText(context, "Tetapan Permissions belum disambungkan.", android.widget.Toast.LENGTH_SHORT).show() },
                     onInviteLinks = {
                         showEditGroupPage = false
@@ -4743,6 +4757,42 @@ ChatScreenSection {
                             context.startActivity(android.content.Intent.createChooser(share, "Share QR Code"))
                         }.onFailure { error ->
                             android.widget.Toast.makeText(context, "Gagal berkongsi QR Code: " + (error.message ?: "ralat"), android.widget.Toast.LENGTH_LONG).show()
+                        }
+                    }
+                )
+            }
+        }
+        if (showGroupReactionsPage && currentChat != null && currentChat.isGroup) {
+            Dialog(
+                onDismissRequest = {
+                    if (!groupReactionsBusy) {
+                        showGroupReactionsPage = false
+                        showEditGroupPage = true
+                    }
+                },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                GroupReactionsPage(
+                    selectedMode = groupReactionsMode,
+                    selectedEmojis = groupReactionEmojis,
+                    busy = groupReactionsBusy,
+                    onBack = {
+                        if (!groupReactionsBusy) {
+                            showGroupReactionsPage = false
+                            showEditGroupPage = true
+                        }
+                    },
+                    onApply = { mode, emojis ->
+                        if (!groupReactionsBusy) {
+                            groupReactionsBusy = true
+                            TdLibEngine.setChatAvailableReactions(currentChat.id, mode, emojis) { success, message ->
+                                groupReactionsBusy = false
+                                android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+                                if (success) {
+                                    groupReactionsMode = mode
+                                    groupReactionEmojis = emojis
+                                }
+                            }
                         }
                     }
                 )
