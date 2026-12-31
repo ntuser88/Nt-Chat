@@ -48,9 +48,9 @@ internal fun GroupBoostStatisticsPage(
     val progress = if (next > 0) (current.toFloat() / (current + next).toFloat()).coerceIn(0f, 1f) else if (level > 0) 1f else 0f
 
     @Composable
-    fun StatCard(value: String, label: String) {
+    fun StatCard(value: String, label: String, modifier: Modifier) {
         Column(
-            Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(card).padding(horizontal = 13.dp, vertical = 15.dp),
+            modifier.clip(RoundedCornerShape(14.dp)).background(card).padding(horizontal = 13.dp, vertical = 15.dp),
             verticalArrangement = Arrangement.Center
         ) {
             Text(value, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
