@@ -1727,7 +1727,7 @@ private fun NtChatApp(
                     ) { tab ->
                         Column(Modifier.fillMaxSize()) {
                     when (tab) {
-                        0 -> ChatsScreen(appLanguage = appLanguage, chatListLines = chatListLines, onChatClick = { chat ->
+                        0 -> ChatsScreen(appLanguage = appLanguage, chatListLines = chatListLines, homeChatListState = homeChatListState, onChatClick = { chat ->
                             openChatId = chat.id
                             TdLibEngine.openChat(chat.id)
                         }, onOpenCreateMenu = { selectedTab = 4 }, onSetAppearance = { light ->
@@ -1760,7 +1760,7 @@ private fun NtChatApp(
                                 }
                             }
                         )
-                        else -> ChatsScreen(appLanguage = appLanguage, chatListLines = chatListLines, onChatClick = { chat ->
+                        else -> ChatsScreen(appLanguage = appLanguage, chatListLines = chatListLines, homeChatListState = homeChatListState, onChatClick = { chat ->
                             openChatId = chat.id
                             TdLibEngine.openChat(chat.id)
                         }, onOpenCreateMenu = { selectedTab = 4 }, onSetAppearance = { light ->
@@ -1839,7 +1839,7 @@ private fun LoginScreen(appLanguage: String, step: String, error: String) {
 
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-private fun ColumnScope.ChatsScreen(appLanguage: String, chatListLines: Int, onChatClick: (TelegramChatRow) -> Unit, onOpenCreateMenu: () -> Unit, onSetAppearance: (Boolean) -> Unit, onOpenSavedMessages: () -> Unit) {
+private fun ColumnScope.ChatsScreen(appLanguage: String, chatListLines: Int, homeChatListState: androidx.compose.foundation.lazy.LazyListState, onChatClick: (TelegramChatRow) -> Unit, onOpenCreateMenu: () -> Unit, onSetAppearance: (Boolean) -> Unit, onOpenSavedMessages: () -> Unit) {
     val chats by TdLibEngine.chatsState
     var searchQuery by remember { mutableStateOf("") }
     var globalSearchMode by remember { mutableStateOf(false) }
