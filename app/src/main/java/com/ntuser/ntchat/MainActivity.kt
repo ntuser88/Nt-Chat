@@ -1879,7 +1879,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, chatListLines: Int, hom
     val globalSearchChats by TdLibEngine.globalSearchChatsState
     val globalSearchLoading by TdLibEngine.globalSearchLoadingState
     var selectedSearchTab by remember { mutableStateOf("Chats") }
-    var selectedMessageChatFilter by remember { mutableStateOf("From all chats") }
+    var selectedMessageChatFilter by remember { mutableStateOf("All Chats") }
     var showMessageChatFilterMenu by remember { mutableStateOf(false) }
     var showFullGlobalSearch by remember { mutableStateOf(false) }
     var selectedChatForMute by remember { mutableStateOf<TelegramChatRow?>(null) }
@@ -2136,7 +2136,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, chatListLines: Int, hom
                     if (selectedSearchTab in listOf("Chats", "Channels", "Apps") && !showFullGlobalSearch) item { Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) { Text("Global search", color = ThemeText, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)); Text("Show more", color = AccentColor, fontSize = 12.sp, modifier = Modifier.clickable { showFullGlobalSearch = true }) } }
                     if (globalSearchChats.isNotEmpty() && selectedSearchTab in listOf("Chats", "Channels", "Apps")) {
                         item { Text("Chat awam & channel", Modifier.fillMaxWidth().padding(start = 20.dp, top = 12.dp, bottom = 4.dp), color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
-                        items(globalSearchChats.filter { chat -> when (selectedSearchTab) { "Channels", "Posts" -> chat.isChannel; "Apps" -> chat.isBot; else -> true } }, key = { "global-chat-${it.id}" }) { chat ->
+                        items(globalSearchChats.filter { chat -> when (selectedSearchTab) { "Channels", "Posts" -> chat.isChannel; "Apps" -> chat.isBot; else -> true } }.let { results -> if (showFullGlobalSearch) results else results.take(3) }, key = { "global-chat-${it.id}" }) { chat ->
                             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clip(RoundedCornerShape(14.dp))
                                 .combinedClickable(onClick = { onChatClick(chat) }, onLongClick = { selectedChatForMute = chat }).padding(10.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
@@ -2154,9 +2154,9 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, chatListLines: Int, hom
                         item { Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text("Messages", color = ThemeText, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                             Box {
-                                Text("$"+"{selectedMessageChatFilter}  ⇅", color = AccentColor, fontSize = 11.sp, modifier = Modifier.clickable { showMessageChatFilterMenu = true })
+                                Text("$"+"{selectedMessageChatFilter}  ▾", color = AccentColor, fontSize = 11.sp, modifier = Modifier.clickable { showMessageChatFilterMenu = true })
                                 DropdownMenu(expanded = showMessageChatFilterMenu, onDismissRequest = { showMessageChatFilterMenu = false }) {
-                                    listOf("From all chats", "Private chats", "Group chats", "Channel").forEach { option ->
+                                    listOf("All Chats", "Private Chats", "Group Chats", "Channel").forEach { option ->
                                         DropdownMenuItem(text = { Text(option, color = if (selectedMessageChatFilter == option) AccentColor else ThemeText) }, onClick = { selectedMessageChatFilter = option; showMessageChatFilterMenu = false })
                                     }
                                 }
@@ -2177,8 +2177,8 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, chatListLines: Int, hom
                                 else -> true
                             }
                             val chatMatches = when (selectedMessageChatFilter) {
-                                "Private chats" -> chat?.isPrivate == true
-                                "Group chats" -> chat?.isGroup == true
+                                "Private Chats" -> chat?.isPrivate == true
+                                "Group Chats" -> chat?.isGroup == true
                                 "Channel" -> chat?.isChannel == true
                                 else -> true
                             }
