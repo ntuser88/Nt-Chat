@@ -4039,7 +4039,7 @@ ChatScreenSection {
                             val groupAvatar = remember(currentChat.photoPath) { currentChat.photoPath?.takeIf { it.isNotBlank() }?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } }
                             val info = groupInfo?.takeIf { it.chatId == currentChat.id }
                             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Box(Modifier.size(82.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFF35C987)), contentAlignment = Alignment.Center) {
+                                Box(Modifier.size(82.dp).clip(RoundedCornerShape(24.dp)).background(ThemeAvatar), contentAlignment = Alignment.Center) {
                                     if (groupAvatar != null) Image(bitmap = groupAvatar, contentDescription = "Gambar group", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                     else Text(currentChat.title.split(" ").take(2).mapNotNull { it.firstOrNull()?.uppercaseChar() }.joinToString("").ifBlank { "TE" }, color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
                                     Box(Modifier.align(Alignment.BottomEnd).size(23.dp).clip(CircleShape).background(PanelColor).padding(2.dp).clip(CircleShape).background(AccentColor), contentAlignment = Alignment.Center) {
