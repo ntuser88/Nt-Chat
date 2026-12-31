@@ -211,6 +211,7 @@ internal fun GroupTypePage(
                     CircularProgressIndicator(color = purple, modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
                 }
             }
+            Spacer(Modifier.height(24.dp))
 
         }
     }
