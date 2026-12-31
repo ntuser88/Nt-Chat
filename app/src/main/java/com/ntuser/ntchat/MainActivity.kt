@@ -4122,14 +4122,16 @@ ChatScreenSection {
                         if (isGroupChat && currentChat != null && mediaGalleryTab == 0) {
                             val profileMembers = groupInfo?.takeIf { it.chatId == currentChat.id }?.members.orEmpty()
                             LazyColumn(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
-                                item {
-                                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { showAddMembers = true }.padding(vertical = 12.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Box(Modifier.size(38.dp).clip(CircleShape).background(AccentColor.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
-                                            Icon(Icons.Default.GroupAdd, contentDescription = null, tint = AccentColor)
+                                if (canAddGroupMembers) {
+                                    item {
+                                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { showAddMembers = true }.padding(vertical = 12.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Box(Modifier.size(38.dp).clip(CircleShape).background(AccentColor.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+                                                Icon(Icons.Default.GroupAdd, contentDescription = null, tint = AccentColor)
+                                            }
+                                            Text("Add Members", color = AccentColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 12.dp))
                                         }
-                                        Text("Add Members", color = AccentColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 12.dp))
+                                        HorizontalDivider(color = ThemeOutline.copy(alpha = 0.3f))
                                     }
-                                    HorizontalDivider(color = ThemeOutline.copy(alpha = 0.3f))
                                 }
                                 items(profileMembers, key = { it.userId }) { member ->
                                     Row(Modifier.fillMaxWidth().clickable {
