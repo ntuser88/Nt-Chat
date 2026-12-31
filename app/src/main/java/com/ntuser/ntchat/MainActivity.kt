@@ -2957,6 +2957,7 @@ private fun ColumnScope.ChatScreen(
     var groupTopicsBusy by remember { mutableStateOf(false) }
     var showGroupTypePage by remember { mutableStateOf(false) }
     var showManageInviteLinksPage by remember { mutableStateOf(false) }
+    var inviteLinksReturnToGroupInfo by remember { mutableStateOf(false) }
     var createInviteLinkBusy by remember { mutableStateOf(false) }
     var groupTypeIsPublic by remember { mutableStateOf(false) }
     var groupTypeUsername by remember { mutableStateOf("") }
@@ -4753,11 +4754,13 @@ ChatScreenSection {
                 creating = createInviteLinkBusy,
                 onDismiss = {
                     showManageInviteLinksPage = false
-                    if (!showEditGroupPage) showGroupTypePage = true
+                    if (inviteLinksReturnToGroupInfo) inviteLinksReturnToGroupInfo = false
+                    else if (!showEditGroupPage) showGroupTypePage = true
                 },
                 onBack = {
                     showManageInviteLinksPage = false
-                    if (!showEditGroupPage) showGroupTypePage = true
+                    if (inviteLinksReturnToGroupInfo) inviteLinksReturnToGroupInfo = false
+                    else if (!showEditGroupPage) showGroupTypePage = true
                 },
                 onCreateBusyChange = { createInviteLinkBusy = it },
                 onRevoke = { inviteLinkToRevoke = it }
@@ -5077,120 +5080,20 @@ ChatScreenSection {
                 containerColor = PanelColor
             )
         }
-        if (showAddMembers && currentChat != null) {
-            val addableContacts = availableContacts.filter { member ->
-                groupInfo?.members?.none { it.userId == member.userId } != false
-            }.filter { contact ->
-                addMembersQuery.isBlank() ||
-                    contact.name.contains(addMembersQuery, ignoreCase = true) ||
-                    contact.username.contains(addMembersQuery, ignoreCase = true)
+        GroupInfoAddMembersDialogHost(
+            visible = showAddMembers && currentChat != null,
+            chatId = currentChat?.id ?: 0L,
+            onDismiss = { showAddMembers = false },
+            onInviteViaLink = {
+                val targetChatId = currentChat?.id
+                showAddMembers = false
+                if (targetChatId != null) {
+                    inviteLinksReturnToGroupInfo = true
+                    showManageInviteLinksPage = true
+                    TdLibEngine.loadGroupInviteLinks(targetChatId)
+                }
             }
-            AlertDialog(
-                onDismissRequest = { if (!addMembersBusy) showAddMembers = false },
-                title = { Text("Tambah Ahli Group", color = ThemeText) },
-                text = {
-                    Column(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Pilih kenalan untuk ditambah ke group.", color = MutedText, fontSize = 12.sp)
-                        OutlinedTextField(
-                            value = addMembersQuery,
-                            onValueChange = { addMembersQuery = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            placeholder = { Text("Cari nama atau username...", color = MutedText) },
-                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = MutedText) },
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = Color.White,
-                                unfocusedTextColor = Color.White,
-                                cursorColor = AccentColor,
-                                focusedBorderColor = AccentColor,
-                                unfocusedBorderColor = ThemeOutline,
-                                focusedContainerColor = ThemePanelAlt,
-                                unfocusedContainerColor = ThemePanelAlt
-                            )
-                        )
-                        if (contactsLoading && availableContacts.isEmpty()) {
-                            Box(Modifier.fillMaxWidth().height(100.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AccentColor) }
-                        } else if (availableContacts.isEmpty()) {
-                            Text("Tiada kenalan tersedia. Tambah kenalan dahulu.", color = MutedText)
-                        } else if (addableContacts.isEmpty()) {
-                            Text("Tiada kenalan sepadan.", color = MutedText, modifier = Modifier.padding(vertical = 12.dp))
-                        } else {
-                            LazyColumn(Modifier.weight(1f, fill = false)) {
-                                items(addableContacts, key = { it.userId }) { contact ->
-                                    val addMemberAnimationDuration = when (AnimationMode) {
-                                        "off" -> 0
-                                        "subtle" -> 110
-                                        "dynamic" -> 240
-                                        else -> 170
-                                    }
-                                    val isMemberSelected = selectedMemberIds.contains(contact.userId)
-                                    val memberSelectionScale by androidx.compose.animation.core.animateFloatAsState(
-                                        targetValue = if (isMemberSelected) 1.12f else 1f,
-                                        animationSpec = tween(if (AnimationMode == "off") 0 else addMemberAnimationDuration),
-                                        label = "memberSelectionScale"
-                                    )
-                                    AnimatedVisibility(
-                                        visible = true,
-                                        enter = fadeIn(tween(addMemberAnimationDuration)) +
-                                            slideInVertically(tween(addMemberAnimationDuration)) { it / 5 } +
-                                            expandVertically(tween(addMemberAnimationDuration)),
-                                        exit = fadeOut(tween(addMemberAnimationDuration)) +
-                                            shrinkVertically(tween(addMemberAnimationDuration))
-                                    ) {
-                                        Row(
-                                            Modifier.fillMaxWidth()
-                                                .animateItemPlacement(animationSpec = tween(addMemberAnimationDuration))
-                                                .animateContentSize(animationSpec = tween(addMemberAnimationDuration))
-                                                .clickable {
-                                                    if (selectedMemberIds.contains(contact.userId)) selectedMemberIds.remove(contact.userId)
-                                                    else selectedMemberIds.add(contact.userId)
-                                                }.padding(vertical = 4.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Checkbox(
-                                                checked = isMemberSelected,
-                                                onCheckedChange = { checked ->
-                                                    if (checked) selectedMemberIds.add(contact.userId) else selectedMemberIds.remove(contact.userId)
-                                                },
-                                                modifier = Modifier.graphicsLayer { scaleX = memberSelectionScale; scaleY = memberSelectionScale },
-                                                colors = CheckboxDefaults.colors(checkedColor = AccentColor)
-                                            )
-                                            Text(contact.name, color = ThemeText, modifier = Modifier.weight(1f))
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        AnimatedContent(
-                            targetState = selectedMemberIds.size,
-                            transitionSpec = {
-                                (fadeIn(tween(140)) + slideInVertically(tween(140)) { it / 2 })
-                                    .togetherWith(fadeOut(tween(100)) + slideOutVertically(tween(100)) { -it / 2 })
-                            },
-                            label = "selectedMemberCount"
-                        ) { count ->
-                            Text("$count dipilih", color = AccentColor, fontSize = 11.sp)
-                        }
-                        if (addMembersMessage.isNotBlank()) Text(addMembersMessage, color = if (addMembersMessage.startsWith("Ahli berjaya")) Color(0xFF75D69A) else Color(0xFFFF8A80), fontSize = 12.sp)
-                    }
-                },
-                confirmButton = {
-                    TextButton(enabled = !addMembersBusy && selectedMemberIds.isNotEmpty(), onClick = {
-                        addMembersBusy = true
-                        TdLibEngine.addGroupMembers(currentChat.id, selectedMemberIds.toLongArray()) { success, message ->
-                            addMembersBusy = false
-                            addMembersMessage = message
-                            if (success) {
-                                showAddMembers = false
-                                TdLibEngine.loadGroupInfo(currentChat.id)
-                            }
-                        }
-                    }) { Text(if (addMembersBusy) "Menambah..." else "Tambah", color = AccentColor) }
-                },
-                dismissButton = { TextButton(enabled = !addMembersBusy, onClick = { showAddMembers = false }) { Text("Batal", color = MutedText) } },
-                containerColor = PanelColor
-            )
-        }
+        )
         if (showMessageSearch) {
             OutlinedTextField(
                 value = messageSearchQuery,
