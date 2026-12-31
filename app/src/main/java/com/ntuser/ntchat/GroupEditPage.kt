@@ -65,6 +65,7 @@ internal fun GroupEditPage(
     var showAdministrators by remember(chatId) { mutableStateOf(false) }
     var showMembers by remember(chatId) { mutableStateOf(false) }
     var showStatistics by remember(chatId) { mutableStateOf(false) }
+    var showRecentActions by remember(chatId) { mutableStateOf(false) }
     val cardColor = Color(0xFF19191D)
     val softPurple = Color(0xFFC3A4FF)
     val softBlue = Color(0xFF75BFFF)
@@ -193,7 +194,7 @@ internal fun GroupEditPage(
                 HorizontalDivider(color = Color.White.copy(alpha = .07f))
                 SettingRow(Icons.Default.BarChart, "Statistics") { showStatistics = true }
                 HorizontalDivider(color = Color.White.copy(alpha = .07f))
-                SettingRow(Icons.Default.ReceiptLong, "Recent Actions") { onRecentActions() }
+                SettingRow(Icons.Default.ReceiptLong, "Recent Actions") { showRecentActions = true }
             }
 
             SectionCard {
@@ -231,6 +232,11 @@ internal fun GroupEditPage(
         visible = showStatistics,
         chatId = chatId,
         onDismiss = { showStatistics = false }
+    )
+    GroupRecentActionsDialogHost(
+        visible = showRecentActions,
+        chatId = chatId,
+        onDismiss = { showRecentActions = false }
     )
     GroupMembersDialogHost(
         visible = showMembers,
