@@ -91,18 +91,6 @@ internal fun ManageInviteLinksPage(
                     onRevoke(target)
                 }
             )
-        } else if (selectedLink != null) {
-            InviteLinkDetailPage(
-                link = selectedLink!!,
-                onBack = { selectedLink = null },
-                onCopy = { onCopy(selectedLink!!.inviteLink) },
-                onShare = { onShare(selectedLink!!.inviteLink) },
-                menuExpanded = detailMenuExpanded,
-                onMenuChange = { detailMenuExpanded = it },
-                onEdit = { detailMenuExpanded = false; editingLink = selectedLink },
-                onQr = { qrLink = selectedLink; detailMenuExpanded = false; showQr = true },
-                onRevoke = { val target = selectedLink!!; detailMenuExpanded = false; selectedLink = null; onRevoke(target) }
-            )
         } else {
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxWidth().navigationBarsPadding(),
@@ -204,6 +192,27 @@ internal fun ManageInviteLinksPage(
         }
     }
 
+    if (selectedLink != null && editingLink == null) {
+        ModalBottomSheet(
+            onDismissRequest = { selectedLink = null; detailMenuExpanded = false },
+            containerColor = card,
+            scrimColor = Color.Black.copy(alpha = .68f),
+            dragHandle = { BottomSheetDefaults.DragHandle(color = muted) }
+        ) {
+            InviteLinkDetailPage(
+                link = selectedLink!!,
+                onBack = { selectedLink = null },
+                onCopy = { onCopy(selectedLink!!.inviteLink) },
+                onShare = { onShare(selectedLink!!.inviteLink) },
+                menuExpanded = detailMenuExpanded,
+                onMenuChange = { detailMenuExpanded = it },
+                onEdit = { detailMenuExpanded = false; editingLink = selectedLink },
+                onQr = { qrLink = selectedLink; detailMenuExpanded = false; showQr = true },
+                onRevoke = { val target = selectedLink!!; detailMenuExpanded = false; selectedLink = null; onRevoke(target) }
+            )
+        }
+    }
+
     if (showQr) {
         ModalBottomSheet(onDismissRequest = { showQr = false; qrLink = null },
             containerColor = card, scrimColor = Color.Black.copy(alpha = .68f),
@@ -251,11 +260,7 @@ private fun InviteLinkDetailPage(
     val purple = Color(0xFFC3A4FF)
     val card = Color(0xFF19191D)
     val muted = Color(0xFF9999A3)
-    Column(Modifier.fillMaxSize().background(Color(0xFF0F0F11))) {
-        Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back", tint = Color.White) }
-            Text("Invite Link", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-        }
+    Column(Modifier.fillMaxWidth().fillMaxHeight(0.55f).background(Color(0xFF0F0F11)).verticalScroll(rememberScrollState())) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp)) {
             Text("Invite Link", color = purple, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 8.dp))
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(card).padding(15.dp)) {
