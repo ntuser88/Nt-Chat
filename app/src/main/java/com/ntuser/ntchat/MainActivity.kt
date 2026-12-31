@@ -1923,7 +1923,6 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, chatListLines: Int, hom
         } else {
             showingArchived = false
             searchQuery = ""
-            globalSearchMode = false
             selectedCategory = "Semua"
             selectedFolder = ""
             folderPrefs.edit().putString("last_selected_category", "Semua").putString("last_selected_folder", "").apply()
@@ -2010,7 +2009,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, chatListLines: Int, hom
                 }
                 Spacer(Modifier.weight(1f))
                 if (!showingArchived) {
-                    IconButton(onClick = { showingArchived = true; searchQuery = ""; globalSearchMode = false; selectedCategory = "Semua" }) { Icon(Icons.Default.Archive, contentDescription = "Arkib", tint = ThemeText) }
+                    IconButton(onClick = { showingArchived = true; searchQuery = ""; selectedCategory = "Semua" }) { Icon(Icons.Default.Archive, contentDescription = "Arkib", tint = ThemeText) }
                     Spacer(Modifier.width(0.dp))
                 } else {
                     IconButton(onClick = { showingArchived = false }) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = ThemeText) }
