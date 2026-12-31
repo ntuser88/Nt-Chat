@@ -4060,7 +4060,6 @@ ChatScreenSection {
                                     GroupAction(Icons.Default.Chat, "Message") { showChatMediaGallery = false; TdLibEngine.searchMessages("") }
                                     GroupAction(if (currentChat.isMuted) Icons.Default.NotificationsOff else Icons.Default.Notifications, if (currentChat.isMuted) "Unmute" else "Mute") { if (currentChat.isMuted) TdLibEngine.setChatMute(currentChat.id, 0) else showMuteOptionsDialog = true }
                                     GroupAction(Icons.Default.Videocam, "Video Chat") { TdLibEngine.createGroupVideoChat(currentChat.id) { _, message -> android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show() } }
-                                    GroupAction(Icons.Default.Add, "Add Story") { showStoryCreateMenu = true }
                                     GroupAction(Icons.Default.ExitToApp, "Leave", Color(0xFFFF7777)) { showLeaveGroupConfirm = true }
                                 }
                                 if (!info?.username.isNullOrBlank()) Text("@${info!!.username}", color = MutedText, fontSize = 12.sp)
