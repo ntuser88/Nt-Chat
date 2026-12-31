@@ -2150,7 +2150,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, chatListLines: Int, hom
                             }
                         }
                     }
-                    if (globalSearchMessages.isNotEmpty() && selectedSearchTab !in listOf("Channels", "Apps")) {
+                    if (globalSearchMessages.isNotEmpty() && selectedSearchTab !in listOf("Channels", "Apps") && !showFullGlobalSearch) {
                         item { Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text("Messages", color = ThemeText, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                             Box {
@@ -2163,7 +2163,27 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, chatListLines: Int, hom
                             }
                         } }
                         item { Text("Mesej dari semua chat", Modifier.fillMaxWidth().padding(start = 20.dp, top = 12.dp, bottom = 4.dp), color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
-                        items(globalSearchMessages.filter { result -> when (selectedMessageChatFilter) { "Private chats" -> chats.firstOrNull { it.id == result.chatId }?.isPrivate == true; "Group chats" -> chats.firstOrNull { it.id == result.chatId }?.isGroup == true; "Channel" -> chats.firstOrNull { it.id == result.chatId }?.isChannel == true; else -> true } }, key = { "global-message-${it.chatId}-${it.date}-${it.text.hashCode()}" }) { result ->
+                        items(globalSearchMessages.filter { result ->
+                            val chat = chats.firstOrNull { it.id == result.chatId }
+                            val body = result.text.lowercase()
+                            val typeMatches = when (selectedSearchTab) {
+                                "Posts" -> chat?.isChannel == true
+                                "Media" -> listOf("foto", "photo", "video", "gif", "pelekat", "sticker", "audio", "mesej suara").any { body.contains(it) }
+                                "Downloads" -> listOf("foto", "photo", "video", "fail", "file", "audio", "gif").any { body.contains(it) }
+                                "Links" -> body.contains("http://") || body.contains("https://") || body.contains("t.me/")
+                                "Files" -> body.contains("fail") || body.contains("file") || body.contains(".pdf") || body.contains(".zip") || body.contains(".apk")
+                                "Music" -> body.contains("audio") || body.contains("muzik") || body.contains("music")
+                                "Voice" -> body.contains("mesej suara") || body.contains("voice")
+                                else -> true
+                            }
+                            val chatMatches = when (selectedMessageChatFilter) {
+                                "Private chats" -> chat?.isPrivate == true
+                                "Group chats" -> chat?.isGroup == true
+                                "Channel" -> chat?.isChannel == true
+                                else -> true
+                            }
+                            typeMatches && chatMatches
+                        }, key = { "global-message-${it.chatId}-${it.date}-${it.text.hashCode()}" }) { result ->
                             val target = TelegramChatRow(result.chatId, result.chatTitle, result.text, 0, photoPath = result.photoPath)
                             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp).clip(RoundedCornerShape(12.dp))
                                 .combinedClickable(onClick = { onChatClick(target) }, onLongClick = {}).padding(horizontal = 12.dp, vertical = 9.dp),
