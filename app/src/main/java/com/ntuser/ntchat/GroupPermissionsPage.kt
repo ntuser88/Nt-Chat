@@ -25,7 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-internal data class GroupPermissionSettings(
+data class GroupPermissionSettings(
     val canSendText: Boolean = true,
     val canSendAudios: Boolean = true,
     val canSendDocuments: Boolean = true,
