@@ -778,12 +778,9 @@ private fun NtChatApp(
     val chatListPrefs = remember { appContext.getSharedPreferences("ntchat_chat_settings", android.content.Context.MODE_PRIVATE) }
     var chatListLines by remember { mutableIntStateOf(chatListPrefs.getInt("chat_list_lines", 2).coerceIn(2, 3)) }
     var openChatId by remember { mutableStateOf<Long?>(null) }
-    var showStoryList by remember { mutableStateOf(false) }
-    LaunchedEffect(showStoryList) {
-        if (showStoryList) {
-            delay(18000L)
-            showStoryList = false
-        }
+    var showStoryList by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        TdLibEngine.loadActiveStories()
     }
     val storyChats by TdLibEngine.storyChatsState
     val storyChatsLoading by TdLibEngine.storyChatsLoadingState
@@ -989,8 +986,7 @@ private fun NtChatApp(
                                 Modifier.fillMaxSize().clip(CircleShape)
                                     .background(AccentColor.copy(alpha = 0.82f))
                                     .clickable {
-                                        showStoryList = !showStoryList
-                                        if (showStoryList) TdLibEngine.loadActiveStories()
+                                        TdLibEngine.loadActiveStories()
                                     },
                                 contentAlignment = Alignment.Center
                             ) {
@@ -1018,13 +1014,14 @@ private fun NtChatApp(
                         }
                         Column(Modifier.padding(start = 10.dp), verticalArrangement = Arrangement.Center) {
                             Text(
-                                headerAccount?.name?.takeIf { it.isNotBlank() } ?: localizedText(appLanguage, "Akaun Telegram", "Telegram account"),
+                                "Telegram",
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1
                             )
                             Text(
-                                headerAccount?.username?.takeIf { it.isNotBlank() }?.let { "@$it" }
+                                headerAccount?.name?.takeIf { it.isNotBlank() }
+                                    ?: headerAccount?.username?.takeIf { it.isNotBlank() }?.let { "@$it" }
                                     ?: headerAccount?.phoneNumber?.takeIf { it.isNotBlank() }
                                     ?: localizedText(appLanguage, "Akaun disambungkan", "Connected account"),
                                 fontSize = 11.sp,
@@ -1033,8 +1030,7 @@ private fun NtChatApp(
                             )
                         }
                     }
-                    if (showStoryList) {
-                            Row(
+                    Row(
                                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalAlignment = Alignment.CenterVertically
