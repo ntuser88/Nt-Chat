@@ -62,6 +62,7 @@ internal fun GroupEditPage(
     var about by remember(description) { mutableStateOf(description) }
     var showReactions by remember(chatId) { mutableStateOf(false) }
     var showPermissions by remember(chatId) { mutableStateOf(false) }
+    var showAdministrators by remember(chatId) { mutableStateOf(false) }
     val cardColor = Color(0xFF19191D)
     val softPurple = Color(0xFFC3A4FF)
     val softBlue = Color(0xFF75BFFF)
@@ -184,7 +185,7 @@ internal fun GroupEditPage(
                 HorizontalDivider(color = Color.White.copy(alpha = .07f))
                 SettingRow(Icons.Default.Link, "Invite Links", inviteLinkCount.toString()) { onInviteLinks() }
                 HorizontalDivider(color = Color.White.copy(alpha = .07f))
-                SettingRow(Icons.Default.Star, "Administrators", adminCount.toString()) { onAdministrators() }
+                SettingRow(Icons.Default.Star, "Administrators", adminCount.toString()) { showAdministrators = true }
                 HorizontalDivider(color = Color.White.copy(alpha = .07f))
                 SettingRow(Icons.Default.People, "Members", memberCount.toString()) { onMembers() }
                 HorizontalDivider(color = Color.White.copy(alpha = .07f))
@@ -218,5 +219,10 @@ internal fun GroupEditPage(
         visible = showPermissions,
         chatId = chatId,
         onDismiss = { showPermissions = false }
+    )
+    GroupAdministratorsDialogHost(
+        visible = showAdministrators,
+        chatId = chatId,
+        onDismiss = { showAdministrators = false }
     )
 }
