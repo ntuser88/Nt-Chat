@@ -5498,7 +5498,7 @@ ChatScreenSection {
                 }
             }
         } else {
-        ChatScreenSection {
+        @Composable fun ChatMessageListContent() {
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 if (wallpaperBitmap != null) {
                     Image(
@@ -6465,6 +6465,7 @@ ChatScreenSection {
                 }
             }
         }
+        ChatMessageListContent()
         }
         ChatScreenMediaViewer(
             expandedMedia = expandedMedia,
