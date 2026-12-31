@@ -2957,9 +2957,6 @@ private fun ColumnScope.ChatScreen(
     var groupTopicsBusy by remember { mutableStateOf(false) }
     var showGroupTypePage by remember { mutableStateOf(false) }
     var showGroupReactionsPage by remember { mutableStateOf(false) }
-    var groupReactionsMode by remember { mutableStateOf("All reactions") }
-    var groupReactionEmojis by remember { mutableStateOf<List<String>>(emptyList()) }
-    var groupReactionsBusy by remember { mutableStateOf(false) }
     var showManageInviteLinksPage by remember { mutableStateOf(false) }
     var createInviteLinkBusy by remember { mutableStateOf(false) }
     var groupTypeIsPublic by remember { mutableStateOf(false) }
@@ -4614,15 +4611,8 @@ ChatScreenSection {
                     },
                     onAppearance = { android.widget.Toast.makeText(context, "Tetapan Appearance belum disambungkan.", android.widget.Toast.LENGTH_SHORT).show() },
                     onReactions = {
-                        val targetChatId = currentChat.id
                         showEditGroupPage = false
                         showGroupReactionsPage = true
-                        groupReactionsBusy = true
-                        TdLibEngine.loadChatAvailableReactions(targetChatId) { mode, emojis ->
-                            groupReactionsMode = mode
-                            groupReactionEmojis = emojis
-                            groupReactionsBusy = false
-                        }
                     },
                     onPermissions = { android.widget.Toast.makeText(context, "Tetapan Permissions belum disambungkan.", android.widget.Toast.LENGTH_SHORT).show() },
                     onInviteLinks = {
@@ -4765,29 +4755,9 @@ ChatScreenSection {
         GroupReactionsDialogHost(
             visible = showGroupReactionsPage && currentChat?.isGroup == true,
             chatId = currentChat?.id ?: 0L,
-            selectedMode = groupReactionsMode,
-            selectedEmojis = groupReactionEmojis,
-            busy = groupReactionsBusy,
             onDismiss = {
-                if (!groupReactionsBusy) {
-                    showGroupReactionsPage = false
-                    showEditGroupPage = true
-                }
-            },
-            onBack = {
-                if (!groupReactionsBusy) {
-                    showGroupReactionsPage = false
-                    showEditGroupPage = true
-                }
-            },
-            onModeChanged = { groupReactionsMode = it },
-            onBusyChanged = { groupReactionsBusy = it },
-            onSaved = { mode, emojis ->
-                groupReactionsMode = mode
-                groupReactionEmojis = emojis
-            },
-            onMessage = { message ->
-                android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+                showGroupReactionsPage = false
+                showEditGroupPage = true
             }
         )
         if (showManageInviteLinksPage && currentChat != null && currentChat.isGroup) {
