@@ -223,14 +223,14 @@ internal fun GroupTypePage(
             dragHandle = { BottomSheetDefaults.DragHandle(color = muted) }
         ) {
             Column(
-                Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 28.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 20.dp),
                 horizontalAlignment = Alignment.Start,
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text("Invite by QR Code", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     if (qrBitmap != null) {
-                        Box(Modifier.size(244.dp).clip(RoundedCornerShape(22.dp)).background(Color.White).padding(12.dp),
+                        Box(Modifier.size(224.dp).clip(RoundedCornerShape(22.dp)).background(Color.White).padding(12.dp),
                             contentAlignment = Alignment.Center) {
                             Image(bitmap = qrBitmap.asImageBitmap(), contentDescription = "Group invite QR code",
                                 modifier = Modifier.fillMaxSize())
