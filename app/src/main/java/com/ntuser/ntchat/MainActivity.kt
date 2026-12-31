@@ -1757,7 +1757,7 @@ private fun NtChatApp(
                     ) { tab ->
                         Column(Modifier.fillMaxSize()) {
                     when (tab) {
-                        0 -> ChatsScreen(appLanguage = appLanguage, chatListLines = chatListLines, homeChatListState = homeChatListState, homeSearchActive = homeSearchActive, homeSearchQuery = homeSearchQuery, onChatClick = { chat ->
+                        0 -> ChatsScreen(appLanguage = appLanguage, chatListLines = chatListLines, homeChatListState = homeChatListState, homeSearchActive = homeSearchActive, homeSearchQuery = homeSearchQuery, onSearchQueryChange = { query -> homeSearchQuery = query }, onChatClick = { chat ->
                             openChatId = chat.id
                             TdLibEngine.openChat(chat.id)
                         }, onOpenCreateMenu = { selectedTab = 4 }, onSetAppearance = { light ->
@@ -1869,11 +1869,24 @@ private fun LoginScreen(appLanguage: String, step: String, error: String) {
 
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-private fun ColumnScope.ChatsScreen(appLanguage: String, chatListLines: Int, homeChatListState: androidx.compose.foundation.lazy.LazyListState, homeSearchActive: Boolean, homeSearchQuery: String, onChatClick: (TelegramChatRow) -> Unit, onOpenCreateMenu: () -> Unit, onSetAppearance: (Boolean) -> Unit, onOpenSavedMessages: () -> Unit) {
+private fun ColumnScope.ChatsScreen(appLanguage: String, chatListLines: Int, homeChatListState: androidx.compose.foundation.lazy.LazyListState, homeSearchActive: Boolean, homeSearchQuery: String, onSearchQueryChange: (String) -> Unit, onChatClick: (TelegramChatRow) -> Unit, onOpenCreateMenu: () -> Unit, onSetAppearance: (Boolean) -> Unit, onOpenSavedMessages: () -> Unit) {
     val chats by TdLibEngine.chatsState
     var searchQuery by remember { mutableStateOf("") }
+    val searchHistoryPrefs = LocalContext.current.getSharedPreferences("ntchat_search_history", android.content.Context.MODE_PRIVATE)
+    var searchHistory by remember { mutableStateOf(searchHistoryPrefs.getString("items", "").orEmpty().split("\n").filter { it.isNotBlank() }) }
+    var showSearchHistory by remember { mutableStateOf(false) }
     val globalSearchMode = homeSearchActive
-    LaunchedEffect(homeSearchQuery) { searchQuery = homeSearchQuery }
+    LaunchedEffect(homeSearchQuery) {
+        searchQuery = homeSearchQuery
+        val query = homeSearchQuery.trim()
+        if (query.isNotBlank()) {
+            delay(650)
+            if (homeSearchQuery.trim() == query) {
+                searchHistory = (listOf(query) + searchHistory.filterNot { it.equals(query, ignoreCase = true) }).take(30)
+                searchHistoryPrefs.edit().putString("items", searchHistory.joinToString("\n")).apply()
+            }
+        }
+    }
     val globalSearchQuery = homeSearchQuery
     val globalSearchMessages by TdLibEngine.globalSearchMessagesState
     val globalSearchChats by TdLibEngine.globalSearchChatsState
@@ -2074,7 +2087,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, chatListLines: Int, hom
             }
         }
         if (globalSearchMode && !showingArchived) {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 1.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 listOf("Chats", "Channels", "Apps", "Posts", "Media", "Downloads", "Links", "Files", "Music", "Voice").forEach { tab ->
                     val active = selectedSearchTab == tab
                     Surface(
@@ -2086,6 +2099,44 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, chatListLines: Int, hom
                     }
                 }
             }
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Recent", color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                    modifier = Modifier.clickable { showSearchHistory = true }.padding(vertical = 5.dp, horizontal = 4.dp))
+                Spacer(Modifier.weight(1f))
+                Text("Clear all", color = MutedText, fontSize = 12.sp,
+                    modifier = Modifier.clickable {
+                        searchHistory = emptyList()
+                        searchHistoryPrefs.edit().remove("items").apply()
+                        showSearchHistory = false
+                    }.padding(vertical = 5.dp, horizontal = 4.dp))
+            }
+        }
+        if (showSearchHistory) {
+            AlertDialog(
+                onDismissRequest = { showSearchHistory = false },
+                containerColor = PanelColor,
+                title = { Text("Recent searches", color = ThemeText) },
+                text = {
+                    if (searchHistory.isEmpty()) {
+                        Text("No search history", color = MutedText, fontSize = 13.sp)
+                    } else {
+                        Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+                            searchHistory.forEach { query ->
+                                Row(Modifier.fillMaxWidth().clickable {
+                                    onSearchQueryChange(query)
+                                    TdLibEngine.searchGlobal(query)
+                                    showSearchHistory = false
+                                }.padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.Search, null, tint = MutedText, modifier = Modifier.size(18.dp))
+                                    Text(query, Modifier.padding(start = 12.dp), color = ThemeText, fontSize = 14.sp)
+                                }
+                                HorizontalDivider(color = ThemeDivider)
+                            }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showSearchHistory = false }) { Text("Close", color = AccentColor) } }
+            )
         }
         if (chatListAction.isNotBlank()) {
             Text(chatListAction, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), color = if (chatListAction.startsWith("Gagal")) Color(0xFFFF8A80) else AccentColor, fontSize = 12.sp)
