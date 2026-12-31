@@ -98,7 +98,7 @@ data class TelegramChatProfile(val userId: Long, val phoneNumber: String = "", v
 data class TelegramCommonGroupRow(val chatId: Long, val title: String, val photoPath: String? = null)
 data class TelegramForumTopicRow(val id: Int, val name: String, val iconColor: Int, val unreadCount: Int, val isClosed: Boolean, val isPinned: Boolean, val lastMessage: String = "")
 data class TelegramGroupInfo(val chatId: Long, val title: String, val description: String, val memberCount: Int, val members: List<TelegramContactRow>, val loading: Boolean = false, val error: String = "", val username: String = "")
-data class TelegramInviteLinkRow(val inviteLink: String, val name: String, val memberCount: Int, val memberLimit: Int, val isPrimary: Boolean, val createsJoinRequest: Boolean = false)
+data class TelegramInviteLinkRow(val inviteLink: String, val name: String, val memberCount: Int, val memberLimit: Int, val isPrimary: Boolean, val createsJoinRequest: Boolean = false, val expirationDate: Int = 0, val creatorUserId: Long = 0L, val date: Int = 0, val creatorName: String = "Admin")
 
 data class TelegramBotButton(val text: String, val type: String, val payload: String = "")
 data class TelegramBotCommand(val command: String, val description: String)
@@ -912,11 +912,38 @@ object TdLibEngine {
                 client?.send(TdApi.GetChatInviteLinks(chatId, me.id, false, 0, "", 100)) { result ->
                     if (result is TdApi.ChatInviteLinks) {
                         groupInviteLinksState.value = result.inviteLinks.orEmpty().filter { !it.isRevoked }
-                            .map { TelegramInviteLinkRow(it.inviteLink, it.name, it.memberCount, it.memberLimit, it.isPrimary, it.createsJoinRequest) }
+                            .map { TelegramInviteLinkRow(it.inviteLink, it.name, it.memberCount, it.memberLimit, it.isPrimary, it.createsJoinRequest, it.expirationDate, it.creatorUserId, it.date) }
+                        groupInviteLinksState.value.filter { it.creatorUserId != 0L }.forEach { row ->
+                            client?.send(TdApi.GetUser(row.creatorUserId)) { userResult ->
+                                if (userResult is TdApi.User) {
+                                    val creatorName = listOf(userResult.firstName, userResult.lastName).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "Admin" }
+                                    groupInviteLinksState.value = groupInviteLinksState.value.map { current ->
+                                        if (current.inviteLink == row.inviteLink) current.copy(creatorName = creatorName) else current
+                                    }
+                                }
+                            }
+                        }
                     } else if (result is TdApi.Error) groupInviteLinksErrorState.value = "Gagal memuatkan pautan (${result.code}): ${result.message}"
                 } ?: run { groupInviteLinksErrorState.value = "TDLib belum bersedia." }
             } else if (me is TdApi.Error) groupInviteLinksErrorState.value = "Gagal mendapatkan akaun (${me.code}): ${me.message}"
         } ?: run { groupInviteLinksErrorState.value = "TDLib belum bersedia." }
+    }
+
+    fun editGroupInviteLink(
+        chatId: Long,
+        row: TelegramInviteLinkRow,
+        name: String,
+        expirationDate: Int,
+        createsJoinRequest: Boolean,
+        onResult: (Boolean, String) -> Unit
+    ) {
+        client?.send(TdApi.EditChatInviteLink(chatId, row.inviteLink, name.take(32), expirationDate, 0, createsJoinRequest)) { result ->
+            if (result is TdApi.ChatInviteLink) {
+                loadGroupInviteLinks(chatId)
+                onResult(true, "Invite link berjaya dikemas kini.")
+            } else if (result is TdApi.Error) onResult(false, "Gagal mengemas kini pautan (${result.code}): ${result.message}")
+            else onResult(false, "Respons Telegram tidak dijangka.")
+        } ?: onResult(false, "TDLib belum bersedia.")
     }
 
     fun revokeGroupInviteLink(chatId: Long, inviteLink: String, onResult: (Boolean, String) -> Unit) {
