@@ -2952,6 +2952,13 @@ private fun ColumnScope.ChatScreen(
     var groupEditIsOwner by remember { mutableStateOf(false) }
     var groupTopicsEnabled by remember { mutableStateOf(false) }
     var groupTopicsBusy by remember { mutableStateOf(false) }
+    var showGroupTypePage by remember { mutableStateOf(false) }
+    var groupTypeIsPublic by remember { mutableStateOf(false) }
+    var groupTypeUsername by remember { mutableStateOf("") }
+    var groupTypeApproveNewMembers by remember { mutableStateOf(false) }
+    var groupTypeProtectContent by remember { mutableStateOf(false) }
+    var groupTypeBusy by remember { mutableStateOf(false) }
+    val groupInviteLinksForType by TdLibEngine.groupInviteLinksState
     var groupEditSaving by remember { mutableStateOf(false) }
     var showForumTopicsDialog by remember { mutableStateOf(false) }
     var newForumTopicName by remember { mutableStateOf("") }
@@ -4652,6 +4659,21 @@ private fun ColumnScope.ChatScreen(
                             }
                         }
                     },
+                    onGroupType = {
+                        val targetChatId = currentChat.id
+                        showGroupTypePage = true
+                        groupTypeBusy = true
+                        TdLibEngine.loadGroupTypeSettings(targetChatId) { isPublic, username, approve, protect ->
+                            if (activeChatId == targetChatId) {
+                                groupTypeIsPublic = isPublic
+                                groupTypeUsername = username
+                                groupTypeApproveNewMembers = approve
+                                groupTypeProtectContent = protect
+                                groupTypeBusy = false
+                            }
+                        }
+                        TdLibEngine.loadGroupInviteLinks(targetChatId)
+                    },
                     onAppearance = { android.widget.Toast.makeText(context, "Tetapan Appearance belum disambungkan.", android.widget.Toast.LENGTH_SHORT).show() },
                     onReactions = { android.widget.Toast.makeText(context, "Tetapan Reactions belum disambungkan.", android.widget.Toast.LENGTH_SHORT).show() },
                     onPermissions = { android.widget.Toast.makeText(context, "Tetapan Permissions belum disambungkan.", android.widget.Toast.LENGTH_SHORT).show() },
@@ -4677,6 +4699,101 @@ private fun ColumnScope.ChatScreen(
                     onDeleteAndLeave = {
                         showEditGroupPage = false
                         showLeaveGroupConfirm = true
+                    }
+                )
+            }
+        }
+        if (showGroupTypePage && currentChat != null && currentChat.isGroup) {
+            Dialog(
+                onDismissRequest = { if (!groupTypeBusy) { showGroupTypePage = false; showEditGroupPage = true } },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                GroupTypePage(
+                    isPublic = groupTypeIsPublic,
+                    username = groupTypeUsername,
+                    inviteLink = groupInviteLinksForType.firstOrNull { it.isPrimary }?.inviteLink
+                        ?: groupInviteLinksForType.firstOrNull()?.inviteLink.orEmpty(),
+                    approveNewMembers = groupTypeApproveNewMembers,
+                    restrictSavingContent = groupTypeProtectContent,
+                    busy = groupTypeBusy,
+                    onBack = { if (!groupTypeBusy) { showGroupTypePage = false; showEditGroupPage = true } },
+                    onSaveType = { makePublic, publicName ->
+                        if (!groupTypeBusy) {
+                            groupTypeBusy = true
+                            TdLibEngine.setGroupPublicUsername(currentChat.id, makePublic, publicName) { success, message ->
+                                groupTypeBusy = false
+                                android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+                                if (success) {
+                                    groupTypeIsPublic = makePublic
+                                    groupTypeUsername = if (makePublic) publicName.removePrefix("@") else ""
+                                    showGroupTypePage = false
+                                    showEditGroupPage = true
+                                    TdLibEngine.loadGroupInfo(currentChat.id)
+                                    TdLibEngine.loadGroupInviteLinks(currentChat.id)
+                                }
+                            }
+                        }
+                    },
+                    onManageInviteLinks = {
+                        if (!groupTypeBusy) {
+                            showGroupTypePage = false
+                            showEditGroupPage = false
+                            showGroupInfo = true
+                            TdLibEngine.loadGroupInfo(currentChat.id)
+                            TdLibEngine.loadGroupInviteLinks(currentChat.id)
+                        }
+                    },
+                    onApproveChange = { enabled ->
+                        if (!groupTypeBusy) {
+                            val previous = groupTypeApproveNewMembers
+                            groupTypeApproveNewMembers = enabled
+                            groupTypeBusy = true
+                            TdLibEngine.setGroupJoinApproval(currentChat.id, enabled) { success, message ->
+                                groupTypeBusy = false
+                                if (!success) groupTypeApproveNewMembers = previous
+                                android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    },
+                    onProtectionChange = { enabled ->
+                        if (!groupTypeBusy) {
+                            val previous = groupTypeProtectContent
+                            groupTypeProtectContent = enabled
+                            groupTypeBusy = true
+                            TdLibEngine.setGroupContentProtection(currentChat.id, enabled) { success, message ->
+                                groupTypeBusy = false
+                                if (!success) groupTypeProtectContent = previous
+                                android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    },
+                    onCopyInviteLink = {
+                        val link = groupInviteLinksForType.firstOrNull { it.isPrimary }?.inviteLink
+                            ?: groupInviteLinksForType.firstOrNull()?.inviteLink.orEmpty()
+                        if (link.isNotBlank()) {
+                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Invite link", link))
+                            android.widget.Toast.makeText(context, "Invite link copied.", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    onShareInviteLink = {
+                        val link = groupInviteLinksForType.firstOrNull { it.isPrimary }?.inviteLink
+                            ?: groupInviteLinksForType.firstOrNull()?.inviteLink.orEmpty()
+                        if (link.isNotBlank()) {
+                            val share = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(android.content.Intent.EXTRA_TEXT, link)
+                            }
+                            context.startActivity(android.content.Intent.createChooser(share, "Share invite link"))
+                        }
+                    },
+                    onInviteLinkMenu = {
+                        if (!groupTypeBusy) {
+                            showGroupTypePage = false
+                            showGroupInfo = true
+                            TdLibEngine.loadGroupInfo(currentChat.id)
+                            TdLibEngine.loadGroupInviteLinks(currentChat.id)
+                        }
                     }
                 )
             }
