@@ -149,7 +149,7 @@ internal fun GroupAddMembersPage(
         if (selected.isNotEmpty()) {
             FloatingActionButton(
                 onClick = { onAddMembers(selected.toLongArray()) },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 20.dp),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom =  40.dp),
                 shape = CircleShape,
                 containerColor = Color(0xFF25C76A),
                 contentColor = Color.White
