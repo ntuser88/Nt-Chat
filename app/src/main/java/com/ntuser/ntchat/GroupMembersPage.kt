@@ -110,7 +110,7 @@ internal fun GroupMembersPage(
                 }
                 if (loading) CircularProgressIndicator(color = purple, modifier = Modifier.size(22.dp).align(Alignment.CenterHorizontally))
                 if (error.isNotBlank()) Text(error, color = Color(0xFFFF858C), fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
-                members.forEach { member ->
+                members.filter { !searchOpen || searchText.isBlank() || it.name.contains(searchText, ignoreCase = true) }.forEach { member ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(42.dp).clip(CircleShape).background(Color(0xFF51416E)), contentAlignment = Alignment.Center) {
                             Text(member.name.firstOrNull()?.uppercase() ?: "?", color = Color.White, fontWeight = FontWeight.Bold)
