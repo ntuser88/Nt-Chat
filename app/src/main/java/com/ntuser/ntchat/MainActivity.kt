@@ -2407,9 +2407,9 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, chatListLines: Int, hom
             confirmButton = {
                 TextButton(onClick = {
                     selectedGroupToDelete = null
+                    clearChatSelection()
                     TdLibEngine.leaveGroup(group.id) { success, message ->
                         android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
-                        if (success) clearChatSelection()
                     }
                 }) { Text(if (group.isChannel) "Leave Channel" else "Leave Group", color = Color(0xFFFF7777)) }
             },
