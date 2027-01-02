@@ -2006,7 +2006,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, chatListLines: Int, hom
                 }) { Icon(Icons.Default.Archive, contentDescription = "Arkib", tint = ThemeText) }
                 IconButton(onClick = {
                     val onlySelected = selectedChats.singleOrNull()
-                    if (onlySelected?.isGroup == true) selectedGroupToDelete = onlySelected
+                    if (onlySelected?.let { it.isGroup || it.isChannel } == true) selectedGroupToDelete = onlySelected
                     else showDeleteSelectionConfirm = true
                 }) { Icon(Icons.Default.Delete, contentDescription = "Padam", tint = Color(0xFFFF7777)) }
                 Box {
@@ -2401,7 +2401,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, chatListLines: Int, hom
     selectedGroupToDelete?.let { group ->
         AlertDialog(
             onDismissRequest = { selectedGroupToDelete = null },
-            title = { Text("Leave Channel") },
+            title = { Text(if (group.isChannel) "Leave Channel" else "Leave Group") },
             text = { Text("Are you sure you want to leave ${group.title}?") },
             confirmButton = {
                 TextButton(onClick = {
@@ -2410,7 +2410,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, chatListLines: Int, hom
                         android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
                         if (success) clearChatSelection()
                     }
-                }) { Text("Leave Channel", color = Color(0xFFFF7777)) }
+                }) { Text(if (group.isChannel) "Leave Channel" else "Leave Group", color = Color(0xFFFF7777)) }
             },
             dismissButton = {
                 TextButton(onClick = { selectedGroupToDelete = null }) { Text("Cancel", color = AccentColor) }
