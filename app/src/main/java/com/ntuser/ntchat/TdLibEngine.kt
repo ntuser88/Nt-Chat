@@ -2901,7 +2901,7 @@ object TdLibEngine {
                 }
                 val viewedMessageIds = result.messages.filterNotNull().map { it.id }.toLongArray()
                 if (viewedMessageIds.isNotEmpty()) {
-                    client?.send(TdApi.ViewMessages(chatId, 0L, viewedMessageIds, true, null)) { }
+                    client?.send(TdApi.ViewMessages(chatId, viewedMessageIds, null, true)) { }
                 }
                 messagesLoadingState.value = false
             } else if (result is TdApi.Error) {
