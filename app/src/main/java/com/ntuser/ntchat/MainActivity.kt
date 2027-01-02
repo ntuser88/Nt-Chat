@@ -6293,6 +6293,14 @@ ChatScreenSection {
                                         Text(if (extension.isNotBlank()) extension.take(4) else "FILE", color = AccentColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                     }
                                     Column(Modifier.weight(1f)) {
+                                        Text(
+                                            fileName.ifBlank { "Fail" },
+                                            color = ThemeText,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                         if (!message.mediaPath.isNullOrBlank()) {
                                             Text("Fail telah dimuat turun", color = AccentColor, fontSize = 10.sp)
                                         }
