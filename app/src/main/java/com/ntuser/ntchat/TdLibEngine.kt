@@ -2899,6 +2899,10 @@ object TdLibEngine {
                     publishMessages()
                     hasOlderMessagesState.value = result.messages.isNotEmpty()
                 }
+                val viewedMessageIds = result.messages.filterNotNull().map { it.id }.toLongArray()
+                if (viewedMessageIds.isNotEmpty()) {
+                    client?.send(TdApi.ViewMessages(chatId, 0L, viewedMessageIds, true, null)) { }
+                }
                 messagesLoadingState.value = false
             } else if (result is TdApi.Error) {
                 messagesLoadingState.value = false
