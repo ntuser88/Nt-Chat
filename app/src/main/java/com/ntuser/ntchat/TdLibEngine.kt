@@ -3651,7 +3651,10 @@ object TdLibEngine {
     }
 
     fun deleteChatFromList(chatId: Long) {
-        client?.send(TdApi.DeleteChatHistory(chatId, true, false)) { result ->
+        // Removing a conversation from the local chat list is not the same as
+        // deleting its message history. DeleteChatHistory can be rejected for
+        // groups/channels where history deletion is restricted to self.
+        client?.send(TdApi.DeleteChat(chatId)) { result ->
             if (result is TdApi.Error) {
                 chatListActionState.value = "Gagal memadam chat (${result.code}): ${result.message}"
             } else {
