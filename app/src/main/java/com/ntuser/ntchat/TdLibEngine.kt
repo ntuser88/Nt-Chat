@@ -571,8 +571,6 @@ object TdLibEngine {
                             chats[update.chatId]?.let { chat ->
                                 chat.lastReadInboxMessageId = update.lastReadInboxMessageId
                                 chat.unreadCount = update.unreadCount
-                                chat.unreadMentionCount = update.unreadMentionCount
-                                chat.unreadReactionCount = update.unreadReactionCount
                             }
                             publishChats()
                         }
