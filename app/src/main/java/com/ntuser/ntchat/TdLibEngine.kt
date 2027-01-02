@@ -567,6 +567,15 @@ object TdLibEngine {
                             }
                             publishChats()
                         }
+                        is TdApi.UpdateChatReadInbox -> {
+                            chats[update.chatId]?.let { chat ->
+                                chat.lastReadInboxMessageId = update.lastReadInboxMessageId
+                                chat.unreadCount = update.unreadCount
+                                chat.unreadMentionCount = update.unreadMentionCount
+                                chat.unreadReactionCount = update.unreadReactionCount
+                            }
+                            publishChats()
+                        }
                         is TdApi.UpdateChatReadOutbox -> {
                             chats[update.chatId]?.lastReadOutboxMessageId = update.lastReadOutboxMessageId
                             if (update.chatId == activeChatIdState.value) publishMessages()
