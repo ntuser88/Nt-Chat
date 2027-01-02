@@ -1871,6 +1871,7 @@ private fun LoginScreen(appLanguage: String, step: String, error: String) {
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun ColumnScope.ChatsScreen(appLanguage: String, chatListLines: Int, homeChatListState: androidx.compose.foundation.lazy.LazyListState, homeSearchActive: Boolean, homeSearchQuery: String, onSearchQueryChange: (String) -> Unit, onChatClick: (TelegramChatRow) -> Unit, onOpenCreateMenu: () -> Unit, onSetAppearance: (Boolean) -> Unit, onOpenSavedMessages: () -> Unit) {
+    val context = LocalContext.current
     val chats by TdLibEngine.chatsState
     var searchQuery by remember { mutableStateOf("") }
     val searchHistoryPrefs = LocalContext.current.getSharedPreferences("ntchat_search_history", android.content.Context.MODE_PRIVATE)
