@@ -3651,9 +3651,33 @@ object TdLibEngine {
     }
 
     fun deleteChatFromList(chatId: Long) {
-        // Removing a conversation from the local chat list is not the same as
-        // deleting its message history. DeleteChatHistory can be rejected for
-        // groups/channels where history deletion is restricted to self.
+        val chat = chats[chatId]
+        val chatType = chat?.type
+        val isGroup = chatType is TdApi.ChatTypeBasicGroup ||
+            ((chatType as? TdApi.ChatTypeSupergroup)?.isChannel == false)
+
+        // Telegram requires a member to leave a group before it disappears
+        // from the chat list. DeleteChat alone is rejected for group chats.
+        if (isGroup) {
+            client?.send(TdApi.LeaveChat(chatId)) { result ->
+                if (result is TdApi.Ok) {
+                    chats.remove(chatId)
+                    if (activeChatIdState.value == chatId) {
+                        activeChatIdState.value = null
+                        messages.clear()
+                        messagesState.value = emptyList()
+                    }
+                    publishChats()
+                    chatListActionState.value = "Berjaya keluar daripada group dan memadam chat daripada senarai."
+                } else if (result is TdApi.Error) {
+                    chatListActionState.value = "Gagal keluar dan memadam group (${result.code}): ${result.message}"
+                } else {
+                    chatListActionState.value = "Gagal keluar dan memadam group: respons Telegram tidak dijangka."
+                }
+            } ?: run { chatListActionState.value = "Gagal: TDLib belum bersedia." }
+            return
+        }
+
         client?.send(TdApi.DeleteChat(chatId)) { result ->
             if (result is TdApi.Error) {
                 chatListActionState.value = "Gagal memadam chat (${result.code}): ${result.message}"
