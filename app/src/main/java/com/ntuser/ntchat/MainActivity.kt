@@ -1902,6 +1902,7 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, chatListLines: Int, hom
     var showFolderPicker by remember { mutableStateOf(false) }
     var showClearSelectionConfirm by remember { mutableStateOf(false) }
     var showDeleteSelectionConfirm by remember { mutableStateOf(false) }
+    var selectedGroupToDelete by remember { mutableStateOf<TelegramChatRow?>(null) }
     fun clearChatSelection() {
         selectedChatIds = emptySet()
         showSelectionActions = false
@@ -2003,7 +2004,11 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, chatListLines: Int, hom
                     selectedChats.forEach { TdLibEngine.archiveChat(it.id, !it.isArchived) }
                     clearChatSelection()
                 }) { Icon(Icons.Default.Archive, contentDescription = "Arkib", tint = ThemeText) }
-                IconButton(onClick = { showDeleteSelectionConfirm = true }) { Icon(Icons.Default.Delete, contentDescription = "Padam", tint = Color(0xFFFF7777)) }
+                IconButton(onClick = {
+                    val onlySelected = selectedChats.singleOrNull()
+                    if (onlySelected?.isGroup == true) selectedGroupToDelete = onlySelected
+                    else showDeleteSelectionConfirm = true
+                }) { Icon(Icons.Default.Delete, contentDescription = "Padam", tint = Color(0xFFFF7777)) }
                 Box {
                     IconButton(onClick = { showSelectionActions = true }) { Icon(Icons.Default.MoreVert, contentDescription = "Lagi tindakan", tint = ThemeText) }
                     DropdownMenu(expanded = showSelectionActions, onDismissRequest = { showSelectionActions = false }) {
@@ -2392,6 +2397,25 @@ private fun ColumnScope.ChatsScreen(appLanguage: String, chatListLines: Int, hom
                 clearChatSelection()
             }) { Text("Kosongkan") } },
             dismissButton = { TextButton(onClick = { showClearSelectionConfirm = false }) { Text("Batal") } })
+    }
+    selectedGroupToDelete?.let { group ->
+        AlertDialog(
+            onDismissRequest = { selectedGroupToDelete = null },
+            title = { Text("Leave Channel") },
+            text = { Text("Are you sure you want to leave ${group.title}?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    selectedGroupToDelete = null
+                    TdLibEngine.leaveGroup(group.id) { success, message ->
+                        android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+                        if (success) clearChatSelection()
+                    }
+                }) { Text("Leave Channel", color = Color(0xFFFF7777)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { selectedGroupToDelete = null }) { Text("Cancel", color = AccentColor) }
+            }
+        )
     }
     if (showDeleteSelectionConfirm) {
         AlertDialog(onDismissRequest = { showDeleteSelectionConfirm = false }, title = { Text("Padam chat?") },
